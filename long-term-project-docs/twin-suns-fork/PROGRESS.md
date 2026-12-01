@@ -35,11 +35,19 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 - Local stack: engine `npm run dev` (:9500) plus client `npm run dev` (:3000). Two Playwright browser contexts clicked **Queue With Test Deck** and both reached `/GameBoard`, so a 1v1 game starts end to end.
 - Saved an environment setup script on `swu-twin-suns` (Node 26, `npm install` for both repos, `get-cards`). It has not yet been tested on a fresh container.
 
-**Blocked on the user**
-- Create GitHub forks of `SWU-Karabast/forceteki` and `SWU-Karabast/forceteki-client`, then attach them to sessions with push access. Until then, work is only committed locally in the session container.
+**Repos**
+- Forks: `birish03/forceteki` and `birish03/forceteki-client`. The Claude GitHub App is installed, so pushes work.
+- In each clone, `origin` is the fork and `upstream` is SWU-Karabast.
+- Phase 0 docs are merged into the fork's `main` (fast-forward). Work goes on `ts/<phase>-<topic>` branches that merge into `main`.
 
-**Next**
-- Phase 0 remainder:
-  - Push this branch to the fork.
-  - Start a 1v1 **Faux Suns** game locally. It needs the `fauxSunsAccess` feature flag for the dev user; see `server/utils/featureFlags/FeatureFlags.ts`.
-- Phase 1, step 1: read `long-term-project-docs/twin-suns/multiple-opponents/multiple-opponents-plan.md` in full and begin its Phase 1 player model (`Player.opponents`, asserting `.opponent` getter, seat order).
+**Faux Suns smoke test (passed)**
+- With no database (local dev), feature flags default to on, so **Faux Suns** shows in the Create Lobby format list. On karabast.net it is hidden behind the `fauxSunsAccess` flag.
+- `tools/faux-suns-smoke.js` drives two anonymous browsers. It creates a Faux Suns lobby with test decks, joins and readies, then plays the initiative choice, mulligan and resourcing.
+- In the action phase:
+  - Pass is disabled while counters are available (12.6.1a).
+  - The Claim menu offers Initiative, Plan and Blast.
+  - Claiming Blast dealt 1 damage to the opponent's base, and the log reads "claims the Blast counter and passes" (12.5.2a, 12.5.3).
+
+**Phase 0: complete.**
+
+**Next: Phase 1, step 1.** read `long-term-project-docs/twin-suns/multiple-opponents/multiple-opponents-plan.md` in full and begin its Phase 1 player model (`Player.opponents`, asserting `.opponent` getter, seat order).
