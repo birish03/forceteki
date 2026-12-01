@@ -16,6 +16,91 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-01 — Session 6: Phase 5 (the 4-player board)
+
+Engine branch: `claude/jolly-edison-2jsz8g`. Client branch: `claude/jolly-edison-2jsz8g` in `forceteki-client` (not yet merged to its `main`).
+
+### Setup
+- The environment setup script failed on a one-off 502 from the card API during `get-cards`. The script now retries `get-cards` 3 times and doesn't block the session if it still fails. It is untested until a fresh container is built.
+- Merged upstream `main` into both repos.
+  - Engine: upstream now checks `create-lobby` and `enter-queue` against a table of allowed format, card pool and best-of combinations (`MatchConfigurations.ts`). Twin Suns is in the lobby table as Unlimited best of one. That replaces our own best-of-one check and our Twin Suns queue refusal. `MatchConfiguration.spec` lists Twin Suns too.
+  - Client: one upstream commit, with no conflicts.
+
+### Engine
+- `Game.getState` sends `seatOrder` (player ids in seat order) when there are more than 2 players.
+- `Player.getStateSummary` sends `isEliminated: true` once a player is out.
+- Both fields are left out of a 1v1 state, so the 1v1 captures don't change.
+- With more than 2 players, the action window's waiting prompt names the active player: "Waiting for player4 to take an action or pass". The test helpers (`isWaitingForActionWindow`) accept either wording.
+- **Fixed three crashes in live multiplayer games** (from reads of a single `.opponent` in engine core):
+  - The live run crashed on the first state sent in a lobby with undo requests on. `confirmationRequiredForRollback` now checks every opponent for revealed information.
+  - An undo that needs approval now asks every opponent. TSTODO: until then it is refused with a chat message.
+  - A player who runs out of time is eliminated, and the game goes on. This uses the same path as conceding (`eliminatePlayerLeavingGame`).
+- New spec `test/scenarios/TwinSuns/MultiplayerUndo.spec.ts`.
+- New render capture `twinSunsBoard` (player1, player2, spectator). Four players:
+  - player1 has just eliminated player2;
+  - player3 has claimed Plan;
+  - it is player4's turn.
+
+### Client
+- `TwinSunsBoard` replaces the opponent tray and board when there are more than 2 players.
+  - The panels and board fill the top 82% of the screen. The player's own tray stays at the bottom, as in 1v1.
+- `TwinSunsOpponentPanels`: one panel per opponent, left to right in turn order. Each panel shows:
+  - the opponent's base, which can be clicked when it is a legal target;
+  - their leaders, as art;
+  - the counters they hold;
+  - their hand, deck, resource and unit counts;
+  - "Their turn" with a red glow, "Eliminated" (greyed out), or "Targets" with a yellow glow when they have a card the player can select now and their arenas aren't on the board.
+- Clicking a panel shows that opponent's arenas on the board (`useFocusedOpponent`). When an opponent's turn starts, the board switches to them. An eliminated opponent's arenas are never shown.
+- `getOpponents(player)` in the game context returns the other players in turn order, from `seatOrder`.
+- `Board`, `UnitsBoard` and `ClaimCounterIndicators` take the opponent to show.
+  - Upgrades and captured cards are matched across every player.
+  - A counter held by an opponent who isn't on the board appears only on that opponent's panel.
+  - The initiative goes to the middle when nobody holds it (CR 11.3.4).
+- When the game ends:
+  - `EliminatedBanner` tells an eliminated player the game goes on until the end of the phase, and has a "Keep watching" button.
+  - The end-of-game title says "Shared victory: A and B" for a Twin Suns tie.
+  - "Convert to Best of 3" is hidden.
+- Development-only `/BoardPreview` page draws the board from a game state in localStorage. `tools/twin-suns-preview.js` uses it to screenshot the captures.
+- New render tests `TwinSunsBoard.{player1,player2,spectator}.test.tsx` (7 tests).
+
+### Checked live (4 browsers, `tools/twin-suns-4p.js`)
+- Lobby, setup (choosing initiative from a button per player, mulligans, resources) and the action phase all work.
+- Claiming Blast hit all three opponents' bases.
+- Claiming Plan moved the turn on.
+- The panels, the turn glow and the board switching between opponents all work.
+- Screenshots are in `GALLERY.md`.
+- **Not yet checked live:**
+  - attacking a unit or base of an opponent whose arenas aren't on the board (the panel's base can be clicked; the "Targets" glow is unit-tested only);
+  - the choose-an-opponent prompt (a button menu, covered by engine specs);
+  - a real elimination (shown from the capture instead).
+
+**Verification**
+- Engine:
+  - `npx eslint --quiet`: clean.
+  - `validate-cards` and `validate-specs`: pass.
+  - `npm run test-parallel`: **10,920 specs, 0 failures**.
+  - `npm run test-parallel-undo`: **9,399 specs, 0 failures**.
+  - `capture-states --check`: pass (6 captures).
+  - Non-game group: **1,323 specs, 0 failures**.
+- Client:
+  - `npm run lint`: no errors.
+  - `npm run test:run`: **12 files, 48 tests, all pass**, against these states (`npm run states -- --local ../forceteki`).
+  - `npm run build`: passes.
+
+**Next**
+1. **Playtest checkpoint** (the roadmap's end of Phase 5): 4 people in a private lobby. Gather layout feedback.
+2. Phase 5 polish found this session:
+   - a deployed leader leaves an empty box in its panel;
+   - the last-played card and the action timer aren't shown in Twin Suns (they lived in the 1v1 opponent tray);
+   - chat names spectators' players only as Player 1 and Player 2;
+   - rematch and "report opponent" assume a single opponent;
+   - the public game list doesn't show more than two players.
+3. Engine: an undo that needs approval should ask every opponent (TSTODO in `Game.rollbackToSnapshot`). Check the remaining engine-core `.opponent` reads: `PlayPermission`, `TriggerWindowBase`'s 1v1 order, `PlayerOrCardAbility`, `EnumHelpers`.
+4. Phase 3 remainder (unchanged from session 5): the 33 `.opponent` card reads, the 18 "each opponent" cards, "any opponent" constant abilities, the Bounty collector choice, and the per-card multiplayer specs.
+5. Merge both `claude/jolly-edison-2jsz8g` branches into the forks' `main` once reviewed.
+
+---
+
 ## 2026-12-01 — Session 5: Phase 3 (choose an opponent, Bounty, card migration) and Phase 4 started (lobbies)
 
 Branches: `ts/phase3-opponent-choice` (Phase 3) and, on top of it, the Phase 4 lobby commit.

@@ -9,6 +9,29 @@ Phases 1–4 are engine and server work: they have no new visuals, and their pro
 
 ---
 
+## 2026-12-01 — Phase 5: the 4-player board
+
+Folder: [`screenshots/2026-12-01-phase5-twin-suns-board/`](screenshots/2026-12-01-phase5-twin-suns-board/)
+
+Shots 1–5 come from a live game: four automated browsers (`tools/twin-suns-4p.js`) create and join a Twin Suns lobby with
+test decks and play setup and the first actions. Shots 6–9 draw the engine's captured `twinSunsBoard` state through the
+client's development-only `/BoardPreview` page (`tools/twin-suns-preview.js`), for situations a short live game doesn't
+reach. The cards there come from the capture, so the names are `player1`–`player4`.
+
+| | |
+|---|---|
+| ![Choosing who starts](screenshots/2026-12-01-phase5-twin-suns-board/01-setup-choose-initiative.jpg) | **1. Setup.** Each opponent has a panel along the top, in turn order. The player who won the flip picks who starts with the initiative from a button per player. |
+| ![Action phase](screenshots/2026-12-01-phase5-twin-suns-board/02-action-phase-start.jpg) | **2. First action of the game.** Each panel shows the opponent's base and damage, their two leaders, and their hand, deck, resource and unit counts. The board below shows your arenas against those of the outlined opponent. |
+| ![After Blast](screenshots/2026-12-01-phase5-twin-suns-board/03-after-blast-their-turn.jpg) | **3. After claiming Blast.** All three opponents' bases took 1 damage. The next player's panel glows red with "Their turn", the board switches to them, and the prompt names them: "Waiting for … to take an action or pass". |
+| ![Next player's turn](screenshots/2026-12-01-phase5-twin-suns-board/04-next-players-turn.jpg) | **4. The next player's view.** The opponent who claimed Blast shows Initiative and Blast chips. Counters held by the opponent on the board also sit on the board's edge. |
+| ![Another opponent shown](screenshots/2026-12-01-phase5-twin-suns-board/05-looking-at-another-opponent.jpg) | **5. Looking at another opponent.** Clicking a panel shows that opponent's arenas on the board. |
+| ![After an elimination](screenshots/2026-12-01-phase5-twin-suns-board/06-after-an-elimination.jpg) | **6. After an elimination** (captured state). player2 is greyed out and marked Eliminated. player3 holds Plan, and it is player4's turn. player1's units and upgrades are on the board, and player1 holds the initiative. |
+| ![Eliminated](screenshots/2026-12-01-phase5-twin-suns-board/07-eliminated-player.jpg) | **7. The eliminated player's view.** A banner explains that the game ends at the end of the phase. "Keep watching" closes it. |
+| ![Spectator](screenshots/2026-12-01-phase5-twin-suns-board/08-spectator.jpg) | **8. A spectator.** The spectator watches from seat 1, with every player named by seat. |
+| ![Shared victory](screenshots/2026-12-01-phase5-twin-suns-board/09-shared-victory.jpg) | **9. A shared victory** (the captured state with two winners filled in). The end screen reads "Shared victory: player1 and player4" (CR 12.7), with no best-of-three conversion. |
+
+---
+
 ## 2026-12-01 — Phase 4: a 4-player Twin Suns lobby
 
 Folder: [`screenshots/2026-12-01-phase4-twin-suns-lobby/`](screenshots/2026-12-01-phase4-twin-suns-lobby/)
