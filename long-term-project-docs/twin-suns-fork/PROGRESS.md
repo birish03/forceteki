@@ -64,7 +64,13 @@ Branches: `ts/phase3-opponent-choice` (Phase 3) and, on top of it, the Phase 4 l
   - a 2-player lobby can't start;
   - best of three is refused.
 
-**Verification:** see below.
+**Verification (all green)**
+- `npx eslint --quiet`: clean.
+- `validate-cards` and `validate-specs`: pass.
+- `npm run test-parallel`: **10,797 specs, 0 failures**.
+- `npm run test-parallel-undo`: **9,393 specs, 0 failures**.
+- `capture-states --check`: pass.
+- Non-game (server) group: **1,210 specs, 0 failures**, including the 4 new `TwinSunsLobby` specs.
 
 **Next**
 1. Phase 4 client (`forceteki-client`): the lobby page for 3–4 users, a Twin Suns option in Create Lobby, and the game-list preview with `additionalPlayers`.
