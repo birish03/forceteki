@@ -72,10 +72,22 @@ Branches: `ts/phase3-opponent-choice` (Phase 3) and, on top of it, the Phase 4 l
 - `capture-states --check`: pass.
 - Non-game (server) group: **1,210 specs, 0 failures**, including the 4 new `TwinSunsLobby` specs.
 
+### Phase 4: client (`forceteki-client`, merged to its `main`)
+- A Twin Suns option in Create Lobby (Unlimited, best of one), with its format description. Twin Suns can't be queued for.
+- `getFormatPlayerCount(format)` in `_constants/constants.ts`.
+- The lobby Players panel has one row per opponent seat (up to 3), with "Waiting for player..." placeholders. 1v1 is unchanged.
+- Ready and start: every other player must be ready and there must be enough players. Twin Suns lobbies say "All players ready".
+- The board shows the Initiative/Plan/Blast counter area for Twin Suns.
+- Client lint: no new errors. Client tests: 9 files, 41 tests, all pass (`npm run states -- --local ../forceteki`).
+- **End to end (Playwright, 4 browsers):** a Twin Suns lobby was created with a test deck, three players joined and loaded test decks, all four readied, the owner started, and all four reached `/GameBoard`. Screenshots are in `GALLERY.md`.
+- **Phase 4 is done**, except the public game list showing more than two players (`additionalPlayers` is sent, but the client doesn't show it yet).
+
 **Next**
-1. Phase 4 client (`forceteki-client`): the lobby page for 3–4 users, a Twin Suns option in Create Lobby, and the game-list preview with `additionalPlayers`.
-2. Then Phase 5: the 4-player board (`TwinSunsBoard`).
-3. Phase 3 remainder, kept going in parallel:
+1. **Phase 5: the 4-player board** (`TwinSunsBoard`). Today every player sees the 1v1 layout with only one opponent (see the gallery).
+   - Start from `src/app/GameBoard/page.tsx`, `Game.context.tsx` (`getOpponent` becomes `getOpponents`), `Board.tsx`, `UnitsBoard.tsx`, `ClaimCounterIndicators.tsx` and `BoardLeaders.tsx`.
+   - Add a "choose an opponent" prompt. It's a plain button menu, so it should already work, but check it.
+   - Add elimination and shared-victory screens.
+2. Phase 3 remainder, alongside Phase 5:
    - the 33 remaining `.opponent` card reads and the 18 "each opponent" cards;
    - "any opponent" conditions in constant abilities;
    - a choice of collector when you defeat your own Bounty unit;

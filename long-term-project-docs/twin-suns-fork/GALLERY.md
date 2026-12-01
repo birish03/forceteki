@@ -9,6 +9,20 @@ Phases 1–4 are engine and server work: they have no new visuals, and their pro
 
 ---
 
+## 2026-12-01 — Phase 4: a 4-player Twin Suns lobby
+
+Folder: [`screenshots/2026-12-01-phase4-twin-suns-lobby/`](screenshots/2026-12-01-phase4-twin-suns-lobby/)
+
+Four automated browsers: one creates a Twin Suns lobby with a test deck, and three join and load test decks. All four ready up and the owner starts the game.
+
+| | |
+|---|---|
+| ![Twin Suns format option](screenshots/2026-12-01-phase4-twin-suns-lobby/01-twin-suns-format-option.jpg) | **1. Twin Suns in Create Lobby.** Best of one, Unlimited card pool. |
+| ![Four-player lobby](screenshots/2026-12-01-phase4-twin-suns-lobby/02-four-player-lobby-all-ready.jpg) | **2. Four players in one lobby, all ready.** The Players column lists every opponent (scroll for the fourth), each with two leaders and an 80-card deck. The owner sees "All players ready" and can start. |
+| ![Four-player game on the 1v1 board](screenshots/2026-12-01-phase4-twin-suns-lobby/03-four-player-game-on-1v1-board.jpg) | **3. The game starts for all four players.** The engine runs a real 4-player game, but the board is still the 1v1 layout, so each player sees one opponent. The 4-player board is Phase 5. |
+
+---
+
 ## 2026-12-01 — Phase 0: the stack runs, 1v1 Twin Suns ("Faux Suns") works
 
 Folder: [`screenshots/2026-12-01-phase0-faux-suns/`](screenshots/2026-12-01-phase0-faux-suns/)
