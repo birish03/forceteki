@@ -166,7 +166,7 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
     @stateValue() public accessor passedActionPhase: boolean | null = null;
 
     /** True once this player has been eliminated (CR 11.3). An eliminated player takes no actions and is nobody's opponent. */
-    @stateValue() public accessor isEliminated: boolean = false;
+    @stateValue() public accessor isEliminated = false;
 
     @stateValue() private accessor _decklist: IDeckListForLoading | null = null;
     public get decklist(): IDeckListForLoading {

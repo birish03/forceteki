@@ -17,6 +17,7 @@ export interface ICardWithDamageProperty extends ICardWithPrintedHpProperty {
     get activeAttack(): Attack;
     get damage(): number;
     get remainingHp(): number;
+
     /** The player responsible for the most recent damage dealt to this card */
     get lastDamagedBy(): Player | null;
     addDamage(amount: number, source: IDamageSource): number;
