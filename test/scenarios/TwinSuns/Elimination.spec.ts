@@ -2,8 +2,8 @@
 describe('Twin Suns elimination', function () {
     integration(function (contextRef) {
         describe('when a player\'s base reaches 0 HP in a four-player game', function () {
-            beforeEach(async function () {
-                await contextRef.setupTestAsync({
+            beforeEach(function () {
+                return contextRef.setupTestAsync({
                     phase: 'action',
                     player1: {
                         groundArena: [{ card: 'battlefield-marine', upgrades: [{ card: 'academy-training', ownerAndController: 'player2' }] }],
@@ -13,6 +13,8 @@ describe('Twin Suns elimination', function () {
                     player2: {
                         groundArena: ['wampa', { card: 'death-star-stormtrooper', owner: 'player3' }],
                         spaceArena: ['alliance-xwing'],
+                        // 5 damage from defeat; player1's marine attacks for 3 + 2 (academy training)
+                        base: { card: 'administrators-tower', damage: 25 },
                     },
                     player3: {
                         groundArena: ['consular-security-force'],
@@ -23,11 +25,6 @@ describe('Twin Suns elimination', function () {
                         base: { card: 'kestro-city', damage: 10 },
                     },
                 });
-
-                const { context } = contextRef;
-
-                // player2's base is 5 damage from defeat; player1's marine attacks for 3 + 2 (academy training)
-                context.setDamage(context.p2Base, context.p2Base.getHp() - 5);
             });
 
             it('eliminates that player, removes their cards and returns other players\' cards (CR 11.3.1)', function () {
@@ -108,11 +105,13 @@ describe('Twin Suns elimination', function () {
         });
 
         describe('when the eliminated player held the initiative', function () {
-            beforeEach(async function () {
-                await contextRef.setupTestAsync({
+            beforeEach(function () {
+                return contextRef.setupTestAsync({
                     phase: 'action',
                     player1: {
                         hand: ['battlefield-marine'],
+                        // 4 damage from defeat: player2's Wampa attacks for 4
+                        base: { card: 'kestro-city', damage: 26 },
                         hasInitiative: true,
                     },
                     player2: {
@@ -123,9 +122,6 @@ describe('Twin Suns elimination', function () {
                     },
                     player4: {},
                 });
-
-                const { context } = contextRef;
-                context.setDamage(context.p1Base, context.p1Base.getHp() - 4);
             });
 
             it('returns the initiative counter to the center, where another player can take it (CR 11.3.4)', function () {
@@ -145,26 +141,22 @@ describe('Twin Suns elimination', function () {
         });
 
         describe('when players are tied for the most base HP at the end of the game', function () {
-            beforeEach(async function () {
-                await contextRef.setupTestAsync({
+            beforeEach(function () {
+                return contextRef.setupTestAsync({
                     phase: 'action',
                     player1: {
                         groundArena: ['battlefield-marine'],
-                        base: 'kestro-city',
+                        base: { card: 'kestro-city', damage: 5 },
                         hasInitiative: true,
                     },
                     player2: {
-                        base: 'kestro-city',
+                        // 3 damage from defeat: player1's marine attacks for 3
+                        base: { card: 'kestro-city', damage: 27 },
                     },
                     player3: {
-                        base: 'kestro-city',
+                        base: { card: 'kestro-city', damage: 1 },
                     },
                 });
-
-                const { context } = contextRef;
-                context.setDamage(context.p2Base, context.p2Base.getHp() - 3);
-                context.setDamage(context.p1Base, 5);
-                context.setDamage(context.p3Base, 1);
             });
 
             it('shares the victory between them (CR 12.7.3)', function () {

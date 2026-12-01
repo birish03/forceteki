@@ -54,7 +54,13 @@ Branch `ts/phase2-game-flow`. We received CR v9.0 from the user and checked it (
   - tied players sharing the victory.
 - `test/scenarios/TwinSuns/MultiplayerTriggerOrder.spec.ts`: three players' When Defeated triggers resolve in the order the active player picks.
 
-**Verification:** see below.
+**Verification (all CI gates green)**
+- Lint, `validate-cards`, `validate-specs`: pass.
+- `npm run test-parallel`: **10,789 specs, 0 failures** (1v1 unchanged, plus 7 new).
+- `npm run test-parallel-undo`: the first run had 6 failures. Every one was in the new elimination specs, which set base damage after setup, so the undo replay started from undamaged bases. The damage moved into the setup options, and the Twin Suns scenarios now pass in undo mode (47 runs, 0 failures).
+- `npm run capture-states -- --check`: pass.
+
+**Lesson for writing specs:** put every piece of board state in the `setupTestAsync` options, never in a `beforeEach` after setup. Undo mode rewinds to the snapshot taken at the end of setup.
 
 **Next: Phase 3 (choose an opponent, then the card sweep)**
 1. CHOICE: a "choose an opponent" prompt, plus helpers for "each opponent" and "an opponent". Use it for:
