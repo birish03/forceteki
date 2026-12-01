@@ -73,7 +73,7 @@ class GameFlowWrapper {
      */
     eachPlayerStartingWithPrompted(handler) {
         const playerPromptStateToSortOrder = (player) => {
-            return player.hasPrompt('Waiting for opponent to take an action or pass') ? 1 : 0;
+            return player.isWaitingForActionWindow ? 1 : 0;
         };
 
         var playersInPromptedOrder = [...this.allPlayers].sort((playerA, playerB) =>

@@ -2034,6 +2034,8 @@ export class Game extends EventEmitter {
                     manualMode: this.manualMode,
                     owner: this.owner,
                     players: playerState,
+                    // with more than two players the client lays out opponents by seat (clockwise turn order); a 1v1 state is unchanged
+                    seatOrder: this.getPlayers().length > 2 ? this.getPlayers().map((player) => player.id) : undefined,
                     phase: this.currentPhase,
                     newMessages: newMessages,
                     messageOffset: lastMessageOffset,

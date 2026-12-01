@@ -1,0 +1,1454 @@
+{
+  "playerUpdate": "player1",
+  "id": 12345,
+  "manualMode": false,
+  "owner": "player1",
+  "players": {
+    "111": {
+      "cardPiles": {
+        "hand": [
+          {
+            "id": "8148673131",
+            "setId": {
+              "set": "SOR",
+              "number": 172
+            },
+            "controllerId": "111",
+            "ownerId": "111",
+            "aspects": [
+              "aggression"
+            ],
+            "zone": "hand",
+            "name": "Open Fire",
+            "type": "event",
+            "uuid": "Card-open-fire-1",
+            "printedType": "event",
+            "isBlanked": false,
+            "selectable": false
+          },
+          {
+            "id": "2703877689",
+            "setId": {
+              "set": "SOR",
+              "number": 126
+            },
+            "controllerId": "111",
+            "ownerId": "111",
+            "aspects": [
+              "command"
+            ],
+            "zone": "hand",
+            "name": "Resupply",
+            "type": "event",
+            "uuid": "Card-resupply-1",
+            "printedType": "event",
+            "isBlanked": false,
+            "selectable": false
+          }
+        ],
+        "outsideTheGame": [
+          {
+            "id": "4571900905",
+            "setId": {
+              "set": "LOF"
+            },
+            "controllerId": "111",
+            "ownerId": "111",
+            "aspects": [],
+            "zone": "outsideTheGame",
+            "name": "The Force",
+            "type": "tokenCard",
+            "uuid": "Card-the-force-1",
+            "printedType": "tokenCard",
+            "isBlanked": false,
+            "selectable": false
+          }
+        ],
+        "capturedZone": [],
+        "resources": [
+          {
+            "id": "1598425314",
+            "setId": {
+              "set": "SOR",
+              "number": 247
+            },
+            "controllerId": "111",
+            "ownerId": "111",
+            "aspects": [],
+            "zone": "resource",
+            "name": "Underworld Thug",
+            "power": 2,
+            "hp": 3,
+            "type": "basicUnit",
+            "uuid": "Card-underworld-thug-1",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "selectable": false,
+            "exhausted": true
+          },
+          {
+            "id": "1598425314",
+            "setId": {
+              "set": "SOR",
+              "number": 247
+            },
+            "controllerId": "111",
+            "ownerId": "111",
+            "aspects": [],
+            "zone": "resource",
+            "name": "Underworld Thug",
+            "power": 2,
+            "hp": 3,
+            "type": "basicUnit",
+            "uuid": "Card-underworld-thug-2",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "selectable": false,
+            "exhausted": true
+          },
+          {
+            "id": "1598425314",
+            "setId": {
+              "set": "SOR",
+              "number": 247
+            },
+            "controllerId": "111",
+            "ownerId": "111",
+            "aspects": [],
+            "zone": "resource",
+            "name": "Underworld Thug",
+            "power": 2,
+            "hp": 3,
+            "type": "basicUnit",
+            "uuid": "Card-underworld-thug-3",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "selectable": false,
+            "exhausted": false
+          },
+          {
+            "id": "1598425314",
+            "setId": {
+              "set": "SOR",
+              "number": 247
+            },
+            "controllerId": "111",
+            "ownerId": "111",
+            "aspects": [],
+            "zone": "resource",
+            "name": "Underworld Thug",
+            "power": 2,
+            "hp": 3,
+            "type": "basicUnit",
+            "uuid": "Card-underworld-thug-4",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "selectable": false,
+            "exhausted": false
+          },
+          {
+            "id": "1598425314",
+            "setId": {
+              "set": "SOR",
+              "number": 247
+            },
+            "controllerId": "111",
+            "ownerId": "111",
+            "aspects": [],
+            "zone": "resource",
+            "name": "Underworld Thug",
+            "power": 2,
+            "hp": 3,
+            "type": "basicUnit",
+            "uuid": "Card-underworld-thug-5",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "selectable": false,
+            "exhausted": false
+          }
+        ],
+        "groundArena": [
+          {
+            "id": "4317911650",
+            "setId": {
+              "set": "SOR",
+              "number": 95
+            },
+            "controllerId": "111",
+            "ownerId": "111",
+            "aspects": [
+              "command",
+              "heroism"
+            ],
+            "zone": "groundArena",
+            "name": "Battlefield Marine",
+            "power": 5,
+            "hp": 5,
+            "type": "basicUnit",
+            "uuid": "Card-battlefield-marine-1",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "selectable": false,
+            "exhausted": true,
+            "damage": 0,
+            "sentinel": false,
+            "cannotBeAttacked": false,
+            "isAttacker": false,
+            "isDefender": false
+          },
+          {
+            "id": "3463676231",
+            "setId": {
+              "set": "SOR",
+              "number": 120
+            },
+            "controllerId": "111",
+            "ownerId": "111",
+            "aspects": [
+              "command"
+            ],
+            "zone": "groundArena",
+            "name": "Academy Training",
+            "power": 2,
+            "hp": 2,
+            "type": "basicUpgrade",
+            "uuid": "Card-academy-training-1",
+            "printedType": "basicUpgrade",
+            "isBlanked": false,
+            "selectable": false,
+            "parentCardId": "Card-battlefield-marine-1"
+          },
+          {
+            "id": "6577517407",
+            "setId": {
+              "set": "SOR",
+              "number": 164
+            },
+            "controllerId": "111",
+            "ownerId": "111",
+            "aspects": [
+              "aggression"
+            ],
+            "zone": "groundArena",
+            "name": "Wampa",
+            "power": 4,
+            "hp": 5,
+            "type": "basicUnit",
+            "uuid": "Card-wampa-1",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "selectable": false,
+            "exhausted": true,
+            "damage": 1,
+            "sentinel": false,
+            "cannotBeAttacked": false,
+            "isAttacker": false,
+            "isDefender": false
+          }
+        ],
+        "spaceArena": [
+          {
+            "id": "5562575456",
+            "setId": {
+              "set": "SOR",
+              "number": 225
+            },
+            "controllerId": "111",
+            "ownerId": "111",
+            "aspects": [
+              "villainy"
+            ],
+            "zone": "spaceArena",
+            "name": "TIE/ln Fighter",
+            "power": 2,
+            "hp": 1,
+            "type": "basicUnit",
+            "uuid": "Card-tieln-fighter-1",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "selectable": false,
+            "exhausted": false,
+            "damage": 0,
+            "sentinel": false,
+            "cannotBeAttacked": false,
+            "isAttacker": false,
+            "isDefender": false
+          }
+        ],
+        "discard": [],
+        "credits": []
+      },
+      "disconnected": false,
+      "hasInitiative": true,
+      "hasClaimedPlan": false,
+      "hasClaimedBlast": false,
+      "availableResources": 3,
+      "leaders": [
+        {
+          "id": "6088773439",
+          "setId": {
+            "set": "SOR",
+            "number": 10
+          },
+          "controllerId": "111",
+          "ownerId": "111",
+          "aspects": [
+            "aggression",
+            "villainy"
+          ],
+          "zone": "base",
+          "name": "Darth Vader",
+          "power": 5,
+          "hp": 8,
+          "type": "leader",
+          "uuid": "Card-darth-vader#dark-lord-of-the-sith-1",
+          "printedType": "leader",
+          "isBlanked": false,
+          "selectable": false,
+          "exhausted": false,
+          "epicDeployActionSpent": false
+        },
+        {
+          "id": "2912358777",
+          "setId": {
+            "set": "SOR",
+            "number": 7
+          },
+          "controllerId": "111",
+          "ownerId": "111",
+          "aspects": [
+            "villainy",
+            "command"
+          ],
+          "zone": "base",
+          "name": "Grand Moff Tarkin",
+          "power": 2,
+          "hp": 7,
+          "type": "leader",
+          "uuid": "Card-grand-moff-tarkin#oversector-governor-1",
+          "printedType": "leader",
+          "isBlanked": false,
+          "selectable": false,
+          "exhausted": false,
+          "epicDeployActionSpent": false
+        }
+      ],
+      "base": {
+        "id": "0461841375",
+        "setId": {
+          "set": "SOR",
+          "number": 27
+        },
+        "controllerId": "111",
+        "ownerId": "111",
+        "aspects": [
+          "aggression"
+        ],
+        "zone": "base",
+        "name": "Kestro City",
+        "hp": 30,
+        "type": "base",
+        "uuid": "Card-kestro-city-1",
+        "printedType": "base",
+        "isBlanked": false,
+        "selectable": false,
+        "damage": 3,
+        "epicActionSpent": false,
+        "isDefender": false,
+        "upgrades": []
+      },
+      "id": "111",
+      "left": false,
+      "name": "player1",
+      "phase": "action",
+      "promptedActionWindows": {
+        "setup": true,
+        "action": true,
+        "regroup": true
+      },
+      "user": {
+        "id": "111",
+        "username": "player1"
+      },
+      "promptState": {
+        "selectOrder": false,
+        "dropdownListOptions": [],
+        "menuTitle": "Waiting for player4 to take an action or pass",
+        "buttons": [],
+        "displayCards": [],
+        "perCardButtons": []
+      },
+      "isActionPhaseActivePlayer": false,
+      "aspects": [
+        "aggression",
+        "villainy",
+        "villainy",
+        "command",
+        "aggression"
+      ],
+      "forceToken": {
+        "active": false
+      },
+      "credits": [],
+      "mainTimeRemainingSeconds": 120,
+      "timeRemainingStatus": "NoAlert",
+      "timerIsRunning": false,
+      "numCardsInDeck": 8
+    },
+    "222": {
+      "cardPiles": {
+        "hand": [],
+        "outsideTheGame": [
+          {
+            "id": "4571900905",
+            "setId": {
+              "set": "LOF"
+            },
+            "controllerId": "222",
+            "ownerId": "222",
+            "aspects": [],
+            "zone": "outsideTheGame",
+            "name": "The Force",
+            "type": "tokenCard",
+            "uuid": "Card-the-force-2",
+            "printedType": "tokenCard",
+            "isBlanked": false,
+            "selectable": false
+          },
+          {
+            "id": "8184790799",
+            "setId": {
+              "set": "SOR",
+              "number": 46
+            },
+            "controllerId": "222",
+            "ownerId": "222",
+            "aspects": [
+              "vigilance",
+              "heroism"
+            ],
+            "zone": "outsideTheGame",
+            "name": "Consular Security Force",
+            "power": 3,
+            "hp": 7,
+            "type": "basicUnit",
+            "uuid": "Card-consular-security-force-1",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "selectable": false
+          },
+          {
+            "id": "1598425314",
+            "setId": {
+              "set": "SOR",
+              "number": 247
+            },
+            "controllerId": "222",
+            "ownerId": "222",
+            "aspects": [],
+            "zone": "outsideTheGame",
+            "name": "Underworld Thug",
+            "power": 2,
+            "hp": 3,
+            "type": "basicUnit",
+            "uuid": "Card-underworld-thug-6",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "selectable": false
+          },
+          {
+            "id": "1598425314",
+            "setId": {
+              "set": "SOR",
+              "number": 247
+            },
+            "controllerId": "222",
+            "ownerId": "222",
+            "aspects": [],
+            "zone": "outsideTheGame",
+            "name": "Underworld Thug",
+            "power": 2,
+            "hp": 3,
+            "type": "basicUnit",
+            "uuid": "Card-underworld-thug-7",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "selectable": false
+          },
+          {
+            "id": "1598425314",
+            "setId": {
+              "set": "SOR",
+              "number": 247
+            },
+            "controllerId": "222",
+            "ownerId": "222",
+            "aspects": [],
+            "zone": "outsideTheGame",
+            "name": "Underworld Thug",
+            "power": 2,
+            "hp": 3,
+            "type": "basicUnit",
+            "uuid": "Card-underworld-thug-8",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "selectable": false
+          },
+          {
+            "id": "1598425314",
+            "setId": {
+              "set": "SOR",
+              "number": 247
+            },
+            "controllerId": "222",
+            "ownerId": "222",
+            "aspects": [],
+            "zone": "outsideTheGame",
+            "name": "Underworld Thug",
+            "power": 2,
+            "hp": 3,
+            "type": "basicUnit",
+            "uuid": "Card-underworld-thug-9",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "selectable": false
+          },
+          {
+            "id": "1598425314",
+            "setId": {
+              "set": "SOR",
+              "number": 247
+            },
+            "controllerId": "222",
+            "ownerId": "222",
+            "aspects": [],
+            "zone": "outsideTheGame",
+            "name": "Underworld Thug",
+            "power": 2,
+            "hp": 3,
+            "type": "basicUnit",
+            "uuid": "Card-underworld-thug-10",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "selectable": false
+          },
+          {
+            "id": "1598425314",
+            "setId": {
+              "set": "SOR",
+              "number": 247
+            },
+            "controllerId": "222",
+            "ownerId": "222",
+            "aspects": [],
+            "zone": "outsideTheGame",
+            "name": "Underworld Thug",
+            "power": 2,
+            "hp": 3,
+            "type": "basicUnit",
+            "uuid": "Card-underworld-thug-11",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "selectable": false
+          },
+          {
+            "id": "1598425314",
+            "setId": {
+              "set": "SOR",
+              "number": 247
+            },
+            "controllerId": "222",
+            "ownerId": "222",
+            "aspects": [],
+            "zone": "outsideTheGame",
+            "name": "Underworld Thug",
+            "power": 2,
+            "hp": 3,
+            "type": "basicUnit",
+            "uuid": "Card-underworld-thug-12",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "selectable": false
+          },
+          {
+            "id": "1598425314",
+            "setId": {
+              "set": "SOR",
+              "number": 247
+            },
+            "controllerId": "222",
+            "ownerId": "222",
+            "aspects": [],
+            "zone": "outsideTheGame",
+            "name": "Underworld Thug",
+            "power": 2,
+            "hp": 3,
+            "type": "basicUnit",
+            "uuid": "Card-underworld-thug-13",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "selectable": false
+          },
+          {
+            "id": "1598425314",
+            "setId": {
+              "set": "SOR",
+              "number": 247
+            },
+            "controllerId": "222",
+            "ownerId": "222",
+            "aspects": [],
+            "zone": "outsideTheGame",
+            "name": "Underworld Thug",
+            "power": 2,
+            "hp": 3,
+            "type": "basicUnit",
+            "uuid": "Card-underworld-thug-14",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "selectable": false
+          },
+          {
+            "id": "1598425314",
+            "setId": {
+              "set": "SOR",
+              "number": 247
+            },
+            "controllerId": "222",
+            "ownerId": "222",
+            "aspects": [],
+            "zone": "outsideTheGame",
+            "name": "Underworld Thug",
+            "power": 2,
+            "hp": 3,
+            "type": "basicUnit",
+            "uuid": "Card-underworld-thug-15",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "selectable": false
+          },
+          {
+            "id": "1598425314",
+            "setId": {
+              "set": "SOR",
+              "number": 247
+            },
+            "controllerId": "222",
+            "ownerId": "222",
+            "aspects": [],
+            "zone": "outsideTheGame",
+            "name": "Underworld Thug",
+            "power": 2,
+            "hp": 3,
+            "type": "basicUnit",
+            "uuid": "Card-underworld-thug-16",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "selectable": false
+          },
+          {
+            "id": "1598425314",
+            "setId": {
+              "set": "SOR",
+              "number": 247
+            },
+            "controllerId": "222",
+            "ownerId": "222",
+            "aspects": [],
+            "zone": "outsideTheGame",
+            "name": "Underworld Thug",
+            "power": 2,
+            "hp": 3,
+            "type": "basicUnit",
+            "uuid": "Card-underworld-thug-17",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "selectable": false
+          },
+          {
+            "id": "1598425314",
+            "setId": {
+              "set": "SOR",
+              "number": 247
+            },
+            "controllerId": "222",
+            "ownerId": "222",
+            "aspects": [],
+            "zone": "outsideTheGame",
+            "name": "Underworld Thug",
+            "power": 2,
+            "hp": 3,
+            "type": "basicUnit",
+            "uuid": "Card-underworld-thug-18",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "selectable": false
+          },
+          {
+            "id": "1598425314",
+            "setId": {
+              "set": "SOR",
+              "number": 247
+            },
+            "controllerId": "222",
+            "ownerId": "222",
+            "aspects": [],
+            "zone": "outsideTheGame",
+            "name": "Underworld Thug",
+            "power": 2,
+            "hp": 3,
+            "type": "basicUnit",
+            "uuid": "Card-underworld-thug-19",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "selectable": false
+          },
+          {
+            "id": "1598425314",
+            "setId": {
+              "set": "SOR",
+              "number": 247
+            },
+            "controllerId": "222",
+            "ownerId": "222",
+            "aspects": [],
+            "zone": "outsideTheGame",
+            "name": "Underworld Thug",
+            "power": 2,
+            "hp": 3,
+            "type": "basicUnit",
+            "uuid": "Card-underworld-thug-20",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "selectable": false
+          },
+          {
+            "id": "1598425314",
+            "setId": {
+              "set": "SOR",
+              "number": 247
+            },
+            "controllerId": "222",
+            "ownerId": "222",
+            "aspects": [],
+            "zone": "outsideTheGame",
+            "name": "Underworld Thug",
+            "power": 2,
+            "hp": 3,
+            "type": "basicUnit",
+            "uuid": "Card-underworld-thug-21",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "selectable": false
+          },
+          {
+            "id": "1598425314",
+            "setId": {
+              "set": "SOR",
+              "number": 247
+            },
+            "controllerId": "222",
+            "ownerId": "222",
+            "aspects": [],
+            "zone": "outsideTheGame",
+            "name": "Underworld Thug",
+            "power": 2,
+            "hp": 3,
+            "type": "basicUnit",
+            "uuid": "Card-underworld-thug-22",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "selectable": false
+          },
+          {
+            "id": "1598425314",
+            "setId": {
+              "set": "SOR",
+              "number": 247
+            },
+            "controllerId": "222",
+            "ownerId": "222",
+            "aspects": [],
+            "zone": "outsideTheGame",
+            "name": "Underworld Thug",
+            "power": 2,
+            "hp": 3,
+            "type": "basicUnit",
+            "uuid": "Card-underworld-thug-23",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "selectable": false
+          },
+          {
+            "id": "1598425314",
+            "setId": {
+              "set": "SOR",
+              "number": 247
+            },
+            "controllerId": "222",
+            "ownerId": "222",
+            "aspects": [],
+            "zone": "outsideTheGame",
+            "name": "Underworld Thug",
+            "power": 2,
+            "hp": 3,
+            "type": "basicUnit",
+            "uuid": "Card-underworld-thug-24",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "selectable": false
+          },
+          {
+            "id": "1598425314",
+            "setId": {
+              "set": "SOR",
+              "number": 247
+            },
+            "controllerId": "222",
+            "ownerId": "222",
+            "aspects": [],
+            "zone": "outsideTheGame",
+            "name": "Underworld Thug",
+            "power": 2,
+            "hp": 3,
+            "type": "basicUnit",
+            "uuid": "Card-underworld-thug-25",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "selectable": false
+          },
+          {
+            "id": "2579145458",
+            "setId": {
+              "set": "SOR",
+              "number": 5
+            },
+            "controllerId": "222",
+            "ownerId": "222",
+            "aspects": [
+              "vigilance",
+              "heroism"
+            ],
+            "zone": "outsideTheGame",
+            "name": "Luke Skywalker",
+            "power": 4,
+            "hp": 7,
+            "type": "leader",
+            "uuid": "Card-luke-skywalker#faithful-friend-1",
+            "printedType": "leader",
+            "isBlanked": false,
+            "selectable": false,
+            "exhausted": false,
+            "epicDeployActionSpent": false
+          }
+        ],
+        "capturedZone": [],
+        "resources": [],
+        "groundArena": [],
+        "spaceArena": [],
+        "discard": [],
+        "credits": []
+      },
+      "disconnected": false,
+      "hasInitiative": false,
+      "hasClaimedPlan": false,
+      "hasClaimedBlast": false,
+      "availableResources": 0,
+      "leaders": [
+        {
+          "id": "2579145458",
+          "setId": {
+            "set": "SOR",
+            "number": 5
+          },
+          "controllerId": "222",
+          "ownerId": "222",
+          "aspects": [
+            "vigilance",
+            "heroism"
+          ],
+          "zone": "outsideTheGame",
+          "name": "Luke Skywalker",
+          "power": 4,
+          "hp": 7,
+          "type": "leader",
+          "uuid": "Card-luke-skywalker#faithful-friend-1",
+          "printedType": "leader",
+          "isBlanked": false,
+          "selectable": false,
+          "exhausted": false,
+          "epicDeployActionSpent": false
+        }
+      ],
+      "base": {
+        "id": "8129465864",
+        "setId": {
+          "set": "SOR",
+          "number": 29
+        },
+        "controllerId": "222",
+        "ownerId": "222",
+        "aspects": [
+          "cunning"
+        ],
+        "zone": "base",
+        "name": "Administrator's Tower",
+        "hp": 30,
+        "type": "base",
+        "uuid": "Card-administrators-tower-1",
+        "printedType": "base",
+        "isBlanked": false,
+        "selectable": false,
+        "damage": 30,
+        "epicActionSpent": false,
+        "isDefender": false,
+        "upgrades": []
+      },
+      "id": "222",
+      "left": false,
+      "isEliminated": true,
+      "name": "player2",
+      "phase": "action",
+      "promptedActionWindows": {
+        "setup": true,
+        "action": true,
+        "regroup": true
+      },
+      "user": {
+        "id": "222",
+        "username": "player2"
+      },
+      "promptState": {},
+      "isActionPhaseActivePlayer": false,
+      "aspects": [
+        "vigilance",
+        "heroism",
+        "cunning"
+      ],
+      "forceToken": {
+        "active": false
+      },
+      "credits": [],
+      "mainTimeRemainingSeconds": 120,
+      "timeRemainingStatus": "NoAlert",
+      "timerIsRunning": false,
+      "numCardsInDeck": 8
+    },
+    "333": {
+      "cardPiles": {
+        "hand": [
+          {
+            "controllerId": "333",
+            "ownerId": "333",
+            "zone": "hand",
+            "selectable": false
+          }
+        ],
+        "outsideTheGame": [
+          {
+            "id": "4571900905",
+            "setId": {
+              "set": "LOF"
+            },
+            "controllerId": "333",
+            "ownerId": "333",
+            "aspects": [],
+            "zone": "outsideTheGame",
+            "name": "The Force",
+            "type": "tokenCard",
+            "uuid": "Card-the-force-3",
+            "printedType": "tokenCard",
+            "isBlanked": false,
+            "selectable": false
+          }
+        ],
+        "capturedZone": [],
+        "resources": [
+          {
+            "controllerId": "333",
+            "ownerId": "333",
+            "zone": "resource",
+            "selectable": false,
+            "exhausted": false
+          },
+          {
+            "controllerId": "333",
+            "ownerId": "333",
+            "zone": "resource",
+            "selectable": false,
+            "exhausted": false
+          },
+          {
+            "controllerId": "333",
+            "ownerId": "333",
+            "zone": "resource",
+            "selectable": false,
+            "exhausted": false
+          },
+          {
+            "controllerId": "333",
+            "ownerId": "333",
+            "zone": "resource",
+            "selectable": false,
+            "exhausted": false
+          }
+        ],
+        "groundArena": [
+          {
+            "id": "4685993945",
+            "setId": {
+              "set": "SOR",
+              "number": 249
+            },
+            "controllerId": "333",
+            "ownerId": "333",
+            "aspects": [],
+            "zone": "groundArena",
+            "name": "Frontier AT-RT",
+            "power": 3,
+            "hp": 5,
+            "type": "basicUnit",
+            "uuid": "Card-frontier-atrt-1",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "selectable": false,
+            "exhausted": false,
+            "damage": 0,
+            "sentinel": false,
+            "cannotBeAttacked": false,
+            "isAttacker": false,
+            "isDefender": false
+          },
+          {
+            "id": "8752877738",
+            "setId": {
+              "set": "SOR"
+            },
+            "controllerId": "333",
+            "ownerId": "333",
+            "aspects": [],
+            "zone": "groundArena",
+            "name": "Shield",
+            "power": 0,
+            "hp": 0,
+            "type": "tokenUpgrade",
+            "uuid": "Card-shield-1",
+            "printedType": "tokenUpgrade",
+            "isBlanked": false,
+            "selectable": false,
+            "parentCardId": "Card-frontier-atrt-1"
+          },
+          {
+            "id": "2048866729",
+            "setId": {
+              "set": "SOR",
+              "number": 2
+            },
+            "controllerId": "333",
+            "ownerId": "333",
+            "aspects": [
+              "vigilance",
+              "villainy"
+            ],
+            "zone": "groundArena",
+            "name": "Iden Versio",
+            "power": 4,
+            "hp": 4,
+            "type": "nonTokenLeaderUnit",
+            "uuid": "Card-iden-versio#inferno-squad-commander-1",
+            "printedType": "leader",
+            "isBlanked": false,
+            "selectable": false,
+            "exhausted": false,
+            "damage": 0,
+            "sentinel": false,
+            "cannotBeAttacked": false,
+            "isAttacker": false,
+            "isDefender": false,
+            "epicDeployActionSpent": true
+          }
+        ],
+        "spaceArena": [
+          {
+            "id": "0494601180",
+            "setId": {
+              "set": "SOR",
+              "number": 237
+            },
+            "controllerId": "333",
+            "ownerId": "333",
+            "aspects": [
+              "heroism"
+            ],
+            "zone": "spaceArena",
+            "name": "Alliance X-Wing",
+            "power": 2,
+            "hp": 3,
+            "type": "basicUnit",
+            "uuid": "Card-alliance-xwing-1",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "selectable": false,
+            "exhausted": false,
+            "damage": 0,
+            "sentinel": false,
+            "cannotBeAttacked": false,
+            "isAttacker": false,
+            "isDefender": false
+          }
+        ],
+        "discard": [],
+        "credits": []
+      },
+      "disconnected": false,
+      "hasInitiative": false,
+      "hasClaimedPlan": true,
+      "hasClaimedBlast": false,
+      "availableResources": 4,
+      "leaders": [
+        {
+          "id": "2048866729",
+          "setId": {
+            "set": "SOR",
+            "number": 2
+          },
+          "controllerId": "333",
+          "ownerId": "333",
+          "aspects": [
+            "vigilance",
+            "villainy"
+          ],
+          "zone": "groundArena",
+          "name": "Iden Versio",
+          "power": 4,
+          "hp": 4,
+          "type": "nonTokenLeaderUnit",
+          "uuid": "Card-iden-versio#inferno-squad-commander-1",
+          "printedType": "leader",
+          "isBlanked": false,
+          "selectable": false,
+          "exhausted": false,
+          "damage": 0,
+          "sentinel": false,
+          "cannotBeAttacked": false,
+          "isAttacker": false,
+          "isDefender": false,
+          "epicDeployActionSpent": true
+        },
+        {
+          "id": "5954056864",
+          "setId": {
+            "set": "SOR",
+            "number": 17
+          },
+          "controllerId": "333",
+          "ownerId": "333",
+          "aspects": [
+            "cunning",
+            "heroism"
+          ],
+          "zone": "base",
+          "name": "Han Solo",
+          "power": 4,
+          "hp": 6,
+          "type": "leader",
+          "uuid": "Card-han-solo#audacious-smuggler-1",
+          "printedType": "leader",
+          "isBlanked": false,
+          "selectable": false,
+          "exhausted": false,
+          "epicDeployActionSpent": false
+        }
+      ],
+      "base": {
+        "id": "2569134232",
+        "setId": {
+          "set": "SOR",
+          "number": 28
+        },
+        "controllerId": "333",
+        "ownerId": "333",
+        "aspects": [
+          "cunning"
+        ],
+        "zone": "base",
+        "name": "Jedha City",
+        "hp": 25,
+        "type": "base",
+        "uuid": "Card-jedha-city-1",
+        "printedType": "base",
+        "isBlanked": false,
+        "selectable": false,
+        "damage": 4,
+        "epicActionSpent": false,
+        "isDefender": false,
+        "upgrades": []
+      },
+      "id": "333",
+      "left": false,
+      "name": "player3",
+      "phase": "action",
+      "promptedActionWindows": {
+        "setup": true,
+        "action": true,
+        "regroup": true
+      },
+      "user": {
+        "id": "333",
+        "username": "player3"
+      },
+      "promptState": {},
+      "isActionPhaseActivePlayer": false,
+      "aspects": [
+        "vigilance",
+        "villainy",
+        "cunning",
+        "heroism",
+        "cunning"
+      ],
+      "forceToken": {
+        "active": false
+      },
+      "credits": [],
+      "mainTimeRemainingSeconds": 120,
+      "timeRemainingStatus": "NoAlert",
+      "timerIsRunning": false,
+      "numCardsInDeck": 8
+    },
+    "444": {
+      "cardPiles": {
+        "hand": [
+          {
+            "controllerId": "444",
+            "ownerId": "444",
+            "zone": "hand",
+            "selectable": false
+          },
+          {
+            "controllerId": "444",
+            "ownerId": "444",
+            "zone": "hand",
+            "selectable": false
+          },
+          {
+            "controllerId": "444",
+            "ownerId": "444",
+            "zone": "hand",
+            "selectable": false
+          }
+        ],
+        "outsideTheGame": [
+          {
+            "id": "4571900905",
+            "setId": {
+              "set": "LOF"
+            },
+            "controllerId": "444",
+            "ownerId": "444",
+            "aspects": [],
+            "zone": "outsideTheGame",
+            "name": "The Force",
+            "type": "tokenCard",
+            "uuid": "Card-the-force-4",
+            "printedType": "tokenCard",
+            "isBlanked": false,
+            "selectable": false
+          }
+        ],
+        "capturedZone": [],
+        "resources": [
+          {
+            "controllerId": "444",
+            "ownerId": "444",
+            "zone": "resource",
+            "selectable": false,
+            "exhausted": false
+          },
+          {
+            "controllerId": "444",
+            "ownerId": "444",
+            "zone": "resource",
+            "selectable": false,
+            "exhausted": false
+          },
+          {
+            "controllerId": "444",
+            "ownerId": "444",
+            "zone": "resource",
+            "selectable": false,
+            "exhausted": false
+          },
+          {
+            "controllerId": "444",
+            "ownerId": "444",
+            "zone": "resource",
+            "selectable": false,
+            "exhausted": false
+          },
+          {
+            "controllerId": "444",
+            "ownerId": "444",
+            "zone": "resource",
+            "selectable": false,
+            "exhausted": false
+          }
+        ],
+        "groundArena": [
+          {
+            "id": "2383321298",
+            "setId": {
+              "set": "SOR",
+              "number": 128
+            },
+            "controllerId": "444",
+            "ownerId": "444",
+            "aspects": [
+              "villainy",
+              "aggression"
+            ],
+            "zone": "groundArena",
+            "name": "Death Star Stormtrooper",
+            "power": 3,
+            "hp": 1,
+            "type": "basicUnit",
+            "uuid": "Card-death-star-stormtrooper-1",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "selectable": false,
+            "exhausted": false,
+            "damage": 0,
+            "sentinel": false,
+            "cannotBeAttacked": false,
+            "isAttacker": false,
+            "isDefender": false
+          }
+        ],
+        "spaceArena": [],
+        "discard": [],
+        "credits": []
+      },
+      "disconnected": false,
+      "hasInitiative": false,
+      "hasClaimedPlan": false,
+      "hasClaimedBlast": false,
+      "availableResources": 5,
+      "leaders": [
+        {
+          "id": "4841169874",
+          "setId": {
+            "set": "SOR",
+            "number": 14
+          },
+          "controllerId": "444",
+          "ownerId": "444",
+          "aspects": [
+            "aggression",
+            "heroism"
+          ],
+          "zone": "base",
+          "name": "Sabine Wren",
+          "power": 2,
+          "hp": 5,
+          "type": "leader",
+          "uuid": "Card-sabine-wren#galvanized-revolutionary-1",
+          "printedType": "leader",
+          "isBlanked": false,
+          "selectable": false,
+          "exhausted": false,
+          "epicDeployActionSpent": false
+        }
+      ],
+      "base": {
+        "id": "2055904747",
+        "setId": {
+          "set": "SOR",
+          "number": 24
+        },
+        "controllerId": "444",
+        "ownerId": "444",
+        "aspects": [
+          "command"
+        ],
+        "zone": "base",
+        "name": "Echo Base",
+        "hp": 30,
+        "type": "base",
+        "uuid": "Card-echo-base-1",
+        "printedType": "base",
+        "isBlanked": false,
+        "selectable": false,
+        "damage": 12,
+        "epicActionSpent": false,
+        "isDefender": false,
+        "upgrades": []
+      },
+      "id": "444",
+      "left": false,
+      "name": "player4",
+      "phase": "action",
+      "promptedActionWindows": {
+        "setup": true,
+        "action": true,
+        "regroup": true
+      },
+      "user": {
+        "id": "444",
+        "username": "player4"
+      },
+      "promptState": {},
+      "isActionPhaseActivePlayer": true,
+      "aspects": [
+        "aggression",
+        "heroism",
+        "command"
+      ],
+      "forceToken": {
+        "active": false
+      },
+      "credits": [],
+      "mainTimeRemainingSeconds": 120,
+      "timeRemainingStatus": "NoAlert",
+      "timerIsRunning": false,
+      "numCardsInDeck": 8
+    }
+  },
+  "seatOrder": [
+    "111",
+    "222",
+    "333",
+    "444"
+  ],
+  "phase": "action",
+  "initiativeClaimed": false,
+  "clientUIProperties": {},
+  "spectators": [],
+  "started": true,
+  "format": "twinSuns",
+  "winners": [],
+  "undoEnabled": false,
+  "ongoingEffects": [
+    {
+      "sourceCardUuid": "Card-frontier-atrt-1",
+      "source": {
+        "type": "basicUnit",
+        "setId": {
+          "set": "SOR",
+          "number": 249
+        },
+        "controllerId": "333",
+        "sourceZone": "groundArena",
+        "sourceTitle": "Frontier AT-RT",
+        "effectDescription": "Gain Ambush while you control another Vehicle unit"
+      },
+      "hiddenFromOpponent": false,
+      "targets": [
+        "Card-frontier-atrt-1"
+      ]
+    }
+  ],
+  "newAnimations": [],
+  "animationOffset": 1,
+  "totalAnimations": 1,
+  "animationEpoch": 0,
+  "animationsTruncated": false
+}

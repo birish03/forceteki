@@ -23,6 +23,8 @@ import { SpectatorView } from '../../server/gamenode/SpectatorView';
 const Participants = {
     player1: '111',
     player2: '222',
+    player3: '333',
+    player4: '444',
     spectator: 'spectator',
 };
 

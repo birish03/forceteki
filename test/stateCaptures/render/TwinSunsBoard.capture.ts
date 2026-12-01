@@ -1,0 +1,56 @@
+import { captureState } from '../StateCapture';
+
+describe('Render captures: Twin Suns board', function() {
+    integration(function(contextRef) {
+        it('a four-player board after an elimination, with counters claimed', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['open-fire', 'resupply'],
+                    groundArena: [
+                        { card: 'battlefield-marine', upgrades: ['academy-training'] },
+                        { card: 'wampa', exhausted: true, damage: 1 },
+                    ],
+                    spaceArena: ['tieln-fighter'],
+                    leader: 'darth-vader#dark-lord-of-the-sith',
+                    secondLeader: 'grand-moff-tarkin#oversector-governor',
+                    base: { card: 'kestro-city', damage: 8 },
+                    resources: { readyCount: 3, exhaustedCount: 2 },
+                    hasInitiative: true,
+                },
+                player2: {
+                    groundArena: ['consular-security-force'],
+                    // player1's marine attacks for 5 (3 + 2 from Academy Training), which eliminates player2
+                    base: { card: 'administrators-tower', damage: 25 },
+                },
+                player3: {
+                    hand: ['vanquish'],
+                    groundArena: [{ card: 'frontier-atrt', upgrades: ['shield'] }],
+                    spaceArena: ['alliance-xwing'],
+                    leader: { card: 'iden-versio#inferno-squad-commander', deployed: true },
+                    secondLeader: 'han-solo#audacious-smuggler',
+                    base: { card: 'jedha-city', damage: 4 },
+                    resources: 4,
+                },
+                player4: {
+                    hand: ['pyke-sentinel', 'superlaser-blast', 'takedown'],
+                    groundArena: ['death-star-stormtrooper'],
+                    base: { card: 'echo-base', damage: 12 },
+                    resources: 5,
+                },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.battlefieldMarine);
+            context.player1.clickCard(context.p2Base);
+
+            // player2 is out, so player3 acts next and claims Plan, which passes the turn to player4
+            context.player3.clickPrompt('Claim Plan');
+            // Plan draws a card, then puts a card from hand on the bottom of the deck
+            context.player3.clickCard(context.vanquish);
+            expect(context.player4).toBeActivePlayer();
+
+            captureState(context.game, 'twinSunsBoard', ['player1', 'player2', 'spectator']);
+        });
+    });
+});

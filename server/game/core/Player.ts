@@ -1269,6 +1269,8 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
             base: this.base?.getSummary(activePlayer),
             id: this.id,
             left: this.left,
+            // only sent once true (Twin Suns, CR 11.3), so a 1v1 state is unchanged
+            isEliminated: this.isEliminated ? true : undefined,
             name: this.name,
             // optionSettings: this.optionSettings,
             phase: this.game.currentPhase,

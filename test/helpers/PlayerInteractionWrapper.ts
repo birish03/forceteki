@@ -652,7 +652,13 @@ export class PlayerInteractionWrapper {
      * @return {Boolean} - whether the player can initiate actions or has to wait
      */
     public get canAct() {
-        return !this.hasPrompt('Waiting for opponent to take an action or pass');
+        return !this.isWaitingForActionWindow;
+    }
+
+    /** Whether the player is waiting while another player takes their action ("Waiting for opponent" in 1v1, or the player's name with more seats) */
+    public get isWaitingForActionWindow() {
+        const menuTitle = this.player.currentPrompt().menuTitle;
+        return typeof menuTitle === 'string' && (/^Waiting for .+ to take an action or pass$/).test(menuTitle);
     }
 
     public findCardByName(name: string, zones: string | string[] = 'any', side?: string) {
