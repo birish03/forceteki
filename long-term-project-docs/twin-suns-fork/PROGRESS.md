@@ -12,6 +12,7 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 - `npm install`
 - `npm run check-card-data`. If it fails, run `npm run get-cards`; this needs host `admin.starwarsunlimited.com`, which the `swu-twin-suns` cloud environment allows.
 - Merge upstream `main` at the start of each phase (`git fetch upstream main && git merge upstream/main`).
+- **Screenshots:** when a session changes anything visible, save curated JPEGs to `screenshots/<date>-<phase>-<topic>/` and add a captioned section to `GALLERY.md`, newest first. Scratchpad files are lost when the container is reclaimed.
 
 ---
 
