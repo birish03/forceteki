@@ -88,16 +88,17 @@ Engine branch: `claude/jolly-edison-2jsz8g`. Client branch: `claude/jolly-edison
   - `npm run build`: passes.
 
 **Next**
-1. **Playtest checkpoint** (the roadmap's end of Phase 5): 4 people in a private lobby. Gather layout feedback.
-2. Phase 5 polish found this session:
+1. **Phase 5b: the table layout** (see `ROADMAP.md`). After seeing the session 6 board, the user asked for Petranaki's layout: every player's arenas and leaders visible, the bases in the centre, and Karabast's look. We build it now, before the playtest and Phase 6, so the playtest tests the layout we keep and Phase 6's arrows and announcements are built once.
+2. **Playtest checkpoint** (the roadmap's end of Phase 5), on the table layout: 4 people in a private lobby.
+3. Phase 5 polish found this session (re-check each on the table layout):
    - a deployed leader leaves an empty box in its panel;
    - the last-played card and the action timer aren't shown in Twin Suns (they lived in the 1v1 opponent tray);
    - chat names spectators' players only as Player 1 and Player 2;
    - rematch and "report opponent" assume a single opponent;
    - the public game list doesn't show more than two players.
-3. Engine: an undo that needs approval should ask every opponent (TSTODO in `Game.rollbackToSnapshot`). Check the remaining engine-core `.opponent` reads: `PlayPermission`, `TriggerWindowBase`'s 1v1 order, `PlayerOrCardAbility`, `EnumHelpers`.
-4. Phase 3 remainder (unchanged from session 5): the 33 `.opponent` card reads, the 18 "each opponent" cards, "any opponent" constant abilities, the Bounty collector choice, and the per-card multiplayer specs.
-5. Merge both `claude/jolly-edison-2jsz8g` branches into the forks' `main` once reviewed.
+4. Engine: an undo that needs approval should ask every opponent (TSTODO in `Game.rollbackToSnapshot`). Check the remaining engine-core `.opponent` reads: `PlayPermission`, `TriggerWindowBase`'s 1v1 order, `PlayerOrCardAbility`, `EnumHelpers`.
+5. Phase 3 remainder (unchanged from session 5): the 33 `.opponent` card reads, the 18 "each opponent" cards, "any opponent" constant abilities, the Bounty collector choice, and the per-card multiplayer specs.
+6. Merge both `claude/jolly-edison-2jsz8g` branches into the forks' `main` once reviewed.
 
 ---
 

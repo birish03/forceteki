@@ -123,6 +123,32 @@ Reuse the Faux Suns code (`ClaimCounterSystem`, `SwuGameFormat.FauxSuns`, Twin S
 - Reuse the existing pieces: `UnitsBoard`, `BoardLeaders`, `ClaimCounterIndicators`, `PlayerHand`, `Resources`.
 - Clear UI for choosing which player to target or attack.
 - Turn indicator by seat; elimination and game-over screens.
+- **Status:** built in session 6 as opponent panels plus one focused opponent. The table layout below replaces it (user decision, 2026-12-01).
+
+### Phase 5b — Table layout (decided 2026-12-01, before the playtest and Phase 6)
+The user wants Petranaki's 4-player *layout*, with Karabast's look: every player's arenas visible at once, both of each player's leaders with their text, and the four bases together in the centre. Nothing is hidden behind a click.
+
+```
++----------------------------------+----------------------------------+
+| P2 strip: name, counters, R, hand, deck, discard | P3 strip (mirrored)   |
+| [ P2 space ]      [ P2 ground ]  | [ P3 space ]      [ P3 ground ]  |
+| [leader][leader]  [  P2 base  ]  | [  P3 base  ]  [leader][leader]  |
+|------------------------------ prompt ------------------------------|
+| [leader][leader]  [  P1 base  ]  | [  P4 base  ]  [leader][leader]  |
+| [ P1 space ]      [ P1 ground ]  | [ P4 space ]      [ P4 ground ]  |
+| P1 tray: hand, resources, actions | P4 strip: name, counters, R, ... |
++----------------------------------+----------------------------------+
+```
+- Seats go clockwise from you: you bottom-left, then top-left, top-right, bottom-right, so turns move around the table.
+- Each quadrant faces the centre: its bases and leaders sit next to the middle line, and its arenas toward the outer edge. Every player has space on the left and ground on the right, the same as 1v1.
+- Your hand, resources and action buttons fill your half of the bottom row. The opponent bottom-right has a slim strip there.
+- Reuse what we have: `getOpponents`/`seatOrder`, `UnitsBoard` (one player's arena), `BoardLeaders` (full leaders), `LeaderBaseCard`, the claim-counter logic for each player, `EliminatedBanner`, the shared-victory title, `/BoardPreview` and both browser scripts.
+- Drop `TwinSunsOpponentPanels` and `useFocusedOpponent`: the "Targets" glow and the auto-switching are no longer needed.
+- Risks to settle while building:
+  - **Space:** a quadrant is about 580×480 px at 1440×1000 with chat open, so cards in play must be smaller than 1v1's, and a crowded arena needs to shrink or overlap its cards.
+  - **Leader text:** two landscape leaders per player in the middle rows is tight, and the text will be small (hover still previews the full card).
+- Later polish (Phase 6 or 8), not 5b: three players (the empty quadrant could hold the last-played card), portrait and mobile, card-size tuning for big boards.
+- **Exit:** the `twinSunsBoard` render tests and the 4-browser run pass on the table layout, and screenshots are in `GALLERY.md`. Then comes the Phase 5 playtest.
 
 ### Phase 6 — Clarity and animations
 - Action announcements ("P2 attacks P4's base with X").
