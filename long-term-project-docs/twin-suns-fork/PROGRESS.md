@@ -77,7 +77,12 @@ Every one of these fails loudly in a 3–4 player test. The core ones left are "
 - `TriggerWindowBase`'s "which player resolves triggers first";
 - game-end and timer handling in `Game` (Phase 2).
 
-**Verification:** see the newest Session 2 note below.
+**Verification (all CI gates green)**
+- `npx eslint --quiet`: clean.
+- `validate-cards` and `validate-specs`: pass.
+- `npm run test-parallel`: **10,782 specs, 0 failures**. That is the baseline 10,770 plus 12 new, so 1v1 is unchanged.
+- `npm run test-parallel-undo`: **9,378 specs, 0 failures**, so 4-player games survive snapshot rollback.
+- `npm run capture-states -- --check`: pass. The state sent to the client is unchanged.
 
 **Open items**
 - Karabast's research says the live CR is **v9.0**. We have v8.0. starwarsunlimited.com and swudb.com build their pages in JavaScript, so a plain download can't find the PDF link. Ask the user for the v9.0 PDF or link, then re-check §11–12 and the rules listed in the upstream plan's RULES section.
