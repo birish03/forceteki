@@ -165,6 +165,9 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
 
     @stateValue() public accessor passedActionPhase: boolean | null = null;
 
+    /** True once this player has been eliminated (CR 11.3). An eliminated player takes no actions and is nobody's opponent. */
+    @stateValue() public accessor isEliminated: boolean = false;
+
     @stateValue() private accessor _decklist: IDeckListForLoading | null = null;
     public get decklist(): IDeckListForLoading {
         return this._decklist;
@@ -568,7 +571,8 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
      * from the player after this one. Players on this player's team are not opponents.
      */
     public get opponents(): Player[] {
-        return this.game.getPlayersInTurnOrder(this).filter((player) => this.isOpponentOf(player));
+        // eliminated players can't be affected by abilities (CR 11.3.2), so they are no longer anyone's opponents
+        return this.game.getPlayersInTurnOrder(this).filter((player) => this.isOpponentOf(player) && !player.isEliminated);
     }
 
     /** Whether `player` is an opponent of this player: anyone on another team. A player is never their own opponent. */

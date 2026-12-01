@@ -16,6 +16,59 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-01 — Session 3: Phase 2 (elimination, game end, trigger order)
+
+Branch `ts/phase2-game-flow`. We received CR v9.0 from the user and checked it (see `RULES.md`); §11–12 are unchanged. We also started a screenshot gallery (`GALLERY.md`); this phase is engine-only, so it adds no new screenshots.
+
+**Engine**
+- `core/GameFormats.ts`: new `formatUsesElimination` (Twin Suns). Faux Suns 1v1 keeps the normal win check.
+- Elimination (`Game.checkEliminations` / `eliminatePlayer`), CR 11.3:
+  - `Player.isEliminated` is snapshotted state.
+  - Cards the player owns are moved out of the game directly, with no defeat or leaves-play events (11.3.1a). This covers units and leaders anywhere, their upgrades on others' units, and their resources, including resources in other players' resource zones.
+  - Other players' cards in the eliminated player's play area go to their owners' discard piles; tokens are set aside.
+  - Captured units held by a removed unit return to their owners, exhausted.
+  - The eliminated player's waiting triggers are dropped (`TriggerWindowBase`).
+  - Eliminated players are left out of `opponents`, turn order and the pass check. `CardTargetSystem` and `PlayerTargetSystem` refuse them and their base.
+  - The base stays in its zone at 0 HP.
+- `Card.ts` lets a leader go to "outside the game" only when its owner is eliminated.
+- The initiative counter returns to the centre if its holder is eliminated during the action phase (11.3.4).
+- Heal 5 (12.6.2): `Damage.lastDamagedBy` records the player behind the latest damage to a card. That player heals 5 after the elimination resolves, unless they eliminated themself or were also eliminated.
+- Game end (12.7):
+  - `state.gameEndsAtEndOfPhase` is set by the first elimination. `Phase.endPhase` queues `checkTwinSunsGameEndAtEndOfPhase` after the end-of-phase window, so end-of-phase triggers and "this phase" expiries happen first.
+  - The remaining player with the most base HP left wins. Ties log "… share the victory" (1v1 still says "draw").
+  - The game ends at once if fewer than 2 players remain.
+- Trigger order with 3+ players: the active player picks the next player to resolve all their triggers, one at a time, until one player remains. This extends 7.6.10; 1v1 keeps its You/Opponent prompt.
+
+**Deliberately not done**
+- Strictly clockwise mulligans (11.2.1). The initiative player decides first, then the others decide at the same time. The only difference is that later players can't see earlier players' choices. Refine if playtesting shows it matters.
+- Another player's *leader* upgrade on a unit that leaves through elimination (TSTODO in `eliminatePlayer`). Leaders can't go to a discard pile; this is rare.
+
+**New specs (all pass)**
+- `test/scenarios/TwinSuns/Elimination.spec.ts` (6 tests):
+  - cards removed or returned to their owners;
+  - a borrowed upgrade removed, so the unit's stats revert;
+  - heal 5;
+  - the eliminated player skipped and no longer attackable;
+  - the game ending at the end of the phase, highest HP winning;
+  - the initiative returning to the centre;
+  - tied players sharing the victory.
+- `test/scenarios/TwinSuns/MultiplayerTriggerOrder.spec.ts`: three players' When Defeated triggers resolve in the order the active player picks.
+
+**Verification:** see below.
+
+**Next: Phase 3 (choose an opponent, then the card sweep)**
+1. CHOICE: a "choose an opponent" prompt, plus helpers for "each opponent" and "an opponent". Use it for:
+   - `TargetResolver.getChoosingPlayer` (opponent-chosen targets);
+   - `PlayerTargetResolver` (You/Opponent player choices);
+   - `PlayerTargetSystem`'s default target;
+   - `EnumHelpers.asConcretePlayer`;
+   - `PlayPermission`;
+   - `canBeTriggeredBy` in `CardAbilityStep` and `PlayerOrCardAbility`.
+2. Bounty in multiplayer: the opponent who defeated or captured the unit collects it (7.5.13g).
+3. Then the card sweep, set by set, using upstream's `card-test-needs/` lists.
+
+---
+
 ## 2026-12-01 — Session 2: Phase 1 (player model, N-player action phase, 4-player tests)
 
 Branch `ts/phase1-player-model`. We followed the upstream multiple-opponents plan (`../twin-suns/multiple-opponents/multiple-opponents-plan.md`) and took its recommended answer to each open decision. Since we're independent, these are our calls:

@@ -15,20 +15,21 @@ Status key:
 
 | ID | Rule (paraphrased) | Status | Phase |
 |---|---|---|---|
-| 11.2.1 | Mulligan decisions go clockwise, starting with the active player. | todo (the initiative choice already offers each opponent by name) | 2 |
+| 11.2.1 | Mulligan decisions go clockwise, starting with the active player. | partly: the initiative player decides first, then the others decide at the same time instead of strictly clockwise. They can't see each other's choices first, which is the only difference. The initiative choice offers each opponent by name. | 2 (refine later) |
 | 11.2.2 | Each player has their own portion of each arena, and each portion is part of the shared arena. Units may attack enemy units in any opponent's portion. | todo (client layout and attack targeting) | 2, 5 |
 | 11.2.3 | The initiative player acts first, then turns go clockwise. | **done** (seat order in `Game`, `getPlayersInTurnOrder`, `rotateActivePlayer` skips players who have passed; `MultiplayerTurnOrder.spec.ts`) | 1 |
 | 11.2.4 | The action phase ends once every player has passed consecutively. | **done** (`Game.actionPhasePassStreak` replaces the single "previous player passed" flag; `ActionWindow.pass`) | 1 |
-| 11.3.1 | When a base reaches 0 HP, that player is **eliminated**. Cards they own are *removed from play* (this is not "defeated" or "leaves play", so no triggers). Others' cards in their play area go to their owners' discard piles. Their pending triggers are ignored. | todo | 2 |
-| 11.3.1a | Units captured by a removed unit return to their owners' control. | todo | 2 |
-| 11.3.2 | An eliminated player can't return, can't be healed, and can't be affected by abilities. | todo | 2 |
-| 11.3.3 | Lasting and delayed effects the eliminated player created earlier in the round stay active, and the remaining players resolve them as fully as possible. | todo | 2 |
-| 11.3.4 | If the eliminated player held the initiative counter, it goes back to the centre, available. | todo | 2 |
+| 11.3.1 | When a base reaches 0 HP, that player is **eliminated**. Cards they own are *removed from play* (this is not "defeated" or "leaves play", so no triggers). Others' cards in their play area go to their owners' discard piles. Their pending triggers are ignored. | **done** (`Game.eliminatePlayer`, `TriggerWindowBase` drops their triggers; `Elimination.spec.ts`). The base stays in its zone at 0 HP as a marker, and abilities can't affect it. TSTODO: another player's *leader* upgrade on a unit that leaves. | 2 |
+| 11.3.1a | Units captured by a removed unit return to their owners' control. | **done** (they return exhausted, CR 1.16.5c) | 2 |
+| 11.3.2 | An eliminated player can't return, can't be healed, and can't be affected by abilities. | **done** (left out of `opponents` and turn order; `CardTargetSystem` and `PlayerTargetSystem` refuse them) | 2 |
+| 11.3.3 | Lasting and delayed effects the eliminated player created earlier in the round stay active, and the remaining players resolve them as fully as possible. | works by default: effects aren't removed on elimination (needs a card test) | 2 |
+| 11.3.4 | If the eliminated player held the initiative counter, it goes back to the centre, available. | **done** during the action phase (`Elimination.spec.ts`). After an elimination in regroup the game ends at the end of that phase anyway. | 2 |
 | 11.4.2 | "Opponent" means any one other player and "opponents" means every other player. A single-opponent ability lets its player or controller choose the opponent. | partly: `Player.opponents` / `isOpponentOf`; "enemy" card selection and attack targets cover every opponent. Choosing one opponent is todo, as are about 600 card call sites | 1, 3 |
 | 11.4.3 | Abilities that affect several players resolve simultaneously when possible. Otherwise the controller picks the order (example: Thrawn). | todo | 1, 3 |
 | 11.4.4 | Sentinel only protects its own controller's units and base. | **done** (engine already checked per controller; `MultiplayerAttack.spec.ts`) | 1 |
 | 11.4.5 | If the defending unit changes control to a third player mid-attack, the attack continues with the new controller as the defending player. | todo | 2 |
 | 6.3.1 | An attack targets an enemy unit or **an opponent's** base. The defending player is the opponent who controls the target. | **done** (`MultiplayerAttack.spec.ts`) | 1 |
+| 7.6.10 (multiplayer) | When several players' triggered abilities wait at once, the active player picks one player at a time to resolve all of theirs. | **done**, our extension of the two-player rule (`TriggerWindowBase.promptForNextResolvingPlayer`; `MultiplayerTriggerOrder.spec.ts`). 1v1 keeps its You/Opponent prompt. | 2 |
 | 7.1.4 / 7.1.4a | When an ability affects several players and they can't be affected at once, its controller picks the order. **New in v9.0:** choices made about *hidden* information (e.g. each player discards a card from hand) are made independently, then resolved at the same time. Choices about *open* information (e.g. each player defeats a friendly unit) are made one after another, then resolved at the same time. | todo | 2, 3 |
 | 1.5.2e | **New in v9.0:** "exchange control" of two cards means one card the player controls and one card **an opponent** controls; the two players swap them. No eligible card on either side means no exchange. | todo | 3 |
 | 7.x Bounty f/g | Bounty is resolved by an opponent of its controller. With more than 2 players, the opponent who defeated or captured the unit is the one who may collect. If you defeat or capture your own unit, you choose an opponent. | 1v1 only | 3 |
@@ -47,10 +48,10 @@ Status key:
 | 12.5.5 | Blast and plan go back to the centre at the start of regroup. | done (`ActionPhase.tearDownActionPhase`) | — |
 | 12.6.1a/b | No voluntary pass while a counter can still be taken. A player who took a counter must pass. | done (`ActionWindow.getActionButtons`, checked for 4p) | — |
 | 12.6.1c | With 3 players the last counter ends the phase. With 4 players, once all 3 counters are taken the remaining player may pass to end the phase. | **done** (`MultiplayerTurnOrder.spec.ts`, 3p and 4p) | 1 |
-| 12.6.2 | Whoever eliminates a player heals 5 from their own base, after elimination resolves. Eliminating yourself heals nobody. | todo | 2 |
-| 12.7.1 | After the first elimination, the game ends when the **current phase** ends. Most base HP wins. | todo | 2 |
-| 12.7.2 | "This phase" effects still expire, and "at the end of the phase" triggers still resolve, before the game ends. | todo | 2 |
-| 12.7.3 | Players tied for most HP share the win. | todo (client also needs a shared-win screen) | 2, 5 |
+| 12.6.2 | Whoever eliminates a player heals 5 from their own base, after elimination resolves. Eliminating yourself heals nobody. | **done** (the eliminator is the last player to damage that base, `Damage.lastDamagedBy`) | 2 |
+| 12.7.1 | After the first elimination, the game ends when the **current phase** ends. Most base HP wins. | **done** (`Phase.endPhase` then `Game.checkTwinSunsGameEndAtEndOfPhase`). It ends at once if fewer than 2 players remain. | 2 |
+| 12.7.2 | "This phase" effects still expire, and "at the end of the phase" triggers still resolve, before the game ends. | **done** (the check runs after the end-of-phase window) | 2 |
+| 12.7.3 | Players tied for most HP share the win. | **done** ("X and Y share the victory"); the client still needs a shared-win screen | 2, 5 |
 
 ## Questions answered by CR v8.0
 These were open in our plan; the official text settles them.
@@ -60,7 +61,7 @@ These were open in our plan; the official text settles them.
 - **"An opponent" / "each opponent":** see 11.4.2 and 11.4.3. Attacks may target any opponent's units or base (11.2.2, 11.4.4).
 
 ## Still open
-- Trigger order when several players have triggered abilities at the same time (7.6.9–7.6.11 are worded for two players; v9.0 does not change them). Our plan: the active player resolves theirs first, then the others clockwise. Confirm with a ruling.
+- Trigger order with several players (7.6.10 is worded for two players). We implemented the natural extension: the active player picks the next player to resolve, one at a time. Confirm with a ruling.
 - The seven ruling gaps in `long-term-project-docs/twin-suns/open-questions.md` (upstream). Six concern 2v2 (Always Two). The Twin Suns one is #6: a partial effect without "then" after an elimination (Urgent Mission).
 - 11.3.1 wording: "cards they own are removed from play". Do *upgrades* the eliminated player owns that are attached to other players' units also leave? Our reading is yes; confirm with a ruling.
 - Twin Suns ban list: none found in the CR. Check FFG's current Twin Suns announcements before Phase 4.

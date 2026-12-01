@@ -7,7 +7,7 @@ import { WithPrintedHp } from './PrintedHp';
 import type { IDamageSource } from '../../../IDamageOrDefeatSource';
 import type { ISerializedCardState } from '../../../Interfaces';
 import { EffectName } from '../../Constants';
-import { registerStateBase, statePrimitive } from '../../GameObjectUtils';
+import { registerStateBase, statePrimitive, stateRef } from '../../GameObjectUtils';
 
 export interface ICardWithDamageProperty extends ICardWithPrintedHpProperty {
     setActiveAttack(attack: Attack);
@@ -17,6 +17,8 @@ export interface ICardWithDamageProperty extends ICardWithPrintedHpProperty {
     get activeAttack(): Attack;
     get damage(): number;
     get remainingHp(): number;
+    /** The player responsible for the most recent damage dealt to this card */
+    get lastDamagedBy(): Player | null;
     addDamage(amount: number, source: IDamageSource): number;
     removeDamage(amount: number): number;
 }
@@ -37,6 +39,14 @@ export function WithDamage<TBaseClass extends CardConstructor>(BaseClass: TBaseC
 
         @statePrimitive()
         private accessor _damage: number | null = null;
+
+        /** The player responsible for the most recent damage dealt to this card (used to find who eliminated a player, CR 12.6.2) */
+        @stateRef()
+        private accessor _lastDamagedBy: Player | null = null;
+
+        public get lastDamagedBy(): Player | null {
+            return this._lastDamagedBy;
+        }
 
         public setActiveAttack(attack: Attack) {
             Contract.assertNotNullLike(attack);
@@ -101,6 +111,9 @@ export function WithDamage<TBaseClass extends CardConstructor>(BaseClass: TBaseC
                 : Math.min(amount, this.remainingHp);
 
             this.damage += damageToAdd;
+            if (damageToAdd > 0) {
+                this._lastDamagedBy = source.player ?? null;
+            }
 
             return damageToAdd;
         }

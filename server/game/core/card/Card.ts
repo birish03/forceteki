@@ -1130,7 +1130,8 @@ export class Card extends OngoingEffectSourceBase implements IGameStatisticsTrac
 
             case ZoneName.OutsideTheGame:
                 this.zone = this.owner.outsideTheGameZone;
-                Contract.assertTrue(this.isToken() || this.isPlayable());
+                // an eliminated player's leaders are removed from play (Twin Suns, CR 11.3.1)
+                Contract.assertTrue(this.isToken() || this.isPlayable() || (this.isLeader() && this.owner.isEliminated));
                 this.zone.addCard(this);
                 break;
 

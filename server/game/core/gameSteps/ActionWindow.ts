@@ -235,7 +235,7 @@ export class ActionWindow extends UiPrompt {
 
         // The action phase ends once every player still taking actions has passed consecutively (CR 11.2.4)
         const actionPhaseEnds = this.game.getPlayers()
-            .every((player) => player.passedActionPhase || passStreak.includes(player));
+            .every((player) => player.isEliminated || player.passedActionPhase || passStreak.includes(player));
         if (actionPhaseEnds) {
             for (const player of this.game.getPlayers()) {
                 player.passedActionPhase = true;

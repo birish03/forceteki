@@ -149,6 +149,8 @@ export interface IGameState {
     readonly winnerNames: string[];
     currentPhase: PhaseName | null;
     actionPhasePassStreak: GameObjectId<Player>[] | null;
+    /** Twin Suns: set once a player is eliminated; the game ends when the current phase ends (CR 12.7.1) */
+    gameEndsAtEndOfPhase?: boolean;
     movedCards: GameObjectId<Card>[];
 }
 

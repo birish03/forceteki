@@ -173,6 +173,11 @@ export abstract class CardTargetSystem<TContext extends AbilityContext = Ability
             return false;
         }
 
+        // an eliminated player's remaining cards (their base) can't be affected by abilities (CR 11.3.2)
+        if (card.controller?.isEliminated) {
+            return false;
+        }
+
         return super.canAffectInternal(card, context, additionalProperties, mustChangeGameState);
     }
 

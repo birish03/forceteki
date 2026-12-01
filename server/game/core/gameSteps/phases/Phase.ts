@@ -135,6 +135,10 @@ export abstract class Phase extends BaseStepWithPipeline {
 
         // for post-phase state cleanup. emit directly, don't need a window.
         this.game.emit(EventName.OnPhaseEndedCleanup, { phase: this.name });
+
+        // Twin Suns: once a player has been eliminated, the game ends when this phase ends, after its end-of-phase
+        // abilities have resolved and its "this phase" effects have expired (CR 12.7.1, 12.7.2)
+        this.game.queueSimpleStep(() => this.game.checkTwinSunsGameEndAtEndOfPhase(), 'checkTwinSunsGameEndAtEndOfPhase');
     }
 
     protected takeActionSnapshotsForPromptedPlayers(): void {

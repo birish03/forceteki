@@ -31,6 +31,11 @@ export abstract class PlayerTargetSystem<TContext extends AbilityContext = Abili
 
     // override to force the argument type to be Player
     public override canAffectInternal(target: Player | Player[], context: TContext, additionalProperties?: Partial<TProperties>, mustChangeGameState?: GameStateChangeRequired): boolean {
+        // an eliminated player can't be affected by abilities (CR 11.3.2)
+        if (Array.isArray(target) ? target.every((player) => player.isEliminated) : target?.isEliminated) {
+            return false;
+        }
+
         return super.canAffectInternal(target, context, additionalProperties, mustChangeGameState);
     }
 

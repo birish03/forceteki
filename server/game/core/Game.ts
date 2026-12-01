@@ -1,5 +1,5 @@
 import { EventEmitter } from 'events';
-import { formatUsesClaimCounters, getFormatPlayerCount } from './GameFormats';
+import { formatUsesClaimCounters, formatUsesElimination, getFormatPlayerCount } from './GameFormats';
 
 import type { IScheduler } from '../../utils/IScheduler';
 import { ByoyomiTimer } from './actionTimer/ByoyomiTimer';
@@ -545,6 +545,7 @@ export class Game extends EventEmitter {
             lastGameEventId: 0,
             currentPhase: null,
             actionPhasePassStreak: null,
+            gameEndsAtEndOfPhase: false,
             movedCards: []
         };
 
@@ -842,7 +843,7 @@ export class Game extends EventEmitter {
         // the next player clockwise who is still taking actions this phase (CR 11.2.3)
         const nextPlayer = this.getPlayersInTurnOrder(this.actionPhaseActivePlayer)
             .slice(1)
-            .find((player) => !player.passedActionPhase);
+            .find((player) => !player.passedActionPhase && !player.isEliminated);
 
         if (nextPlayer) {
             this.createEventAndOpenWindow(
@@ -1023,12 +1024,157 @@ export class Game extends EventEmitter {
      * Check to see if a base (or both bases) has been destroyed
      */
     public checkWinCondition(): void {
+        if (formatUsesElimination(this.format)) {
+            this.checkEliminations();
+            return;
+        }
+
         const losingPlayers = this.getPlayers().filter((player) => player.base.damage >= player.base.getHp() || player.base.defeated);
         if (losingPlayers.length === 1) {
             this.endGame(losingPlayers[0].opponent, GameEndReason.GameRules);
         } else if (losingPlayers.length === 2) { // draw game
             this.endGame(losingPlayers, GameEndReason.GameRules);
         }
+    }
+
+    /**
+     * Twin Suns: a player whose base has no remaining HP is eliminated (CR 11.3.1). After the first elimination the game
+     * ends once the current phase ends (CR 12.7.1), or at once if fewer than two players remain.
+     */
+    private checkEliminations(): void {
+        const eliminatedPlayers = this.getPlayers()
+            .filter((player) => !player.isEliminated && (player.base.damage >= player.base.getHp() || player.base.defeated));
+        if (eliminatedPlayers.length === 0) {
+            return;
+        }
+
+        // the last player to damage a base eliminated its player (CR 12.6.2)
+        const eliminators = new Map(eliminatedPlayers.map((player) => [player, player.base.lastDamagedBy]));
+
+        for (const player of eliminatedPlayers) {
+            this.eliminatePlayer(player);
+        }
+
+        // each eliminating player heals 5 damage from their own base, after the elimination resolves. Nobody heals for
+        // eliminating themself, and an eliminated player can't be healed (CR 11.3.2, 12.6.2)
+        for (const [eliminatedPlayer, eliminator] of eliminators) {
+            if (eliminator && eliminator !== eliminatedPlayer && !eliminator.isEliminated) {
+                this.queueSimpleStep(() => {
+                    if (eliminator.isEliminated || this.isEnded) {
+                        return;
+                    }
+                    this.addMessage('{0} heals 5 damage from their base for eliminating {1}', eliminator, eliminatedPlayer);
+                    this.actions.heal({ amount: 5, target: eliminator.base })
+                        .resolve(eliminator.base, this.getFrameworkContext(eliminator), TriggerHandlingMode.ResolvesTriggers);
+                }, 'twinSunsEliminationHeal');
+            }
+        }
+
+        this.state.gameEndsAtEndOfPhase = true;
+
+        if (this.getPlayers().filter((player) => !player.isEliminated).length < 2) {
+            this.endTwinSunsGame();
+        } else {
+            this.addMessage('The game will end at the end of this phase');
+        }
+    }
+
+    /**
+     * Removes an eliminated player from the game (CR 11.3). Cards they own leave play, and cards other players own in
+     * their play area go to their owners' discard piles. Neither counts as being defeated or leaving play, so no
+     * abilities trigger (11.3.1a). Units captured by a removed unit return to their owners' control, exhausted.
+     */
+    private eliminatePlayer(player: Player): void {
+        player.isEliminated = true;
+        player.passedActionPhase = true;
+        this.addMessage('{0} has been eliminated', player);
+
+        const removeFromPlay = (card: Card) => card.moveTo(ZoneName.OutsideTheGame);
+        const sendToOwnersDiscard = (card: Card) => (card.isToken() ? removeFromPlay(card) : card.moveTo(ZoneName.Discard));
+
+        for (const unit of this.getArenaUnits()) {
+            const unitLeaves = unit.owner === player || unit.controller === player;
+
+            for (const upgrade of [...unit.upgrades]) {
+                if (!unitLeaves && upgrade.owner !== player) {
+                    continue;
+                }
+                upgrade.unattach();
+                if (upgrade.owner === player) {
+                    removeFromPlay(upgrade);
+                } else {
+                    // TSTODO: another player's leader upgrade on a unit that leaves (leaders can't go to the discard pile)
+                    sendToOwnersDiscard(upgrade);
+                }
+            }
+
+            if (!unitLeaves) {
+                continue;
+            }
+
+            for (const captured of [...unit.capturedUnits]) {
+                if (captured.owner === player) {
+                    removeFromPlay(captured);
+                } else {
+                    captured.moveTo(captured.defaultArena);
+                    if (captured.controller !== captured.owner) {
+                        captured.takeControl(captured.owner);
+                    }
+                    captured.exhaust();
+                }
+            }
+
+            if (unit.owner === player) {
+                removeFromPlay(unit);
+            } else {
+                sendToOwnersDiscard(unit);
+            }
+        }
+
+        // resources: the player's own resources leave play, and any they owned in another player's resource zone too
+        for (const resourceOwner of this.getPlayers()) {
+            for (const resource of [...resourceOwner.resourceZone.cards]) {
+                if (resource.owner === player) {
+                    removeFromPlay(resource);
+                } else if (resourceOwner === player) {
+                    sendToOwnersDiscard(resource);
+                }
+            }
+        }
+
+        // leaders still on their leader side leave play, so their abilities stop. The base stays where it is, at 0 HP, as a
+        // record of the elimination; the player and their base can no longer be affected by abilities (11.3.2).
+        for (const leader of player.baseZone.leaders) {
+            removeFromPlay(leader);
+        }
+
+        // the initiative counter goes back to the center, available (11.3.4)
+        if (this.initiativePlayer === player && this.currentPhase === PhaseName.Action) {
+            this.initiativePlayer = null;
+            this.isInitiativeClaimed = false;
+        }
+
+        this.resolveGameState(true);
+    }
+
+    /** Called once each phase has ended: after an elimination, the game ends now (CR 12.7.1, 12.7.2). */
+    public checkTwinSunsGameEndAtEndOfPhase(): void {
+        if (this.state.gameEndsAtEndOfPhase && !this.isEnded) {
+            this.endTwinSunsGame();
+        }
+    }
+
+    /** The remaining player(s) with the most HP left on their bases win; tied players share the victory (CR 12.7.1, 12.7.3) */
+    private endTwinSunsGame(): void {
+        const remainingPlayers = this.getPlayers().filter((player) => !player.isEliminated);
+        if (remainingPlayers.length === 0) {
+            // every remaining player was eliminated at the same time
+            this.endGame(this.getPlayers(), GameEndReason.GameRules);
+            return;
+        }
+
+        const mostHp = Math.max(...remainingPlayers.map((player) => player.base.remainingHp));
+        this.endGame(remainingPlayers.filter((player) => player.base.remainingHp === mostHp), GameEndReason.GameRules);
     }
 
     /**
@@ -1056,7 +1202,11 @@ export class Game extends EventEmitter {
         const winners = Helpers.asArray(winnerPlayers);
         if (winners.length > 1) {
             winners.forEach((w) => this.state.winnerNames.push(w.name));
-            this.addMessage('The game ends in a draw');
+            if (formatUsesElimination(this.format)) {
+                this.addMessage('{0} share the victory', winners);
+            } else {
+                this.addMessage('The game ends in a draw');
+            }
         } else {
             this.state.winnerNames.push(winners[0].name);
             this.addMessage('{0} has won the game', winnerPlayers as any);

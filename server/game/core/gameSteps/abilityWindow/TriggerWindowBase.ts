@@ -200,8 +200,8 @@ export abstract class TriggerWindowBase extends BaseStep {
 
         let abilitiesToResolve = this.unresolved.get(this.currentlyResolvingPlayer);
 
-        // if none of the player's remaining abilities can resolve, skip to the next player
-        if (!abilitiesToResolve || !this.canAnyAbilitiesResolve(abilitiesToResolve)) {
+        // if none of the player's remaining abilities can resolve, or the player has been eliminated, skip to the next player
+        if (!abilitiesToResolve || this.currentlyResolvingPlayer.isEliminated || !this.canAnyAbilitiesResolve(abilitiesToResolve)) {
             this.unresolved.set(this.currentlyResolvingPlayer, []);
             abilitiesToResolve = [];
         }
@@ -485,6 +485,13 @@ export abstract class TriggerWindowBase extends BaseStep {
 
     private promptForResolvePlayerOrder() {
         const activePlayer = this.game.getActivePlayer();
+
+        if (this.game.getPlayers().length > 2) {
+            this.resolvePlayerOrder = [];
+            this.promptForNextResolvingPlayer(activePlayer);
+            return;
+        }
+
         this.game.promptWithHandlerMenu(activePlayer, {
             activePromptTitle: 'Both players have triggered abilities in response. Choose a player to resolve all of their abilities first:',
             waitingPromptTitle: 'Waiting for opponent to choose a player to resolve their triggers first',
@@ -502,6 +509,31 @@ export abstract class TriggerWindowBase extends BaseStep {
         });
     }
 
+    /**
+     * With more than two players, the active player chooses one player at a time to resolve all of their triggered
+     * abilities (CR 7.6.10, extended to several players), until one player is left.
+     */
+    private promptForNextResolvingPlayer(activePlayer: Player) {
+        const remainingPlayers = this.game.getPlayersInTurnOrder(activePlayer)
+            .filter((player) => this.unresolved.has(player) && !this.resolvePlayerOrder.includes(player));
+
+        if (remainingPlayers.length <= 1) {
+            this.resolvePlayerOrder.push(...remainingPlayers);
+            this.promptUnresolvedAbilities();
+            return;
+        }
+
+        this.game.promptWithHandlerMenu(activePlayer, {
+            activePromptTitle: 'Several players have triggered abilities in response. Choose the next player to resolve all of their abilities:',
+            waitingPromptTitle: 'Waiting for opponent to choose a player to resolve their triggers next',
+            choices: remainingPlayers.map((player) => (player === activePlayer ? 'You' : player.name)),
+            handlers: remainingPlayers.map((player) => () => {
+                this.resolvePlayerOrder.push(player);
+                this.promptForNextResolvingPlayer(activePlayer);
+            })
+        });
+    }
+
     protected cleanUpTriggers() {
         // remove any triggered abilities from cancelled events
         // this is necessary because we trigger abilities before any events in the window are executed, so if any were cancelled at execution time we need to clean up
@@ -509,6 +541,11 @@ export abstract class TriggerWindowBase extends BaseStep {
         this.unresolved = new Map<Player, TriggeredAbilityContext[]>();
 
         for (const [player, triggeredAbilities] of preCleanupTriggers) {
+            // an eliminated player's triggered abilities that are still waiting to resolve are ignored (CR 11.3.1)
+            if (player.isEliminated) {
+                continue;
+            }
+
             const cleanedAbilities = this.triggerAbilityType === AbilityType.Triggered
                 ? triggeredAbilities.filter((context) => context.event.isResolved)
                 : this.triggerAbilityType === AbilityType.ReplacementEffect
