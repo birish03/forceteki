@@ -16,6 +16,70 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-01 — Session 6, continued: Phase 5b (the table layout)
+
+Same branches as below. The user compared session 6's panel board with Petranaki's 4-player layout and asked for that layout in Karabast's style. Your own hand gets a full-width tray at the bottom, since opponents' hands only need a count. Screenshots are in `GALLERY.md`.
+
+### Client
+- `TwinSunsBoard` is now a 2×2 table (`TwinSunsSeat` ×4).
+  - You sit bottom left, and the others go clockwise in turn order (`SeatPosition`, `SeatsInTurnOrder`).
+  - Each seat faces the middle:
+    - its leaders (full cards with their text) and base sit beside the middle of the table, with the base on the inner side, so the four bases form the centre;
+    - its space and ground arenas are further out;
+    - its strip is on the outer edge.
+  - The prompt (`BoardPrompt`, taken out of `Board`) and the unclaimed counters sit in a row through the middle.
+  - With 3 players, the bottom-right quarter is empty.
+- `SeatStrip` holds:
+  - the name;
+  - "Your turn" / "Their turn" / "Eliminated";
+  - counter chips (blue for you, red for opponents);
+  - for opponents: resources, credits, hand, deck, and a Discard button that opens their pile and highlights when a card in it can be selected.
+- `SeatArena`:
+  - one player's units in one arena;
+  - units shrink as the arena fills (columns chosen for the arena's shape, sized with container query units), capped at 7.5rem.
+- The active seat glows (blue for you, red for opponents). An eliminated seat is greyed out.
+- Your tray (`PlayerCardTray`) runs the full width at the bottom, 20% of the screen high.
+- Shared pieces, so nothing is copied:
+  - `arenaUnits.ts` (`unitsInArena`, `cardsCapturedBy`, also used by `UnitsBoard`);
+  - `BoardPrompt` (used by `Board`);
+  - `useDiscardPilePopup` (used by `DeckDiscard`; names the player with several opponents);
+  - `OngoingEffectsPanel` takes `placement` and `hideWhenEmpty`.
+- Removed `TwinSunsOpponentPanels` and `useFocusedOpponent`.
+- Reverted the Phase 5 edits to `Board` and `ClaimCounterIndicators`, so the 1v1 board's code is upstream's again apart from `BoardPrompt`.
+- `LeaderBaseCard` marks a base with `data-base-uuid`, for tests.
+- Tests: `TwinSunsBoard.{player1,player2,spectator}` were rewritten for the table, and `TwinSunsBoard3p.player1` is new.
+
+### Engine
+- New render capture `twinSunsBoard3p` (player1, 3 players).
+
+### Checked live (4 browsers)
+- Setup, Blast, Plan, the turn glow and counters moving between strips all work on the table layout.
+- Nobody could afford a unit in round 1 of the live run, so units at the table are shown from the captured state.
+
+**Verification**
+- Client:
+  - lint: no errors;
+  - `test:run`: **13 files, 50 tests, all pass**;
+  - `build`: passes.
+- Engine:
+  - eslint: clean;
+  - `validate-specs`: pass;
+  - `capture-states --check`: 7 captures pass.
+- Engine code is unchanged since the full run below.
+
+**Next**
+1. **Playtest checkpoint**: 4 people in a private lobby. Gather layout feedback.
+2. Table polish (do after the playtest, so feedback can steer it):
+   - a deployed leader leaves an empty box where it sat;
+   - the ongoing-effects panel overlaps the outer corner of an arena;
+   - long names are cut short when a strip has several chips;
+   - the last-played card and the action timer aren't shown (the empty 3p quarter could hold them);
+   - card sizes on very full arenas;
+   - portrait and mobile.
+3. Items 4–6 of session 6's Next list below (still open).
+
+---
+
 ## 2026-12-01 — Session 6: Phase 5 (the 4-player board)
 
 Engine branch: `claude/jolly-edison-2jsz8g`. Client branch: `claude/jolly-edison-2jsz8g` in `forceteki-client` (not yet merged to its `main`).

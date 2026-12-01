@@ -52,5 +52,30 @@ describe('Render captures: Twin Suns board', function() {
 
             captureState(context.game, 'twinSunsBoard', ['player1', 'player2', 'spectator']);
         });
+
+        it('a three-player board in the action phase', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['open-fire'],
+                    groundArena: ['battlefield-marine'],
+                    spaceArena: ['tieln-fighter'],
+                    leader: 'darth-vader#dark-lord-of-the-sith',
+                    secondLeader: 'grand-moff-tarkin#oversector-governor',
+                    hasInitiative: true,
+                },
+                player2: {
+                    groundArena: ['wampa'],
+                    base: { card: 'administrators-tower', damage: 6 },
+                },
+                player3: {
+                    spaceArena: ['alliance-xwing'],
+                    base: { card: 'jedha-city', damage: 2 },
+                },
+            });
+            const { context } = contextRef;
+
+            captureState(context.game, 'twinSunsBoard3p', ['player1']);
+        });
     });
 });

@@ -1,4 +1,4 @@
-// Screenshots of the Twin Suns board drawn from the engine's captured states (test/stateCaptures/render/twinSunsBoard.*),
+// Screenshots of the Twin Suns board drawn from the engine's captured states (test/stateCaptures/render/twinSunsBoard*),
 // for the situations a short live game does not reach: an eliminated player, and a shared victory. Needs only the client
 // (npm run dev, :3000), whose development-only /BoardPreview page draws a game state from localStorage.
 //
@@ -9,7 +9,7 @@ const path = require('path');
 
 const outDir = process.argv[2] ?? '.';
 const captures = path.resolve(__dirname, '../../../test/stateCaptures/render');
-const capture = (participant) => JSON.parse(fs.readFileSync(path.join(captures, `twinSunsBoard.${participant}.json`), 'utf8'));
+const capture = (participant, name = 'twinSunsBoard') => JSON.parse(fs.readFileSync(path.join(captures, `${name}.${participant}.json`), 'utf8'));
 
 (async () => {
     const browser = await chromium.launch();
@@ -38,6 +38,9 @@ const capture = (participant) => JSON.parse(fs.readFileSync(path.join(captures, 
     await preview('12-preview-spectator', { state: capture('spectator'), isSpectator: true });
     // the same board if the game had ended with player1 and player4 tied for the most base HP (CR 12.7)
     await preview('13-preview-shared-victory', { state: { ...capture('player1'), winners: ['player1', 'player4'] }, connectedPlayer: '111' });
+
+    // a three-player game, with the bottom right quarter empty
+    await preview('14-preview-three-players', { state: capture('player1', 'twinSunsBoard3p'), connectedPlayer: '111' });
 
     await browser.close();
 })();

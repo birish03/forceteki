@@ -9,7 +9,28 @@ Phases 1–4 are engine and server work: they have no new visuals, and their pro
 
 ---
 
-## 2026-12-01 — Phase 5: the 4-player board
+## 2026-12-01 — Phase 5b: the table layout
+
+Folder: [`screenshots/2026-12-01-phase5b-table-layout/`](screenshots/2026-12-01-phase5b-table-layout/)
+
+This replaces the panel board below. Every player has a quarter of the table, with you bottom left and the others clockwise in turn order. All arenas, both leaders of each player (with their text) and all four bases are in view at once. The bases sit together in the middle, around the prompt. Your hand fills a full-width tray at the bottom. Opponents show only their card counts.
+
+Shots 1–3 come from a live game (`tools/twin-suns-4p.js`, four browsers). Shots 4–8 draw the engine's captured states through `/BoardPreview` (`tools/twin-suns-preview.js`).
+
+| | |
+|---|---|
+| ![Action phase](screenshots/2026-12-01-phase5b-table-layout/01-action-phase-start.jpg) | **1. First action of the game.** The top-left player has the initiative, glows red and is marked "Their turn". The prompt names them. Each opponent's strip shows resources, hand, deck and a Discard button that opens their discard pile. Unclaimed counters wait in the middle. |
+| ![After Blast](screenshots/2026-12-01-phase5b-table-layout/02-after-blast-their-turn.jpg) | **2. After claiming Blast.** The three other bases took 1 damage. The player who claimed it now holds Initiative and Blast (blue chips, since it's you), and the turn has moved on clockwise. |
+| ![Your turn](screenshots/2026-12-01-phase5b-table-layout/03-your-turn.jpg) | **3. Your turn.** Your seat glows blue with "Your turn", and your leader with a usable action is highlighted. Opponents' counters are red chips in their strips. |
+| ![Units and an elimination](screenshots/2026-12-01-phase5b-table-layout/04-units-and-an-elimination.jpg) | **4. Units at the table** (captured state). Each player's space and ground units are in their own arenas, with upgrades and shields. The units shrink as an arena fills. The eliminated player top left is greyed out. |
+| ![Eliminated](screenshots/2026-12-01-phase5b-table-layout/05-eliminated-player.jpg) | **5. The eliminated player's view.** They are now bottom left, with the banner. |
+| ![Spectator](screenshots/2026-12-01-phase5b-table-layout/06-spectator.jpg) | **6. A spectator** sees every player by seat, from seat 1. |
+| ![Shared victory](screenshots/2026-12-01-phase5b-table-layout/07-shared-victory.jpg) | **7. A shared victory** (two winners filled in). |
+| ![Three players](screenshots/2026-12-01-phase5b-table-layout/08-three-players.jpg) | **8. Three players.** The bottom-right quarter is left empty. |
+
+---
+
+## 2026-12-01 — Phase 5: the 4-player board (replaced by Phase 5b)
 
 Folder: [`screenshots/2026-12-01-phase5-twin-suns-board/`](screenshots/2026-12-01-phase5-twin-suns-board/)
 

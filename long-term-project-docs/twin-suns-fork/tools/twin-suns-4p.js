@@ -25,16 +25,16 @@ const clickButton = async (page, name) => {
         .click();
     await page.waitForTimeout(900);
 };
-const menuTitle = (page) => page.locator('[data-testid="gameboard-board-wrapper"]').innerText()
+const menuTitle = (page) => page.locator('[data-testid="gameboard-main-box"]').innerText()
     .catch(() => '');
 
 /** Selects `count` cards from the player's hand (the bottom tray), then clicks Done. */
 async function resourceCards(page, count) {
     const hand = await page.locator('img').evaluateAll((els) => els.map((e) => {
         const r = e.getBoundingClientRect();
-        return { x: r.x + r.width / 2, y: r.y + r.height / 2, h: r.height };
+        return { x: r.x + 14, y: r.y + r.height / 2, h: r.height };
     }));
-    const cards = hand.filter((b) => b.y > 860 && b.h > 60 && b.x > 300 && b.x < 1150).slice(0, count);
+    const cards = hand.filter((b) => b.y > 830 && b.h > 60 && b.x > 280 && b.x < 1150).slice(0, count);
     for (const card of cards) {
         await page.mouse.click(card.x, card.y);
         await page.waitForTimeout(400);
@@ -45,6 +45,30 @@ async function resourceCards(page, count) {
         throw new Error(`no button to finish selecting cards; buttons are ${JSON.stringify(buttons)}`);
     }
     await clickButton(page, done);
+}
+
+/** Plays the first card in hand that puts a unit at the table. Returns whether one was played. */
+async function playAUnit(page) {
+    const unitsAtTable = () => page.locator('[data-testid="twin-suns-table"] [data-card-uuid]').count();
+    const before = await unitsAtTable();
+    const hand = await page.locator('img').evaluateAll((els) => els.map((e) => {
+        const r = e.getBoundingClientRect();
+        return { x: r.x + 14, y: r.y + r.height / 2, h: r.height };
+    }));
+    for (const card of hand.filter((b) => b.y > 830 && b.h > 60 && b.x > 300 && b.x < 1150)) {
+        await page.mouse.click(card.x, card.y);
+        await page.waitForTimeout(1200);
+        if (await unitsAtTable() > before) {
+            return true;
+        }
+        // a card that asks for more (a target, an option) is backed out of
+        const buttons = await enabledButtons(page);
+        const cancel = buttons.find((text) => ['Cancel', 'Pass', 'Done'].includes(text));
+        if (cancel && !buttons.some((text) => text.startsWith('Claim'))) {
+            await clickButton(page, cancel);
+        }
+    }
+    return false;
 }
 
 (async () => {
@@ -161,16 +185,21 @@ async function resourceCards(page, count) {
     console.log('after Plan, active player', active);
     await shot(players[active], '05-third-player-turn');
 
-    const panels = players[active].locator('[data-testid^="twin-suns-opponent-"][role="group"]');
-    const panelCount = await panels.count();
-    for (let i = 0; i < panelCount; i++) {
-        if (await panels.nth(i).getAttribute('aria-current') !== 'true') {
-            await panels.nth(i).click();
-            await players[active].waitForTimeout(800);
-            break;
+    await shot(players[active], '05-third-player-view');
+
+    // the next two players each play a unit from hand if they can afford one, so units show at the table
+    for (let turn = 0; turn < 2; turn++) {
+        active = await activeIndex();
+        if (await playAUnit(players[active])) {
+            console.log(`player ${active + 1} played a unit`);
+        } else {
+            await clickButton(players[active], 'Pass').catch(() => undefined);
         }
+        await players[active].waitForTimeout(1500);
     }
-    await shot(players[active], '06-other-opponent-focused');
+    for (let i = 0; i < players.length; i++) {
+        await shot(players[i], `06-units-in-play-player${i + 1}`);
+    }
 
     // attack with a ready unit if the active player has one: the target prompt covers every opponent
     const buttons = await enabledButtons(players[active]);

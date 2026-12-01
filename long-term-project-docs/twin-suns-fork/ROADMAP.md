@@ -125,7 +125,9 @@ Reuse the Faux Suns code (`ClaimCounterSystem`, `SwuGameFormat.FauxSuns`, Twin S
 - Turn indicator by seat; elimination and game-over screens.
 - **Status:** built in session 6 as opponent panels plus one focused opponent. The table layout below replaces it (user decision, 2026-12-01).
 
-### Phase 5b — Table layout (decided 2026-12-01, before the playtest and Phase 6)
+### Phase 5b — Table layout (decided 2026-12-01, before the playtest and Phase 6) — built in session 6
+Change from the sketch below, by user request: your hand gets a full-width tray at the bottom of the screen. The bottom-right opponent's strip moves to the bottom edge of their own quarter.
+
 The user wants Petranaki's 4-player *layout*, with Karabast's look: every player's arenas visible at once, both of each player's leaders with their text, and the four bases together in the centre. Nothing is hidden behind a click.
 
 ```
