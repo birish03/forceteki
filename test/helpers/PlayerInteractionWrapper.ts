@@ -375,7 +375,7 @@ export class PlayerInteractionWrapper {
             if (Util.isTokenUnit(options.card)) {
                 card = this.generateToken(this.player, options.card);
             } else {
-                card = this.findCardByName(options.card, prevZones, opponentControlled ? 'opponent' : null);
+                card = this.findCardByName(options.card, prevZones, opponentControlled ? options.owner : null);
             }
 
             if (!card.isUnit()) {
@@ -388,7 +388,7 @@ export class PlayerInteractionWrapper {
             this.setupMoveCard(card, arenaName);
 
             if (opponentControlled) {
-                card.takeControl(card.owner.opponent);
+                card.takeControl(this.player);
             }
 
             // Set exhausted state (false by default)
@@ -448,7 +448,8 @@ export class PlayerInteractionWrapper {
     public setCapturedUnits(card: { captureZone: any }, capturedUnits: any, prevZones: string | string[] = 'any') {
         for (const capturedUnit of capturedUnits) {
             const capturedUnitName = (typeof capturedUnit === 'string') ? capturedUnit : capturedUnit.card;
-            const side = (capturedUnit.hasOwnProperty('owner') && capturedUnit.owner === this.player.name) ? 'self' : 'opponent';
+            // an unowned captured unit belongs to the single opponent (fails loudly with several opponents: name the owner)
+            const side = capturedUnit.hasOwnProperty('owner') ? capturedUnit.owner : 'opponent';
             let capturedUnitCard: { moveToCaptureZone: (arg0: any) => void };
             if (Util.isTokenUnit(capturedUnitName)) {
                 throw new TestSetupError(`Attempting to add token unit ${capturedUnitName} to ${card}`);
@@ -551,9 +552,9 @@ export class PlayerInteractionWrapper {
 
     public attachOpponentOwnedUpgrades(opponentOwnedUpgrades = []) {
         for (const upgrade of opponentOwnedUpgrades) {
-            const upgradeCard = this.findCardByName(upgrade.card, 'any', 'opponent');
+            const upgradeCard = this.findCardByName(upgrade.card, 'any', upgrade.ownerAndController ?? 'opponent');
             const attachedCardAlsoOpponentControlled = upgrade.hasOwnProperty('attachedToOwner') && upgrade.attachedToOwner !== this.player.name;
-            const attachTo = attachedCardAlsoOpponentControlled ? this.findCardByName(upgrade.attachedTo, 'any', 'opponent') : this.findCardByName(upgrade.attachedTo);
+            const attachTo = attachedCardAlsoOpponentControlled ? this.findCardByName(upgrade.attachedTo, 'any', upgrade.attachedToOwner) : this.findCardByName(upgrade.attachedTo);
             upgradeCard.attachTo(attachTo);
         }
     }
@@ -698,13 +699,15 @@ export class PlayerInteractionWrapper {
     /**
      *   Filters cards by given condition
      *   @param {function(card: DrawCard)} condition - card matching function
-     *   @param {String} [side] - set to 'opponent' to search in opponent's cards
+     *   @param {String} [side] - 'opponent' to search the single opponent's cards, or a player's name (e.g. 'player3') to search that player's cards
      *   @returns {any[]}
      */
     public filterCards(condition: (card: any) => boolean, side: string) {
         let player = this.player;
         if (side === 'opponent') {
             player = this.opponent;
+        } else if (side && side !== 'self') {
+            player = this.game.getPlayerByName(side);
         }
         return player.decklist.allCards.map(
             (x: any) => this.game.getFromId(x)

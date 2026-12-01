@@ -1,4 +1,5 @@
 import { EventEmitter } from 'events';
+import { formatUsesClaimCounters, getFormatPlayerCount } from './GameFormats';
 
 import type { IScheduler } from '../../utils/IScheduler';
 import { ByoyomiTimer } from './actionTimer/ByoyomiTimer';
@@ -207,7 +208,7 @@ export class Game extends EventEmitter {
 
     /** Throws if this game isn't running the Faux Suns format. Guards state that's only meaningful there. */
     private assertFauxSuns(propertyName: string): void {
-        Contract.assertTrue(this.format === SwuGameFormat.FauxSuns, `${propertyName} is only valid in the FauxSuns format, but this game's format is ${this.format}`);
+        Contract.assertTrue(formatUsesClaimCounters(this.format), `${propertyName} is only valid in the FauxSuns and TwinSuns formats, but this game's format is ${this.format}`);
     }
 
     /**
@@ -218,7 +219,7 @@ export class Game extends EventEmitter {
      * in a single round, regardless of how many total counters exist. Always false outside FauxSuns.
      */
     public hasUnclaimedClaimableCounter(): boolean {
-        if (this.format !== SwuGameFormat.FauxSuns) {
+        if (!formatUsesClaimCounters(this.format)) {
             return false;
         }
 
@@ -271,12 +272,16 @@ export class Game extends EventEmitter {
         return this.state.lastGameEventId;
     }
 
-    public get prevActionPhasePlayerPassed(): boolean | null {
-        return this.state.prevActionPhasePlayerPassed;
+    /**
+     * The players who have passed (or claimed a counter) in the current run of consecutive passes this action phase,
+     * or null outside the action phase. Any other action ends the run (CR 11.2.4).
+     */
+    public get actionPhasePassStreak(): Player[] | null {
+        return this.state.actionPhasePassStreak?.map((id) => this.gameObjectManager.get(id)) ?? null;
     }
 
-    public set prevActionPhasePlayerPassed(value: boolean | null) {
-        this.state.prevActionPhasePlayerPassed = value;
+    public set actionPhasePassStreak(value: Player[] | null) {
+        this.state.actionPhasePassStreak = value?.map((player) => player.getObjectId()) ?? null;
     }
 
     // #endregion
@@ -395,6 +400,9 @@ export class Game extends EventEmitter {
     public ongoingEffectEngine: OngoingEffectEngine;
     public abilityHelper: IAbilityHelper;
     public playersById: Record<string, Player>;
+
+    /** Every player, in seat order. Fixed when the game is created; turns go clockwise in this order (CR 11.2.3). */
+    private readonly seatOrder: readonly Player[];
     public chatMessageOffsets: Map<string, number>;
     public gameChat: GameChat;
     public readonly animations: AnimationRecorder;
@@ -536,7 +544,7 @@ export class Game extends EventEmitter {
             winnerNames: [],
             lastGameEventId: 0,
             currentPhase: null,
-            prevActionPhasePlayerPassed: null,
+            actionPhasePassStreak: null,
             movedCards: []
         };
 
@@ -554,19 +562,27 @@ export class Game extends EventEmitter {
 
         this.registerGlobalRulesListeners();
 
-        // TODO TWIN SUNS
-        Contract.assertArraySize(
-            details.players, 2, `Game must have exactly 2 players, received ${details.players.length}: ${details.players.map((player) => player.id).join(', ')}`
+        const playerCount = getFormatPlayerCount(this.format);
+        Contract.assertTrue(
+            details.players.length >= playerCount.min && details.players.length <= playerCount.max,
+            `A ${this.format} game must have ${playerCount.min === playerCount.max ? playerCount.min : `${playerCount.min}-${playerCount.max}`} players, received ${details.players.length}: ${details.players.map((player) => player.id).join(', ')}`
         );
 
-        details.players.forEach((player) => {
-            this.playersById[player.id] = new Player(
+        // The seat order is the order the players were given in, fixed for the whole game. Turns go clockwise, which is
+        // this order (CR 11.2.3). Each player is a team of one until a team format (Always Two) exists.
+        const seatOrder: Player[] = [];
+        details.players.forEach((player, seatIndex) => {
+            const newPlayer = new Player(
                 player.id,
                 player,
                 this,
-                details.useActionTimer ?? false
+                details.useActionTimer ?? false,
+                seatIndex
             );
+            this.playersById[player.id] = newPlayer;
+            seatOrder.push(newPlayer);
         });
+        this.seatOrder = seatOrder;
 
         this.spaceArena = new SpaceArenaZone(this);
         this.groundArena = new GroundArenaZone(this);
@@ -743,7 +759,7 @@ export class Game extends EventEmitter {
      * Get all players in the game
      */
     public getPlayers(): Player[] {
-        return Object.values(this.playersById);
+        return [...this.seatOrder];
     }
 
     /**
@@ -784,7 +800,19 @@ export class Game extends EventEmitter {
      * Get all players with the first player at index 0
      */
     public getPlayersInInitiativeOrder(): Player[] {
-        return this.getPlayers().sort((a) => (a.hasInitiative() ? -1 : 1));
+        return this.initiativePlayer ? this.getPlayersInTurnOrder(this.initiativePlayer) : this.getPlayers();
+    }
+
+    /** Every player in clockwise turn order, starting with `firstPlayer` (CR 11.2.3). */
+    public getPlayersInTurnOrder(firstPlayer: Player): Player[] {
+        const firstIndex = this.seatOrder.indexOf(firstPlayer);
+        Contract.assertTrue(firstIndex >= 0, `Player ${firstPlayer?.name} is not seated in this game`);
+        return [...this.seatOrder.slice(firstIndex), ...this.seatOrder.slice(0, firstIndex)];
+    }
+
+    /** The next player clockwise after `player` (CR 11.2.3). With two players, this is their opponent. */
+    public getNextPlayerInTurnOrder(player: Player): Player {
+        return this.getPlayersInTurnOrder(player)[1];
     }
 
     public getActivePlayer(): Player | null {
@@ -795,9 +823,10 @@ export class Game extends EventEmitter {
      * Gets a player other than the one passed (usually their opponent)
      */
     public getOtherPlayer(player: Player): Player | undefined {
-        return this.getPlayers().find((p) => {
-            return p.name !== player.name;
-        });
+        // TSTODO: callers (concede) need multiplayer handling once elimination exists
+        const otherPlayers = this.getPlayers().filter((p) => p !== player);
+        Contract.assertTrue(otherPlayers.length <= 1, `getOtherPlayer is ambiguous with ${this.getPlayers().length} players`);
+        return otherPlayers[0];
     }
 
     public registerGlobalRulesListeners(): void {
@@ -809,21 +838,27 @@ export class Game extends EventEmitter {
      */
     public rotateActivePlayer(): void {
         Contract.assertTrue(this.currentPhase === PhaseName.Action, `rotateActivePlayer can only be called during the action phase, instead called during ${this.currentPhase}`);
-        if (!this.actionPhaseActivePlayer.opponent.passedActionPhase) {
+
+        // the next player clockwise who is still taking actions this phase (CR 11.2.3)
+        const nextPlayer = this.getPlayersInTurnOrder(this.actionPhaseActivePlayer)
+            .slice(1)
+            .find((player) => !player.passedActionPhase);
+
+        if (nextPlayer) {
             this.createEventAndOpenWindow(
                 EventName.OnPassActionPhasePriority,
                 null,
                 { player: this.actionPhaseActivePlayer, actionWindow: this },
                 TriggerHandlingMode.ResolvesTriggers,
                 () => {
-                    this.actionPhaseActivePlayer = this.actionPhaseActivePlayer.opponent;
+                    this.actionPhaseActivePlayer = nextPlayer;
                 }
             );
         } else if (this.actionPhaseActivePlayer.passedActionPhase) {
             this.actionPhaseActivePlayer = null;
         }
 
-        // by default, if the opponent has passed and the active player has not, they remain the active player and play continues
+        // by default, if every other player has passed for the phase and the active player has not, they remain the active player and play continues
     }
 
     public setRandomSeed(seed: string): void {

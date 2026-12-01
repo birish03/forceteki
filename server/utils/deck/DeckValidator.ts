@@ -100,7 +100,7 @@ export class DeckValidator {
 
         // Open/Unlimited: all sets including previews, always. Faux Suns with the Unlimited card pool
         // behaves the same way, while keeping its own deck-construction rules (min size, copy limit, leader count).
-        if (format === SwuGameFormat.Open || (format === SwuGameFormat.FauxSuns && cardPool === CardPool.Unlimited)) {
+        if (format === SwuGameFormat.Open || ((format === SwuGameFormat.FauxSuns || format === SwuGameFormat.TwinSuns) && cardPool === CardPool.Unlimited)) {
             const all = new Set<SwuSetId>(rotationBlocks.flatMap((block) => block.sets.map((s) => s.id)));
             for (const nrs of nonRotatingSets) {
                 all.add(nrs.id);

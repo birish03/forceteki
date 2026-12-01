@@ -18,18 +18,20 @@ class GameFlowWrapper {
      * @param {UndoMode} undoMode
      * @param {boolean} enableConfirmationToUndo
      * @param {ReadonlySet<string>} [legalCardTitles] restricts "name a card" options; all titles when omitted
+     * @param {PlayerInfo[]} [extraPlayerInfos] players 3 and 4, for games with more than two players
+     * @param {string} [format] the game's format, needed when it is created with more than two players
      */
-    constructor(cardDataGetter, router, player1Info, player2Info, undoMode = UndoMode.Free, legalCardTitles = undefined) {
+    constructor(cardDataGetter, router, player1Info, player2Info, undoMode = UndoMode.Free, legalCardTitles = undefined, extraPlayerInfos = [], format = undefined) {
+        const allPlayerInfos = [player1Info, player2Info, ...extraPlayerInfos];
+
         /** @type {import('../../server/game/core/GameInterfaces.js').GameConfiguration} */
         var details = {
             name: `${player1Info.username}'s game`,
             id: 12345,
             owner: player1Info.username,
             saveGameId: 12345,
-            players: [
-                Settings.getUserWithDefaultsSet(player1Info),
-                Settings.getUserWithDefaultsSet(player2Info),
-            ],
+            players: allPlayerInfos.map((playerInfo) => Settings.getUserWithDefaultsSet(playerInfo)),
+            format,
             cardDataGetter,
             legalCardTitles,
             pushUpdate: () => true,
@@ -42,9 +44,8 @@ class GameFlowWrapper {
         this.player1Id = player1Info.id;
         this.player2Id = player2Info.id;
 
-        this.player1 = new PlayerInteractionWrapper(this.game, this.game.getPlayerById(this.player1Id), this);
-        this.player2 = new PlayerInteractionWrapper(this.game, this.game.getPlayerById(this.player2Id), this);
-        this.allPlayers = [this.player1, this.player2];
+        this.allPlayers = allPlayerInfos.map((playerInfo) => new PlayerInteractionWrapper(this.game, this.game.getPlayerById(playerInfo.id), this));
+        [this.player1, this.player2] = this.allPlayers;
 
         this.snapshotManager = this.game.snapshotManager;
     }
@@ -62,7 +63,8 @@ class GameFlowWrapper {
     }
 
     allPlayersInInitiativeOrder() {
-        return [...this.allPlayers].sort((playerWrapper) => (this.game.initiativePlayer.id === playerWrapper.player.id ? -1 : 1));
+        return this.game.getPlayersInInitiativeOrder()
+            .map((player) => this.allPlayers.find((playerWrapper) => playerWrapper.player === player));
     }
 
     /**
@@ -122,10 +124,10 @@ class GameFlowWrapper {
      * including handling the Plan token's put-to-bottom-of-deck sub-prompt.
      */
     noMoreActions() {
-        if (this.game.format === 'fauxSuns') {
+        if (this.game.format === 'fauxSuns' || this.game.format === 'twinSuns') {
             // Claim Initiative first so player1 (who usually goes first) retains initiative into the next round.
-            // Plan and Blast follow; with permanent-exit semantics the active player stays active until
-            // all tokens are claimed, so the second player will end up claiming both Plan and Blast.
+            // Plan and Blast follow. Each player claims at most one counter per round (CR 12.5.4), so in 1v1 the phase
+            // ends at the second claim, and with 3-4 players each of the first three active players claims one.
             const tokenButtons = ['Claim Initiative', 'Claim Plan', 'Claim Blast'];
             const maxIterations = 10; // safety valve against infinite loops
 
@@ -134,7 +136,7 @@ class GameFlowWrapper {
                     return; // phase ended naturally while claiming tokens
                 }
 
-                const activePlayer = [this.player1, this.player2].find((p) => p.canAct);
+                const activePlayer = this.allPlayers.find((p) => p.canAct);
                 if (!activePlayer) {
                     break;
                 }
@@ -148,7 +150,7 @@ class GameFlowWrapper {
 
                 // The Plan token prompts the claiming player to put a hand card on the bottom of their deck
                 if (tokenBtn === 'Claim Plan') {
-                    const planPlayer = [this.player1, this.player2].find((p) =>
+                    const planPlayer = this.allPlayers.find((p) =>
                         p.hasPrompt('Choose a card from your hand to put on the bottom of your deck')
                     );
                     if (planPlayer) {
@@ -255,6 +257,9 @@ class GameFlowWrapper {
         var promptedPlayer = this.getPromptedPlayer('You won the flip. Choose the player to start with initiative:');
         if (player === promptedPlayer) {
             promptedPlayer.clickPrompt('Yourself');
+        } else if (this.allPlayers.length > 2) {
+            // with several opponents, each is offered by name
+            promptedPlayer.clickPrompt(player.player.name);
         } else {
             promptedPlayer.clickPrompt('Opponent');
         }

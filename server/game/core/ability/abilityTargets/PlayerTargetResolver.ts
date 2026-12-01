@@ -32,7 +32,7 @@ export class PlayerTargetResolver extends TargetResolver<IPlayerTargetResolver<A
     }
 
     protected override hasTargetsChosenByPlayerInternal(context: AbilityContext, player: Player = context.player) {
-        return [context.player, context.player.opponent].some((player) => {
+        return [context.player, ...context.player.opponents].some((player) => {
             const contextCopy = this.getContextCopy(player, context);
             if (this.properties.immediateEffect && this.properties.immediateEffect.hasTargetsChosenByPlayer(contextCopy, player)) {
                 return true;

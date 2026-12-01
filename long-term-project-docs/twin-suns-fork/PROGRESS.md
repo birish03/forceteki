@@ -15,6 +15,81 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-01 — Session 2: Phase 1 (player model, N-player action phase, 4-player tests)
+
+Branch `ts/phase1-player-model`. We followed the upstream multiple-opponents plan (`../twin-suns/multiple-opponents/multiple-opponents-plan.md`) and took its recommended answer to each open decision. Since we're independent, these are our calls:
+- **MODEL-1:** eliminated players will stay in `getPlayers()`, and `opponents` and turn order will skip them (Phase 2).
+- **MODEL-2:** a real `SwuGameFormat.TwinSuns` (`'twinSuns'`) seats 3–4 players, set in `core/GameFormats.ts` (`getFormatPlayerCount`). Every other format seats 2. Faux Suns and Twin Suns share the counter rules through `formatUsesClaimCounters`. Twin Suns lobbies and queueing are refused by `GameServer` (TSTODO) until Phase 4, so the format is test-only for now.
+- **MODEL-3:** `Player.opponent` is now a deprecated getter that **fails loudly** unless there is exactly one opponent. `getSingleOpponent()` is the explicit form.
+- **MODEL-4:** `Player.teamId` is fixed at creation, one team per player. `opponents` and `isOpponentOf` derive from it, and spectators are nobody's opponent.
+
+**Engine**
+- `Game`: a fixed seat order (the order players are given).
+  - `getPlayers()` returns players in seat order.
+  - New `getPlayersInTurnOrder(first)` and `getNextPlayerInTurnOrder`.
+  - `getPlayersInInitiativeOrder` now follows real turn order.
+- `getOtherPlayer` matches by identity and asserts there are at most 2 players.
+- `rotateActivePlayer`: hands the turn to the next player clockwise who hasn't passed for the phase.
+- Passing: `Game.actionPhasePassStreak` (snapshotted state) replaces the `prevActionPhasePlayerPassed` boolean. The phase ends when every player still in the phase has passed in an unbroken run (11.2.4). Claiming a counter counts as a pass (12.5.3).
+- Blast hits every opponent's base (12.5.2a).
+- The setup initiative prompt offers each opponent by name when there are several. 1v1 is unchanged.
+- Generalized "filter" reads of `.opponent`. Each gives the same 1v1 result:
+  - card selection (`BaseCardSelector`: enemy cards from every opponent);
+  - the opponent check for `canBeTriggeredBy` (`CardAbility`, `TriggeredAbility`, `OngoingPlayerEffect`);
+  - `AbilityResolver`'s "an opponent chooses targets" checks;
+  - prompt highlight clearing;
+  - `InitiativePlayerFirstPrompt`;
+  - hidden-zone checks in `OngoingEffectEngine`;
+  - `Card.isHiddenForPlayer`.
+
+**Test harness**
+- `setupTestAsync({ player3, player4 })` rebuilds the game with 3–4 seats in the `twinSuns` format. The context gets:
+  - `player3` / `player4`, `player3Object`, `p3Base`, `p3Leader`, `p3SecondLeader` (and the same for player 4);
+  - `allPlayers` in seat order.
+- Default leaders and bases for players 3–4: Iden Versio with Jedha City, and Sabine Wren with Echo Base.
+- Cross-player setup can name the owner, e.g. `{ card: 'wampa', owner: 'player3' }` in player1's arena. A captured unit with no owner needs one when there are several opponents.
+- `GameFlowWrapper`, `GameStateBuilder` and `DeckBuilder` loop over all players. The unresolved-prompt check and the prompt dumps on test failures cover every player.
+
+**New specs (all pass)**
+- `test/scenarios/TwinSuns/MultiplayerTurnOrder.spec.ts` (10 tests):
+  - 4p seating and opponents;
+  - the loud failure of `.opponent`;
+  - clockwise turns;
+  - counters with Pass disabled;
+  - Blast on 3 bases;
+  - claimed players skipped;
+  - the last player acting after 3 claims, then passing to end the phase;
+  - next round starting with the initiative claimer;
+  - 3p seating, and the third counter ending the phase.
+- `test/scenarios/TwinSuns/MultiplayerAttack.spec.ts` (2 tests):
+  - attacking any opponent's unit or base;
+  - Sentinel protecting only its controller (11.4.4);
+  - attacking a third player's unit.
+
+**Burn-down (single-opponent reads left)**
+- Engine core: 19.
+- `gameSystems/`: 21.
+- Cards: 300 lines of `.opponent` in 232 files, plus 333 lines of `RelativePlayer.Opponent`.
+
+Every one of these fails loudly in a 3–4 player test. The core ones left are "exactly one player" cases that need a **choose an opponent** prompt:
+- `TargetResolver.getChoosingPlayer`, `PlayerTargetResolver`'s You/Opponent choices, `PlayerTargetSystem`'s default target, `EnumHelpers.asConcretePlayer`;
+- `PlayPermission`, `canBeTriggeredBy` in `CardAbilityStep` / `PlayerOrCardAbility`;
+- `TriggerWindowBase`'s "which player resolves triggers first";
+- game-end and timer handling in `Game` (Phase 2).
+
+**Verification:** see the newest Session 2 note below.
+
+**Open items**
+- Karabast's research says the live CR is **v9.0**. We have v8.0. starwarsunlimited.com and swudb.com build their pages in JavaScript, so a plain download can't find the PDF link. Ask the user for the v9.0 PDF or link, then re-check §11–12 and the rules listed in the upstream plan's RULES section.
+
+**Next: Phase 2 (Twin Suns game flow)**
+- Elimination (11.3), heal 5 (12.6.2), game end and shared wins (12.7).
+- Clockwise mulligan (11.2.1).
+- Trigger order with several players (`TriggerWindowBase`).
+- A "choose an opponent" prompt (the CHOICE workstream), which unblocks most of the card sweep.
+
+---
+
 ## 2026-12-01 — Session 1: planning and Phase 0 setup
 
 **Done**

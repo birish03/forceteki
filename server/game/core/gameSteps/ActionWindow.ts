@@ -1,5 +1,6 @@
 import { UiPrompt } from './prompts/UiPrompt.js';
-import { ClaimCounterType, EffectName, EventName, SnapshotType, SubStepCheck, SwuGameFormat } from '../Constants.js';
+import { formatUsesClaimCounters } from '../GameFormats';
+import { ClaimCounterType, EffectName, EventName, SnapshotType, SubStepCheck } from '../Constants.js';
 import { Contract } from '../utils/Contract.js';
 import type { Game } from '../Game.js';
 import type { Player } from '../Player.js';
@@ -20,20 +21,14 @@ export class ActionWindow extends UiPrompt {
 
     private readonly actionNumber: number;
     private readonly activePlayer: Player;
-    private readonly prevPlayerPassed: boolean;
-    private readonly setPassStatus: (passed: boolean) => boolean;
     private readonly snapshotManager: SnapshotManager;
 
     public constructor(
         game: Game,
-        prevPlayerPassed: boolean,
-        setPassStatus: (passed: boolean) => boolean,
         actionNumber: number,
         snapshotManager: SnapshotManager
     ) {
         super(game);
-        this.prevPlayerPassed = prevPlayerPassed;
-        this.setPassStatus = setPassStatus;
         this.snapshotManager = snapshotManager;
         this.actionNumber = actionNumber;
 
@@ -105,7 +100,8 @@ export class ActionWindow extends UiPrompt {
     }
 
     private postResolutionUpdate(resolver: AbilityResolver) {
-        this.setPassStatus(false);
+        // taking an action ends the current run of consecutive passes (CR 11.2.4)
+        this.game.actionPhasePassStreak = [];
 
         this.complete();
     }
@@ -155,7 +151,7 @@ export class ActionWindow extends UiPrompt {
     }
 
     private getActionButtons(mustTakeCardAction: boolean): IButton[] {
-        const isFauxSuns = this.game.format === SwuGameFormat.FauxSuns;
+        const isFauxSuns = formatUsesClaimCounters(this.game.format);
         const mustClaimToken = this.game.hasUnclaimedClaimableCounter();
 
         const buttons: IButton[] = [
@@ -232,15 +228,18 @@ export class ActionWindow extends UiPrompt {
             this.game.addMessage('{0} passes', this.activePlayer);
         }
 
-        if (this.prevPlayerPassed) {
-            // Both players have consecutively passed → action phase ends
-            this.activePlayer.passedActionPhase = true;
-            this.activePlayer.opponent.passedActionPhase = true;
-        } else if (this.activePlayer.opponent.passedActionPhase) {
-            // Opponent has already permanently passed (e.g. claimed a token) → active player is done too
-            this.activePlayer.passedActionPhase = true;
-        } else {
-            this.setPassStatus(true);
+        // Claiming a counter also counts as passing. A player who claimed one has already passed for the rest of the
+        // phase (passedActionPhase) and takes no more turns (CR 12.5.3).
+        const passStreak = [...this.game.actionPhasePassStreak, this.activePlayer];
+        this.game.actionPhasePassStreak = passStreak;
+
+        // The action phase ends once every player still taking actions has passed consecutively (CR 11.2.4)
+        const actionPhaseEnds = this.game.getPlayers()
+            .every((player) => player.passedActionPhase || passStreak.includes(player));
+        if (actionPhaseEnds) {
+            for (const player of this.game.getPlayers()) {
+                player.passedActionPhase = true;
+            }
         }
 
         this.complete();
@@ -285,14 +284,18 @@ export class ActionWindow extends UiPrompt {
         const { cardsWithLegalActions: selectableCards } = this.getSelectableCards();
 
         this.activePlayer.setSelectableCards(selectableCards);
-        this.activePlayer.opponent.setSelectableCards([]);
+        for (const player of this.game.getPlayers()) {
+            if (player !== this.activePlayer) {
+                player.setSelectableCards([]);
+            }
+        }
     }
 
     private getSelectableCards() {
         let allPossibleCards: Card[] = this.game.findAnyCardsInPlay();
         allPossibleCards = allPossibleCards.concat(
             this.activePlayer.discardZone.cards,
-            this.activePlayer.opponent.discardZone.cards,
+            ...this.activePlayer.opponents.flatMap((opponent) => opponent.discardZone.cards),
             this.activePlayer.resourceZone.cards,
             this.activePlayer.handZone.cards,
             this.activePlayer.baseZone.cards

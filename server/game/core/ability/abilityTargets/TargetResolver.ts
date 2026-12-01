@@ -68,7 +68,7 @@ export abstract class TargetResolver<TProps extends ITargetResolverBase<AbilityC
         }
 
         const player = this.getChoosingPlayer(context);
-        if (player === context.player.opponent && context.stage === Stage.PreTarget) {
+        if (context.player.isOpponentOf(player) && context.stage === Stage.PreTarget) {
             targetResults.delayTargeting = this;
             return;
         }

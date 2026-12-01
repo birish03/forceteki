@@ -72,6 +72,21 @@ interface SwuTestContext {
     p2Leader: ILeaderCard;
     p2SecondLeader: ILeaderCard | null;
 
+    /** Every player in seat order. Players 3 and 4 exist only in tests set up with `player3` / `player4` (Twin Suns). */
+    allPlayers: PlayerInteractionWrapper[];
+    player3Object?: Player;
+    player4Object?: Player;
+    player3Name?: string;
+    player4Name?: string;
+    player3?: PlayerInteractionWrapper;
+    player4?: PlayerInteractionWrapper;
+    p3Base?: IBaseCard;
+    p3Leader?: ILeaderCard;
+    p3SecondLeader?: ILeaderCard | null;
+    p4Base?: IBaseCard;
+    p4Leader?: ILeaderCard;
+    p4SecondLeader?: ILeaderCard | null;
+
     ignoreUnresolvedActionPhasePrompts: boolean;
     requireResolvedRegroupPhasePrompts: boolean;
 
@@ -119,11 +134,15 @@ interface SwuSetupTestOptions extends Omit<ISerializedGameState, 'player1' | 'pl
     autoSingleTarget?: boolean;
     player1?: SwuSetupPlayerOptions;
     player2?: SwuSetupPlayerOptions;
+
+    /** Adds a third (and fourth) player. The game then defaults to the 'twinSuns' format, seated player1 to player4 clockwise. */
+    player3?: SwuSetupPlayerOptions;
+    player4?: SwuSetupPlayerOptions;
     phaseTransitionHandler?: (phase: PhaseName) => void;
     testUndo?: boolean;
     enableConfirmationToUndo?: boolean;
 
-    /** Deck/rules format being played. Defaults to Premier. Use 'fauxSuns' for 1v1 Twin Suns. Accepts SwuGameFormat enum values or their string equivalents. */
+    /** Deck/rules format being played. Defaults to Premier, or to 'twinSuns' with player3 / player4. Use 'fauxSuns' for 1v1 Twin Suns. Accepts SwuGameFormat enum values or their string equivalents. */
     format?: import('../../server/game/core/Constants').SwuGameFormat | string;
 
     [field: string]: any;

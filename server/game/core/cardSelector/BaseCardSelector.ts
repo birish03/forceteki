@@ -139,7 +139,8 @@ export abstract class BaseCardSelector<TContext extends AbilityContext> {
             if (controller === RelativePlayer.Self) {
                 return context.game.allCards.filter((card) => card.controller === context.player);
             } else if (controller === RelativePlayer.Opponent) {
-                return context.game.allCards.filter((card) => card.controller === context.player.opponent);
+                // "enemy" cards: those controlled by any opponent (CR 11.4.2)
+                return context.game.allCards.filter((card) => context.player.isOpponentOf(card.controller));
             }
             return context.game.allCards;
         }
@@ -150,10 +151,12 @@ export abstract class BaseCardSelector<TContext extends AbilityContext> {
                 (array, zoneFilter) => array.concat(this.getCardsForPlayerZones(zoneFilter, context.player, context.game)), possibleCards
             );
         }
-        if (controller !== RelativePlayer.Self && context.player.opponent) {
-            possibleCards = this.zoneFilter.reduce(
-                (array, zoneFilter) => array.concat(this.getCardsForPlayerZones(zoneFilter, context.player.opponent, context.game)), possibleCards
-            );
+        if (controller !== RelativePlayer.Self) {
+            for (const opponent of context.player.opponents) {
+                possibleCards = this.zoneFilter.reduce(
+                    (array, zoneFilter) => array.concat(this.getCardsForPlayerZones(zoneFilter, opponent, context.game)), possibleCards
+                );
+            }
         }
 
         possibleCards = this.filterCaptureZones(possibleCards, context);
@@ -231,7 +234,7 @@ export abstract class BaseCardSelector<TContext extends AbilityContext> {
         if (controllerProp === RelativePlayer.Self && card.controller !== context.player) {
             return false;
         }
-        if (controllerProp === RelativePlayer.Opponent && card.controller !== context.player.opponent) {
+        if (controllerProp === RelativePlayer.Opponent && !context.player.isOpponentOf(card.controller)) {
             return false;
         }
         if (!EnumHelpers.cardZoneMatches(card.zoneName, this.zoneFilter)) {

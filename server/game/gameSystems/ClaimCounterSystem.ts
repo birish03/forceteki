@@ -80,12 +80,12 @@ export class ClaimCounterSystem<TContext extends AbilityContext = AbilityContext
                 ]);
                 break;
             case ClaimCounterType.Blast:
-                // TSTODO: damage all opponents' bases
+                // 1 damage to each opponent's base (CR 12.5.2a).
                 // The base damage fires as a contingent of OnBlastCounterClaimed, so prevention effects
                 // (e.g. Close the Shield Gate) and triggers (e.g. Boba Fett) see it as a distinct damage event.
-                event.setContingentEventsGenerator(() => [
-                    new DamageSystem({ type: DamageType.Ability, amount: 1 }).generateRetargetedEvent(player.opponent.base, context),
-                ]);
+                event.setContingentEventsGenerator(() => player.opponents.map((opponent) =>
+                    new DamageSystem({ type: DamageType.Ability, amount: 1 }).generateRetargetedEvent(opponent.base, context)
+                ));
                 break;
             case ClaimCounterType.Initiative:
                 // No contingent events.

@@ -282,12 +282,13 @@ export class OngoingEffectEngine extends GameObjectBase {
     public summarizeOngoingEffectsForState(activePlayer?: Player): IOngoingEffectSummary[] {
         const summaries: IOngoingEffectSummary[] = [];
 
-        const getRelativePlayer = (activePlayer: Player | null | undefined, otherPlayer: Player) => {
+        // Self when the viewer is an opponent of the zone's controller (so the zone's hidden cards are hidden from them)
+        const getViewerRelation = (activePlayer: Player | null | undefined, zoneController: Player) => {
             if (!activePlayer) {
                 return RelativePlayer.Self;
             }
 
-            return EnumHelpers.asRelativePlayer(activePlayer, otherPlayer);
+            return zoneController.isOpponentOf(activePlayer) ? RelativePlayer.Self : RelativePlayer.Opponent;
         };
 
         for (const effect of this.effects) {
@@ -311,7 +312,7 @@ export class OngoingEffectEngine extends GameObjectBase {
 
             // Don't surface effects sourced from a hidden zone (e.g. a card active from hand/deck
             // such as "enters play ready") since that would leak the presence of a hidden card.
-            if (EnumHelpers.isHiddenFromOpponent(source.zoneName, getRelativePlayer(activePlayer, source.controller.opponent))) {
+            if (EnumHelpers.isHiddenFromOpponent(source.zoneName, getViewerRelation(activePlayer, source.controller))) {
                 continue;
             }
 
@@ -336,7 +337,7 @@ export class OngoingEffectEngine extends GameObjectBase {
                 targets: effect.targets
                     .filter((effectTarget) =>
                         effectTarget?.isCard?.() &&
-                        !EnumHelpers.isHiddenFromOpponent(effectTarget.zoneName, getRelativePlayer(activePlayer, effectTarget.controller.opponent)))
+                        !EnumHelpers.isHiddenFromOpponent(effectTarget.zoneName, getViewerRelation(activePlayer, effectTarget.controller)))
                     .map((effectTarget) => effectTarget.uuid),
             });
         }

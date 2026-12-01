@@ -86,6 +86,20 @@ class GameStateBuilder {
         toObj.player1Name = player1Name;
         toObj.player2Name = player2Name;
 
+        // players 3 and 4 exist only in games set up with more than two players
+        toObj.allPlayers = [...gameFlowWrapper.allPlayers];
+        for (const extraPlayer of ['player3', 'player4']) {
+            delete toObj[extraPlayer];
+            delete toObj[`${extraPlayer}Object`];
+            delete toObj[`${extraPlayer}Name`];
+        }
+        gameFlowWrapper.allPlayers.slice(2).forEach((playerWrapper, index) => {
+            const key = `player${index + 3}`;
+            toObj[key] = playerWrapper;
+            toObj[`${key}Object`] = playerWrapper.player;
+            toObj[`${key}Name`] = playerWrapper.player.name;
+        });
+
         // attach the game flow wrapper methods directly to the object so they can be called like e.g. 'toObj.setDamage()`
         this.proxiedGameFlowWrapperMethods.forEach((method) => {
             toObj[method] = (...args) => gameFlowWrapper[method].apply(gameFlowWrapper, args);
@@ -97,55 +111,60 @@ class GameStateBuilder {
      * @param {SwuSetupTestOptions} options
      */
     async setupGameStateAsync(context, options = {}) {
-        // Set defaults
-        if (!options.player1) {
-            options.player1 = {};
-        }
-        if (!options.player2) {
-            options.player2 = {};
+        const players = context.allPlayers ?? [context.player1, context.player2];
+        const playerKeys = players.map((_, index) => `player${index + 1}`);
+
+        for (const key of playerKeys) {
+            // Set defaults
+            if (!options[key]) {
+                options[key] = {};
+            }
         }
 
         // validate supplied parameters
         this.validateTopLevelOptions(options);
-        this.validatePlayerOptions(options.player1, 'player1', options.phase);
-        this.validatePlayerOptions(options.player2, 'player2', options.phase);
+        for (const key of playerKeys) {
+            this.validatePlayerOptions(options[key], key, options.phase);
+        }
 
-        context.game.format = options.format ?? SwuGameFormat.Premier;
+        context.game.format = options.format ?? (players.length > 2 ? SwuGameFormat.TwinSuns : SwuGameFormat.Premier);
 
         if (options.hasOwnProperty('enableConfirmationToUndo')) {
             context.game.setUndoConfirmationRequired(!!options.enableConfirmationToUndo);
         }
 
-        if (options.player1.hasInitiative) {
-            context.game.initiativePlayer = context.player1Object;
-        } else if (options.player2.hasInitiative) {
-            context.game.initiativePlayer = context.player2Object;
+        const initiativeKey = playerKeys.find((key) => options[key].hasInitiative);
+        if (initiativeKey) {
+            context.game.initiativePlayer = context[`${initiativeKey}Object`];
         }
 
-        const player1OwnedCards = this.deckBuilder.getOwnedCards(1, options.player1, options.player2);
-        const player2OwnedCards = this.deckBuilder.getOwnedCards(2, options.player2, options.player1);
+        const ownedCards = playerKeys.map((key, index) => this.deckBuilder.getOwnedCards(
+            index + 1,
+            options[key],
+            playerKeys.filter((otherKey) => otherKey !== key)
+                .map((otherKey) => ({ playerNumber: playerKeys.indexOf(otherKey) + 1, options: options[otherKey] }))
+        ));
 
-        // Game-level autoSingleTarget sets both players (kept for backwards compatibility of existing tests).
+        // Game-level autoSingleTarget sets every player (kept for backwards compatibility of existing tests).
         if (options.hasOwnProperty('autoSingleTarget')) {
             const autoSingleTarget = !!options.autoSingleTarget; // Ensures a boolean value
-            context.player1Object.user.settings.optionSettings.autoSingleTarget = autoSingleTarget;
-            context.player2Object.user.settings.optionSettings.autoSingleTarget = autoSingleTarget;
+            for (const player of players) {
+                player.player.user.settings.optionSettings.autoSingleTarget = autoSingleTarget;
+            }
         }
 
         // Per-player autoSingleTarget overrides the game-level value, so each player can be set independently.
-        if (options.player1.hasOwnProperty('autoSingleTarget')) {
-            context.player1Object.user.settings.optionSettings.autoSingleTarget = !!options.player1.autoSingleTarget;
-        }
-        if (options.player2.hasOwnProperty('autoSingleTarget')) {
-            context.player2Object.user.settings.optionSettings.autoSingleTarget = !!options.player2.autoSingleTarget;
-        }
+        playerKeys.forEach((key, index) => {
+            if (options[key].hasOwnProperty('autoSingleTarget')) {
+                players[index].player.user.settings.optionSettings.autoSingleTarget = !!options[key].autoSingleTarget;
+            }
+        });
 
         // pass decklists to players. they are initialized into real card objects in the startGame() call
-        const [deck1, namedCards1, resources1, drawDeck1] = this.deckBuilder.customDeck(1, player1OwnedCards, options.phase);
-        const [deck2, namedCards2, resources2, drawDeck2] = this.deckBuilder.customDeck(2, player2OwnedCards, options.phase);
+        // each entry is [deck, namedCards, resources, drawDeck]
+        const customDecks = ownedCards.map((owned, index) => this.deckBuilder.customDeck(index + 1, owned, options.phase));
 
-        context.player1.selectDeck(deck1);
-        context.player2.selectDeck(deck2);
+        players.forEach((player, index) => player.selectDeck(customDecks[index][0]));
 
         // pass the data for token cards to the game so it can generate them
         context.game.initialiseTokens(this.deckBuilder.tokenData);
@@ -154,80 +173,72 @@ class GameStateBuilder {
         await context.startGameAsync();
 
         if (options.phase !== 'setup') {
-            context.player1.player.promptedActionWindows[options.phase] = true;
-            context.player2.player.promptedActionWindows[options.phase] = true;
+            for (const player of players) {
+                player.player.promptedActionWindows[options.phase] = true;
+            }
 
             // Advance the phases to the specified
             context.advancePhases(options.phase, options.phaseTransitionHandler);
         } else {
             // Set action window prompt
-            context.player1.player.promptedActionWindows['action'] = true;
-            context.player2.player.promptedActionWindows['action'] = true;
+            for (const player of players) {
+                player.player.promptedActionWindows['action'] = true;
+            }
         }
 
         // return all zone cards to deck and then set them below
-        context.player1.moveAllNonBaseZonesToRemoved();
-        context.player2.moveAllNonBaseZonesToRemoved();
+        players.forEach((player) => player.moveAllNonBaseZonesToRemoved());
 
         if (options.phase !== 'setup') {
             // Resources
-            context.player1.setResourceCards(resources1, ['outsideTheGame']);
-            context.player2.setResourceCards(resources2, ['outsideTheGame']);
+            players.forEach((player, index) => player.setResourceCards(customDecks[index][2], ['outsideTheGame']));
 
             // Arenas
-            context.player1.setGroundArenaUnits(options.player1.groundArena, ['outsideTheGame']);
-            context.player2.setGroundArenaUnits(options.player2.groundArena, ['outsideTheGame']);
-            context.player1.setSpaceArenaUnits(options.player1.spaceArena, ['outsideTheGame']);
-            context.player2.setSpaceArenaUnits(options.player2.spaceArena, ['outsideTheGame']);
+            players.forEach((player, index) => player.setGroundArenaUnits(options[playerKeys[index]].groundArena, ['outsideTheGame']));
+            players.forEach((player, index) => player.setSpaceArenaUnits(options[playerKeys[index]].spaceArena, ['outsideTheGame']));
 
             // Hand + discard
-            context.player1.setHand(options.player1.hand, ['outsideTheGame']);
-            context.player2.setHand(options.player2.hand, ['outsideTheGame']);
-            context.player1.setDiscard(options.player1.discard, ['outsideTheGame']);
-            context.player2.setDiscard(options.player2.discard, ['outsideTheGame']);
+            players.forEach((player, index) => player.setHand(options[playerKeys[index]].hand, ['outsideTheGame']));
+            players.forEach((player, index) => player.setDiscard(options[playerKeys[index]].discard, ['outsideTheGame']));
 
             // Set Leader state (deployed, exhausted, etc.)
-            context.player1.setLeaderStatus(options.player1.leader);
-            context.player2.setLeaderStatus(options.player2.leader);
-            context.player1.setSecondLeaderStatus(options.player1.secondLeader);
-            context.player2.setSecondLeaderStatus(options.player2.secondLeader);
+            players.forEach((player, index) => player.setLeaderStatus(options[playerKeys[index]].leader));
+            players.forEach((player, index) => player.setSecondLeaderStatus(options[playerKeys[index]].secondLeader));
 
-            context.player1.attachOpponentOwnedUpgrades(player2OwnedCards.opponentAttachedUpgrades);
-            context.player2.attachOpponentOwnedUpgrades(player1OwnedCards.opponentAttachedUpgrades);
+            // each player attaches the upgrades other players own that sit on units in this player's arenas
+            players.forEach((player, index) => player.attachOpponentOwnedUpgrades(
+                ownedCards.flatMap((owned) => owned.opponentAttachedUpgrades)
+                    .filter((upgrade) => upgrade.attachedToArenaOf === index + 1)
+            ));
         }
 
         // Set Base damage
-        context.player1.setBaseStatus(options.player1.base);
-        context.player2.setBaseStatus(options.player2.base);
+        players.forEach((player, index) => player.setBaseStatus(options[playerKeys[index]].base));
 
         // Deck
-        context.player1.setDeck(drawDeck1, ['outsideTheGame']);
-        context.player2.setDeck(drawDeck2, ['outsideTheGame']);
+        players.forEach((player, index) => player.setDeck(customDecks[index][3], ['outsideTheGame']));
 
         // Force Token
-        if (options.player1.hasForceToken) {
-            context.player1.setHasTheForce(true);
-        }
-
-        if (options.player2.hasForceToken) {
-            context.player2.setHasTheForce(true);
-        }
+        players.forEach((player, index) => {
+            if (options[playerKeys[index]].hasForceToken) {
+                player.setHasTheForce(true);
+            }
+        });
 
         // Credit Tokens
-        if (options.player1.credits && options.player1.credits > 0) {
-            context.player1.setCreditTokenCount(options.player1.credits);
-        }
-
-        if (options.player2.credits && options.player2.credits > 0) {
-            context.player2.setCreditTokenCount(options.player2.credits);
-        }
+        players.forEach((player, index) => {
+            const credits = options[playerKeys[index]].credits;
+            if (credits && credits > 0) {
+                player.setCreditTokenCount(credits);
+            }
+        });
 
         // add named cards to context for easy reference (allows us to do "context.<cardName>")
         // note that if cards map to the same property name (i.e., same title), then they won't be added
         const cardNamesAsProperties = this.convertNonDuplicateCardNamesToProperties(
-            [context.player1, context.player2],
-            [namedCards1, namedCards2],
-            player1OwnedCards.opponentAttachedUpgrades.concat(player2OwnedCards.opponentAttachedUpgrades)
+            players,
+            customDecks.map((customDeck) => customDeck[1]),
+            ownedCards.flatMap((owned) => owned.opponentAttachedUpgrades)
         );
 
         context.cardPropertyNames = [];
@@ -288,6 +299,18 @@ class GameStateBuilder {
         toObj.p2Base = fromContext.player2.base;
         toObj.p2Leader = fromContext.player2.leader;
         toObj.p2SecondLeader = fromContext.player2.secondLeader;
+        for (const playerNumber of [3, 4]) {
+            const playerWrapper = fromContext[`player${playerNumber}`];
+            if (playerWrapper) {
+                toObj[`p${playerNumber}Base`] = playerWrapper.base;
+                toObj[`p${playerNumber}Leader`] = playerWrapper.leader;
+                toObj[`p${playerNumber}SecondLeader`] = playerWrapper.secondLeader;
+            } else {
+                delete toObj[`p${playerNumber}Base`];
+                delete toObj[`p${playerNumber}Leader`];
+                delete toObj[`p${playerNumber}SecondLeader`];
+            }
+        }
 
         if ('cardPropertyNames' in toObj) {
             return;
@@ -342,6 +365,8 @@ class GameStateBuilder {
         const allowedPropertyNames = [
             'player1',
             'player2',
+            'player3',
+            'player4',
             'phase',
             'phaseTransitionHandler',
             'autoSingleTarget',
@@ -368,13 +393,12 @@ class GameStateBuilder {
                 const isControlSwapped = controlSwapped.filter((card) => card.card === cardName && card.ownerAndController !== player.player.name);
                 return {
                     propertyName: propertyName,
-                    cardObj: (isControlSwapped.length > 0) ? player.findCardByName(cardName, 'any', 'opponent') : player.findCardByName(cardName)
+                    cardObj: (isControlSwapped.length > 0) ? player.findCardByName(cardName, 'any', isControlSwapped[0].ownerAndController) : player.findCardByName(cardName)
                 };
             })
         ).flat();
 
-        let propertyNamesWithCards = mapToPropertyNamesWithCards(cardNames[0], players[0])
-            .concat(mapToPropertyNamesWithCards(cardNames[1], players[1]));
+        let propertyNamesWithCards = players.flatMap((player, index) => mapToPropertyNamesWithCards(cardNames[index], player));
 
         // remove all instances of any names that are duplicated
         propertyNamesWithCards.sort((a, b) => {

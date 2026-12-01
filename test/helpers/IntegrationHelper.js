@@ -13,7 +13,7 @@ const GameStateBuilder = require('./GameStateBuilder.js');
 const DeckBuilder = require('./DeckBuilder.js');
 const { cards } = require('../../server/game/cards/Index.js');
 const CardHelpers = require('../../server/game/core/card/CardHelpers.js');
-const { SnapshotType, PhaseName } = require('../../server/game/core/Constants.js');
+const { SnapshotType, PhaseName, SwuGameFormat } = require('../../server/game/core/Constants.js');
 const { UndoMode } = require('../../server/game/core/snapshot/SnapshotManager.js');
 const { QuickUndoAvailableState } = require('../../server/game/core/snapshot/SnapshotInterfaces.js');
 
@@ -70,13 +70,24 @@ global.integration = function (definitions, enableUndo = false) {
                 throw error;
             });
 
-            const gameFlowWrapper = new GameFlowWrapper(
+            const testPlayerInfo = (playerNumber) => ({
+                id: `${playerNumber}`.repeat(3),
+                username: `player${playerNumber}`,
+                settings: { optionSettings: { autoSingleTarget: false } }
+            });
+            const buildGameFlowWrapper = (extraPlayerCount = 0, format = undefined) => new GameFlowWrapper(
                 gameStateBuilder.cardDataGetter,
                 gameRouter,
-                { id: '111', username: 'player1', settings: { optionSettings: { autoSingleTarget: false } } },
-                { id: '222', username: 'player2', settings: { optionSettings: { autoSingleTarget: false } } },
-                enableUndo ? UndoMode.Full : UndoMode.Disabled
+                testPlayerInfo(1),
+                testPlayerInfo(2),
+                enableUndo ? UndoMode.Full : UndoMode.Disabled,
+                undefined,
+                Array.from({ length: extraPlayerCount }, (_, index) => testPlayerInfo(index + 3)),
+                format
             );
+
+            // replaced by a game with more seats if the test sets up player3 / player4
+            let gameFlowWrapper = buildGameFlowWrapper();
 
             /** @type {SwuTestContext} */
             const newContext = {};
@@ -135,6 +146,14 @@ global.integration = function (definitions, enableUndo = false) {
                 // On the first pass we (re)take the start-of-test snapshot after each setup, so a test that overrides a
                 // beforeEach board with its own setupTestAsync in the body snapshots the final board it actually runs against.
                 if (!newContext.isUndoTest || !newContext.undoReplayInProgress) {
+                    // a game with more than two players is created with all its seats, so rebuild it for this test
+                    const extraPlayerCount = options?.player4 ? 2 : (options?.player3 ? 1 : 0);
+                    if (extraPlayerCount > 0) {
+                        gameFlowWrapper = buildGameFlowWrapper(extraPlayerCount, options.format ?? SwuGameFormat.TwinSuns);
+                        gameStateBuilder.attachTestInfoToObj(this, gameFlowWrapper, 'player1', 'player2');
+                        gameStateBuilder.attachTestInfoToObj(newContext, gameFlowWrapper, 'player1', 'player2');
+                    }
+
                     await gameStateBuilder.setupGameStateAsync(newContext, options);
                     gameStateBuilder.attachAbbreviatedContextInfo(newContext, contextRef);
 
@@ -185,7 +204,7 @@ global.integration = function (definitions, enableUndo = false) {
                 return;
             }
 
-            const playersWithUnresolvedPrompts = [context.player1, context.player2]
+            const playersWithUnresolvedPrompts = context.allPlayers
                 .filter((player) => player.currentPrompt().menuTitle !== 'Choose an action' && !player.currentPrompt().menuTitle.startsWith('Waiting for opponent'));
 
             if (playersWithUnresolvedPrompts.length > 0) {

@@ -1,4 +1,5 @@
 import type { IGameObjectState } from './GameObject';
+import { formatUsesClaimCounters } from './GameFormats';
 import { GameObject } from './GameObject';
 import type { Deck } from '../../utils/deck/Deck.js';
 import type { IDeckListForLoading } from '../../utils/deck/DeckInterfaces';
@@ -15,7 +16,6 @@ import {
     PhaseName,
     PlayType,
     RelativePlayer,
-    SwuGameFormat,
     TokenCardName,
     WildcardCardType,
     WildcardRelativePlayer,
@@ -95,7 +95,12 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
 
     public optionSettings: Partial<{ autoSingleTarget: boolean }>;
     private _promptState: PlayerPromptState;
-    public opponent: Player;
+
+    /**
+     * Team this player belongs to, fixed when the game is created. Outside a team format (Always Two) every player is
+     * a team of one, so every other player is an opponent. Opponents, teammates and friendliness derive from this.
+     */
+    public readonly teamId: number;
     private playableZones: PlayableZone[];
 
     public activeForPreviousPrompt = false;
@@ -197,7 +202,7 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
         return this._lobbyUser;
     }
 
-    public constructor(id: string, user: IUser, game: Game, useTimer = false) {
+    public constructor(id: string, user: IUser, game: Game, useTimer = false, teamId = 0) {
         super(game, user.username);
 
         Contract.assertNotNullLike(id);
@@ -206,6 +211,7 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
 
         this.user = user;
         this.id = id;
+        this.teamId = teamId;
         this.printedType = 'player';
         this.socket = null;
         this.disconnected = false;
@@ -557,12 +563,47 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
         return this.game.initiativePlayer === this;
     }
 
+    /**
+     * Every opponent of this player (CR 11.4.2: "opponents" is each other player in the game), in turn order starting
+     * from the player after this one. Players on this player's team are not opponents.
+     */
+    public get opponents(): Player[] {
+        return this.game.getPlayersInTurnOrder(this).filter((player) => this.isOpponentOf(player));
+    }
+
+    /** Whether `player` is an opponent of this player: anyone on another team. A player is never their own opponent. */
+    public isOpponentOf(player: Player): boolean {
+        // only seated players have a team; a spectator is nobody's opponent
+        return player !== this && typeof player?.teamId === 'number' && player.teamId !== this.teamId;
+    }
+
+    /**
+     * The only opponent of this player. Fails loudly in a game where the player has more than one opponent: such code
+     * must instead choose an opponent or act on each opponent (CR 11.4.2).
+     */
+    public getSingleOpponent(): Player {
+        const opponents = this.opponents;
+        Contract.assertTrue(
+            opponents.length === 1,
+            () => `Expected ${this.name} to have exactly one opponent, but found ${opponents.length}. Code reading a single opponent must handle multiple opponents (Twin Suns).`
+        );
+        return opponents[0];
+    }
+
+    /**
+     * @deprecated Assumes a single opponent and fails in games with more than two players. Use {@link opponents},
+     * {@link isOpponentOf}, or {@link getSingleOpponent} where a single opponent is guaranteed.
+     */
+    public get opponent(): Player {
+        return this.getSingleOpponent();
+    }
+
     public hasClaimedPlan() {
-        return this.game.format === SwuGameFormat.FauxSuns && this.game.planCounterClaimedByPlayer === this;
+        return formatUsesClaimCounters(this.game.format) && this.game.planCounterClaimedByPlayer === this;
     }
 
     public hasClaimedBlast() {
-        return this.game.format === SwuGameFormat.FauxSuns && this.game.blastCounterClaimedByPlayer === this;
+        return formatUsesClaimCounters(this.game.format) && this.game.blastCounterClaimedByPlayer === this;
     }
 
     public assignIndirectDamageDealtToOpponents() {
@@ -778,7 +819,6 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
      * Called when the Game object starts the game. Creates all cards on this players decklist, shuffles the decks and initialises player parameters for the start of the game
      */
     public async initialiseAsync() {
-        this.opponent = this.game.getOtherPlayer(this);
         await this.prepareDecksAsync();
         this.game.generateToken(this, TokenCardName.Force);
     }
@@ -1218,8 +1258,8 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
             },
             disconnected: this.disconnected,
             hasInitiative: this.hasInitiative(),
-            hasClaimedPlan: this.game.format === SwuGameFormat.FauxSuns ? this.hasClaimedPlan() : undefined,
-            hasClaimedBlast: this.game.format === SwuGameFormat.FauxSuns ? this.hasClaimedBlast() : undefined,
+            hasClaimedPlan: formatUsesClaimCounters(this.game.format) ? this.hasClaimedPlan() : undefined,
+            hasClaimedBlast: formatUsesClaimCounters(this.game.format) ? this.hasClaimedBlast() : undefined,
             availableResources: this.readyResourceCount,
             leaders: this.getAllDeckLeaders().map((l) => l.getSummary(activePlayer)),
             base: this.base?.getSummary(activePlayer),

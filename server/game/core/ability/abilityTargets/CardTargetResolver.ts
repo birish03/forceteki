@@ -230,7 +230,7 @@ export class CardTargetResolver extends TargetResolver<ICardTargetsResolver<Abil
             selector: this.selector,
             buttons: buttons,
             mustSelect: mustSelect,
-            isOpponentEffect: player === context.player.opponent,
+            isOpponentEffect: context.player.isOpponentOf(player),
             selectCardMode: this.getSelectCardMode(context),
             hideIfNoLegalTargets: this.properties.hideIfNoLegalTargets,
             immediateEffect: this.immediateEffect,

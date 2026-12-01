@@ -752,6 +752,9 @@ export enum SwuGameFormat {
     Eternal = 'eternal',
     Limited = 'limited',
     FauxSuns = 'fauxSuns',
+
+    /** Twin Suns for 3-4 players (CR 12). Only reachable from tests until lobbies support more than two players. */
+    TwinSuns = 'twinSuns',
 }
 
 /** The claim counters available during the action phase. TwinSuns/FauxSuns formats use all three; other formats use only Initiative. */

@@ -82,7 +82,11 @@ export class DistributeAmongTargetsPrompt extends UiPrompt {
 
     protected override highlightSelectableCards(): void {
         this.player.setSelectableCards(this.properties.legalTargets);
-        this.player.opponent.setSelectableCards([]);
+        for (const player of this.game.getPlayers()) {
+            if (player !== this.player) {
+                player.setSelectableCards([]);
+            }
+        }
     }
 
     public override activeCondition(player) {

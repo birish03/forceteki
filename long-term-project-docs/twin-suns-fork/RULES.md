@@ -13,18 +13,18 @@ Status key:
 
 | ID | Rule (paraphrased) | Status | Phase |
 |---|---|---|---|
-| 11.2.1 | Mulligan decisions go clockwise, starting with the active player. | todo | 2 |
+| 11.2.1 | Mulligan decisions go clockwise, starting with the active player. | todo (the initiative choice already offers each opponent by name) | 2 |
 | 11.2.2 | Each player has their own portion of each arena, and each portion is part of the shared arena. Units may attack enemy units in any opponent's portion. | todo (client layout and attack targeting) | 2, 5 |
-| 11.2.3 | The initiative player acts first, then turns go clockwise. | todo (`Game.rotateActivePlayer` uses `.opponent`) | 2 |
-| 11.2.4 | The action phase ends once every player has passed consecutively. | 1v1 only (`ActionWindow` checks `activePlayer.opponent.passedActionPhase`) | 2 |
+| 11.2.3 | The initiative player acts first, then turns go clockwise. | **done** (seat order in `Game`, `getPlayersInTurnOrder`, `rotateActivePlayer` skips players who have passed; `MultiplayerTurnOrder.spec.ts`) | 1 |
+| 11.2.4 | The action phase ends once every player has passed consecutively. | **done** (`Game.actionPhasePassStreak` replaces the single "previous player passed" flag; `ActionWindow.pass`) | 1 |
 | 11.3.1 | When a base reaches 0 HP, that player is **eliminated**. Cards they own are *removed from play* (this is not "defeated" or "leaves play", so no triggers). Others' cards in their play area go to their owners' discard piles. Their pending triggers are ignored. | todo | 2 |
 | 11.3.1a | Units captured by a removed unit return to their owners' control. | todo | 2 |
 | 11.3.2 | An eliminated player can't return, can't be healed, and can't be affected by abilities. | todo | 2 |
 | 11.3.3 | Lasting and delayed effects the eliminated player created earlier in the round stay active, and the remaining players resolve them as fully as possible. | todo | 2 |
 | 11.3.4 | If the eliminated player held the initiative counter, it goes back to the centre, available. | todo | 2 |
-| 11.4.2 | "Opponent" means any one other player and "opponents" means every other player. A single-opponent ability lets its player or controller choose the opponent. | todo (about 600 card call sites) | 1, 3 |
+| 11.4.2 | "Opponent" means any one other player and "opponents" means every other player. A single-opponent ability lets its player or controller choose the opponent. | partly: `Player.opponents` / `isOpponentOf`; "enemy" card selection and attack targets cover every opponent. Choosing one opponent is todo, as are about 600 card call sites | 1, 3 |
 | 11.4.3 | Abilities that affect several players resolve simultaneously when possible. Otherwise the controller picks the order (example: Thrawn). | todo | 1, 3 |
-| 11.4.4 | Sentinel only protects its own controller's units and base. | todo | 2 |
+| 11.4.4 | Sentinel only protects its own controller's units and base. | **done** (engine already checked per controller; `MultiplayerAttack.spec.ts`) | 1 |
 | 11.4.5 | If the defending unit changes control to a third player mid-attack, the attack continues with the new controller as the defending player. | todo | 2 |
 | 7.x Bounty f/g | Bounty is resolved by an opponent of its controller. With more than 2 players, the opponent who defeated or captured the unit is the one who may collect. If you defeat or capture your own unit, you choose an opponent. | 1v1 only | 3 |
 
@@ -35,13 +35,13 @@ Status key:
 | 12.2 | Deck has exactly 2 different leaders (not both Heroism and Villainy), exactly 1 base, at least 80 other cards, and 1 copy per card, leaders included. | done (`DeckValidator`, `SwuSetData` FauxSuns rules) | — |
 | 12.3 | Both leaders give aspects, and they exhaust, deploy and are defeated independently. | done (`getAllDeckLeaders`, `TwoLeaders.spec.ts`) | — |
 | 12.4 | Both leaders go into play during setup. Blast and plan counters go in the centre. | done for 1v1 | 2 |
-| 12.5.2a | Taking **blast** deals 1 damage to **each opponent's** base. | 1v1 only (`ClaimCounterSystem.ts:83` TSTODO) | 2 |
+| 12.5.2a | Taking **blast** deals 1 damage to **each opponent's** base. | **done** (`ClaimCounterSystem`; `MultiplayerTurnOrder.spec.ts`) | 1 |
 | 12.5.2b | Taking **plan**: draw 1, then put 1 card from hand on the bottom of the deck. | done (`ClaimPlanCounterPutOnBottomSystem`) | — |
 | 12.5.3 | "Take an available counter" replaces "take the initiative". It counts as passing, and that player passes for the rest of the round but still resolves their triggers. | done | — |
-| 12.5.4 | At most one counter per player per round, but a player may hold several (e.g. initiative kept from a previous round). | done (`Game.hasUnclaimedClaimableCounter`) | verify for 4p |
+| 12.5.4 | At most one counter per player per round, but a player may hold several (e.g. initiative kept from a previous round). | done (`Game.hasUnclaimedClaimableCounter`, checked for 4p) | — |
 | 12.5.5 | Blast and plan go back to the centre at the start of regroup. | done (`ActionPhase.tearDownActionPhase`) | — |
-| 12.6.1a/b | No voluntary pass while a counter can still be taken. A player who took a counter must pass. | done (`ActionWindow.getActionButtons`) | verify for 4p |
-| 12.6.1c | With 3 players the last counter ends the phase. With 4 players, once all 3 counters are taken the remaining player may pass to end the phase. | partly (`min(3, players)`) | 2 |
+| 12.6.1a/b | No voluntary pass while a counter can still be taken. A player who took a counter must pass. | done (`ActionWindow.getActionButtons`, checked for 4p) | — |
+| 12.6.1c | With 3 players the last counter ends the phase. With 4 players, once all 3 counters are taken the remaining player may pass to end the phase. | **done** (`MultiplayerTurnOrder.spec.ts`, 3p and 4p) | 1 |
 | 12.6.2 | Whoever eliminates a player heals 5 from their own base, after elimination resolves. Eliminating yourself heals nobody. | todo | 2 |
 | 12.7.1 | After the first elimination, the game ends when the **current phase** ends. Most base HP wins. | todo | 2 |
 | 12.7.2 | "This phase" effects still expire, and "at the end of the phase" triggers still resolve, before the game ends. | todo | 2 |

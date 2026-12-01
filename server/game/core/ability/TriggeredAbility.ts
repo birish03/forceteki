@@ -239,7 +239,7 @@ export abstract class TriggeredAbilityBase extends CardAbility {
             case RelativePlayer.Self:
                 return context.player === controller;
             case RelativePlayer.Opponent:
-                return context.player === controller.opponent;
+                return controller.isOpponentOf(context.player);
             default:
                 Contract.fail(`Unexpected value for relative player: ${this.canBeTriggeredBy}`);
         }

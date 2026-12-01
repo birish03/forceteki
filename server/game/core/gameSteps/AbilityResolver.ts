@@ -181,7 +181,7 @@ export class AbilityResolver extends BaseStepWithPipeline {
 
         if (
             !this.context.ability.cannotTargetFirst &&
-            !this.context.ability.hasTargetsChosenByPlayer(this.context, this.context.player.opponent)
+            !this.context.player.opponents.some((opponent) => this.context.ability.hasTargetsChosenByPlayer(this.context, opponent))
         ) {
             // if the opponent is the one choosing whether to pass or not, we don't include the pass handler in the target resolver
             const passAbilityHandler = this.passAbilityHandler?.playerChoosing === this.context.player ? this.passAbilityHandler : null;
@@ -402,7 +402,7 @@ export class AbilityResolver extends BaseStepWithPipeline {
 
         const ability = this.context.ability;
 
-        if (ability.hasTargetsChosenByPlayer(this.context, this.context.player.opponent)) {
+        if (this.context.player.opponents.some((opponent) => ability.hasTargetsChosenByPlayer(this.context, opponent))) {
             this.context.player.hasResolvedAbilityThisTimepoint = true;
         }
 

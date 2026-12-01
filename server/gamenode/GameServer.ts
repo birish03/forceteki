@@ -1693,6 +1693,11 @@ export class GameServer {
                     return res.status(400).json({ success: false, message: `Invalid card pool '${cardPool}'` });
                 }
 
+                if (format === SwuGameFormat.TwinSuns) {
+                    // TSTODO: lobbies seat only two players; Twin Suns (3-4 players) games are test-only for now
+                    return res.status(403).json({ success: false, message: 'Twin Suns is not available yet' });
+                }
+
                 if (format === SwuGameFormat.FauxSuns && !this.isFeatureEnabledFor(FeatureFlag.FauxSunsAccess, user)) {
                     logger.info(`GameServer (create-lobby): User ${user.getId()} blocked from creating a Faux Suns lobby`);
                     return res.status(403).json({ success: false, message: 'Faux Suns is not available yet' });
@@ -1823,6 +1828,11 @@ export class GameServer {
                 if (!EnumHelpers.isEnumValue(format, SwuGameFormat)) {
                     logger.error(`GameServer (enter-queue): Invalid game format parameter ${format}`);
                     return res.status(400).json({ success: false, message: `Invalid game format '${format}'` });
+                }
+
+                if (format === SwuGameFormat.TwinSuns) {
+                    // TSTODO: matchmaking pairs two players; Twin Suns (3-4 players) games are test-only for now
+                    return res.status(403).json({ success: false, message: 'Twin Suns is not available yet' });
                 }
 
                 if (!EnumHelpers.isEnumValue(cardPool, CardPool)) {

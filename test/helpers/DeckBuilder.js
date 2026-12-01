@@ -7,8 +7,8 @@ const { setCodeToString } = require('../../server/Util.js');
 const { Deck } = require('../../server/utils/deck/Deck.js');
 
 // defaults to fill in with if not explicitly provided by the test case
-const defaultLeader = { 1: 'darth-vader#dark-lord-of-the-sith', 2: 'luke-skywalker#faithful-friend' };
-const defaultBase = { 1: 'kestro-city', 2: 'administrators-tower' };
+const defaultLeader = { 1: 'darth-vader#dark-lord-of-the-sith', 2: 'luke-skywalker#faithful-friend', 3: 'iden-versio#inferno-squad-commander', 4: 'sabine-wren#galvanized-revolutionary' };
+const defaultBase = { 1: 'kestro-city', 2: 'administrators-tower', 3: 'jedha-city', 4: 'echo-base' };
 const playerCardProperties = ['groundArena', 'spaceArena', 'hand', 'resources', 'deck', 'discard', 'leader', 'secondLeader', 'base', 'opponentAttachedUpgrades', 'unitsCapturedByOpponent'];
 const deckFillerCard = 'underworld-thug';
 const defaultResourceCount = 20;
@@ -35,51 +35,55 @@ class DeckBuilder {
         }
     }
 
-    getOwnedCards(playerNumber, playerOptions, oppOptions, arena = 'anyArena') {
+    /**
+     * Collects the cards a player owns from the test setup: their own options, plus any cards in other players' arenas
+     * marked as owned by them.
+     * @param {number} playerNumber
+     * @param {any} playerOptions
+     * @param {{ playerNumber: number, options: any }[]} otherPlayers every other player in the game, with their setup options
+     */
+    getOwnedCards(playerNumber, playerOptions, otherPlayers, arena = 'anyArena') {
         let { groundArena, spaceArena, ...playerCards } = playerOptions;
+        const singleOpponent = otherPlayers.length === 1;
 
         let opponentAttachedUpgrades = [];
 
-        if ((arena === 'groundArena' || arena === 'anyArena') && (playerOptions.groundArena || oppOptions.groundArena)) {
-            const playerGroundArena = playerOptions.groundArena || [];
-            const oppGroundArena = oppOptions.groundArena || [];
+        for (const arenaName of ['groundArena', 'spaceArena']) {
+            if ((arena === arenaName || arena === 'anyArena') && (playerOptions[arenaName] || otherPlayers.some((other) => other.options[arenaName]))) {
+                const playerArena = playerOptions[arenaName] || [];
+                const oppArenas = otherPlayers.map((other) => ({ playerNumber: other.playerNumber, cards: other.options[arenaName] || [] }));
 
-            if ([...playerGroundArena, ...oppGroundArena].some((card) => card.hasOwnProperty('ownerAndController'))) {
-                throw new TestSetupError('Do not use the \'ownerAndController\' property on units, use \'owner\' instead');
+                if ([...playerArena, ...oppArenas.flatMap((oppArena) => oppArena.cards)].some((card) => card.hasOwnProperty('ownerAndController'))) {
+                    throw new TestSetupError('Do not use the \'ownerAndController\' property on units, use \'owner\' instead');
+                }
+
+                const playerControlled = playerArena.filter((card) => !card.hasOwnProperty('owner') && !card.owner?.endsWith(playerNumber));
+                const oppControlled = oppArenas.flatMap((oppArena) => oppArena.cards.filter((card) => card.hasOwnProperty('owner') && card.owner?.endsWith(playerNumber)));
+                playerCards[arenaName] = playerControlled.concat(oppControlled);
+
+                for (const oppArena of oppArenas) {
+                    opponentAttachedUpgrades = opponentAttachedUpgrades.concat(
+                        this.getOpponentAttachedUpgrades(playerArena, playerNumber, oppArena.cards, playerCards, oppArena.playerNumber)
+                    );
+                }
             }
-
-            const playerControlled = playerGroundArena.filter((card) => !card.hasOwnProperty('owner') && !card.owner?.endsWith(playerNumber));
-            const oppControlled = oppGroundArena?.filter((card) => card.hasOwnProperty('owner') && card.owner?.endsWith(playerNumber));
-            playerCards.groundArena = (playerControlled || []).concat((oppControlled || []));
-
-            opponentAttachedUpgrades = opponentAttachedUpgrades.concat(this.getOpponentAttachedUpgrades(playerGroundArena, playerNumber, oppGroundArena, playerCards));
-        }
-        if ((arena === 'spaceArena' || arena === 'anyArena') && (playerOptions.spaceArena || oppOptions.spaceArena)) {
-            const playerSpaceArena = playerOptions.spaceArena || [];
-            const oppSpaceArena = oppOptions.spaceArena || [];
-
-            if ([...playerSpaceArena, ...oppSpaceArena].some((card) => card.hasOwnProperty('ownerAndController'))) {
-                throw new TestSetupError('Do not use the \'ownerAndController\' property on units, use \'owner\' instead');
-            }
-
-            const playerControlled = playerSpaceArena.filter((card) => !card.hasOwnProperty('owner') && !card.owner?.endsWith(playerNumber));
-            const oppControlled = oppSpaceArena?.filter((card) => card.hasOwnProperty('owner') && card.owner?.endsWith(playerNumber));
-            playerCards.spaceArena = (playerControlled || []).concat((oppControlled || []));
-
-            opponentAttachedUpgrades = opponentAttachedUpgrades.concat(this.getOpponentAttachedUpgrades(playerSpaceArena, playerNumber, oppSpaceArena, playerCards));
         }
 
         playerCards.opponentAttachedUpgrades = opponentAttachedUpgrades;
 
-        // A player could potentially capture their own units (after a take control) - so we have to check all arenas for both
-        // players and check ownership. By default, we assume that the opponent is the owner of a captured card if undefined
+        // A player could potentially capture their own units (after a take control) - so we have to check all arenas for all
+        // players and check ownership. With a single opponent, a captured card with no owner is assumed to be this player's.
+        // With several opponents the owner must be given.
+        const isOwnedCapture = (owner) => (owner === undefined ? singleOpponent : owner.endsWith(playerNumber));
         let capturedCards = [
             ...this.getCapturedUnitsFromCard(playerOptions.base, (owner) => owner?.endsWith(playerNumber)),
             ...this.getCapturedUnitsFromArena(playerOptions.groundArena, (owner) => owner?.endsWith(playerNumber)),
             ...this.getCapturedUnitsFromArena(playerOptions.spaceArena, (owner) => owner?.endsWith(playerNumber)),
-            ...this.getCapturedUnitsFromCard(oppOptions.base, (owner) => owner === undefined || owner.endsWith(playerNumber)),
-            ...this.getCapturedUnitsFromArena(oppOptions.groundArena, (owner) => owner === undefined || owner.endsWith(playerNumber)),
-            ...this.getCapturedUnitsFromArena(oppOptions.spaceArena, (owner) => owner === undefined || owner.endsWith(playerNumber)),
+            ...otherPlayers.flatMap((other) => [
+                ...this.getCapturedUnitsFromCard(other.options.base, isOwnedCapture),
+                ...this.getCapturedUnitsFromArena(other.options.groundArena, isOwnedCapture),
+                ...this.getCapturedUnitsFromArena(other.options.spaceArena, isOwnedCapture),
+            ]),
         ];
 
         playerCards.unitsCapturedByOpponent = capturedCards;
@@ -87,7 +91,7 @@ class DeckBuilder {
         return playerCards;
     }
 
-    getOpponentAttachedUpgrades(arena, playerNumber, oppArena, playerCards) {
+    getOpponentAttachedUpgrades(arena, playerNumber, oppArena, playerCards, oppPlayerNumber) {
         let opponentAttachedUpgrades = [];
 
         oppArena?.forEach((card) => {
@@ -99,7 +103,8 @@ class DeckBuilder {
                         }
 
                         if (upgrade.hasOwnProperty('ownerAndController') && upgrade.ownerAndController.endsWith(playerNumber)) {
-                            let oppUpgrade = { attachedTo: card.card, ...upgrade };
+                            // attachedToArenaOf: the player in whose arena the upgraded unit is set up, who attaches the upgrade
+                            let oppUpgrade = { attachedTo: card.card, attachedToArenaOf: oppPlayerNumber, ...upgrade };
                             if (card.hasOwnProperty('ownerAndController')) {
                                 oppUpgrade.attachedToOwner = card.ownerAndController;
                             }

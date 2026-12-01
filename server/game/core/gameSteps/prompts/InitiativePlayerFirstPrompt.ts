@@ -107,7 +107,7 @@ export abstract class InitiativePlayerFirstPrompt extends AllPlayerPrompt {
         return this.initiativePlayerChoosesFirst &&
           player === this.game.initiativePlayer &&
           this.completionCondition(player) &&
-          !this.completionCondition(player.opponent);
+          player.opponents.some((opponent) => !this.completionCondition(opponent));
     }
 
     protected override actionTimerRuns(player: Player): boolean {

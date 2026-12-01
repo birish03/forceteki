@@ -1505,15 +1505,8 @@ export class Card extends OngoingEffectSourceBase implements IGameStatisticsTrac
     }
 
     private isHiddenForPlayer(player: Player) {
-        switch (player) {
-            case this.controller:
-                return this.hiddenForController;
-            case this.controller.opponent:
-                return this.hiddenForOpponent;
-            default:
-                Contract.fail(`Unknown player: ${player}`);
-                return false;
-        }
+        // every player other than the controller is treated alike (TSTODO VISIBILITY: refine per player if needed)
+        return player === this.controller ? this.hiddenForController : this.hiddenForOpponent;
     }
 
     public override getGameObjectName(): string {
