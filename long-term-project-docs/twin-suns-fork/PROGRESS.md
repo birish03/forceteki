@@ -16,6 +16,38 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-01 — Session 4: Phase 3 started (stopped about a quarter of the way in)
+
+Branch `ts/phase3-choose-opponent`. The session was cut short on purpose to stay inside the user's session window.
+
+**Done**
+- "Choose a player" prompts (`PlayerTargetResolver`, cards with `mode: TargetMode.Player` / `MultiplePlayers`) now offer the player and **each opponent**. 1v1 labels are unchanged ("You" / "Opponent", "You discard" / "Opponent discards"). With several opponents each one is named: "Opponent: player3", "Opponent discards: player3".
+- Fixed a bug that Phase 1's "enemy = any opponent" change caused in `DiscardCardsFromHandSystem`. When a chosen opponent picks cards to discard, the selector also offered other opponents' hand cards. It now requires the discarding player's own cards.
+- New `test/scenarios/TwinSuns/ChooseAPlayer.spec.ts` (3 tests):
+  - Mission Briefing in a 4p game: choosing any opponent, or yourself;
+  - Pillage in a 3p game: the chosen opponent discards only from their own hand.
+
+**Audit: "You/Opponent" round trips** (a real player turned into Self/Opponent and back)
+- `SelectCardSystem`, `ChooseNumberSystem` and `SelectChoiceSystem` use it in `hasTargetsChosenByPlayer`. In multiplayer every opponent matches; this only affects whether "an opponent makes a choice" bookkeeping runs, and it is safe.
+- `AllCardsForPlayerLastingEffectSystem` goes through `asConcretePlayer`, which fails loudly with several opponents, so nothing is silently wrong. It gets fixed with the choose-an-opponent work.
+- `IndirectDamageToPlayerSystem` decides who assigns the damage. Check it during the card sweep, since indirect damage needs its own multiplayer tests.
+
+**Verification:** see below.
+
+**Next (the rest of Phase 3)**
+1. **Choose an opponent** for "exactly one opponent" effects. Design: when an ability needs a single opponent and there are several, prompt its controller once and store the choice on the ability context (VOCAB-2: in `context`, not as a new callback argument). Then route these through it:
+   - `TargetResolver.getChoosingPlayer` (`choosingPlayer: Opponent`);
+   - `PlayerTargetSystem.defaultTargets`;
+   - `EnumHelpers.asConcretePlayer`;
+   - `PlayPermission`;
+   - `AbilityResolver`'s `playerChoosingOptional`;
+   - `canBeTriggeredBy` in `CardAbilityStep` and `PlayerOrCardAbility`;
+   - `OngoingAllCardsForPlayerEffect`.
+2. Bounty: the opponent who defeated or captured the unit collects it (7.5.13g).
+3. The card sweep, set by set (`../twin-suns/card-test-needs/`).
+
+---
+
 ## 2026-12-01 — Session 3: Phase 2 (elimination, game end, trigger order)
 
 Branch `ts/phase2-game-flow`. We received CR v9.0 from the user and checked it (see `RULES.md`); §11–12 are unchanged. We also started a screenshot gallery (`GALLERY.md`); this phase is engine-only, so it adds no new screenshots.

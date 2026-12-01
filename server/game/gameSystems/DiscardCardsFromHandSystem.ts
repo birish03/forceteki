@@ -115,7 +115,8 @@ export class DiscardCardsFromHandSystem<TContext extends AbilityContext = Abilit
                 numCards: amount,
                 zoneFilter: ZoneName.Hand,
                 controller: EnumHelpers.asRelativePlayer(player, context.player),
-                cardCondition: (card) => properties.cardCondition(card, context)
+                // 'Opponent' covers every opponent, so also require the discarding player's own cards
+                cardCondition: (card) => card.controller === player && properties.cardCondition(card, context)
             });
 
             context.game.promptForSelect(choosingPlayer, {

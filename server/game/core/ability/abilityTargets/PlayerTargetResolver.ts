@@ -80,8 +80,14 @@ export class PlayerTargetResolver extends TargetResolver<IPlayerTargetResolver<A
             }
         }
 
-        const players = [player, player.opponent];
-        const choices: string[] = players.map((p) => effectChoices(EnumHelpers.asRelativePlayer(player, p), context));
+        // the choosing player first, then each opponent in turn order. With one opponent the labels are unchanged
+        // ('You' / 'Opponent'); with several, each opponent's label also names them (e.g. 'Opponent: player3') (CR 11.4.2)
+        const opponents = player.opponents;
+        const players = [player, ...opponents];
+        const choices: string[] = players.map((p) => {
+            const label = effectChoices(EnumHelpers.asRelativePlayer(player, p), context);
+            return p === player || opponents.length === 1 ? label : `${label}: ${p.name}`;
+        });
 
         if (this.properties.mode === TargetMode.MultiplePlayers) { // Uses a HandlerMenuMultipleSelectionPrompt: handler takes an array of chosen items
             const activePromptTitle = typeof this.properties.activePromptTitle === 'function'
