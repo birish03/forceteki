@@ -19,6 +19,7 @@ import type { GameConfiguration } from '../game/core/GameInterfaces';
 import type { GameServer } from './GameServer';
 import { CosmeticsService } from '../utils/cosmetics/CosmeticsService';
 import type { CardPool } from '../game/core/Constants';
+import { formatUsesElimination, getFormatPlayerCount } from '../game/core/GameFormats';
 import {
     AlertType,
     ChatObjectType,
@@ -442,7 +443,7 @@ export class Lobby {
             return null;
         }
 
-        const opponent = this.users.find((u) => u.id !== sender.id);
+        const otherUsers = this.users.filter((u) => u.id !== sender.id);
 
         if (!this.config.allowAnonymousChat && this.isLobbyUserAnonymous(sender)) {
             return 'sender is anonymous';
@@ -450,7 +451,7 @@ export class Lobby {
         if (this.isUserModerationMuted(sender)) {
             return 'sender is muted';
         }
-        if (!this.config.allowAnonymousChat && opponent && this.isLobbyUserAnonymous(opponent)) {
+        if (!this.config.allowAnonymousChat && otherUsers.some((user) => this.isLobbyUserAnonymous(user))) {
             return 'opponent is anonymous';
         }
         if (sender.id === this.userWhoMutedChat) {
@@ -459,7 +460,7 @@ export class Lobby {
         if (this.hasUserDisabledChatInPreferences(sender)) {
             return 'sender disabled chat in preferences';
         }
-        if (opponent && this.isUserChatDisabled(opponent)) {
+        if (otherUsers.some((user) => this.isUserChatDisabled(user))) {
             return 'opponent has chat disabled';
         }
 
@@ -745,7 +746,7 @@ export class Lobby {
         } else if (remainingSeconds > -4) {
             this.matchingCountdownText = 'Waiting for opponent to connect...';
 
-            if (this.users.length === 2 && this.users.every((u) => u.state === 'connected')) {
+            if (this.users.length >= this.minPlayers && this.users.every((u) => u.state === 'connected')) {
                 return this.startGameAsync();
             }
 
@@ -781,7 +782,7 @@ export class Lobby {
         if (
             this.winHistory.gamesToWinMode === GamesToWinMode.BestOfThree &&
             this.winHistory.currentGameNumber > 1 &&
-            this.users.length === 2 &&
+            this.users.length >= this.minPlayers &&
             this.users.every((u) => u.ready)
         ) {
             await this.startGameAsync();
@@ -1232,11 +1233,13 @@ export class Lobby {
             return null;
         }
         try {
-            if (this.users.length !== 2) {
+            if (this.users.length < 2) {
                 return null;
             }
             const player1 = this.users[0];
             const player2 = this.users[1];
+            // TSTODO: the client's game list shows two players; a Twin Suns game also lists the rest here
+            const additionalPlayers = this.users.slice(2).map((user) => ({ leader: user.deck.leader, secondLeader: user.deck.secondLeader, base: user.deck.base }));
 
             return {
                 id: this.id,
@@ -1251,6 +1254,7 @@ export class Lobby {
                 format: this.gameFormat,
                 cardPool: this.cardPool,
                 gamesToWinMode: this.gamesToWinMode,
+                ...(additionalPlayers.length > 0 ? { additionalPlayers } : {}),
             };
         } catch (error) {
             logger.error('Lobby: error retrieving lobby game data',
@@ -1268,8 +1272,18 @@ export class Lobby {
         return spectator?.socket?.id === socketId && spectator?.state === 'disconnected';
     }
 
+    /** How many players this lobby seats: 3-4 for Twin Suns, otherwise 2 */
+    public get maxPlayers(): number {
+        return getFormatPlayerCount(this.gameFormat).max;
+    }
+
+    /** The fewest players needed to start: 3 for Twin Suns, otherwise 2 */
+    public get minPlayers(): number {
+        return getFormatPlayerCount(this.gameFormat).min;
+    }
+
     public isFilled(): boolean {
-        return this.users.length >= 2;
+        return this.users.length >= this.maxPlayers;
     }
 
     public hasConnectedPlayer(): boolean {
@@ -1307,9 +1321,14 @@ export class Lobby {
 
         if (this.game) {
             this.game.addMessage('{0} has left the game', this.game.getPlayerById(id));
-            const otherPlayer = this.users.find((u) => u.id !== id);
-            if (otherPlayer) {
-                this.game.endGame(this.game.getPlayerById(otherPlayer.id), GameEndReason.PlayerLeft);
+            if (formatUsesElimination(this.game.format)) {
+                // Twin Suns: a player who leaves is eliminated, and the game goes on for everyone else
+                this.game.concede(id);
+            } else {
+                const otherPlayer = this.users.find((u) => u.id !== id);
+                if (otherPlayer) {
+                    this.game.endGame(this.game.getPlayerById(otherPlayer.id), GameEndReason.PlayerLeft);
+                }
             }
             this.sendGameState(this.game);
         }
@@ -1435,6 +1454,12 @@ export class Lobby {
     }
 
     private async startGameAsync() {
+        // a Twin Suns lobby can start once enough players have joined (3 of its 4 seats)
+        if (this.users.length < this.minPlayers) {
+            logger.warn(`Lobby: not starting game with ${this.users.length} player(s), at least ${this.minPlayers} needed`, { lobbyId: this.id });
+            return;
+        }
+
         // Authoritative deck-size gate. Various flows allow an undersized/oversized deck to be held
         // while editing (size errors are filtered at import time), so we re-validate here - the single
         // entry point for starting a game - to guarantee no game begins with an illegal deck.
@@ -2202,6 +2227,9 @@ export class Lobby {
     private updateEndGameStatsIfNeeded(sequenceNumber?: number): void {
         if (this.game.statsUpdated) {
             this.sendRepeatedEndGameUpdateStatsMessages();
+        } else if (formatUsesElimination(this.game.format)) {
+            // TSTODO: stats for Twin Suns games with 3-4 players
+            this.game.statsUpdated = true;
         } else {
             this.game.statsUpdated = true;
             this.endGameUpdateStatsAsync(this.game, sequenceNumber).catch((error) => {

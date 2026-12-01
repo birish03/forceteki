@@ -1282,6 +1282,18 @@ export class Game extends EventEmitter {
 
         this.addMessage('{0} concedes the game', player);
 
+        // Twin Suns: a player who concedes is eliminated (nobody heals for it), and the game ends at the end of the phase
+        if (formatUsesElimination(this.format)) {
+            if (!player.isEliminated && !this.isEnded) {
+                this.eliminatePlayer(player);
+                this.state.gameEndsAtEndOfPhase = true;
+                if (this.getPlayers().filter((remaining) => !remaining.isEliminated).length < 2) {
+                    this.endTwinSunsGame();
+                }
+            }
+            return;
+        }
+
         const otherPlayer = this.getOtherPlayer(player);
 
         if (otherPlayer) {

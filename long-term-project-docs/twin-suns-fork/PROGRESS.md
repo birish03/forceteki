@@ -16,6 +16,67 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-01 — Session 5: Phase 3 (choose an opponent, Bounty, card migration) and Phase 4 started (lobbies)
+
+Branches: `ts/phase3-opponent-choice` (Phase 3) and, on top of it, the Phase 4 lobby commit.
+
+### Phase 3: choose an opponent
+- **Mechanism (CR 11.4.2):**
+  - `AbilityContext.chosenOpponent` is carried into copies and sub-steps.
+  - `context.getOpponent()` returns the only opponent, or the chosen one, and fails loudly if several remain and none was chosen.
+  - Abilities opt in with `chooseOpponent: true` (in `Interfaces.ts`). It is automatic when a target is chosen by `RelativePlayer.Opponent` or when an opponent makes the optional choice.
+  - `AbilityResolver` has a new `chooseOpponent` step after the requirement check and before the opponent-pass and targeting prompts. The prompt "Choose an opponent for '<title>'" lists each opponent by name, and there is no prompt with one opponent.
+  - Before the choice, legality (`CardAbilityStep.hasAnyLegalEffects`) is "true for some opponent".
+  - `PlayEventAction`: with several opponents, an event that needs an opponent chosen picks its targets at resolution rather than early.
+  - `GameSystem.generatePropertiesFromContext` only works out a default target when none is given. The old version evaluated it every time, which broke "each opponent" targets.
+  - `PlayerTargetSystem.defaultTargets`, `TargetResolver.getChoosingPlayer` and the core and game-system reads of `context.player.opponent` now use `context.getOpponent()`.
+- **Bounty (7.5.13g):** `BountyAbility` lets only the opponent responsible (from `defeatSource.player`, or the capturing ability's player) collect. TSTODO: when you defeat your own Bounty unit with several opponents, the next opponent in turn order collects, instead of you choosing.
+- **Card migration** (script, kept in the session scratchpad as `opponent-codemod.js`):
+  - `context.player.opponent` became `context.getOpponent()` on 267 lines in 208 card files.
+  - 174 abilities flagged `chooseOpponent: true`.
+  - Not flagged:
+    - abilities whose text says "each opponent", "opponents" or "each player" (18), so they fail loudly until fixed by hand;
+    - constant abilities (19 files: "an opponent" there means *any* opponent, R1);
+    - 6 objects that aren't abilities (cost reductions, lasting or delayed effects, gained abilities);
+    - 12 files where the read isn't inside a titled ability.
+  - Fixed by hand: Tip the Scale (its title's typo "an opponents hand" dodged the script), and No Bargain, Admiral Ozzel and Dooku's Solar Sailer, which now discard from every opponent.
+  - Fixed after the first full run: a target's choosing player given as a function (Qui-Gon Jinn, Syril Karn) depends on another target, so it no longer triggers an opponent prompt.
+- **New specs:** `ChooseAnOpponent` (Viper Probe Droid in 4p), `EachOpponent` (No Bargain 3p, Tip the Scale 3p) and `MultiplayerBounty` (4p, by attack and by event).
+- **Burn-down:**
+  - `.opponent` in cards: 300 → **33 lines in 28 files**.
+  - `getOpponent()` in cards: 264.
+  - `chooseOpponent: true`: 174.
+  - Engine core `.opponent`: 12, mostly game-flow single-opponent spots (timers, undo requests, losing the game).
+
+### Phase 4: lobbies for 3–4 players (server side)
+- `Lobby`:
+  - `maxPlayers` / `minPlayers` come from the format: Twin Suns seats 4 and starts with at least 3.
+  - `isFilled` uses `maxPlayers`, and `startGameAsync` refuses to start with fewer than `minPlayers`.
+  - Chat permission checks look at every other user.
+  - A player who leaves a Twin Suns game is eliminated (`Game.concede`), and the game goes on.
+  - The game preview lists `additionalPlayers`.
+  - Karabast stats are skipped for Twin Suns (TSTODO).
+- `GameServer`: Twin Suns lobbies are allowed but must be best of one. Queueing for Twin Suns is still refused.
+- `Game.concede`: in Twin Suns, conceding eliminates the player. Nobody heals for it, and the game ends at the end of the phase.
+- New server spec `test/server/gamenode/lobby/TwinSunsLobby.spec.ts`:
+  - 4 seats, with a 5th player refused;
+  - a 4-player game starts and every client receives a 4-player state;
+  - a 2-player lobby can't start;
+  - best of three is refused.
+
+**Verification:** see below.
+
+**Next**
+1. Phase 4 client (`forceteki-client`): the lobby page for 3–4 users, a Twin Suns option in Create Lobby, and the game-list preview with `additionalPlayers`.
+2. Then Phase 5: the 4-player board (`TwinSunsBoard`).
+3. Phase 3 remainder, kept going in parallel:
+   - the 33 remaining `.opponent` card reads and the 18 "each opponent" cards;
+   - "any opponent" conditions in constant abilities;
+   - a choice of collector when you defeat your own Bounty unit;
+   - per-card multiplayer specs from `../twin-suns/card-test-needs/`.
+
+---
+
 ## 2026-12-01 — Session 4: Phase 3 started (stopped about a quarter of the way in)
 
 Branch `ts/phase3-choose-opponent`. The session was cut short on purpose to stay inside the user's session window.

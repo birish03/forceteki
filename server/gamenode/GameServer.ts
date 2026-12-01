@@ -1693,9 +1693,9 @@ export class GameServer {
                     return res.status(400).json({ success: false, message: `Invalid card pool '${cardPool}'` });
                 }
 
-                if (format === SwuGameFormat.TwinSuns) {
-                    // TSTODO: lobbies seat only two players; Twin Suns (3-4 players) games are test-only for now
-                    return res.status(403).json({ success: false, message: 'Twin Suns is not available yet' });
+                // Twin Suns (3-4 players) is played as a single game: there is no best of three
+                if (format === SwuGameFormat.TwinSuns && gamesToWinMode !== GamesToWinMode.BestOfOne) {
+                    return res.status(400).json({ success: false, message: 'Twin Suns lobbies are best of one' });
                 }
 
                 if (format === SwuGameFormat.FauxSuns && !this.isFeatureEnabledFor(FeatureFlag.FauxSunsAccess, user)) {
