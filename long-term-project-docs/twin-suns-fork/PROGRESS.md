@@ -32,7 +32,7 @@ Branch `ts/phase3-choose-opponent`. The session was cut short on purpose to stay
 - `AllCardsForPlayerLastingEffectSystem` goes through `asConcretePlayer`, which fails loudly with several opponents, so nothing is silently wrong. It gets fixed with the choose-an-opponent work.
 - `IndirectDamageToPlayerSystem` decides who assigns the damage. Check it during the card sweep, since indirect damage needs its own multiplayer tests.
 
-**Verification:** see below.
+**Verification:** lint clean; `test-parallel` **10,792 specs, 0 failures**; `test-parallel-undo` **9,388 specs, 0 failures**.
 
 **Next (the rest of Phase 3)**
 1. **Choose an opponent** for "exactly one opponent" effects. Design: when an ability needs a single opponent and there are several, prompt its controller once and store the choice on the ability context (VOCAB-2: in `context`, not as a new callback argument). Then route these through it:
