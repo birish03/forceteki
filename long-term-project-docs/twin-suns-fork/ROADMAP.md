@@ -1,0 +1,161 @@
+# Twin Suns Simulator — Project Plan
+
+## Context
+Two Star Wars: Unlimited simulators exist:
+- **Karabast** is polished and accurate, but 2-player only.
+- **Petranaki** has a working Twin Suns mode (3–4 players, bots), but it is clunky and often breaks rules.
+
+Goal: a Twin Suns simulator (4p first, then 3p, then 2v2) with Karabast-level rules accuracy and presentation, and actions shown prominently. Audience: the user and friends (private hosting, invite links).
+
+### What research found (2026-12-01)
+- **Petranaki public repo** (`SWU-Petranaki/SWUOnline`, GPL-3.0, last commit Oct 2025)
+  - PHP 8 with flat-file game state and long-polling, adapted from the Talishar (Flesh and Blood) engine.
+  - Card logic lives in giant `switch($cardID)` blocks: `CoreLogic.php` (~9k lines), `AllyAbilities.php`.
+  - About 256 hard-coded `$otherPlayer = $p == 1 ? 2 : 1` assumptions and 755 "THEIR" zone references.
+  - No Twin Suns code. The live Twin Suns runs on an unpublished engine (`petranaki.net/TCGEngine/...`).
+  - **Use it only as a UX reference** (how a 4-seat board, bots and counters look). Copy no code: it is GPL, and we'll be MIT-based.
+- **Karabast** (`SWU-Karabast`, MIT, very active)
+  - `forceteki` engine: TypeScript, socket.io.
+    - One class per card, ~2,145 cards.
+    - Jasmine tests: ~2,122 card specs, ~10k test cases, plus an undo-mode test run.
+  - `forceteki-client`: Next.js 14, React 18, MUI 7.
+  - Already merged: **"Faux Suns"** (1v1 Twin Suns) behind the `fauxSunsAccess` flag. It includes two leaders per player (`getAllDeckLeaders`/`getSingleLeader`), `ClaimCounterSystem` (Initiative/Plan/Blast), Twin Suns deck validation, and `test/scenarios/TwinSuns/`.
+  - Open PR #3226: a 1,164-line plan to replace the single `player.opponent` with a list of opponents (`long-term-project-docs/twin-suns/multiple-opponents/`). Its progress doc says "No workstream has started."
+  - Open PR #3222: rulings R1–R57 and a list of 545 cards that need multiplayer tests.
+  - Hard 2-player assumptions:
+    - `Game.ts:556` asserts exactly 2 players.
+    - `Player.opponent` (`Player.ts:98,781`) and `Game.getOtherPlayer`.
+    - `rotateActivePlayer`, `ActionWindow`, `SetupPhase`.
+    - Lobby `users.length === 2` checks.
+    - Test harness `player1`/`player2`.
+    - Client `getOpponent` plus a top/bottom board layout.
+    - About 600 `.opponent` / `RelativePlayer.Opponent` call sites in card files.
+
+**Decision (user): fork Karabast and run it independently.** We keep merging upstream `main` regularly to pick up new cards and fixes. Our changes stay contained (new files and narrow hooks) so those merges remain cheap.
+
+## Open questions (resolve as we go; record answers in `docs/twin-suns/RULES.md`)
+1. **Rules text:** we need Comprehensive Rules **v8.0 §11 (Multiplayer) and §12 (Twin Suns)**. The session network blocks `starwarsunlimited.com`, so either the user uploads the PDF, or we allow `cdn.starwarsunlimited.com` in the environment.
+2. **Passing:** when can a player pass, how does taking a counter interact with passing, and what ends the action phase with 3–4 players? (Sources conflict; the "Initiating Phase 2" update may have changed this.)
+3. **Game end:** does the game end at the end of the phase or the round after the first elimination? Confirm heal 5, most base HP wins, and that ties share the win.
+4. **Eliminated player's cards:** what happens to units they control but don't own, captured cards, upgrades on others' units, and lasting effects they created?
+5. **Wording:** how "an opponent", "each opponent", "the defending player" and Bounty resolve; which opponent you may attack (any opponent?); Plot and other recent keywords.
+6. **Ban list:** Twin Suns suspended cards, if any.
+7. **Hosting (Phase 7):** VPS vs. a free tier; domain; sign-in method (next-auth with Discord or Google).
+8. **Upstream:** whether to share our work with Karabast maintainers later. Optional, since we're independent, but cheap if our code mirrors their PR #3226 design.
+9. **Petranaki UX reference:** screenshots or recordings of a 4p Petranaki game, so the user can mark what they like and dislike.
+
+## What the user needs to provide
+- GitHub: forks of `SWU-Karabast/forceteki` and `SWU-Karabast/forceteki-client` under the user's account, added to future sessions with push access.
+- The CR v8.0 PDF (upload) or permission to allow its host.
+- Feedback at playtest checkpoints (end of Phases 2, 5 and 6), ideally 4 people.
+- Later: a hosting account and domain (Phase 7).
+
+## Working across sessions
+Containers are ephemeral, so **all project memory lives in the engine fork**:
+- `docs/twin-suns/ROADMAP.md`: this plan, with checkboxes per phase.
+- `docs/twin-suns/PROGRESS.md`: a dated log with what's done, the next task, blockers and decisions.
+- `docs/twin-suns/RULES.md`: our rules spec with CR citations and the answers to the open questions. Every engine change cites a rule ID here.
+
+Each session:
+1. Read `PROGRESS.md`.
+2. Pick the next unchecked item.
+3. Work on branch `ts/<phase>-<topic>`.
+4. Run tests.
+5. Commit and push.
+6. Update `PROGRESS.md`.
+
+Early on, save a setup script on the cloud environment (Node 26 for the engine, Node 22 for the client, `npm install`, `npm run get-cards`) so every session starts ready. Merge upstream `main` at the start of each phase.
+
+## Phases
+
+### Phase 0 — Setup and rules baseline (session 1)
+- Fork both repos, clone, run engine plus client locally, and run the full `npm test` to get a green baseline.
+- Pull in upstream PRs #3226 (plan) and #3222 (rulings and card list) as our starting design docs.
+- Write `RULES.md` from CR §11–12 and answer Q1–Q6.
+- Add the three tracking docs and the environment setup script.
+
+### Phase 1 — Engine player model (N players)
+Follow PR #3226's design:
+- `Player.opponents: Player[]`.
+- The `.opponent` getter asserts there is exactly one opponent, and `getSingleOpponent()` is the explicit replacement. Every hidden 2-player assumption then fails loudly in tests instead of silently picking the wrong player.
+- Seat order (clockwise) on `Game`.
+- `getPlayersInInitiativeOrder` uses seat order.
+- Remove the `assertArraySize(players, 2)` assert in `Game.ts`.
+- `teamId` on `Player` for 2v2 later.
+- Generic "choose a player" prompts, and `RelativePlayer` options for each opponent / an opponent.
+- Test harness: `player1..player4` in `test/helpers/IntegrationHelper.js` plus `setupTestAsync({ player3, player4 })`.
+- **Exit:** all existing ~10k tests are still green, and a 4-player game can be set up in tests.
+
+### Phase 2 — Twin Suns game flow (engine)
+Reuse the Faux Suns code (`ClaimCounterSystem`, `SwuGameFormat.FauxSuns`, Twin Suns deck validation) and add:
+- Clockwise mulligan and setup.
+- Action-phase rotation by seat, skipping eliminated players.
+- Passing and counter rules per `RULES.md`.
+- Blast hits each opponent's base.
+- Regroup for N players.
+- Attack-target choice among opponents.
+- Elimination: leaving play, initiative returning to the pool, lasting effects persisting, control and capture cleanup.
+- Game end: heal 5, end at the end of the phase, highest base HP wins, ties share the win.
+- New format `SwuGameFormat.TwinSuns`.
+- Tests in `test/scenarios/TwinSuns/` for every rule in `RULES.md`.
+- **Exit:** a full 4-player game runs end-to-end in tests and with a minimal client hack.
+
+### Phase 3 — Card sweep (the bulk of the work; several sessions)
+- Use PR #3222's 545-card list. Group cards by pattern: "an opponent" (choose), "each opponent", defender-relative, Bounty, hidden information (look at hand), control change, capture, "the player with the most…" comparisons.
+- Make mechanical changes with codemods; fix the rest by hand.
+- For each card: a 3–4 player spec next to the existing spec.
+- Track progress per set in `PROGRESS.md`.
+- **Exit:** every card on the list has a multiplayer spec and passes.
+
+### Phase 4 — Server and lobby
+- `Lobby.ts`: 3–4 seats, private invite link, ready-up, seat order, reconnect.
+- Spectators.
+- Twin Suns deck import (swudb links and JSON, as Karabast does now).
+- Replace the "the opponent" lookups in chat, reports and stats.
+- Remove matchmaking for Twin Suns (private games only).
+
+### Phase 5 — Client board for 4 players
+- New `TwinSunsBoard` layout instead of editing the 1v1 `GameBoard/page.tsx`:
+  - Your board full-size at the bottom.
+  - Three opponents in compact panels (left, top, right) showing base HP, leaders, counters, hand and deck counts, and arena summaries.
+  - Click a panel to expand that opponent's full arenas.
+- Generalise `getOpponent` (`Game.context.tsx:577`) into `getOpponents`.
+- Reuse the existing pieces: `UnitsBoard`, `BoardLeaders`, `ClaimCounterIndicators`, `PlayerHand`, `Resources`.
+- Clear UI for choosing which player to target or attack.
+- Turn indicator by seat; elimination and game-over screens.
+
+### Phase 6 — Clarity and animations
+- Action announcements ("P2 attacks P4's base with X").
+- Attack arrows between panels.
+- Trigger and resolution banner; highlighted cards changed by the last action.
+- Readable game log with player colours.
+- Build on upstream's `feat/animation-system` branches if they have landed, otherwise our own CSS/Framer layer.
+
+### Phase 7 — Hosting for friends
+- Docker Compose (engine, client, optional DynamoDB Local) on a small VPS, HTTPS via Caddy.
+- next-auth sign-in.
+- Our own card-image storage, so we don't hotlink Karabast's S3. Their `images-scripts/process_cards.py` can generate the images.
+- Rebrand the name and logo so we don't look like official Karabast.
+
+### Phase 8 — Extras
+- 3-player polish (layout and balance edge cases).
+- 2v2 (`teamId`, shared win, teammate targeting rules).
+- Simple bots for filling seats and solo testing.
+- A dev "hot-seat" mode where one browser controls all seats.
+
+## Critical files (Karabast fork)
+- **Engine:**
+  - `server/game/core/Game.ts`, `core/Player.ts`, `core/Constants.ts`.
+  - `core/gameSteps/{SetupPhase,ActionPhase,RegroupPhase,ActionWindow}.ts`.
+  - `gameSystems/` (player-targeting systems, `ClaimCounterSystem`).
+  - `server/gamenode/Lobby.ts`.
+  - `test/helpers/IntegrationHelper.js`.
+  - `server/game/cards/**`.
+- **Client:**
+  - `src/app/GameBoard/page.tsx`, `src/app/_contexts/Game.context.tsx`.
+  - `src/app/_components/Gameboard/{Board,_subcomponents,PlayerTray,OpponentTray}`.
+
+## Verification
+- **Every phase:** full engine `npm test` plus `npm run test-undo`, so 1v1 stays exactly as accurate as Karabast. Add new `TwinSuns` scenario and card specs for each rule and card change.
+- **Phases 2 and 5:** a Playwright script drives 4 browser contexts through a full game against the local engine and client, with screenshots for review.
+- **Playtests** with real players at Phases 2, 5 and 6. Log bugs as rule IDs in `RULES.md` and a test before each fix.
