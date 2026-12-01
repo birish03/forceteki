@@ -13,11 +13,12 @@ export default class DefiantScrapper extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addWhenPlayedAbility({
             title: 'Defeat an enemy Credit token',
+            chooseOpponent: true,
             optional: true,
             immediateEffect: AbilityHelper.immediateEffects.conditional((context) => ({
-                condition: context.player.opponent.creditTokenCount > 0,
+                condition: context.getOpponent().creditTokenCount > 0,
                 onTrue: AbilityHelper.immediateEffects.defeat({
-                    target: context.player.opponent.baseZone.credits[0]
+                    target: context.getOpponent().baseZone.credits[0]
                 })
             }))
         });

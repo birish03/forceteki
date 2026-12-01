@@ -65,6 +65,9 @@ export class AbilityContext<TSource extends Card = Card> {
     public select: string;
     public subResolution = false;
     public choosingPlayerOverride: Player = null;
+
+    /** The opponent chosen for this ability when its player has several opponents (CR 11.4.2); see {@link getOpponent} */
+    public chosenOpponent: Player | null = null;
     public gameActionsResolutionChain: GameSystem[] = [];
     public playType?: PlayType;
     public cardStateWhenInitiated: any = null;
@@ -115,6 +118,16 @@ export class AbilityContext<TSource extends Card = Card> {
         return this.events.flatMap((event) => event.resolvedEvents);
     }
 
+    /**
+     * The single opponent this ability affects: the player's only opponent, or the opponent they chose for this ability
+     * (CR 11.4.2: "if a card ability only affects a single opponent, the player who played or controls the card chooses
+     * which opponent it affects"). Fails if there are several opponents and none was chosen: such an ability must set
+     * `chooseOpponent: true`.
+     */
+    public getOpponent(): Player {
+        return this.chosenOpponent ?? this.player.getSingleOpponent();
+    }
+
     public isTriggered(): this is TriggeredAbilityContext<TSource> {
         return false;
     }
@@ -138,6 +151,7 @@ export class AbilityContext<TSource extends Card = Card> {
         copy.select = this.select;
         copy.subResolution = this.subResolution;
         copy.choosingPlayerOverride = this.choosingPlayerOverride;
+        copy.chosenOpponent = this.chosenOpponent;
         copy.gameActionsResolutionChain = this.gameActionsResolutionChain;
         copy.playType = this.playType;
         copy.events = this.events;

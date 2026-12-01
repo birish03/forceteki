@@ -15,10 +15,11 @@ export default class WartimeProfiteer extends NonLeaderUnitCard {
         // THIS IMPLEMENTATION IS NOT ACCURATE FOR TWIN SUNS
         registrar.addWhenDefeatedAbility({
             title: 'Ready a resource',
+            chooseOpponent: true,
             optional: true,
             playerChoosingOptional: RelativePlayer.Opponent,
             immediateEffect: abilityHelper.immediateEffects.readyResources((context) => ({
-                target: context.player.opponent,
+                target: context.getOpponent(),
                 amount: 1
             }))
         });

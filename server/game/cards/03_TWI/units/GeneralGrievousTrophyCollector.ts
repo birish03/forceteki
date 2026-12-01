@@ -24,13 +24,14 @@ export default class GeneralGrievousTrophyCollector extends NonLeaderUnitCard {
 
         registrar.addOnAttackAbility({
             title: 'Defeat 4 enemy units',
+            chooseOpponent: true,
             immediateEffect: AbilityHelper.immediateEffects.conditional({
                 condition: (context) => context.source.upgrades.filter((upgrade) => upgrade.hasSomeTrait(Trait.Lightsaber)).length >= 4,
                 onTrue: AbilityHelper.immediateEffects.selectCard({
                     cardTypeFilter: WildcardCardType.Unit,
                     controller: RelativePlayer.Opponent,
                     mode: TargetMode.ExactlyVariable,
-                    numCardsFunc: (context) => Math.min(4, context.player.opponent.getArenaUnits().length),
+                    numCardsFunc: (context) => Math.min(4, context.getOpponent().getArenaUnits().length),
                     immediateEffect: AbilityHelper.immediateEffects.defeat()
                 }),
             })

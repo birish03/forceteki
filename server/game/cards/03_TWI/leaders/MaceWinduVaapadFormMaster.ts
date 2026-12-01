@@ -32,11 +32,12 @@ export default class MaceWinduVaapadFormMaster extends LeaderUnitCard {
     protected override setupLeaderUnitSideAbilities(registrar: ILeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addTriggeredAbility({
             title: 'Deal 2 damage to each damaged enemy unit.',
+            chooseOpponent: true,
             when: {
                 onLeaderDeployed: (event, context) => event.card === context.source
             },
             immediateEffect: AbilityHelper.immediateEffects.damage((context) => ({
-                target: context.player.opponent.getArenaUnits({ condition: (card) => card.isUnit() && card.damage > 0 }),
+                target: context.getOpponent().getArenaUnits({ condition: (card) => card.isUnit() && card.damage > 0 }),
                 amount: 2
             })),
         });

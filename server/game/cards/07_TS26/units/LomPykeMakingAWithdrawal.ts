@@ -15,11 +15,12 @@ export default class LomPykeMakingAWithdrawal extends NonLeaderUnitCard {
         // THIS IMPLEMENTATION IS NOT ACCURATE FOR TWIN SUNS
         registrar.addWhenPlayedAbility({
             title: 'Heal 5 damage from your base. If you do, your opponent gives 2 Experience tokens to a unit',
+            chooseOpponent: true,
             optional: true,
             playerChoosingOptional: RelativePlayer.Opponent,
             immediateEffect: abilityHelper.immediateEffects.heal((context) => ({
                 amount: 5,
-                target: context.player.opponent.base,
+                target: context.getOpponent().base,
             })),
             ifYouDo: {
                 title: 'Give 2 Experience tokens to a unit',

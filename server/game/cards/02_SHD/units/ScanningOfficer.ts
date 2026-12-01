@@ -15,12 +15,13 @@ export default class ScanningOfficer extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addWhenPlayedAbility({
             title: `Reveal 3 enemy resources. Defeat each resource with ${TextHelper.Smuggle} that was revealed and replace it with the top card of its controllers deck.`,
+            chooseOpponent: true,
             immediateEffect: AbilityHelper.immediateEffects.randomSelection((context) => ({
                 // TODO: Improve RandomSelectionSystem so that it can shuffle the resources like getRandomResources does
                 // Even if the random selection effectivaly happens in getRandomResources, we use RandomSelectionSystem
                 // to ensure that the chat log is correct
-                target: context.player.opponent.getRandomResources(context, 3),
-                count: Math.min(3, context.player.opponent.resources.length),
+                target: context.getOpponent().getRandomResources(context, 3),
+                count: Math.min(3, context.getOpponent().resources.length),
                 innerSystem: AbilityHelper.immediateEffects.reveal({
                     useDisplayPrompt: true,
                     promptedPlayer: RelativePlayer.Self

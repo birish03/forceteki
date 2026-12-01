@@ -15,8 +15,9 @@ export default class TearThisShipApart extends EventCard {
     public override setupCardAbilities(registrar: IEventAbilityRegistrar, abilityHelper: IAbilityHelper): void {
         registrar.setEventAbility({
             title: 'Look at all of an opponent\'s resources. You may play 1 of those cards for free. If you do, that opponent resources the top card of their deck.',
+            chooseOpponent: true,
             immediateEffect: abilityHelper.immediateEffects.lookAtAndSelectCard((context) => ({
-                target: context.player.opponent.resources,
+                target: context.getOpponent().resources,
                 canChooseFewer: true,
                 immediateEffect: abilityHelper.immediateEffects.playCardFromOutOfPlay({
                     adjustCost: { costAdjustType: CostAdjustType.Free },
@@ -25,9 +26,10 @@ export default class TearThisShipApart extends EventCard {
             })),
             ifYouDo: {
                 title: 'Opponent resources the top card of their deck',
+                chooseOpponent: true,
                 ifYouDoCondition: (context) => context.selectedPromptCards.length > 0,
                 immediateEffect: abilityHelper.immediateEffects.resourceCard((context) => ({
-                    target: context.player.opponent.getTopCardOfDeck(),
+                    target: context.getOpponent().getTopCardOfDeck(),
                     targetPlayer: RelativePlayer.Opponent,
                 }))
             }

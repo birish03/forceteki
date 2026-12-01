@@ -23,7 +23,7 @@ export default class JangoFettGuardingTheCount extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, abilityHelper: IAbilityHelper) {
         registrar.addConstantAbility({
             title: `While an enemy unit has attacked your base this phase, this unit gains ${TextHelper.Ambush}`,
-            condition: (context) => this.attacksThisPhaseWatcher.someUnitAttackedControlledByPlayer({ controller: context.player.opponent, filter: (entry) => entry.targets.includes(context.player.base) }),
+            condition: (context) => this.attacksThisPhaseWatcher.someUnitAttackedControlledByPlayer({ controller: context.getOpponent(), filter: (entry) => entry.targets.includes(context.player.base) }),
             ongoingEffect: abilityHelper.ongoingEffects.gainKeyword(KeywordName.Ambush)
         });
 

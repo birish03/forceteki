@@ -14,6 +14,7 @@ export default class PrimeMinisterAlmecSchemingPopulist extends NonLeaderUnitCar
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, abilityHelper: IAbilityHelper) {
         registrar.addWhenPlayedAbility({
             title: 'Give a friendly unit +2/+2 for this phase. Exhaust each enemy unit in its arena with less power than it',
+            chooseOpponent: true,
             targetResolver: {
                 cardTypeFilter: WildcardCardType.Unit,
                 controller: RelativePlayer.Self,
@@ -23,7 +24,7 @@ export default class PrimeMinisterAlmecSchemingPopulist extends NonLeaderUnitCar
                         effect: abilityHelper.ongoingEffects.modifyStats({ power: 2, hp: 2 })
                     }),
                     abilityHelper.immediateEffects.exhaust((context) => ({
-                        target: context.player.opponent.getArenaUnits({
+                        target: context.getOpponent().getArenaUnits({
                             arena: context.target.zoneName,
                             condition: (c) => c.isUnit() && c.getPower() < context.target.getPower()
                         }),

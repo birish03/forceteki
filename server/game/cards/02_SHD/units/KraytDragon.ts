@@ -14,8 +14,9 @@ export default class KraytDragon extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addTriggeredAbility({
             title: 'Deal damage equal to that card\'s cost to their base or a ground unit they control',
+            chooseOpponent: true,
             when: {
-                onCardPlayed: (event, context) => event.player === context.player.opponent,
+                onCardPlayed: (event, context) => event.player === context.getOpponent(),
             },
             optional: true,
             targetResolver: {

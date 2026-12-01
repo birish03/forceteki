@@ -15,6 +15,7 @@ export default class Watchful extends UpgradeCard {
     public override setupCardAbilities (registrar: IUpgradeAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addGainOnAttackAbilityTargetingAttached({
             title: 'Look at the top card of a deck. You may put it on the bottom of that deck.',
+            chooseOpponent: true,
             targetResolver: {
                 activePromptTitle: 'Choose a deck and look at the top card',
                 mode: TargetMode.Player,
@@ -24,7 +25,7 @@ export default class Watchful extends UpgradeCard {
                         : 'Opponent\'s deck'
                 ),
                 immediateEffect: AbilityHelper.immediateEffects.conditional({
-                    condition: (context) => context.player.drawDeck.length > 0 || context.player.opponent.drawDeck.length > 0,
+                    condition: (context) => context.player.drawDeck.length > 0 || context.getOpponent().drawDeck.length > 0,
                     onTrue: AbilityHelper.immediateEffects.lookMoveDeckCardsTopOrBottom({ amount: 1 })
                 })
             }

@@ -15,13 +15,14 @@ export default class ReanimatedNightTrooper extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addWhenDefeatedAbility({
             title: 'Look at the top card of a deck',
+            chooseOpponent: true,
             targetResolver: {
                 activePromptTitle: 'Look at the top card of a deck',
                 mode: TargetMode.Select,
                 showUnresolvable: true,
                 choices: (context) => ({
                     ['Your deck']: this.lookAtTopCardOfDeckAndChooseDiscard(AbilityHelper, context.player),
-                    ['Opponent\'s deck']: this.lookAtTopCardOfDeckAndChooseDiscard(AbilityHelper, context.player.opponent)
+                    ['Opponent\'s deck']: this.lookAtTopCardOfDeckAndChooseDiscard(AbilityHelper, context.getOpponent())
                 })
             }
         });

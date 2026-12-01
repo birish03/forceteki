@@ -118,7 +118,7 @@ export class SelectTargetResolver extends TargetResolver<ISelectTargetResolver<A
         }
 
         // TODO: figure out if we need these buttons
-        /* if (player !== context.player.opponent && context.stage === Stage.PreTarget) {
+        /* if (player !== context.getOpponent() && context.stage === Stage.PreTarget) {
             if (!targetResults.noCostsFirstButton) {
                 legalChoices.push('Pay costs first');
                 handlers.push(() => (targetResults.payCostsFirst = true));

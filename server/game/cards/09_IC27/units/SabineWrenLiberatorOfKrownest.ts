@@ -14,6 +14,7 @@ export default class SabineWrenLiberatorOfKrownest extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addWhenPlayedAbility({
             title: 'Discard 2 cards from a deck. You may deal damage to a unit equal to the difference in those cards\' costs',
+            chooseOpponent: true,
             targetResolver: {
                 mode: TargetMode.Select,
                 choices: ({
@@ -25,7 +26,7 @@ export default class SabineWrenLiberatorOfKrownest extends NonLeaderUnitCard {
                     ]),
                     'Opponent\'s deck': AbilityHelper.immediateEffects.sequential([
                         AbilityHelper.immediateEffects.discardFromDeck((context) => ({
-                            target: context.player.opponent,
+                            target: context.getOpponent(),
                             amount: 2
                         }))
                     ])

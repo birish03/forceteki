@@ -16,8 +16,9 @@ export default class FallenLightsaber extends UpgradeCard {
 
         registrar.addGainOnAttackAbilityTargetingAttached({
             title: 'Deal 1 damage to each ground unit the defending player controls',
+            chooseOpponent: true,
             immediateEffect: AbilityHelper.immediateEffects.damage((context) =>
-                ({ target: context.player.opponent.getArenaUnits({ arena: ZoneName.GroundArena }), amount: 1 })
+                ({ target: context.getOpponent().getArenaUnits({ arena: ZoneName.GroundArena }), amount: 1 })
             ),
             gainCondition: (context) => context.source.parentCard?.hasSomeTrait(Trait.Force)
         });

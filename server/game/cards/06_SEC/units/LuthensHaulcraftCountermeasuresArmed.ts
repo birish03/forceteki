@@ -19,9 +19,10 @@ export default class LuthensHaulcraftCountermeasuresArmed extends NonLeaderUnitC
             immediateEffect: AbilityHelper.immediateEffects.disclose({ aspects }),
             ifYouDo: {
                 title: 'Your opponent discards 2 cards from their hand',
+                chooseOpponent: true,
                 immediateEffect: AbilityHelper.immediateEffects.discardCardsFromOwnHand((context) => ({
                     amount: 2,
-                    target: context.player.opponent
+                    target: context.getOpponent()
                 })),
             }
         });

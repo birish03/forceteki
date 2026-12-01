@@ -21,9 +21,10 @@ export default class GreefKargaIntroductionsAreInOrder extends NonLeaderUnitCard
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addActionAbility({
             title: 'Create a Mandalorian token',
+            chooseOpponent: true,
             cost: [AbilityHelper.costs.abilityActivationResourceCost(1), AbilityHelper.costs.exhaustSelf()],
             immediateEffect: AbilityHelper.immediateEffects.conditional({
-                condition: (context) => this.attacksThisPhaseWatcher.someUnitAttackedControlledByPlayer({ controller: context.player.opponent, filter: (entry) => entry.targets.includes(context.player.base) }),
+                condition: (context) => this.attacksThisPhaseWatcher.someUnitAttackedControlledByPlayer({ controller: context.getOpponent(), filter: (entry) => entry.targets.includes(context.player.base) }),
                 onTrue: AbilityHelper.immediateEffects.createMandalorian()
             })
         });

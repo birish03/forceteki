@@ -27,9 +27,10 @@ export default class FearAndDeadMen extends EventCard {
 
         registrar.setEventAbility({
             title: 'Deal 4 damage to each enemy ground unit',
+            chooseOpponent: true,
             immediateEffect: abilityHelper.immediateEffects.damage((context) => ({
                 amount: 4,
-                target: context.player.opponent.getArenaUnits({ arena: ZoneName.GroundArena }),
+                target: context.getOpponent().getArenaUnits({ arena: ZoneName.GroundArena }),
             }))
         });
     }

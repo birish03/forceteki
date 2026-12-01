@@ -19,6 +19,7 @@ export default class VermillionQirasAuctionHouse extends NonLeaderUnitCard {
         // TSTODO: This wacky ability will be even wackier in Twin Suns
         registrar.addWhenAttackEndsAbility({
             title: 'Reveal the top card of a deck',
+            chooseOpponent: true,
             attackerMustSurvive: true,
             targetResolver: {
                 activePromptTitle: 'Reveal the top card of a deck',
@@ -31,7 +32,7 @@ export default class VermillionQirasAuctionHouse extends NonLeaderUnitCard {
                     }),
                     ['Opponent\'s deck']: AbilityHelper.immediateEffects.reveal({
                         useDisplayPrompt: true,
-                        target: context.player.opponent.getTopCardOfDeck(),
+                        target: context.getOpponent().getTopCardOfDeck(),
                     })
                 })
             },

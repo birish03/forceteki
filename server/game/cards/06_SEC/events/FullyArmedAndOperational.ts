@@ -53,7 +53,7 @@ export default class FullyArmedAndOperational extends EventCard {
     }
 
     private opponentDidAttackBaseLastAction(context: AbilityContext): boolean {
-        const opponentsLastActionNumber = this.actionsThisPhaseWatcher.previousActionNumberForPlayer(context.player.opponent);
+        const opponentsLastActionNumber = this.actionsThisPhaseWatcher.previousActionNumberForPlayer(context.getOpponent());
 
         if (opponentsLastActionNumber == null) {
             return false;
@@ -62,7 +62,7 @@ export default class FullyArmedAndOperational extends EventCard {
         const entry = this.attacksThisPhaseWatcher.getCurrentValue()
             .find((entry) =>
                 entry.actionNumber === opponentsLastActionNumber &&
-                entry.attackingPlayer === context.player.opponent &&
+                entry.attackingPlayer === context.getOpponent() &&
                 entry.targets.some((target) => target.isBase())
             );
 

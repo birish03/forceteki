@@ -35,7 +35,7 @@ export default class ExecuteOrder66 extends EventCard {
 
     private getJedisInPlay(context): Card[] {
         const playerJedis = context.player.getArenaUnits({ trait: Trait.Jedi, type: WildcardCardType.Unit });
-        const opponentJedis = context.player.opponent.getArenaUnits({ trait: Trait.Jedi, type: WildcardCardType.Unit });
+        const opponentJedis = context.getOpponent().getArenaUnits({ trait: Trait.Jedi, type: WildcardCardType.Unit });
         return playerJedis.concat(opponentJedis);
     }
 

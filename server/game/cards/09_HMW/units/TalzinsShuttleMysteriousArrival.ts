@@ -22,12 +22,13 @@ export default class TalzinsShuttleMysteriousArrival extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, abilityHelper: IAbilityHelper) {
         registrar.addWhenPlayedAbility({
             title: 'Give 2 Weakness tokens to a unit',
+            chooseOpponent: true,
             optional: true,
             targetResolver: {
                 cardTypeFilter: WildcardCardType.Unit,
                 immediateEffect: abilityHelper.immediateEffects.conditional({
                     condition: (context) => this.cardsPlayedThisPhaseWatcher.getCardsPlayed((entry) =>
-                        entry.playedBy === context.player.opponent
+                        entry.playedBy === context.getOpponent()
                     ).length >= 2,
                     onTrue: abilityHelper.immediateEffects.giveWeakness({ amount: 2 })
                 })

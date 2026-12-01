@@ -14,9 +14,10 @@ export default class AssassinProbe extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addWhenDefeatedAbility({
             title: 'Deal 1 damage to each exhausted enemy ground unit',
+            chooseOpponent: true,
             immediateEffect: AbilityHelper.immediateEffects.damage((context) => ({
                 amount: 1,
-                target: context.player.opponent.getArenaUnits({ arena: ZoneName.GroundArena, condition: (card) => card.isUnit() && card.exhausted }),
+                target: context.getOpponent().getArenaUnits({ arena: ZoneName.GroundArena, condition: (card) => card.isUnit() && card.exhausted }),
             }))
         });
     }

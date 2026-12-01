@@ -13,6 +13,7 @@ export default class ArenaAcklayScreamingPredator extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addTriggeredAbility({
             title: 'Deal 2 damage to each enemy base',
+            chooseOpponent: true,
             when: {
                 onDamageDealt: (event, context) =>
                     !event.willDefeat &&
@@ -20,7 +21,7 @@ export default class ArenaAcklayScreamingPredator extends NonLeaderUnitCard {
             },
             immediateEffect: AbilityHelper.immediateEffects.damage((context) => ({
                 amount: 2,
-                target: context.player.opponent.base
+                target: context.getOpponent().base
             }))
         });
     }

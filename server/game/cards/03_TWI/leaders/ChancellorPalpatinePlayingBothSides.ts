@@ -40,13 +40,14 @@ export default class ChancellorPalpatinePlayingBothSides extends DoubleSidedLead
     protected override setupLeaderBackSideAbilities(registrar: IDoubleSidedLeaderAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addActionAbility({
             title: `If you played a ${TextHelper.Villainy} card this phase, create a Clone Trooper, deal 2 damage to each enemy base, and then flip this leader.`,
+            chooseOpponent: true,
             cost: AbilityHelper.costs.exhaustSelf(),
             immediateEffect: AbilityHelper.immediateEffects.conditional({
                 condition: (context) => this.villainyCardPlayedThisPhase(context),
                 onTrue: AbilityHelper.immediateEffects.sequential((context) => (
                     [
                         AbilityHelper.immediateEffects.createCloneTrooper(),
-                        AbilityHelper.immediateEffects.damage({ target: context.player.opponent.base, amount: 2 }),
+                        AbilityHelper.immediateEffects.damage({ target: context.getOpponent().base, amount: 2 }),
                         AbilityHelper.immediateEffects.flipDoubleSidedLeader()
                     ]
                 ))

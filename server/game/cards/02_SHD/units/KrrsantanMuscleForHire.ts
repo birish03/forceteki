@@ -14,9 +14,10 @@ export default class KrrsantanMuscleForHire extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addWhenPlayedAbility({
             title: 'Ready this unit',
+            chooseOpponent: true,
             optional: true,
             immediateEffect: AbilityHelper.immediateEffects.conditional({
-                condition: (context) => context.player.opponent.hasSomeArenaUnit({ keyword: KeywordName.Bounty }),
+                condition: (context) => context.getOpponent().hasSomeArenaUnit({ keyword: KeywordName.Bounty }),
                 onTrue: AbilityHelper.immediateEffects.ready(),
             })
         });

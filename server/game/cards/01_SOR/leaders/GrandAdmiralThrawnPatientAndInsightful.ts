@@ -17,6 +17,7 @@ export default class GrandAdmiralThrawnPatientAndInsightful extends LeaderUnitCa
 
         registrar.addActionAbility({
             title: 'Reveal the top card of any player\'s deck',
+            chooseOpponent: true,
             cost: [AbilityHelper.costs.abilityActivationResourceCost(1), AbilityHelper.costs.exhaustSelf()],
             targetResolver: {
                 mode: TargetMode.Select,
@@ -26,7 +27,7 @@ export default class GrandAdmiralThrawnPatientAndInsightful extends LeaderUnitCa
                         target: context.player.getTopCardOfDeck(),
                     })),
                     ['Reveal the top card of the opponent\'s deck']: AbilityHelper.immediateEffects.reveal((context) => ({
-                        target: context.player.opponent.getTopCardOfDeck(),
+                        target: context.getOpponent().getTopCardOfDeck(),
                     }))
                 }
             },
@@ -45,6 +46,7 @@ export default class GrandAdmiralThrawnPatientAndInsightful extends LeaderUnitCa
 
         registrar.addOnAttackAbility({
             title: 'Reveal the top card of any player\'s deck',
+            chooseOpponent: true,
             optional: true,
             targetResolver: {
                 mode: TargetMode.Select,
@@ -54,7 +56,7 @@ export default class GrandAdmiralThrawnPatientAndInsightful extends LeaderUnitCa
                         target: context.player.getTopCardOfDeck(),
                     })),
                     ['Reveal the top card of the opponent\'s deck']: AbilityHelper.immediateEffects.reveal((context) => ({
-                        target: context.player.opponent.getTopCardOfDeck(),
+                        target: context.getOpponent().getTopCardOfDeck(),
                     }))
                 }
             },
@@ -76,7 +78,7 @@ export default class GrandAdmiralThrawnPatientAndInsightful extends LeaderUnitCa
             },
             immediateEffect: AbilityHelper.immediateEffects.lookAt((context) => {
                 const ownTopCard = context.player.getTopCardOfDeck();
-                const opponentTopCard = context.player.opponent.getTopCardOfDeck();
+                const opponentTopCard = context.getOpponent().getTopCardOfDeck();
 
                 const target = [];
                 const displayTextByCardUuid = new Map<string, string>();

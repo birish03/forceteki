@@ -44,9 +44,10 @@ export default class BobaFettCollectingTheBounty extends LeaderUnitCard {
     protected override setupLeaderUnitSideAbilities(registrar: ILeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addWhenAttackEndsAbility({
             title: 'Ready up to 2 resources',
+            chooseOpponent: true,
             attackerMustSurvive: true,
             immediateEffect: AbilityHelper.immediateEffects.conditional({
-                condition: (context) => this.cardsLeftPlayThisPhaseWatcher.someUnitLeftPlay({ controller: context.player.opponent }),
+                condition: (context) => this.cardsLeftPlayThisPhaseWatcher.someUnitLeftPlay({ controller: context.getOpponent() }),
                 onTrue: AbilityHelper.immediateEffects.selectPlayer({
                     activePromptTitle: 'Choose a player to ready resources',
                     immediateEffect: AbilityHelper.immediateEffects.chooseNumber({

@@ -63,7 +63,7 @@ export class IndirectDamageToPlayerSystem<TContext extends AbilityContext = Abil
     }
 
     public override defaultTargets(context: TContext): Player[] {
-        return [context.player.opponent];
+        return [context.getOpponent()];
     }
 
     protected override addPropertiesToEvent(event, player: Player, context: TContext, additionalProperties: Partial<IIndirectDamageToPlayerProperties>): void {

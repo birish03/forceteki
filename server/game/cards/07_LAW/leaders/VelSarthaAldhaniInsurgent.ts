@@ -19,8 +19,9 @@ export default class VelSarthaAldhaniInsurgent extends LeaderUnitCard {
             },
             then: {
                 title: 'An opponent creates a Credit token',
+                chooseOpponent: true,
                 immediateEffect: AbilityHelper.immediateEffects.createCreditToken((context) => ({
-                    target: context.player.opponent
+                    target: context.getOpponent()
                 }))
             }
         });
@@ -35,8 +36,9 @@ export default class VelSarthaAldhaniInsurgent extends LeaderUnitCard {
             },
             ifYouDo: {
                 title: 'An opponent creates a Credit token',
+                chooseOpponent: true,
                 immediateEffect: AbilityHelper.immediateEffects.createCreditToken((context) => ({
-                    target: context.player.opponent
+                    target: context.getOpponent()
                 }))
             }
         });

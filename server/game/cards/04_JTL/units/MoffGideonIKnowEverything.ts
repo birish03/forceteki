@@ -15,6 +15,7 @@ export default class MoffGideonIKnowEverything extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addTriggeredAbility({
             title: `Each unit that opponent plays this phase costs ${TextHelper.resource(1)} more`,
+            chooseOpponent: true,
             when: {
                 onDamageDealt: (event, context) =>
                     // TODO: refactor damage enum types to account for the fact that overwhelm is combat damage
@@ -22,7 +23,7 @@ export default class MoffGideonIKnowEverything extends NonLeaderUnitCard {
                     ((event.type === DamageType.Combat && event.damageSource.attack.getSingleTarget().isBase()) || event.type === DamageType.Overwhelm)
             },
             immediateEffect: AbilityHelper.immediateEffects.forThisPhasePlayerEffect((context) => ({
-                target: context.player.opponent,
+                target: context.getOpponent(),
                 effect: AbilityHelper.ongoingEffects.increaseCost({
                     cardTypeFilter: WildcardCardType.Unit,
                     amount: 1,

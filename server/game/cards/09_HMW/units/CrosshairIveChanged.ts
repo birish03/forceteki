@@ -26,14 +26,15 @@ export default class CrosshairIveChanged extends NonLeaderUnitCard {
 
         registrar.addTriggeredAbility({
             title: 'Deal 2 damage to opponent\'s base',
+            chooseOpponent: true,
             collectiveTrigger: true,
             when: {
                 onCardsDrawn: (event, context) =>
-                    event.player === context.player.opponent && context.game.currentPhase === PhaseName.Action,
+                    event.player === context.getOpponent() && context.game.currentPhase === PhaseName.Action,
             },
             immediateEffect: abilityHelper.immediateEffects.damage((context) => ({
                 amount: 2,
-                target: context.player.opponent.base
+                target: context.getOpponent().base
             }))
         });
     }

@@ -14,9 +14,10 @@ export default class ShiftySuspects extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addOnAttackAbility({
             title: 'Bases can\'t be healed for this phase',
+            chooseOpponent: true,
             immediateEffect: AbilityHelper.immediateEffects.forThisPhaseCardEffect((context) => ({
                 effect: AbilityHelper.ongoingEffects.cardCannot(AbilityRestriction.BeHealed),
-                target: [context.player.base, context.player.opponent.base],
+                target: [context.player.base, context.getOpponent().base],
             }))
         });
     }

@@ -53,7 +53,7 @@ export default class FinalizerMightOfTheFirstOrder extends NonLeaderUnitCard {
 
     private countOpponentNonLeaderUnitsInPlay(context: AbilityContext, zoneName: ZoneName | WildcardZoneName.AnyArena): number {
         Contract.assertTrue(EnumHelpers.isArena(zoneName), `Zone ${zoneName} must be an arena`);
-        return context.player.opponent.getArenaUnits({
+        return context.getOpponent().getArenaUnits({
             arena: zoneName,
             condition: (card) => card.isNonLeaderUnit()
         }).length;

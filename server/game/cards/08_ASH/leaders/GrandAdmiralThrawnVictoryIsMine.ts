@@ -17,11 +17,12 @@ export default class GrandAdmiralThrawnVictoryIsMine extends LeaderUnitCard {
     protected override setupLeaderSideAbilities(registrar: ILeaderUnitLeaderSideAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addActionAbility({
             title: `Attack with a unit. It gains ${TextHelper.Restore(2)} for this attack if you control the same number of units as the defending player.`,
+            chooseOpponent: true,
             contextTitle: (context) => this.actionTitle(context),
             cost: AbilityHelper.costs.exhaustSelf(),
             initiateAttack: {
                 attackerLastingEffects: {
-                    condition: (_, context) => context.player.getArenaUnits().length === context.player.opponent.getArenaUnits().length,
+                    condition: (_, context) => context.player.getArenaUnits().length === context.getOpponent().getArenaUnits().length,
                     effect: AbilityHelper.ongoingEffects.gainKeyword({
                         keyword: KeywordName.Restore,
                         amount: 2
@@ -35,12 +36,13 @@ export default class GrandAdmiralThrawnVictoryIsMine extends LeaderUnitCard {
     protected override setupLeaderUnitSideAbilities(registrar: ILeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addOnAttackAbility({
             title: 'Defeat a non-leader unit the defending player controls',
+            chooseOpponent: true,
             optional: true,
             targetResolver: {
                 cardTypeFilter: WildcardCardType.NonLeaderUnit,
                 controller: RelativePlayer.Opponent,
                 immediateEffect: AbilityHelper.immediateEffects.conditional({
-                    condition: (context) => context.player.getArenaUnits().length > context.player.opponent.getArenaUnits().length,
+                    condition: (context) => context.player.getArenaUnits().length > context.getOpponent().getArenaUnits().length,
                     onTrue: AbilityHelper.immediateEffects.defeat()
                 })
             }
@@ -48,7 +50,7 @@ export default class GrandAdmiralThrawnVictoryIsMine extends LeaderUnitCard {
     }
 
     private actionTitle(context: AbilityContext): string {
-        const opponentUnits = context.player.opponent.getArenaUnits().length;
+        const opponentUnits = context.getOpponent().getArenaUnits().length;
         return opponentUnits === 0
             ? 'Attack with a unit.'
             : `Attack with a unit. It gains ${TextHelper.Restore(2)} for this attack if you control ${Helpers.pluralize(opponentUnits, '1 unit', 'units')}.`;

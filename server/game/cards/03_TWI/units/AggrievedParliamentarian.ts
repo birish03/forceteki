@@ -15,8 +15,9 @@ export default class AggrievedParliamentarian extends NonLeaderUnitCard {
         // TODO need a target resolver for twin suns
         registrar.addWhenPlayedAbility({
             title: 'Your opponent shuffle their discard pile and put it on the bottom of their deck',
+            chooseOpponent: true,
             immediateEffect: AbilityHelper.immediateEffects.moveToBottomOfDeck((context) => ({
-                target: context.player.opponent.getCardsInZone(ZoneName.Discard),
+                target: context.getOpponent().getCardsInZone(ZoneName.Discard),
                 shuffleMovedCards: true,
             }))
         });

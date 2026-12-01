@@ -21,9 +21,10 @@ export default class GalenErsoYoullNeverWin extends NonLeaderUnitCard {
             },
             then: (thenContext) => ({
                 title: `While this unit is in play, cards the opponent owns named ${thenContext.select} lose all abilities`,
+                chooseOpponent: true,
                 immediateEffect: abilityHelper.immediateEffects.allCardsForPlayerLastingEffect((context) => ({
                     duration: Duration.WhileSourceInPlay,
-                    target: context.player.opponent,
+                    target: context.getOpponent(),
                     cardTargetMode: AllCardsTargetMode.OnlyOwned,
                     matchCondition: (card) => card.title === thenContext.select && !card.isLeader(),
                     effect: abilityHelper.ongoingEffects.blankAllCardsForPlayer(),

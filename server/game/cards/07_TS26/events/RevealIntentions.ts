@@ -16,18 +16,18 @@ export default class RevealIntentions extends EventCard {
             immediateEffect: abilityHelper.immediateEffects.sequential([
                 abilityHelper.immediateEffects.lookAtAndSelectCard((context) => ({
                     activePromptTitle: 'Discard a card from opponent\'s hand',
-                    target: context.player.opponent.hand,
+                    target: context.getOpponent().hand,
                     canChooseFewer: false,
                     immediateEffect: abilityHelper.immediateEffects.discardSpecificCard(),
                 })),
                 abilityHelper.immediateEffects.lookAtAndSelectCard((context) => ({
                     activePromptTitle: 'Discard a card from opponent\'s hand',
                     target: context.player.hand,
-                    player: context.player.opponent,
+                    player: context.getOpponent(),
                     canChooseFewer: false,
                     immediateEffect: abilityHelper.immediateEffects.discardSpecificCard()
                 })),
-                abilityHelper.immediateEffects.draw((context) => ({ target: [context.player, context.player.opponent] })),
+                abilityHelper.immediateEffects.draw((context) => ({ target: [context.player, context.getOpponent()] })),
             ])
         });
     }

@@ -123,11 +123,16 @@ export abstract class GameSystem<TContext extends AbilityContext = AbilityContex
         this.validateContext(context);
 
         const properties = Object.assign(
-            { target: this.getDefaultTargets(context) },
+            {},
             this.defaultProperties,
             additionalProperties,
             this.properties ?? this.propertyFactory?.(context)
         );
+        // the default target is only worked out when no target was given (a default can depend on a choice not yet
+        // made, e.g. the opponent of an ability affecting a single opponent)
+        if (!Object.prototype.hasOwnProperty.call(properties, 'target')) {
+            properties.target = this.getDefaultTargets(context);
+        }
         if (!Array.isArray(properties.target)) {
             properties.target = [properties.target];
         }

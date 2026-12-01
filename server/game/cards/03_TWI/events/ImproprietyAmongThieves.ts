@@ -32,7 +32,7 @@ export default class ImproprietyAmongThieves extends EventCard {
                     immediateEffect: AbilityHelper.immediateEffects.simultaneous([
                         AbilityHelper.immediateEffects.takeControlOfUnit((context) => ({
                             target: context.targets.friendlyUnit,
-                            newController: context.player.opponent,
+                            newController: context.getOpponent(),
                         })),
                         AbilityHelper.immediateEffects.takeControlOfUnit((context) => ({
                             target: context.targets.enemyUnit,

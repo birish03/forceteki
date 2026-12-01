@@ -29,13 +29,14 @@ export default class CadBaneHostageTaker extends NonLeaderUnitCard {
 
         registrar.addOnAttackAbility({
             title: 'Rescue a card you own captured by Cad Bane and the opponent draws 2 cards',
+            chooseOpponent: true,
             optional: true,
             playerChoosingOptional: RelativePlayer.Opponent,
             targetResolver: {
                 choosingPlayer: RelativePlayer.Opponent,
                 zoneFilter: ZoneName.Capture,
                 capturedByFilter: (context) => context.source,
-                cardCondition: (card, context) => card.owner === context.player.opponent,
+                cardCondition: (card, context) => card.owner === context.getOpponent(),
                 immediateEffect: AbilityHelper.immediateEffects.rescue()
             },
             ifYouDo: {

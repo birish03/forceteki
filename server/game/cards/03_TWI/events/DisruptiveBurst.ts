@@ -13,9 +13,10 @@ export default class DisruptiveBurst extends EventCard {
     public override setupCardAbilities(registrar: IEventAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.setEventAbility({
             title: 'Give each enemy unit -1/-1 for this phase',
+            chooseOpponent: true,
             immediateEffect: AbilityHelper.immediateEffects.forThisPhaseCardEffect((context) => ({
                 effect: AbilityHelper.ongoingEffects.modifyStats({ power: -1, hp: -1 }),
-                target: context.player.opponent.getArenaUnits(),
+                target: context.getOpponent().getArenaUnits(),
             })
             ),
         });

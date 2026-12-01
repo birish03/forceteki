@@ -26,7 +26,7 @@ export default class JarJarBinksFoolishGungan extends NonLeaderUnitCard {
 
     private getAllTargets(context: AbilityContext): Card[] {
         const controllerUnits = context.player.getArenaUnits();
-        const opponentUnits = context.player.opponent.getArenaUnits();
-        return [...controllerUnits, ...opponentUnits, context.player.opponent.base, context.player.base]; // All units and bases
+        const opponentUnits = context.getOpponent().getArenaUnits();
+        return [...controllerUnits, ...opponentUnits, context.getOpponent().base, context.player.base]; // All units and bases
     }
 }

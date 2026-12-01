@@ -15,6 +15,7 @@ export default class GiantGorax extends NonLeaderUnitCard {
         registrar.addTriggeredAbility({
             // TODO TWIN SUNS
             title: 'Your opponent chooses an effect',
+            chooseOpponent: true,
             when: {
                 onAttack: true,
                 whenDefeated: true,
@@ -36,7 +37,7 @@ export default class GiantGorax extends NonLeaderUnitCard {
                             abilityHelper.immediateEffects.simultaneous([
                                 abilityHelper.immediateEffects.discardCardsFromOwnHand({
                                     amount: 1,
-                                    target: context.player.opponent,
+                                    target: context.getOpponent(),
                                 }),
                                 abilityHelper.immediateEffects.selectCard({
                                     activePromptTitle: 'Defeat a resource you control',

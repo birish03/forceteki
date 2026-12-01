@@ -15,8 +15,9 @@ export default class TrandoshanHunters extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addWhenPlayedAbility({
             title: `If an enemy unit has a ${TextHelper.Bounty}, give an Experience token to this unit`,
+            chooseOpponent: true,
             immediateEffect: AbilityHelper.immediateEffects.conditional({
-                condition: (context) => context.player.opponent.isKeywordInPlay(KeywordName.Bounty),
+                condition: (context) => context.getOpponent().isKeywordInPlay(KeywordName.Bounty),
                 onTrue: AbilityHelper.immediateEffects.giveExperience(),
             })
         });

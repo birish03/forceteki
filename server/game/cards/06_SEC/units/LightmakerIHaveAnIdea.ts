@@ -14,15 +14,16 @@ export default class LightmakerIHaveAnIdea extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, abilityHelper: IAbilityHelper) {
         registrar.addWhenDefeatedAbility({
             title: 'Choose an arena. Exhaust each enemy unit in that arena',
+            chooseOpponent: true,
             targetResolver: {
                 mode: TargetMode.Select,
                 activePromptTitle: 'Choose an arena',
                 choices: {
                     ['Space']: abilityHelper.immediateEffects.exhaust((context) => ({
-                        target: context.player.opponent.getArenaUnits({ arena: ZoneName.SpaceArena })
+                        target: context.getOpponent().getArenaUnits({ arena: ZoneName.SpaceArena })
                     })),
                     ['Ground']: abilityHelper.immediateEffects.exhaust((context) => ({
-                        target: context.player.opponent.getArenaUnits({ arena: ZoneName.GroundArena })
+                        target: context.getOpponent().getArenaUnits({ arena: ZoneName.GroundArena })
                     }))
                 }
             }

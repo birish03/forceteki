@@ -14,9 +14,10 @@ export default class HK87AssassinDroid extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addWhenDefeatedAbility({
             title: 'Deal 2 damage to each ground unit',
+            chooseOpponent: true,
             immediateEffect: AbilityHelper.immediateEffects.damage((context) => ({
                 amount: 2,
-                target: context.player.getArenaUnits({ arena: ZoneName.GroundArena }).concat(context.player.opponent.getArenaUnits({ arena: ZoneName.GroundArena })),
+                target: context.player.getArenaUnits({ arena: ZoneName.GroundArena }).concat(context.getOpponent().getArenaUnits({ arena: ZoneName.GroundArena })),
             }))
         });
     }

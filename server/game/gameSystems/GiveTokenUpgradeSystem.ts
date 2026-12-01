@@ -179,8 +179,8 @@ export class GiveTokenUpgradeSystem<TContext extends AbilityContext = AbilityCon
 
         const properties = this.generatePropertiesFromContext(context, additionalProperties);
 
-        if (properties.createdBy === RelativePlayer.Opponent && context.player.opponent) {
-            event.player = context.player.opponent;
+        if (properties.createdBy === RelativePlayer.Opponent && context.getOpponent()) {
+            event.player = context.getOpponent();
         }
 
         // resolved amount per target card, so replacement effects (e.g. Moff Jerjerrod) can adjust each

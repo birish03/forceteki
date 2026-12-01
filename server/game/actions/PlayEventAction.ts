@@ -97,7 +97,10 @@ export abstract class PlayEventActionBase extends PlayCardAction {
             eventAbility.playerChoosingOptional === RelativePlayer.Opponent ||
             eventAbility.optional ||
             this.usesExploit(context as unknown as AbilityContext<IEventCard>) ||
-            eventAbility.cannotTargetFirst
+            eventAbility.cannotTargetFirst ||
+            // with several opponents, an event affecting a single opponent has its player choose the opponent before
+            // any of its targets (CR 11.4.2), so its targets are chosen when it resolves
+            (context.player.opponents.length > 1 && eventAbility.requiresOpponentChoice(this.generateEventAbilityContext(eventAbility, context.player)))
         ) {
             return this.getDefaultTargetResults(context);
         }

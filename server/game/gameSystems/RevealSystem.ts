@@ -50,7 +50,7 @@ export class RevealSystem<TContext extends AbilityContext = AbilityContext> exte
 
         switch (properties.promptedPlayer) {
             case RelativePlayer.Opponent:
-                return context.player.opponent;
+                return context.getOpponent();
             case RelativePlayer.Self:
                 return context.player;
             default:

@@ -34,9 +34,10 @@ export default class AFineAddition extends EventCard {
     public override setupCardAbilities(registrar: IEventAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.setEventAbility({
             title: 'If an enemy unit was defeated this phase, play an upgrade from your hand or from any player\'s discard pile, ignoring its aspect penalty.',
+            chooseOpponent: true,
             targetResolver: {
                 zoneFilter: [ZoneName.Discard, ZoneName.Hand],
-                cardCondition: (card, context) => this.wasEnemyUnitDefeatedThisPhaseForPlayer(context.player.opponent) && this.checkZoneAndOwnershipOfCard(card, context.player),
+                cardCondition: (card, context) => this.wasEnemyUnitDefeatedThisPhaseForPlayer(context.getOpponent()) && this.checkZoneAndOwnershipOfCard(card, context.player),
                 immediateEffect: AbilityHelper.immediateEffects.conditional({
                     condition: (context) => context.target.zoneName === ZoneName.Discard,
                     onTrue: AbilityHelper.immediateEffects.playCardFromOutOfPlay({

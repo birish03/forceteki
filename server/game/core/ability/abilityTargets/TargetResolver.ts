@@ -128,7 +128,14 @@ export abstract class TargetResolver<TProps extends ITargetResolverBase<AbilityC
         if (typeof playerProp === 'function') {
             playerProp = playerProp(context);
         }
-        return playerProp === RelativePlayer.Opponent ? context.player.opponent : context.player;
+        return playerProp === RelativePlayer.Opponent ? context.getOpponent() : context.player;
+    }
+
+    /** Whether an opponent (rather than the ability's player) chooses this target */
+    public isChosenByOpponent(context: AbilityContext): boolean {
+        // a choosing player given as a function depends on the context (often another target, e.g. that card's owner),
+        // so it names its player itself and needs no opponent chosen up front
+        return this.properties.choosingPlayer === RelativePlayer.Opponent;
     }
 
     public getGameSystems(context: AbilityContext): GameSystem | GameSystem[] {

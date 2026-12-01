@@ -14,9 +14,10 @@ export default class ChioFainFourArmedSlicer extends NonLeaderUnitCard {
         // THIS IMPLEMENTATION IS NOT ACCURATE FOR TWIN SUNS
         registrar.addOnAttackAbility({
             title: 'Both players draw a card',
+            chooseOpponent: true,
             optional: true,
             immediateEffect: AbilityHelper.immediateEffects.draw((context) => ({
-                target: [context.player, context.player.opponent],
+                target: [context.player, context.getOpponent()],
                 amount: 1
             }))
         });

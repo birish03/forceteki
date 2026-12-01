@@ -15,11 +15,12 @@ export default class CommenceTheFestivities extends EventCard {
     public override setupCardAbilities (registrar: IEventAbilityRegistrar, abilityHelper: IAbilityHelper) {
         registrar.setEventAbility({
             title: `Attack with a unit. It gains ${TextHelper.Saboteur} for this attack. If you control fewer resources than an opponent, it gets +2/+0 for this attack.`,
+            chooseOpponent: true,
             initiateAttack: {
                 attackerLastingEffects: [
                     { effect: abilityHelper.ongoingEffects.gainKeyword(KeywordName.Saboteur) },
                     {
-                        condition: (_, context) => context.player.resources.length < context.player.opponent.resources.length,
+                        condition: (_, context) => context.player.resources.length < context.getOpponent().resources.length,
                         effect: abilityHelper.ongoingEffects.modifyStats({ power: 2, hp: 0 }),
                     },
                 ],

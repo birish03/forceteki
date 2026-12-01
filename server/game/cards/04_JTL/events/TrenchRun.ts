@@ -25,11 +25,12 @@ export default class TrenchRun extends EventCard {
                         {
                             effect: AbilityHelper.ongoingEffects.gainAbility({
                                 title: 'Discard 2 cards from the defending player\'s deck. Deal unpreventable damage equal to the difference in the discarded cards\' costs to this unit.',
+                                chooseOpponent: true,
                                 type: AbilityType.Triggered,
                                 when: { onAttack: true },
                                 immediateEffect: AbilityHelper.immediateEffects.sequential([
                                     AbilityHelper.immediateEffects.discardFromDeck((context) => ({
-                                        target: context.player.opponent,
+                                        target: context.getOpponent(),
                                         amount: 2
                                     })),
                                     AbilityHelper.immediateEffects.damage((context) => {

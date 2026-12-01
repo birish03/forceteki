@@ -13,9 +13,10 @@ export default class ChamSyndullaRallyingRyloth extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addWhenPlayedAbility({
             title: 'Put the top card of your deck into play as a resource',
+            chooseOpponent: true,
             optional: true,
             immediateEffect: AbilityHelper.immediateEffects.conditional({
-                condition: (context) => context.player.resources.length < context.player.opponent.resources.length,
+                condition: (context) => context.player.resources.length < context.getOpponent().resources.length,
                 onTrue: AbilityHelper.immediateEffects.resourceCard((context) => ({
                     target: context.player.getTopCardOfDeck(),
                 })),

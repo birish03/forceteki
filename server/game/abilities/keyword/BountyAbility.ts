@@ -5,6 +5,7 @@ import type { IUnitCard } from '../../core/card/propertyMixins/UnitProperties';
 import { EventName, KeywordName, RelativePlayer, SubStepCheck, WildcardZoneName } from '../../core/Constants';
 import { GameEvent } from '../../core/event/GameEvent';
 import type { Game } from '../../core/Game';
+import type { Player } from '../../core/Player';
 import { Contract } from '../../core/utils/Contract';
 import { TextHelper } from '../../core/utils/TextHelper';
 import type { ITriggeredAbilityBaseProps } from '../../Interfaces';
@@ -54,6 +55,36 @@ export class BountyAbility extends TriggeredAbilityBase {
         this.canResolveWithoutLegalTargets = true;
 
         this.bountyProperties = { ...properties, bountySource: card };
+    }
+
+    /**
+     * Only one opponent collects a Bounty. With more than two players it is the opponent who defeated or captured the
+     * unit (CR 7.5.13g). If its controller defeated or captured it (or nobody was responsible), an opponent collects
+     * it (7.5.13f): with one opponent that is them.
+     */
+    protected override controllerMeetsRequirements(context): boolean {
+        return super.controllerMeetsRequirements(context) && context.player === this.getBountyCollector(context);
+    }
+
+    private getBountyCollector(context): Player | undefined {
+        const event = context.event;
+        const unitController: Player = event?.lastKnownInformation?.controller ?? this.card.controller;
+
+        let responsiblePlayer: Player | undefined;
+        if (event?.name === EventName.OnCardDefeated) {
+            responsiblePlayer = typeof event.defeatSource === 'object' ? event.defeatSource?.player : undefined;
+        } else if (event?.name === EventName.OnCardCaptured) {
+            responsiblePlayer = event.context?.player;
+        }
+
+        const opponents = unitController.opponents;
+        if (responsiblePlayer && opponents.includes(responsiblePlayer)) {
+            return responsiblePlayer;
+        }
+
+        // TSTODO: with several opponents, the controller should choose which opponent collects (7.5.13f); until that
+        // prompt exists, the next opponent in turn order collects it
+        return opponents[0];
     }
 
     // Bounty abilities always have some game effect because we always do "collecting the bounty" / emitting the onBountyCollected event

@@ -15,16 +15,17 @@ export default class K2SOCassiansCounterpart extends NonLeaderUnitCard {
         // TODO: This doesn't support Twin Sun correctly
         registrar.addWhenDefeatedAbility({
             title: 'Deal 3 damage to your opponent\'s base or your opponent discards a card from their hand',
+            chooseOpponent: true,
             targetResolver: {
                 mode: TargetMode.Select,
                 choices: {
                     ['Deal 3 damage to opponent\'s base']: AbilityHelper.immediateEffects.damage((context) => ({
                         amount: 3,
-                        target: context.player.opponent.base,
+                        target: context.getOpponent().base,
                     })),
                     ['The opponent discards a card']: AbilityHelper.immediateEffects.discardCardsFromOwnHand((context) => ({
                         amount: 1,
-                        target: context.player.opponent,
+                        target: context.getOpponent(),
                     })),
                 }
             }

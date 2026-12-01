@@ -22,11 +22,12 @@ export default class TempestAssault extends EventCard {
     public override setupCardAbilities(registrar: IEventAbilityRegistrar, abilityHelper: IAbilityHelper) {
         registrar.setEventAbility({
             title: 'Deal 2 damage to each enemy space unit',
+            chooseOpponent: true,
             immediateEffect: abilityHelper.immediateEffects.conditional({
-                condition: (context) => this.damageDealtThisPhaseWatcher.playerHasDealtDamage(context.player, (entry) => entry.targetController === context.player.opponent && entry.targetType === CardType.Base),
+                condition: (context) => this.damageDealtThisPhaseWatcher.playerHasDealtDamage(context.player, (entry) => entry.targetController === context.getOpponent() && entry.targetType === CardType.Base),
                 onTrue: abilityHelper.immediateEffects.damage((context) => ({
                     amount: 2,
-                    target: context.player.opponent.getArenaUnits({ arena: ZoneName.SpaceArena })
+                    target: context.getOpponent().getArenaUnits({ arena: ZoneName.SpaceArena })
                 }))
             })
         });

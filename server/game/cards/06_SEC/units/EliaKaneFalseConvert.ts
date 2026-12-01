@@ -15,9 +15,10 @@ export default class EliaKaneFalseConvert extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper): void {
         registrar.addWhenPlayedAbility({
             title: 'Look at 3 enemy resources',
+            chooseOpponent: true,
             immediateEffect: AbilityHelper.immediateEffects.randomSelection((context) => ({
-                target: context.player.opponent.resources,
-                count: Math.min(3, context.player.opponent.resources.length),
+                target: context.getOpponent().resources,
+                count: Math.min(3, context.getOpponent().resources.length),
                 innerSystem: AbilityHelper.immediateEffects.lookAtAndSelectCard((lookAtContext) => ({
                     activePromptTitle: 'Select an enemy resource to defeat. If you do, its controller puts the top card of their deck into play as a resource and readies it.',
                     displayTextByCardUuid: new Map(
@@ -28,7 +29,7 @@ export default class EliaKaneFalseConvert extends NonLeaderUnitCard {
                         AbilityHelper.immediateEffects.defeat(),
                         AbilityHelper.immediateEffects.resourceCard({
                             targetPlayer: RelativePlayer.Opponent,
-                            target: context.player.opponent.getTopCardOfDeck(),
+                            target: context.getOpponent().getTopCardOfDeck(),
                             readyResource: true,
                         }),
                     ])

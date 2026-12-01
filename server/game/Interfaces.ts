@@ -165,6 +165,14 @@ export interface IAbilityProps<TContext extends AbilityContext> {
      */
     optionalButtonTextOverride?: string;
 
+    /**
+     * Set for an ability that affects a single opponent ("an opponent", "your opponent"). With several opponents, its
+     * player chooses one before it resolves, and `context.getOpponent()` returns that player (CR 11.4.2). With one
+     * opponent there is no prompt. Abilities whose targets are chosen by an opponent, or whose optional choice is made
+     * by an opponent, choose an opponent automatically.
+     */
+    chooseOpponent?: boolean;
+
     /** Indicates which player can activate this ability (e.g. for Bounty abilities, it is the opponent) */
     // TODO: Update this property's interaction with SubSteps (then/ifYouDo) and the card A New Adventure
     canBeTriggeredBy?: RelativePlayerFilter;

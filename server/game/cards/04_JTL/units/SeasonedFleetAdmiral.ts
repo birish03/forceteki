@@ -14,9 +14,10 @@ export default class SeasonedFleetAdmiral extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addTriggeredAbility({
             title: 'Give an Experience token to a unit',
+            chooseOpponent: true,
             collectiveTrigger: true,
             when: {
-                onCardsDrawn: (event, context) => event.player === context.player.opponent && context.game.currentPhase === PhaseName.Action,
+                onCardsDrawn: (event, context) => event.player === context.getOpponent() && context.game.currentPhase === PhaseName.Action,
             },
             optional: true,
             targetResolver: {

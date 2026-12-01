@@ -24,13 +24,13 @@ export class LookAtSystem<TContext extends AbilityContext = AbilityContext> exte
         const targetCount = Helpers.asArray(properties.target).length;
         let effectArg: string | FormatMessage = ChatHelpers.pluralize(targetCount, 'a card', 'cards');
 
-        if (Helpers.equalArrays(Helpers.asArray(properties.target), context.player.opponent.hand)) {
+        if (Helpers.equalArrays(Helpers.asArray(properties.target), context.getOpponent().hand)) {
             effectArg = {
                 format: 'the opponent\'s hand and sees {0}',
                 args: [this.getTargetMessage(properties.target, context)]
             };
         } else if (Helpers.asArray(properties.target)
-            .every((card) => card.zone.owner === context.player.opponent && card.zoneName === ZoneName.Resource)
+            .every((card) => card.zone.owner === context.getOpponent() && card.zoneName === ZoneName.Resource)
         ) {
             effectArg = {
                 format: '{0} and sees {1}',

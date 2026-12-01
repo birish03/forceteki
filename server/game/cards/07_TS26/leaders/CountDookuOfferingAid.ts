@@ -17,15 +17,16 @@ export default class CountDookuOfferingAid extends LeaderUnitCard {
         // THIS IMPLEMENTATION IS NOT ACCURATE FOR TWIN SUNS
         registrar.addActionAbility({
             title: 'Both players heal 1 damage from their base and create a Battle Droid token',
+            chooseOpponent: true,
             cost: [abilityHelper.costs.exhaustSelf()],
             immediateEffect: abilityHelper.immediateEffects.simultaneous([
                 abilityHelper.immediateEffects.heal((context) => ({
                     amount: 1,
-                    target: [context.player.base, context.player.opponent.base]
+                    target: [context.player.base, context.getOpponent().base]
                 })),
                 abilityHelper.immediateEffects.createBattleDroid((context) => ({
                     amount: 1,
-                    target: [context.player, context.player.opponent]
+                    target: [context.player, context.getOpponent()]
                 })),
             ])
         });

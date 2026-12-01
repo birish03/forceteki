@@ -14,13 +14,15 @@ export default class SlaversFreighter extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addWhenPlayedAbility({
             title: 'You may ready another unit with power equal to or less than the number of upgrades on enemy units',
+            chooseOpponent: true,
             optional: true,
             targetResolver: {
                 zoneFilter: WildcardZoneName.AnyArena,
                 cardCondition: (card, context) => {
-                    const opponentUpgradeCount = context.player.opponent.getArenaUnits().reduce(
-                        (total, unit) => total + unit.upgrades.length,
-                        0);
+                    const opponentUpgradeCount = context.getOpponent().getArenaUnits()
+                        .reduce(
+                            (total, unit) => total + unit.upgrades.length,
+                            0);
                     return card.isUnit() && card !== context.source && card.getPower() <= opponentUpgradeCount;
                 },
                 immediateEffect: AbilityHelper.immediateEffects.ready()

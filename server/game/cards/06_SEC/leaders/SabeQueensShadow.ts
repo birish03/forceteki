@@ -27,8 +27,9 @@ export default class SabeQueensShadow extends LeaderUnitCard {
             immediateEffect: abilityHelper.immediateEffects.exhaust(),
             ifYouDo: {
                 title: 'Look at the top 2 cards of the defending player\'s deck. Discard 1 of those cards',
+                chooseOpponent: true,
                 immediateEffect: abilityHelper.immediateEffects.lookAtAndSelectCard((context) => ({
-                    target: context.player.opponent.getTopCardsOfDeck(2),
+                    target: context.getOpponent().getTopCardsOfDeck(2),
                     canChooseFewer: false,
                     immediateEffect: abilityHelper.immediateEffects.discardSpecificCard(),
                 }))
@@ -39,6 +40,7 @@ export default class SabeQueensShadow extends LeaderUnitCard {
     protected override setupLeaderUnitSideAbilities(registrar: ILeaderUnitAbilityRegistrar, abilityHelper: IAbilityHelper) {
         registrar.addTriggeredAbility({
             title: 'Look at the opponent\'s hand. You may discard a card from it. If you do, that player draws a card.',
+            chooseOpponent: true,
             when: {
                 onDamageDealt: (event, context) =>
                     // TODO: refactor damage enum types to account for the fact that overwhelm is combat damage
@@ -46,10 +48,10 @@ export default class SabeQueensShadow extends LeaderUnitCard {
                     ((event.type === DamageType.Combat && event.damageSource.attack.getAllTargets().some((target) => target.isBase())) || event.type === DamageType.Overwhelm)
             },
             immediateEffect: abilityHelper.immediateEffects.lookAtAndSelectCard((context) => ({
-                target: context.player.opponent.hand,
+                target: context.getOpponent().hand,
                 immediateEffect: abilityHelper.immediateEffects.sequential([
                     abilityHelper.immediateEffects.discardSpecificCard(),
-                    abilityHelper.immediateEffects.draw((context) => ({ target: context.player.opponent }))
+                    abilityHelper.immediateEffects.draw((context) => ({ target: context.getOpponent() }))
                 ])
             }))
         });

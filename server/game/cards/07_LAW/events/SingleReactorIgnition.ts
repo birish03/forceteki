@@ -32,7 +32,7 @@ export default class SingleReactorIgnition extends EventCard {
 
     private getOpponentBaseDamage(context: AbilityContext): number {
         return context.events.reduce((damage, event) => {
-            if (!event.isCancelled && event.name === EventName.OnCardDefeated && event.lastKnownInformation.controller === context.player.opponent && EnumHelpers.isUnit(event.lastKnownInformation.type)) {
+            if (!event.isCancelled && event.name === EventName.OnCardDefeated && event.lastKnownInformation.controller === context.getOpponent() && EnumHelpers.isUnit(event.lastKnownInformation.type)) {
                 return damage + 1;
             }
             return damage;

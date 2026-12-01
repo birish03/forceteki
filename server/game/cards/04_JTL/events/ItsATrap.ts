@@ -14,8 +14,9 @@ export default class ItsATrap extends EventCard {
     public override setupCardAbilities(registrar: IEventAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.setEventAbility({
             title: 'If an opponent controls more space units than you, ready each space unit you control',
+            chooseOpponent: true,
             immediateEffect: AbilityHelper.immediateEffects.conditional({
-                condition: (context) => context.player.getArenaUnits({ arena: ZoneName.SpaceArena }).length < context.player.opponent.getArenaUnits({ arena: ZoneName.SpaceArena }).length,
+                condition: (context) => context.player.getArenaUnits({ arena: ZoneName.SpaceArena }).length < context.getOpponent().getArenaUnits({ arena: ZoneName.SpaceArena }).length,
                 onTrue: AbilityHelper.immediateEffects.ready((context) => ({ target: context.player.getArenaUnits({ arena: ZoneName.SpaceArena }) })),
             })
         });

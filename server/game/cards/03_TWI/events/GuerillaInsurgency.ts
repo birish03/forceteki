@@ -31,7 +31,7 @@ export default class GuerillaInsurgency extends EventCard {
                     mustChangeGameState: GameStateChangeRequired.MustFullyResolve,
                     activePromptTitle: 'Defeat a resource you control',
                     effect: 'make {0} defeat a resource',
-                    effectArgs: (context) => [context.player.opponent],
+                    effectArgs: (context) => [context.getOpponent()],
                     immediateEffect: AbilityHelper.immediateEffects.defeat()
                 }),
                 AbilityHelper.immediateEffects.discardCardsFromOwnHand((context) => ({

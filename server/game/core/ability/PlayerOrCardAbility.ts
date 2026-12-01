@@ -61,6 +61,7 @@ export abstract class PlayerOrCardAbility extends GameObjectBase {
     public readonly immediateEffect?: GameSystem;
     public readonly canBeTriggeredBy: RelativePlayerFilter;
     public readonly playerChoosingOptional: RelativePlayer;
+    public readonly chooseOpponent: boolean;
     public readonly optionalButtonTextOverride?: string;
     public readonly card: Card;
     public readonly properties: IPlayerOrCardAbilityProps<AbilityContext>;
@@ -72,6 +73,20 @@ export abstract class PlayerOrCardAbility extends GameObjectBase {
     /** Return the controller of ability, can be different from card's controller (with bounty for example) */
     public get controller(): Player {
         return this.canBeTriggeredBy === RelativePlayer.Self ? this.card.controller : this.card.controller.opponent;
+    }
+
+    /**
+     * Whether resolving this ability needs a single opponent chosen: it is declared with `chooseOpponent`, an opponent
+     * makes its optional choice, or an opponent chooses one of its targets.
+     */
+    public requiresOpponentChoice(context: AbilityContext): boolean {
+        if (this.chooseOpponent) {
+            return true;
+        }
+        if (this.optional && this.playerChoosingOptional === RelativePlayer.Opponent) {
+            return true;
+        }
+        return this.targetResolvers.some((targetResolver) => targetResolver.isChosenByOpponent(context));
     }
 
     public constructor(game: Game, card: Card, properties: IPlayerOrCardAbilityProps<AbilityContext>, type = AbilityType.Action) {
@@ -104,6 +119,7 @@ export abstract class PlayerOrCardAbility extends GameObjectBase {
             'Do not set playerChoosingOptional or optionalButtonTextOverride for non-optional abilities'
         );
         this.playerChoosingOptional = properties.playerChoosingOptional ?? RelativePlayer.Self;
+        this.chooseOpponent = !!properties.chooseOpponent;
         this.optionalButtonTextOverride = properties.optionalButtonTextOverride;
 
         this.card = card;

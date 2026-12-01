@@ -108,9 +108,10 @@ export class AbilityResolver extends BaseStepWithPipeline {
             buttonText: this.passButtonText,
             arg: 'passAbility',
             hasBeenShown: false,
+            // an opponent making the choice is resolved once the opponent is known (see chooseOpponent)
             playerChoosing: (this.context.ability.playerChoosingOptional ?? RelativePlayer.Self) === RelativePlayer.Self
                 ? this.context.player
-                : this.context.player.opponent,
+                : null,
             handler: () => {
                 this.cancelled = true;
                 this.resolutionCommitted = true;
@@ -121,6 +122,8 @@ export class AbilityResolver extends BaseStepWithPipeline {
     private initialise() {
         this.pipeline.initialise([
             new SimpleStep(this.game, () => this.checkAbility(), 'checkAbility'),
+            new SimpleStep(this.game, () => this.chooseOpponent(), 'chooseOpponent'),
+            new SimpleStep(this.game, () => this.checkForOpponentPass(), 'checkForOpponentPass'),
             new SimpleStep(this.game, () => this.resolveEarlyTargets(), 'resolveEarlyTargets'),
             new SimpleStep(this.game, () => this.checkForCancelOrPass(), 'checkForCancelOrPass'),
             new SimpleStep(this.game, () => this.checkCustomConfirmation(), 'checkCustomConfirmation'),
@@ -162,9 +165,45 @@ export class AbilityResolver extends BaseStepWithPipeline {
             this.resolutionCommitted = true;
             return;
         }
+    }
+
+    /**
+     * An ability affecting a single opponent, when its player has several, first has its player choose which opponent
+     * (CR 11.4.2). With one opponent, that opponent is used without a prompt.
+     */
+    private chooseOpponent() {
+        if (this.cancelled || this.context.chosenOpponent || !this.context.ability.requiresOpponentChoice(this.context)) {
+            return;
+        }
+
+        const opponents = this.context.player.opponents;
+        if (opponents.length <= 1) {
+            this.context.chosenOpponent = opponents[0] ?? null;
+            return;
+        }
+
+        this.game.promptWithHandlerMenu(this.context.player, {
+            activePromptTitle: `Choose an opponent for '${this.context.ability.getTitle(this.context)}'`,
+            waitingPromptTitle: 'Waiting for opponent to choose an opponent',
+            source: this.context.source,
+            choices: opponents.map((opponent) => opponent.name),
+            handlers: opponents.map((opponent) => () => {
+                this.context.chosenOpponent = opponent;
+            })
+        });
+    }
+
+    private checkForOpponentPass() {
+        if (this.cancelled || !this.passAbilityHandler) {
+            return;
+        }
+
+        if (this.passAbilityHandler.playerChoosing === null) {
+            this.passAbilityHandler.playerChoosing = this.context.getOpponent();
+        }
 
         // if the opponent is choosing whether or not to pass, show that prompt at this stage before any targeting / costs happen
-        if (this.passAbilityHandler?.playerChoosing !== this.context.player) {
+        if (this.passAbilityHandler.playerChoosing !== this.context.player) {
             this.checkForPass();
         }
     }

@@ -20,6 +20,7 @@ export default class ResoluteUnderAnakinsCommand extends NonLeaderUnitCard {
 
         registrar.addTriggeredAbility({
             title: 'Deal 2 damage to an enemy unit and each other enemy unit with the same name as that unit',
+            chooseOpponent: true,
             when: {
                 whenPlayed: true,
                 onAttack: true,
@@ -29,7 +30,7 @@ export default class ResoluteUnderAnakinsCommand extends NonLeaderUnitCard {
                 cardTypeFilter: WildcardCardType.Unit,
                 immediateEffect: AbilityHelper.immediateEffects.damage((context) => ({
                     amount: 2,
-                    target: context.player.opponent.getArenaUnits({ condition: (card) => card.isUnit() && card.title === context.target.title })
+                    target: context.getOpponent().getArenaUnits({ condition: (card) => card.isUnit() && card.title === context.target.title })
                 })),
             }
         });

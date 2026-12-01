@@ -84,10 +84,10 @@ export class ResourceCardSystem<TContext extends AbilityContext = AbilityContext
         if (numberOfTargets === 1 && card === context.source) {
             return [`move {0} to {1}'s resources${suffix}`, [this.getTargetMessage(card, context), card.controller.opponent]];
         }
-        if (numberOfTargets === 1 && card === context.player.opponent.getTopCardOfDeck()) {
-            return [`move the top card of {0}'s deck to their resources${suffix}`, [context.player.opponent]];
+        if (numberOfTargets === 1 && card === context.getOpponent().getTopCardOfDeck()) {
+            return [`move the top card of {0}'s deck to their resources${suffix}`, [context.getOpponent()]];
         }
-        return [`move {0} to {1}'s resources${suffix}`, [ChatHelpers.pluralize(numberOfTargets, 'a card', 'cards'), context.player.opponent]];
+        return [`move {0} to {1}'s resources${suffix}`, [ChatHelpers.pluralize(numberOfTargets, 'a card', 'cards'), context.getOpponent()]];
     }
 
     public override addPropertiesToEvent(event: any, card: Card, context: TContext, additionalProperties?: Partial<IResourceCardProperties>): void {
@@ -124,6 +124,6 @@ export class ResourceCardSystem<TContext extends AbilityContext = AbilityContext
     }
 
     private getResourceControllingPlayer(properties: IResourceCardProperties, context: TContext) {
-        return properties.targetPlayer === RelativePlayer.Self ? context.player : context.player.opponent;
+        return properties.targetPlayer === RelativePlayer.Self ? context.player : context.getOpponent();
     }
 }

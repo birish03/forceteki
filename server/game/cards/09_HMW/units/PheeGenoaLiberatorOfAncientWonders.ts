@@ -15,9 +15,10 @@ export default class PheeGenoaLiberatorOfAncientWonders extends NonLeaderUnitCar
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, abilityHelper: IAbilityHelper) {
         registrar.addTriggeredAbility({
             title: `Exhaust the deployed leader unless its controller pays ${TextHelper.resource(2)}`,
+            chooseOpponent: true,
             contextTitle: (context) => `Exhaust ${context.event.card.title} unless its controller pays ${TextHelper.resource(2)}`,
             when: {
-                onLeaderDeployed: (event, context) => event.card.controller === context.player.opponent
+                onLeaderDeployed: (event, context) => event.card.controller === context.getOpponent()
             },
             targetResolver: {
                 mode: TargetMode.SelectUnless,

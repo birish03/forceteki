@@ -57,6 +57,20 @@ export abstract class CardAbilityStep extends PlayerOrCardAbility {
     }
 
     public override hasAnyLegalEffects(context: AbilityContext, includeSubSteps = SubStepCheck.None) {
+        // before its player has chosen an opponent, an ability affecting a single opponent has a legal effect if it
+        // would have one for some opponent they could choose (CR 11.4.2)
+        if (this.chooseOpponent && !context.chosenOpponent && context.player?.opponents.length > 1) {
+            return context.player.opponents.some((opponent) => {
+                const contextForOpponent = context.copy();
+                contextForOpponent.chosenOpponent = opponent;
+                return this.hasAnyLegalEffectsForContext(contextForOpponent, includeSubSteps);
+            });
+        }
+
+        return this.hasAnyLegalEffectsForContext(context, includeSubSteps);
+    }
+
+    private hasAnyLegalEffectsForContext(context: AbilityContext, includeSubSteps: SubStepCheck) {
         if (this.immediateEffect && this.checkGameActionsForPotential(context)) {
             return true;
         }
@@ -322,7 +336,7 @@ export abstract class CardAbilityStep extends PlayerOrCardAbility {
     private getCanBeTriggeredBy(subAbilityStep, context: AbilityContext) {
         Contract.assertFalse(subAbilityStep.canBeTriggeredBy === WildcardRelativePlayer.Any, 'Cannot use WildcardRelativePlayer.Any in a then/ifYouDo');
         if (subAbilityStep.canBeTriggeredBy) {
-            return subAbilityStep.canBeTriggeredBy === RelativePlayer.Self ? context.player : context.player.opponent;
+            return subAbilityStep.canBeTriggeredBy === RelativePlayer.Self ? context.player : context.getOpponent();
         }
 
         return context.player;

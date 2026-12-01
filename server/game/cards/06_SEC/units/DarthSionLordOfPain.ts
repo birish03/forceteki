@@ -20,8 +20,9 @@ export default class DarthSionLordOfPain extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addWhenPlayedAbility({
             title: 'Give an experience token to Darth Sion for each enemy unit defeated this phase',
+            chooseOpponent: true,
             immediateEffect: AbilityHelper.immediateEffects.giveExperience((context) => ({
-                amount: this.cardsDefeatedThisPhaseWatcher.getDefeatedUnitsControlledByPlayer(context.player.opponent).length,
+                amount: this.cardsDefeatedThisPhaseWatcher.getDefeatedUnitsControlledByPlayer(context.getOpponent()).length,
                 target: context.source
             })),
         });

@@ -22,7 +22,8 @@ export default class Equalize extends EventCard {
             },
             then: (thenContext) => ({
                 title: 'Give another unit –2/–2 for this phase',
-                thenCondition: (context) => context.player.getArenaUnits().length < context.player.opponent.getArenaUnits().length,
+                chooseOpponent: true,
+                thenCondition: (context) => context.player.getArenaUnits().length < context.getOpponent().getArenaUnits().length,
                 targetResolver: {
                     cardTypeFilter: WildcardCardType.Unit,
                     cardCondition: (card) => thenContext.target !== card,

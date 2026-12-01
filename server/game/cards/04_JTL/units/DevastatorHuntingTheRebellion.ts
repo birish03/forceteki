@@ -20,7 +20,7 @@ export default class DevastatorHuntingTheRebellion extends NonLeaderUnitCard {
             title: 'Deal 4 indirect damage to each opponent',
             immediateEffect: AbilityHelper.immediateEffects.indirectDamageToPlayer((context) => ({
                 amount: 4,
-                target: context.player.opponent,
+                target: context.getOpponent(),
             })),
         });
     }

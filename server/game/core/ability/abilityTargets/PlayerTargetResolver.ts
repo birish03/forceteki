@@ -135,7 +135,7 @@ export class PlayerTargetResolver extends TargetResolver<IPlayerTargetResolver<A
 
             Object.assign(promptProperties, { activePromptTitle, choices, handlers });
             // TODO: figure out if we need these buttons
-            /* if (player !== context.player.opponent && context.stage === Stage.PreTarget) {
+            /* if (player !== context.getOpponent() && context.stage === Stage.PreTarget) {
                 if (!targetResults.noCostsFirstButton) {
                     choices.push('Pay costs first');
                     handlers.push(() => (targetResults.payCostsFirst = true));

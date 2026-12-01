@@ -15,10 +15,11 @@ export default class NoOneEverKnew extends EventCard {
     public override setupCardAbilities(registrar: IEventAbilityRegistrar, abilityHelper: IAbilityHelper) {
         registrar.setEventAbility({
             title: `For each friendly ${TextHelper.Trait.Official} unit, exhaust an enemy unit`,
+            chooseOpponent: true,
             targetResolver: {
                 mode: TargetMode.ExactlyVariable,
                 cardTypeFilter: WildcardCardType.Unit,
-                numCardsFunc: (context) => Math.min(context.player.getArenaUnits({ trait: Trait.Official }).length, context.player.opponent.getArenaUnits().length),
+                numCardsFunc: (context) => Math.min(context.player.getArenaUnits({ trait: Trait.Official }).length, context.getOpponent().getArenaUnits().length),
                 controller: RelativePlayer.Opponent,
                 immediateEffect: abilityHelper.immediateEffects.exhaust()
             },

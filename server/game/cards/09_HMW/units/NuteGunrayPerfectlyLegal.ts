@@ -44,7 +44,7 @@ export default class NuteGunrayPerfectlyLegal extends NonLeaderUnitCard {
     private countValidDamageInstances(context: AbilityContext): number {
         return Math.min(
             context.player.getArenaUnits().length,
-            context.player.opponent.getArenaUnits().length
+            context.getOpponent().getArenaUnits().length
         );
     }
 

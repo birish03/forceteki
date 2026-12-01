@@ -13,9 +13,10 @@ export default class RedSquadronYWing extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addOnAttackAbility({
             title: 'Deal 3 indirect damage to the defending player',
+            chooseOpponent: true,
             immediateEffect: AbilityHelper.immediateEffects.indirectDamageToPlayer((context) => ({
                 amount: 3,
-                target: context.player.opponent,
+                target: context.getOpponent(),
             })),
         });
     }

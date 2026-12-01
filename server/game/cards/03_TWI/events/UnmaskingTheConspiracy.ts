@@ -19,8 +19,9 @@ export default class UnmaskingTheConspiracy extends EventCard {
             })),
             ifYouDo: {
                 title: 'Look at your opponent\'s hand and discard a card from it',
+                chooseOpponent: true,
                 immediateEffect: AbilityHelper.immediateEffects.lookAtAndSelectCard((context) => ({
-                    target: context.player.opponent.hand,
+                    target: context.getOpponent().hand,
                     immediateEffect: AbilityHelper.immediateEffects.discardSpecificCard()
                 }))
             },

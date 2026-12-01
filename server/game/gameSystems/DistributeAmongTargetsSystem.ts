@@ -170,10 +170,10 @@ export abstract class DistributeAmongTargetsSystem<
 
     public override queueGenerateEventGameSteps(events: GameEvent[], context: TContext, additionalProperties: Partial<TProperties> = {}): void {
         const properties = this.generatePropertiesFromContext(context, additionalProperties);
-        if (properties.player === RelativePlayer.Opponent && !context.player.opponent) {
+        if (properties.player === RelativePlayer.Opponent && !context.getOpponent()) {
             return;
         }
-        const player = properties.player === RelativePlayer.Opponent ? context.player.opponent : context.player;
+        const player = properties.player === RelativePlayer.Opponent ? context.getOpponent() : context.player;
         const amountToDistribute = Helpers.derive(properties.amountToDistribute, context);
 
         if (amountToDistribute === 0) {

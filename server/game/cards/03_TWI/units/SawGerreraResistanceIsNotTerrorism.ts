@@ -14,11 +14,12 @@ export default class SawGerreraResistanceIsNotTerrorism extends NonLeaderUnitCar
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addOnAttackAbility({
             title: 'If your base has 15 or more damage on it, deal 1 damage to each enemy ground unit',
+            chooseOpponent: true,
             immediateEffect: AbilityHelper.immediateEffects.conditional({
                 condition: (context) => context.player.base.damage >= 15,
                 onTrue: AbilityHelper.immediateEffects.damage((context) => ({
                     amount: 1,
-                    target: context.player.opponent.getArenaUnits({ arena: ZoneName.GroundArena })
+                    target: context.getOpponent().getArenaUnits({ arena: ZoneName.GroundArena })
                 }))
             })
         });

@@ -13,13 +13,14 @@ export default class ClearTheField extends EventCard {
     public override setupCardAbilities(registrar: IEventAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.setEventAbility({
             title: 'Choose a non-leader that costs 3 or less. Return it and each enemy non-leader unit with the same name as it to their owner\'s hand.',
+            chooseOpponent: true,
             targetResolver: {
                 cardCondition: (card) => card.isNonLeaderUnit() && card.cost <= 3,
                 immediateEffect: AbilityHelper.immediateEffects.returnToHand((context) => {
-                    const allOpponentUnits = context.player.opponent.getArenaUnits();
+                    const allOpponentUnits = context.getOpponent().getArenaUnits();
                     const returnedCards = allOpponentUnits.filter((card) => card.isNonLeaderUnit() && card.title === context.target.title);
                     // Add the target to the list of targets if it's an ally unit
-                    if (context.target.controller !== context.player.opponent) {
+                    if (context.target.controller !== context.getOpponent()) {
                         returnedCards.push(context.target);
                     }
                     return { target: returnedCards };

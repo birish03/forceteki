@@ -27,14 +27,15 @@ export default class AnnihilatorTaggesFlagship extends NonLeaderUnitCard {
             },
             ifYouDo: (ifYouDoContext) => ({
                 title: `Discard all cards named ${this.getTargetTitle(ifYouDoContext)} from the opponent's hand and deck`,
+                chooseOpponent: true,
                 immediateEffect: AbilityHelper.immediateEffects.sequential([
                     AbilityHelper.immediateEffects.conditional({
                         condition: ifYouDoContext.player.opponent.hand.length > 0,
                         onTrue: AbilityHelper.immediateEffects.sequential((context) => {
-                            const matchingCardNames = context.player.opponent.hand.filter((card) => card.title === this.getTargetTitle(ifYouDoContext));
+                            const matchingCardNames = context.getOpponent().hand.filter((card) => card.title === this.getTargetTitle(ifYouDoContext));
                             return [
                                 AbilityHelper.immediateEffects.lookAt((context) => ({
-                                    target: context.player.opponent.hand,
+                                    target: context.getOpponent().hand,
                                     useDisplayPrompt: true
                                 })),
                                 AbilityHelper.immediateEffects.simultaneous(

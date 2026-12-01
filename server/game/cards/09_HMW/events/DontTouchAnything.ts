@@ -13,8 +13,9 @@ export default class DontTouchAnything extends EventCard {
     public override setupCardAbilities(registrar: IEventAbilityRegistrar, abilityHelper: IAbilityHelper) {
         registrar.setEventAbility({
             title: 'Deal 3 damage to a random enemy unit',
+            chooseOpponent: true,
             immediateEffect: abilityHelper.immediateEffects.randomSelection((context) => {
-                const enemyUnits = context.player.opponent.getArenaUnits();
+                const enemyUnits = context.getOpponent().getArenaUnits();
                 return {
                     target: enemyUnits,
                     count: Math.min(1, enemyUnits.length),

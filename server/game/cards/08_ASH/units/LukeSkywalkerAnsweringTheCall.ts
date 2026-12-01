@@ -13,12 +13,13 @@ export default class LukeSkywalkerAnsweringTheCall extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, abilityHelper: IAbilityHelper) {
         registrar.addWhenPlayedAbility({
             title: 'Deal 3 damage to each enemy unit',
+            chooseOpponent: true,
             immediateEffect:
                 abilityHelper.immediateEffects.conditional({
                     condition: (context) => context.player.getArenaUnits().length >= 4,
                     onTrue: abilityHelper.immediateEffects.damage((context) => ({
                         amount: 3,
-                        target: context.player.opponent.getArenaUnits()
+                        target: context.getOpponent().getArenaUnits()
                     }))
                 })
         });
