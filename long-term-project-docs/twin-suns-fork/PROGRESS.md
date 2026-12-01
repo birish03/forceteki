@@ -30,14 +30,16 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
   - `multiple-opponents/` (the N-opponent engine plan)
 - Confirmed these already match CR v8.0: Faux Suns pass and counter rules (12.5.3–12.6.1b), deck validation (12.2), and two leaders (12.3).
 
-**Baseline tests:** see the newest entry.
+**Baseline (upstream main @ clone time)**
+- `npm run test-parallel` on Node 26.12.1: **10,770 specs, 0 failures, 67 pending, 83 s**. Any later failure is ours.
+- Local stack: engine `npm run dev` (:9500) plus client `npm run dev` (:3000). Two Playwright browser contexts clicked **Queue With Test Deck** and both reached `/GameBoard`, so a 1v1 game starts end to end.
+- Saved an environment setup script on `swu-twin-suns` (Node 26, `npm install` for both repos, `get-cards`). It has not yet been tested on a fresh container.
 
 **Blocked on the user**
 - Create GitHub forks of `SWU-Karabast/forceteki` and `SWU-Karabast/forceteki-client`, then attach them to sessions with push access. Until then, work is only committed locally in the session container.
 
 **Next**
 - Phase 0 remainder:
-  - Push to the fork.
-  - Save the environment setup script.
-  - Run the client locally against the engine and start a Faux Suns game.
+  - Push this branch to the fork.
+  - Start a 1v1 **Faux Suns** game locally. It needs the `fauxSunsAccess` feature flag for the dev user; see `server/utils/featureFlags/FeatureFlags.ts`.
 - Phase 1, step 1: read `long-term-project-docs/twin-suns/multiple-opponents/multiple-opponents-plan.md` in full and begin its Phase 1 player model (`Player.opponents`, asserting `.opponent` getter, seat order).
