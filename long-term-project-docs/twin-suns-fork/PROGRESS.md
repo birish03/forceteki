@@ -85,7 +85,7 @@ Every one of these fails loudly in a 3–4 player test. The core ones left are "
 - `npm run capture-states -- --check`: pass. The state sent to the client is unchanged.
 
 **Open items**
-- Karabast's research says the live CR is **v9.0**. We have v8.0. starwarsunlimited.com and swudb.com build their pages in JavaScript, so a plain download can't find the PDF link. Ask the user for the v9.0 PDF or link, then re-check §11–12 and the rules listed in the upstream plan's RULES section.
+- ~~Get CR v9.0~~ Done: the user supplied it (dated 10/9/26). §11–12 are unchanged from v8.0. v9.0 adds 7.1.4a (choices by several players about hidden or open information) and 1.5.2e (exchange control); both are in `RULES.md`. The PDF is kept outside the repo, at `/home/user/rules/` in the session container, and isn't committed.
 
 **Next: Phase 2 (Twin Suns game flow)**
 - Elimination (11.3), heal 5 (12.6.2), game end and shared wins (12.7).

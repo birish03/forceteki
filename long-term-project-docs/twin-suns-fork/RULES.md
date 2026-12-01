@@ -1,6 +1,8 @@
 # Twin Suns rules spec (fork)
 
-The rules this fork implements, with their status in the engine. Source: **Comprehensive Rules v8.0 ("7/8/26 – V 8.0", PDF built 2026-05-08)**, §11 *Playing With More Than Two Players* and §12 *Twin Suns*, from `https://cdn.starwarsunlimited.com//SWH_Comp_Rules_v8_0_e26603c6e1.pdf`. A per-topic summary of the older v7.0 is in `.claude/reference/swu-rules/09-special-rules.md`.
+The rules this fork implements, with their status in the engine. Source: **Comprehensive Rules v9.0 ("10/9/26 – V 9.0", PDF built 2026-08-17)**, §11 *Playing With More Than Two Players* and §12 *Twin Suns*, supplied by the user as `SWH_Comp_Rules_v9_0_c4aa591948.pdf`.
+
+**v9.0 against v8.0.** §11–12 have the same text (only "Leader side" became "leader side"). v9.0 adds two rules elsewhere that matter for multiplayer; they are rows 7.1.4a and 1.5.2e below. The attack rule (6.3.1 "Declare intent") is unchanged: the target is "an enemy unit or an opponent's base", and the defending player is the opponent who controls it. A per-topic summary of the older v7.0 is in `.claude/reference/swu-rules/09-special-rules.md`.
 
 Every engine change for Twin Suns cites a rule ID from this file, and every rule here gets a test under `test/scenarios/TwinSuns/`.
 
@@ -26,6 +28,9 @@ Status key:
 | 11.4.3 | Abilities that affect several players resolve simultaneously when possible. Otherwise the controller picks the order (example: Thrawn). | todo | 1, 3 |
 | 11.4.4 | Sentinel only protects its own controller's units and base. | **done** (engine already checked per controller; `MultiplayerAttack.spec.ts`) | 1 |
 | 11.4.5 | If the defending unit changes control to a third player mid-attack, the attack continues with the new controller as the defending player. | todo | 2 |
+| 6.3.1 | An attack targets an enemy unit or **an opponent's** base. The defending player is the opponent who controls the target. | **done** (`MultiplayerAttack.spec.ts`) | 1 |
+| 7.1.4 / 7.1.4a | When an ability affects several players and they can't be affected at once, its controller picks the order. **New in v9.0:** choices made about *hidden* information (e.g. each player discards a card from hand) are made independently, then resolved at the same time. Choices about *open* information (e.g. each player defeats a friendly unit) are made one after another, then resolved at the same time. | todo | 2, 3 |
+| 1.5.2e | **New in v9.0:** "exchange control" of two cards means one card the player controls and one card **an opponent** controls; the two players swap them. No eligible card on either side means no exchange. | todo | 3 |
 | 7.x Bounty f/g | Bounty is resolved by an opponent of its controller. With more than 2 players, the opponent who defeated or captured the unit is the one who may collect. If you defeat or capture your own unit, you choose an opponent. | 1v1 only | 3 |
 
 ## §12 Twin Suns
@@ -55,6 +60,7 @@ These were open in our plan; the official text settles them.
 - **"An opponent" / "each opponent":** see 11.4.2 and 11.4.3. Attacks may target any opponent's units or base (11.2.2, 11.4.4).
 
 ## Still open
+- Trigger order when several players have triggered abilities at the same time (7.6.9–7.6.11 are worded for two players; v9.0 does not change them). Our plan: the active player resolves theirs first, then the others clockwise. Confirm with a ruling.
 - The seven ruling gaps in `long-term-project-docs/twin-suns/open-questions.md` (upstream). Six concern 2v2 (Always Two). The Twin Suns one is #6: a partial effect without "then" after an elimination (Urgent Mission).
 - 11.3.1 wording: "cards they own are removed from play". Do *upgrades* the eliminated player owns that are attached to other players' units also leave? Our reading is yes; confirm with a ruling.
 - Twin Suns ban list: none found in the CR. Check FFG's current Twin Suns announcements before Phase 4.
