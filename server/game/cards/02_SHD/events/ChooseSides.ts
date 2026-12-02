@@ -30,11 +30,13 @@ export default class ChooseSides extends EventCard {
                     immediateEffect: AbilityHelper.immediateEffects.simultaneous([
                         AbilityHelper.immediateEffects.takeControlOfUnit((context) => ({
                             target: context.targets.friendlyUnit,
-                            newController: context.targets.friendlyUnit.controller.opponent,
+                            // exchanged with the enemy unit's controller (with several opponents, only that one)
+                            newController: context.targets.enemyUnit.controller,
                         })),
                         AbilityHelper.immediateEffects.takeControlOfUnit((context) => ({
                             target: context.targets.enemyUnit,
-                            newController: context.targets.enemyUnit.controller.opponent,
+                            // the player who played this (the friendly unit has changed hands by now)
+                            newController: context.player,
                         })),
                     ])
                 }

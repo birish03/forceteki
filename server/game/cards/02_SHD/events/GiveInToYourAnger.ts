@@ -24,7 +24,8 @@ export default class GiveInToYourAnger extends EventCard {
                         duration: Duration.Custom,
                         until: {
                             onPhaseEnded: () => true,
-                            onActionTaken: (event) => event.player === context.getOpponent(),
+                            // the enemy unit's controller
+                            onActionTaken: (event) => event.player === context.target.controller,
                         },
                         effect: AbilityHelper.ongoingEffects.mustAttack({
                             targetUnitIfAble: true,

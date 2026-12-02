@@ -25,8 +25,9 @@ export default class BladeSquadronBWing extends NonLeaderUnitCard {
     }
 
     private opponentHasAtLeastThreeExhausted(context) {
-        const exhaustedUnits = context.getOpponent().getArenaUnits()
-            .filter((card) => card.isUnit() && card.exhausted === true);
-        return exhaustedUnits.length >= 3;
+        // any one other player, not summed across players
+        return context.player.opponents.some((opponent) =>
+            opponent.getArenaUnits().filter((card) => card.isUnit() && card.exhausted === true).length >= 3
+        );
     }
 }

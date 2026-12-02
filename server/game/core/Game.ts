@@ -1307,7 +1307,7 @@ export class Game extends EventEmitter {
      * Twin Suns: eliminates a player who leaves the game without their base being destroyed (conceding or running out of
      * time). Nobody heals for it, and the game ends at the end of the phase, or now if fewer than two players remain.
      */
-    private eliminatePlayerLeavingGame(player: Player): void {
+    public eliminatePlayerLeavingGame(player: Player): void {
         if (player.isEliminated || this.isEnded) {
             return;
         }

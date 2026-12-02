@@ -124,6 +124,10 @@ Reuse the Faux Suns code (`ClaimCounterSystem`, `SwuGameFormat.FauxSuns`, Twin S
 - Clear UI for choosing which player to target or attack.
 - Turn indicator by seat; elimination and game-over screens.
 - **Status:** built in session 6 as opponent panels plus one focused opponent. The table layout below replaces it (user decision, 2026-12-01).
+- **Status, 2026-12-02:** done apart from the playtest, which waits for the Phase 7a server.
+  - The table layout (5b) is built.
+  - Attacks across the table and the choose-an-opponent prompt have control tests.
+  - No card or engine path reads a single opponent outside 1v1-only code.
 
 ### Phase 5b — Table layout (decided 2026-12-01, before the playtest and Phase 6) — built in session 6
 Change from the sketch below, by user request: your hand gets a full-width tray at the bottom of the screen. The bottom-right opponent's strip moves to the bottom edge of their own quarter.

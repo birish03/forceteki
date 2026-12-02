@@ -16,9 +16,9 @@ export default class SavageOpressMonster extends NonLeaderUnitCard {
             immediateEffect: AbilityHelper.immediateEffects.conditional(
                 {
                     condition: (context) => {
+                        // fewer units than any one opponent
                         const player = context.player;
-                        const opponent = player.opponent;
-                        return player.getArenaUnits().length < opponent.getArenaUnits().length;
+                        return player.opponents.some((opponent) => player.getArenaUnits().length < opponent.getArenaUnits().length);
                     },
                     onTrue: AbilityHelper.immediateEffects.ready(),
                 }

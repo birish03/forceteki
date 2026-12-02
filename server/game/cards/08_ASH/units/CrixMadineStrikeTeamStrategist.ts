@@ -52,18 +52,12 @@ export default class CrixMadineStrikeTeamStrategist extends NonLeaderUnitCard {
     private computeCost (controller: Player): number {
         let arenasWithMostUnits = 0;
 
-        // Check ground arena
-        const playerGroundUnits = controller.getArenaUnits({ arena: ZoneName.GroundArena }).length;
-        const opponentGroundUnits = controller.opponent.getArenaUnits({ arena: ZoneName.GroundArena }).length;
-        if (playerGroundUnits > opponentGroundUnits) {
-            arenasWithMostUnits++;
-        }
-
-        // Check space arena
-        const playerSpaceUnits = controller.getArenaUnits({ arena: ZoneName.SpaceArena }).length;
-        const opponentSpaceUnits = controller.opponent.getArenaUnits({ arena: ZoneName.SpaceArena }).length;
-        if (playerSpaceUnits > opponentSpaceUnits) {
-            arenasWithMostUnits++;
+        // an arena counts when the player controls more units there than each opponent
+        for (const arena of [ZoneName.GroundArena, ZoneName.SpaceArena] as const) {
+            const playerUnits = controller.getArenaUnits({ arena }).length;
+            if (controller.opponents.every((opponent) => playerUnits > opponent.getArenaUnits({ arena }).length)) {
+                arenasWithMostUnits++;
+            }
         }
 
         return arenasWithMostUnits * 2;

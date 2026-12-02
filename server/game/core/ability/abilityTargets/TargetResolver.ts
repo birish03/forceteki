@@ -128,6 +128,9 @@ export abstract class TargetResolver<TProps extends ITargetResolverBase<AbilityC
         if (typeof playerProp === 'function') {
             playerProp = playerProp(context);
         }
+        if (typeof playerProp === 'object' && playerProp != null) {
+            return playerProp;
+        }
         return playerProp === RelativePlayer.Opponent ? context.getOpponent() : context.player;
     }
 

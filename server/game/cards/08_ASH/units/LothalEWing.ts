@@ -15,7 +15,7 @@ export default class LothalEWing extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, abilityHelper: IAbilityHelper) {
         registrar.addConstantAbility({
             title: `While an enemy unit is upgraded, this unit gains ${TextHelper.Restore(2)}`,
-            condition: (context) => context.getOpponent().hasSomeArenaUnit({ condition: (card) => card.isUnit() && card.isUpgraded() }),
+            condition: (context) => context.player.opponents.some((opponent) => opponent.hasSomeArenaUnit({ condition: (card) => card.isUnit() && card.isUpgraded() })),
             ongoingEffect: abilityHelper.ongoingEffects.gainKeyword({ keyword: KeywordName.Restore, amount: 2 })
         });
     }

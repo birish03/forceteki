@@ -43,13 +43,13 @@ export default class Breach extends EventCard {
                 },
             },
             ifYouDo: (ifYouDoContext) => ({
-                // TODO TWIN SUNS
                 title: `Deal ${ifYouDoContext.resolvedEvents[0]?.availableExcessDamage ?? 0} damage to an enemy base`,
                 ifYouDoCondition: () =>
                     ifYouDoContext.targets.friendlyUnit.hasSomeKeyword(KeywordName.Overwhelm) &&
                     (ifYouDoContext.resolvedEvents[0]?.availableExcessDamage ?? 0) > 0,
                 immediateEffect: abilityHelper.immediateEffects.damage({
-                    target: ifYouDoContext.player.opponent.base,
+                    // TSTODO: with several opponents the player may choose any enemy base; for now, the enemy unit's controller's
+                    target: ifYouDoContext.targets.enemyUnit.controller.base,
                     amount: ifYouDoContext.resolvedEvents[0].availableExcessDamage,
                     source: ifYouDoContext.targets.friendlyUnit,
                 })

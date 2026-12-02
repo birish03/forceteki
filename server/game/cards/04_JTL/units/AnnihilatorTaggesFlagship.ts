@@ -3,6 +3,7 @@ import type { AbilityContext } from '../../../core/ability/AbilityContext';
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
 import { EventName, RelativePlayer, TargetMode, WildcardCardType } from '../../../core/Constants';
+import type { Player } from '../../../core/Player';
 
 export default class AnnihilatorTaggesFlagship extends NonLeaderUnitCard {
     protected override getImplementationId() {
@@ -27,15 +28,14 @@ export default class AnnihilatorTaggesFlagship extends NonLeaderUnitCard {
             },
             ifYouDo: (ifYouDoContext) => ({
                 title: `Discard all cards named ${this.getTargetTitle(ifYouDoContext)} from the opponent's hand and deck`,
-                chooseOpponent: true,
                 immediateEffect: AbilityHelper.immediateEffects.sequential([
                     AbilityHelper.immediateEffects.conditional({
-                        condition: ifYouDoContext.player.opponent.hand.length > 0,
-                        onTrue: AbilityHelper.immediateEffects.sequential((context) => {
-                            const matchingCardNames = context.getOpponent().hand.filter((card) => card.title === this.getTargetTitle(ifYouDoContext));
+                        condition: this.getTargetController(ifYouDoContext).hand.length > 0,
+                        onTrue: AbilityHelper.immediateEffects.sequential(() => {
+                            const matchingCardNames = this.getTargetController(ifYouDoContext).hand.filter((card) => card.title === this.getTargetTitle(ifYouDoContext));
                             return [
-                                AbilityHelper.immediateEffects.lookAt((context) => ({
-                                    target: context.getOpponent().hand,
+                                AbilityHelper.immediateEffects.lookAt(() => ({
+                                    target: this.getTargetController(ifYouDoContext).hand,
                                     useDisplayPrompt: true
                                 })),
                                 AbilityHelper.immediateEffects.simultaneous(
@@ -54,12 +54,17 @@ export default class AnnihilatorTaggesFlagship extends NonLeaderUnitCard {
                         selectedCardsImmediateEffect: AbilityHelper.immediateEffects.discardSpecificCard(),
                         targetMode: TargetMode.Unlimited,
                         activePromptTitle: `Select which cards named ${this.getTargetTitle(ifYouDoContext)} to discard from the opponent's deck`,
-                        target: ifYouDoContext.player.opponent,
+                        target: this.getTargetController(ifYouDoContext),
                         choosingPlayer: ifYouDoContext.player
                     })
                 ])
             })
         });
+    }
+
+    /** The defeated unit's controller, whose hand and deck are searched (with several opponents, only theirs) */
+    private getTargetController(context: AbilityContext): Player {
+        return context.events.find((event) => event.name === EventName.OnCardDefeated)?.lastKnownInformation?.controller ?? context.target.controller;
     }
 
     private getTargetTitle(context: AbilityContext): string {

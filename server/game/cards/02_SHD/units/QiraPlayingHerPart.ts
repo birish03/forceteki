@@ -30,7 +30,8 @@ export default class QiraPlayingHerPart extends NonLeaderUnitCard {
                     title: `While this unit is in play, each card named ${thenContext.select} costs ${TextHelper.resource(3)} more for your opponents to play`,
                     immediateEffect: AbilityHelper.immediateEffects.playerLastingEffect((context) => ({
                         duration: Duration.WhileSourceInPlay,
-                        target: context.getOpponent(),
+                        // every opponent, including those whose hand was not looked at
+                        target: context.player.opponents,
                         effect: AbilityHelper.ongoingEffects.increaseCost({
                             amount: 3,
                             match: (card) => card.title === thenContext.select,

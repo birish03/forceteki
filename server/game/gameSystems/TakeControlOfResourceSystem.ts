@@ -42,7 +42,7 @@ export class TakeControlOfResourceSystem<TContext extends AbilityContext = Abili
     public override canAffectInternal(player: Player | Player[], context: TContext, _additionalProperties: Partial<ITakeControlOfResourceProperties> = {}, mustChangeGameState = GameStateChangeRequired.None): boolean {
         const takingResourcePlayer = this.playerFromArray(player);
 
-        if (mustChangeGameState !== GameStateChangeRequired.None && takingResourcePlayer.opponent.resources.length === 0) {
+        if (mustChangeGameState !== GameStateChangeRequired.None && this.getResourceSourcePlayer(takingResourcePlayer, context).resources.length === 0) {
             return false;
         }
 
@@ -54,7 +54,7 @@ export class TakeControlOfResourceSystem<TContext extends AbilityContext = Abili
 
         const takingResourcePlayer = this.playerFromArray(target);
 
-        return ['take control of a resource from {0}', [this.getTargetMessage(takingResourcePlayer.opponent, context)]];
+        return ['take control of a resource from {0}', [this.getTargetMessage(this.getResourceSourcePlayer(takingResourcePlayer, context), context)]];
     }
 
     public override addPropertiesToEvent(event: any, player: Player, context: TContext, additionalProperties?: Partial<ITakeControlOfResourceProperties>): void {
@@ -62,8 +62,9 @@ export class TakeControlOfResourceSystem<TContext extends AbilityContext = Abili
 
         event.newController = player;
 
-        player.opponent.resourceZone.rearrangeResourceExhaustState(context, (card) => card.hasSomeKeyword(KeywordName.Smuggle));
-        const opponentReadyResources = player.opponent.resources.filter((resource) => !resource.exhausted);
+        const sourcePlayer = this.getResourceSourcePlayer(player, context);
+        sourcePlayer.resourceZone.rearrangeResourceExhaustState(context, (card) => card.hasSomeKeyword(KeywordName.Smuggle));
+        const opponentReadyResources = sourcePlayer.resources.filter((resource) => !resource.exhausted);
 
         if (opponentReadyResources.length === 1) {
             event.card = opponentReadyResources[0];
@@ -71,9 +72,14 @@ export class TakeControlOfResourceSystem<TContext extends AbilityContext = Abili
         }
 
         // randomly select a ready resource if possible; otherwise randomly select from all resources
-        const resourcesToChooseFrom = opponentReadyResources.length > 0 ? opponentReadyResources : player.opponent.resources;
+        const resourcesToChooseFrom = opponentReadyResources.length > 0 ? opponentReadyResources : sourcePlayer.resources;
 
         event.card = Helpers.randomItem(resourcesToChooseFrom, context.game.randomGenerator);
+    }
+
+    /** Whose resource is taken: the opponent (with several, the one chosen for the ability), or the ability's player if an opponent takes it */
+    private getResourceSourcePlayer(takingResourcePlayer: Player, context: TContext): Player {
+        return takingResourcePlayer === context.player ? context.getOpponent() : context.player;
     }
 
     private playerFromArray(player: Player | Player[]) {

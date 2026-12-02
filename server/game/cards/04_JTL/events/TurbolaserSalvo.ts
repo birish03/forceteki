@@ -39,7 +39,8 @@ export default class TurbolaserSalvo extends EventCard {
                 immediateEffect: AbilityHelper.immediateEffects.damage((damageContext) => {
                     return {
                         amount: damageContext.targets.friendlySpaceUnitDamageSource?.getPower(),
-                        target: damageContext.player.opponent.getArenaUnits({ arena: arena }),
+                        // every opponent's units in that arena
+                        target: damageContext.player.opponents.flatMap((opponent) => opponent.getArenaUnits({ arena: arena })),
                         source: damageContext.targets.friendlySpaceUnitDamageSource
                     };
                 })

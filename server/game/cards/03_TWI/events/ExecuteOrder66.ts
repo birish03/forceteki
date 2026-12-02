@@ -25,18 +25,16 @@ export default class ExecuteOrder66 extends EventCard {
             then: (thenContext) => ({
                 title: 'For each unit defeated this way, its controller creates a Clone Trooper token.',
                 thenCondition: () => thenContext.resolvedEvents.length > 0,
-                immediateEffect: AbilityHelper.immediateEffects.simultaneous([
-                    this.createCloneTroopers(thenContext, thenContext.player, AbilityHelper),
-                    this.createCloneTroopers(thenContext, thenContext.player.opponent, AbilityHelper)
-                ])
+                immediateEffect: AbilityHelper.immediateEffects.simultaneous(
+                    thenContext.game.getPlayers().map((player) => this.createCloneTroopers(thenContext, player, AbilityHelper))
+                )
             })
         });
     }
 
+    /** Every player's Jedi units (with several opponents, all of theirs) */
     private getJedisInPlay(context): Card[] {
-        const playerJedis = context.player.getArenaUnits({ trait: Trait.Jedi, type: WildcardCardType.Unit });
-        const opponentJedis = context.getOpponent().getArenaUnits({ trait: Trait.Jedi, type: WildcardCardType.Unit });
-        return playerJedis.concat(opponentJedis);
+        return context.game.getPlayers().flatMap((player) => player.getArenaUnits({ trait: Trait.Jedi, type: WildcardCardType.Unit }));
     }
 
     private createCloneTroopers(thenContext: AbilityContext<Card>, player: Player, AbilityHelper: IAbilityHelper) {

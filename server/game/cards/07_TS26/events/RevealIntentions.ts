@@ -13,6 +13,8 @@ export default class RevealIntentions extends EventCard {
     public override setupCardAbilities(registrar: IEventAbilityRegistrar, abilityHelper: IAbilityHelper): void {
         registrar.setEventAbility({
             title: 'Each player reveals their hand and their opponent discards a card from it. Then, each player draws a card',
+            // TSTODO: no ruling yet for several opponents; for now the exchange is between the player and an opponent they choose
+            chooseOpponent: true,
             immediateEffect: abilityHelper.immediateEffects.sequential([
                 abilityHelper.immediateEffects.lookAtAndSelectCard((context) => ({
                     activePromptTitle: 'Discard a card from opponent\'s hand',

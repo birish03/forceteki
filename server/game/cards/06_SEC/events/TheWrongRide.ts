@@ -13,7 +13,9 @@ export default class TheWrongRide extends EventCard {
     public override setupCardAbilities(registrar: IEventAbilityRegistrar, abilityHelper: IAbilityHelper) {
         registrar.setEventAbility({
             title: 'Exhaust 2 enemy resources',
-            immediateEffect: abilityHelper.immediateEffects.exhaustResources({ amount: 2, target: this.controller.opponent })
+            // TSTODO: with several opponents the 2 resources may come from any of them; for now one chosen opponent's
+            chooseOpponent: true,
+            immediateEffect: abilityHelper.immediateEffects.exhaustResources((context) => ({ amount: 2, target: context.getOpponent() }))
         });
     }
 }

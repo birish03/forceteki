@@ -52,20 +52,19 @@ export default class FullyArmedAndOperational extends EventCard {
         });
     }
 
+    /** Whether some opponent attacked this player's base during that opponent's own previous action this phase */
     private opponentDidAttackBaseLastAction(context: AbilityContext): boolean {
-        const opponentsLastActionNumber = this.actionsThisPhaseWatcher.previousActionNumberForPlayer(context.getOpponent());
+        return context.player.opponents.some((opponent) => {
+            const opponentsLastActionNumber = this.actionsThisPhaseWatcher.previousActionNumberForPlayer(opponent);
+            if (opponentsLastActionNumber == null) {
+                return false;
+            }
 
-        if (opponentsLastActionNumber == null) {
-            return false;
-        }
-
-        const entry = this.attacksThisPhaseWatcher.getCurrentValue()
-            .find((entry) =>
+            return this.attacksThisPhaseWatcher.getCurrentValue().some((entry) =>
                 entry.actionNumber === opponentsLastActionNumber &&
-                entry.attackingPlayer === context.getOpponent() &&
-                entry.targets.some((target) => target.isBase())
+                entry.attackingPlayer === opponent &&
+                entry.targets.some((target) => target === context.player.base)
             );
-
-        return !!entry;
+        });
     }
 }

@@ -65,27 +65,22 @@ export default class LetsTalk extends EventCard {
     private countValidCaptureTargets(context: AbilityContext): number {
         const minSpaceUnits = Math.min(
             context.player.getArenaUnits({ arena: ZoneName.SpaceArena }).length,
-            context.getOpponent().getArenaUnits({
-                arena: ZoneName.SpaceArena,
-                condition: (card) => card.isNonLeaderUnit()
-            }).length
+            this.countOpponentNonLeaderUnitsInPlay(context, ZoneName.SpaceArena)
         );
         const minGroundUnits = Math.min(
             context.player.getArenaUnits({ arena: ZoneName.GroundArena }).length,
-            context.getOpponent().getArenaUnits({
-                arena: ZoneName.GroundArena,
-                condition: (card) => card.isNonLeaderUnit()
-            }).length
+            this.countOpponentNonLeaderUnitsInPlay(context, ZoneName.GroundArena)
         );
         return minSpaceUnits + minGroundUnits;
     }
 
     private countOpponentNonLeaderUnitsInPlay(context: AbilityContext, zoneName: ZoneName | WildcardZoneName.AnyArena): number {
         Contract.assertTrue(EnumHelpers.isArena(zoneName), `Zone ${zoneName} must be an arena`);
-        return context.getOpponent().getArenaUnits({
+        // enemy units of every opponent
+        return context.player.opponents.reduce((total, opponent) => total + opponent.getArenaUnits({
             arena: zoneName,
             condition: (card) => card.isNonLeaderUnit()
-        }).length;
+        }).length, 0);
     }
 
     private countSelectedCardsInZone(selectedCards: Card[], zoneName: ZoneName): number {

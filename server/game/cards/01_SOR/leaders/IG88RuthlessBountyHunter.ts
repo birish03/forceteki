@@ -15,14 +15,14 @@ export default class IG88RuthlessBountyHunter extends LeaderUnitCard {
     protected override setupLeaderSideAbilities(registrar: ILeaderUnitLeaderSideAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addActionAbility({
             title: 'Attack with a unit. If you control more units than the defending player, the attacker gets +1/+0 for this attack',
-            chooseOpponent: true,
             cost: AbilityHelper.costs.exhaustSelf(),
             targetResolver: {
                 controller: RelativePlayer.Self,
                 cardTypeFilter: WildcardCardType.Unit,
                 immediateEffect: AbilityHelper.immediateEffects.attack({
                     attackerLastingEffects: {
-                        condition: (_, context) => context.player.getArenaUnits().length > context.getOpponent().getArenaUnits().length,
+                        // compared with the defending player only
+                        condition: (attack, context) => context.player.getArenaUnits().length > attack.getDefendingPlayer().getArenaUnits().length,
                         effect: AbilityHelper.ongoingEffects.modifyStats({ power: 1, hp: 0 })
                     }
                 })

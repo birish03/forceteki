@@ -15,7 +15,8 @@ export default class HomeOneOnMyMark extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addDecreaseCostAbility({
             title: `This units costs ${TextHelper.resource(3)} less to play`,
-            condition: (context) => context.getOpponent().getArenaUnits({ arena: ZoneName.SpaceArena }).length >= 3,
+            // any one opponent; space units are not combined across opponents
+            condition: (context) => context.player.opponents.some((opponent) => opponent.getArenaUnits({ arena: ZoneName.SpaceArena }).length >= 3),
             amount: 3
         });
     }

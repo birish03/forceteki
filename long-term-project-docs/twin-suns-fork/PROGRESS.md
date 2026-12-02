@@ -16,6 +16,98 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-02 — Session 7: Phase 5 wrapped up; no single-opponent reads left in the cards
+
+Same branches (`claude/jolly-edison-2jsz8g` in both repos). Also this session:
+- planned Phase 7a (`HOSTING.md`);
+- recorded the user's no-accounts and lobby-first home page decisions (roadmap 7a.2 and 7a.3).
+
+### Phase 5 wrap-up
+- **Control captures:**
+  - `twin-suns-attack`: attacking a unit of the opponent across the table;
+  - `twin-suns-choose-opponent`: Viper Probe Droid in 4p.
+- **Client tests:** `TwinSunsAttack` and `TwinSunsChooseOpponent`. They show every opponent's units and bases are targets, each in its own seat, and that the choose-an-opponent popup lists each opponent by name and sends the pick.
+- **Client fix:** a prompt choosing from a discard pile or resources used to open the first other player's pile. It now opens the pile that holds the selectable cards, named after its owner. 1v1 titles are unchanged.
+- **Server fix:** a Twin Suns lobby now refuses a best-of-three conversion. A rematch is still offered, and any one other player accepting it restarts everyone. Spec in `TwinSunsLobby`.
+
+### Engine core (no more single-opponent reads outside 1v1-only paths)
+- `EnumHelpers`:
+  - `asConcretePlayer` takes the ability context and uses its chosen opponent;
+  - new `asConcretePlayers` (Self, or every opponent);
+  - new `playerMatches` (Opponent = any opponent).
+- All-cards-for-player effects carry the concrete player (`targetPlayer`), and a plain Opponent effect covers every opponent.
+- Each of these now works with several opponents:
+  - damage modification "only from an opponent";
+  - put into play under an opponent's control;
+  - play permissions;
+  - a Bounty's HP change credit;
+  - `LookAtSystem`'s chat message (it crashed any look at an opponent's hand);
+  - `ResourceCardSystem` (its target may be a given player);
+  - `TakeControlOfResourceSystem`.
+- `LoseGameSystem` (Final Showdown) eliminates the player in Twin Suns instead of ending the game.
+- A target's `choosingPlayer` (and `SelectCardSystem`'s `player`) may be a given player, so "each opponent does X" can prompt each opponent in turn.
+
+### Card sweep
+Every `.opponent` read in the cards is gone. Every remaining `getOpponent()` is in a card that asks which opponent. Each card follows its notes in `../twin-suns/card-test-needs/`:
+- **Every opponent:**
+  - The Clone Wars, Execute Order 66, Turbolaser Salvo, Nameless Terror, Tusken Tracker, Bo-Katan, The Eye of Aldhani, Single Reactor Ignition, Qira, Regional Governor, Ryder Azadi, The Chaos of War, Cripple Authority, Guerilla Insurgency, Devastator, Nemik's Manifesto;
+  - Thrawn's start-of-phase look (it stopped every round);
+  - The First Legion, Galen Erso, Seismic Detonation, Crosshair;
+  - pooled counts: AT-DP Occupier, Punishing One, War Juggernaut, Forced Pacification, Secret Battle of Pretend, Nute Gunray, Hotshot Maneuver, Let's Talk, Finalizer, Dengar, General Grievous;
+  - Jar Jar Binks;
+  - Confidence in Victory (no opponent may have units there).
+- **Any one opponent** (conditions and cost reductions):
+  - Savage Opress, Ahsoka Tano, Republic Defense Carrier (the most units), Crix Madine (more than each);
+  - 17 constant abilities: Hunter of the Haxion Brood, Sugi, Jango Fett, Life Wind Sage, Terentatek, Lothal E-Wing, Duchess's Champion, Jyn Erso, Kazuda, Corellian Hounds, Hunting Assassin Droid, Corrupt Politician, Dedra Meero, Garnac, Yord Fandar, General Grievous (leader) and IG-88 (Murderous Phlutdroid);
+  - Reputable Hunter, Home One, Blade Squadron, Special Forces TIE, Fully Armed and Operational.
+- **A specific player:**
+  - Choose Sides / Double-Cross (the enemy unit's controller);
+  - Lightspeed Assault and Annihilator (the defeated unit's controller);
+  - Rash Action (the defending player);
+  - IG-88 leader (the defending player);
+  - Krayt Dragon, Phee Genoa, Seasoned Fleet Admiral, Lux Bonteri (the opponent who acted);
+  - Give In to Your Anger (the unit's controller);
+  - DJ (the stolen resource goes back to its owner);
+  - Stolen AT-Hauler.
+- **Asks which opponent:** Never Tell Me the Odds, Cikatro Vizago, Elzar Mann, Scanning Officer, DJ, The Wrong Ride.
+- **TSTODOs** (they work, but simplified with several opponents):
+  - The Wrong Ride and Scanning Officer use one chosen opponent's resources instead of any combination;
+  - Breach sends the excess damage to the enemy unit's controller's base instead of a chosen enemy base;
+  - Impropriety Among Thieves swaps with one opponent instead of rotating among everyone;
+  - Vermillion: picking a third player to play the card still lets the chosen opponent play it;
+  - Reveal Intentions (no ruling): the exchange is with one chosen opponent.
+- **New 3-player specs:**
+  - `MultiplayerOpponentEffects` (4);
+  - `MultiplayerCardSweep` (11);
+  - `MultiplayerCardSweepConditions` (11).
+- The existing 1v1 specs of every changed card pass unchanged.
+
+**Verification**
+- Engine:
+  - `npx eslint --quiet`: clean.
+  - `validate-cards` and `validate-specs`: pass.
+  - `npm run test-parallel`: **10,947 specs, 0 failures**.
+  - `npm run test-parallel-undo`: **9,425 specs, 0 failures**.
+  - `capture-states --check`: 9 captures pass.
+  - Non-game group: **1,324 specs, 0 failures**.
+- Client: lint has no errors, and `test:run` passes **15 files, 53 tests**.
+- One lesson: Jar Jar Binks picks a random target from an ordered list. Rewriting the list changed the seeded 1v1 result, so the original order (opponents' bases before your own) was kept.
+
+**Next**
+1. **Phase 7a** (`ROADMAP.md`, `HOSTING.md`), with the user setting up the droplet and domain in parallel. Claude builds:
+   - 7a.1: self-hosting config and deploy files;
+   - 7a.2: nicknames, no accounts;
+   - 7a.3: the lobby-first home page without Karabast branding.
+2. **Playtest checkpoint** on that server.
+3. The TSTODOs above, plus the undo that needs approval from every opponent (`Game.rollbackToSnapshot`).
+4. Phase 3 remainder:
+   - per-card multiplayer specs from `../twin-suns/card-test-needs/` (most cards there still have only 1v1 specs);
+   - the Bounty collector choice when you defeat your own Bounty unit.
+5. Table polish after playtest feedback (see session 6, continued).
+6. Merge both branches into the forks' `main` once reviewed.
+
+---
+
 ## 2026-12-01 — Session 6, continued: Phase 5b (the table layout)
 
 Same branches as below. The user compared session 6's panel board with Petranaki's 4-player layout and asked for that layout in Karabast's style. Your own hand gets a full-width tray at the bottom, since opponents' hands only need a count. Screenshots are in `GALLERY.md`.

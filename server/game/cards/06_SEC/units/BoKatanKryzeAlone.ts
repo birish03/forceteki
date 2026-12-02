@@ -31,7 +31,8 @@ export default class BoKatanKryzeAlone extends NonLeaderUnitCard {
         registrar.addWhenPlayedAbility({
             title: 'Give each enemy unit -3/-3 for this phase',
             immediateEffect: abilityHelper.immediateEffects.forThisPhaseCardEffect((context) => ({
-                target: context.source.controller.opponent.getArenaUnits(),
+                // every opponent's units
+                target: context.source.controller.opponents.flatMap((opponent) => opponent.getArenaUnits()),
                 effect: abilityHelper.ongoingEffects.modifyStats({ power: -3, hp: -3 })
             })),
         });

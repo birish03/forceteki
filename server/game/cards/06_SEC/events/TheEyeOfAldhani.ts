@@ -17,7 +17,8 @@ export default class TheEyeOfAldhani extends EventCard {
             title: `At the start of the next action phase, for each enemy unit, its controller must pay ${TextHelper.resource(1)} or exhaust that unit.`,
             immediateEffect: abilityHelper.immediateEffects.delayedPlayerEffect((delayedContext) => ({
                 title: `For each enemy unit, its controller must pay ${TextHelper.resource(1)} or exhaust that unit`,
-                target: delayedContext.player.opponent,
+                // every opponent decides for their own units
+                target: delayedContext.player.opponents,
                 when: {
                     onPhaseStarted: (context) => context.phase === PhaseName.Action
                 },

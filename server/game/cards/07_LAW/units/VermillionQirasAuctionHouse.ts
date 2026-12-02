@@ -1,4 +1,5 @@
 import type { IAbilityHelper } from '../../../AbilityHelper';
+import type { Player } from '../../../core/Player';
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
 import { EnumHelpers } from '../../../core/utils/EnumHelpers';
@@ -54,15 +55,25 @@ export default class VermillionQirasAuctionHouse extends NonLeaderUnitCard {
                     }),
                     ifYouDo: {
                         title: `Create ${this.getRevealedCard(outerContext).cost} Credit tokens`,
-                        canBeTriggeredBy: EnumHelpers.asRelativePlayer(innerContext.target.opponent, outerContext.player),
+                        canBeTriggeredBy: EnumHelpers.asRelativePlayer(this.getCreditPlayer(innerContext.target, outerContext), outerContext.player),
                         immediateEffect: AbilityHelper.immediateEffects.createCreditToken({
-                            target: innerContext.target.opponent,
+                            target: this.getCreditPlayer(innerContext.target, outerContext),
                             amount: this.getRevealedCard(outerContext).cost,
                         })
                     }
                 })
             })
         });
+    }
+
+    /**
+     * The "different player" who creates the Credit tokens: Vermillion's controller when someone else played the card,
+     * otherwise the opponent (with several, the one chosen for the ability).
+     * TSTODO: with several opponents, choosing an opponent other than the chosen one to play the card still lets the
+     * chosen opponent play it (the sub-steps are relative to one opponent); the controller should pick the player freely.
+     */
+    private getCreditPlayer(playingPlayer: Player, context: AbilityContext): Player {
+        return playingPlayer === context.player ? context.getOpponent() : context.player;
     }
 
     private getRevealedCard(context: AbilityContext): IPlayableCard {

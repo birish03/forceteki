@@ -15,7 +15,7 @@ export default class ReputableHunter extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addDecreaseCostAbility({
             title: `While an enemy unit has a ${TextHelper.Bounty}, this unit costs ${TextHelper.resource(1)} less to play`,
-            condition: (context) => context.getOpponent().isKeywordInPlay(KeywordName.Bounty),
+            condition: (context) => context.player.opponents.some((opponent) => opponent.isKeywordInPlay(KeywordName.Bounty)),
             amount: 1
         });
     }
