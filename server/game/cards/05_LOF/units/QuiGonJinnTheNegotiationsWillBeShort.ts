@@ -1,6 +1,6 @@
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
-import { NamedAction, RelativePlayer, TargetMode, WildcardCardType, ZoneName } from '../../../core/Constants';
+import { NamedAction, TargetMode, WildcardCardType, ZoneName } from '../../../core/Constants';
 import type { IAbilityHelper } from '../../../AbilityHelper';
 
 export default class QuiGonJinnTheNegotiationsWillBeShort extends NonLeaderUnitCard {
@@ -23,7 +23,7 @@ export default class QuiGonJinnTheNegotiationsWillBeShort extends NonLeaderUnitC
                 deck: {
                     mode: TargetMode.Select,
                     dependsOn: 'unit',
-                    choosingPlayer: (context) => (context.targets.unit.owner === context.player ? RelativePlayer.Self : RelativePlayer.Opponent),
+                    choosingPlayer: (context) => context.targets.unit.owner,
                     activePromptTitle: (context) => `Move ${context.targets.unit.title} to [Top] or [Bottom] of your deck`,
                     choices: (context) => ({
                         [NamedAction.Top]: AbilityHelper.immediateEffects.moveToTopOfDeck({ target: context.targets.unit }),

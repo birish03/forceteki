@@ -198,5 +198,57 @@ describe('Twin Suns: what the bots found', function () {
             expect(context.wampa).toHaveExactUpgradeNames([]);
             expect(context.player2).toBeActivePlayer();
         });
+
+        it('Admiral Trench: the player chooses the opponent who picks 2 of the revealed cards to discard', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    leader: 'admiral-trench#chkchkchkchk',
+                    deck: ['wampa', 'atst', 'battlefield-marine', 'pyke-sentinel', 'frontline-shuttle'],
+                    resources: 10,
+                    hasInitiative: true,
+                },
+                player2: {},
+                player3: {},
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.admiralTrench);
+            context.player1.clickPrompt('Deploy Admiral Trench');
+
+            expect(context.player1).toHaveExactPromptButtons(['player2', 'player3']);
+            context.player1.clickPrompt('player3');
+            context.player1.clickDone();
+
+            expect(context.player3).toHavePrompt('Choose 2 cards from opponent\'s deck to discard for Trench ability');
+            context.player3.clickCardInDisplayCardPrompt(context.wampa);
+            context.player3.clickCardInDisplayCardPrompt(context.atst);
+            context.player3.clickDone();
+
+            expect(context.wampa).toBeInZone('discard', context.player1);
+            expect(context.atst).toBeInZone('discard', context.player1);
+
+            context.player1.clickCardInDisplayCardPrompt(context.battlefieldMarine);
+            expect(context.battlefieldMarine).toBeInZone('hand', context.player1);
+            expect(context.pykeSentinel).toBeInZone('discard', context.player1);
+        });
+
+        it('You\'re All Clear, Kid gives Experience when any opponent controls no space units', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['youre-all-clear-kid'], groundArena: ['battlefield-marine'], hasInitiative: true },
+                player2: { spaceArena: ['tieln-fighter'] },
+                player3: { spaceArena: ['alliance-xwing'] },
+            });
+            const { context } = contextRef;
+
+            // after the TIE fighter is defeated player2 has no space units, though player3 still has one
+            context.player1.clickCard(context.youreAllClearKid);
+            context.player1.clickCard(context.tielnFighter);
+            context.player1.clickCard(context.battlefieldMarine);
+
+            expect(context.tielnFighter).toBeInZone('discard', context.player2);
+            expect(context.battlefieldMarine).toHaveExactUpgradeNames(['experience']);
+        });
     });
 });
