@@ -63,7 +63,10 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 - **Cards that now ask for an opponent:**
   - Admiral Trench (Chk-chk-chk-chk) asks which opponent discards;
   - Kouhun Assassination's title no longer names an opponent before one is chosen.
-- **A game that could freeze:** an effect asked a just-eliminated player to choose (e.g. "each player discards 2", Guerilla Insurgency, The Inquisitor's TIE), and nobody could act again. Now a prompt meant only for eliminated players ends by itself (`UiPrompt`), and discarding skips eliminated players.
+- **A game that could freeze:** an effect asked a just-eliminated player to choose (e.g. "each player discards 2", Guerilla Insurgency, The Inquisitor's TIE), and nobody could act again. Now:
+  - a card-choosing prompt (select or view cards, or split damage) meant only for eliminated players ends by itself (`UiPrompt.endsWhenOnlyEliminatedPlayersAreAsked`, opted into by `SelectCardPrompt`, `DisplayCardPrompt` and `DistributeAmongTargetsPrompt`; game-flow choices such as who takes the initiative are left alone);
+  - discarding skips eliminated players;
+  - the resource and mulligan prompts don't wait on an eliminated player (`InitiativePlayerFirstPrompt`). A player eliminated during the regroup resource step, by the card being resourced, froze the game in a bot run.
 - **More cards fixed by the third round:**
   - Let the Wookiee Win and Watto ask which opponent chooses;
   - Admiral Ozzel lets each opponent ready a unit in turn;

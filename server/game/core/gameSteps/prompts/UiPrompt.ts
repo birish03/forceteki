@@ -59,7 +59,10 @@ export abstract class UiPrompt extends BaseStep {
         // a prompt for players who have all been eliminated meanwhile (e.g. "discard 2 cards" for a player whose base the
         // same attack destroyed) can't be answered: an eliminated player makes no choices (Twin Suns, CR 11.3.2), so the
         // prompt ends with nothing chosen rather than wait forever
-        if (!this.isComplete() && this.isOnlyForEliminatedPlayers()) {
+        if (this.endsWhenOnlyEliminatedPlayersAreAsked() && !this.completedForEliminatedPlayers && !this.isComplete() && this.isOnlyForEliminatedPlayers()) {
+            // once only: a prompt whose completion is computed from its players (rather than set by complete()) mustn't
+            // be completed over and over
+            this.completedForEliminatedPlayers = true;
             this.complete();
         }
 
@@ -74,6 +77,17 @@ export abstract class UiPrompt extends BaseStep {
         this.firstContinue = false;
 
         return completed;
+    }
+
+    private completedForEliminatedPlayers = false;
+
+    /**
+     * Whether this prompt ends by itself, with nothing chosen, when only eliminated players are left to answer it. Only
+     * for prompts where choosing nothing is a valid outcome (choosing cards for an effect); a choice the game's flow
+     * depends on (such as who takes the initiative) is not skipped.
+     */
+    protected endsWhenOnlyEliminatedPlayersAreAsked(): boolean {
+        return false;
     }
 
     private isOnlyForEliminatedPlayers(): boolean {

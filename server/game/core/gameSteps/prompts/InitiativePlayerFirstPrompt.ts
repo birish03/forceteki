@@ -55,7 +55,8 @@ export abstract class InitiativePlayerFirstPrompt extends AllPlayerPrompt {
     protected abstract waitingForOpponentPrompt(): Omit<IPlayerPromptStateProperties, 'promptUuid'>;
 
     public override completionCondition(player: Player): boolean {
-        return this.playersDone[player.name];
+        // an eliminated player makes no choices (Twin Suns, CR 11.3.2), so nobody waits on them
+        return player.isEliminated || this.playersDone[player.name];
     }
 
     public override continue(): boolean {

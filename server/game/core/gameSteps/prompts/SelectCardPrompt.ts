@@ -56,6 +56,11 @@ import { UiPrompt } from './UiPrompt';
  * mustSelect         - an array of cards which must be selected
  */
 export class SelectCardPrompt extends UiPrompt {
+    // an eliminated player chooses nothing (Twin Suns, CR 11.3.2): see UiPrompt
+    protected override endsWhenOnlyEliminatedPlayersAreAsked(): boolean {
+        return true;
+    }
+
     private readonly cannotUnselectMustSelect: boolean = false;
     private readonly choosingPlayer: Player;
     private readonly context: AbilityContext;
