@@ -83,16 +83,16 @@ The deploy files are in `selfhost/` in the engine repo:
 - `.env.example`
 - `deploy.sh`
 
-Until the work is merged into `main`, use the branch `claude/jolly-edison-2jsz8g`. It is already in `.env.example`.
+Deploy from `main` (the default in `.env.example`). A server set up before the merge has `BRANCH=claude/jolly-edison-2jsz8g` in its `.env`: change it to `main`.
 
 On the droplet, logged in over SSH, put both repos side by side in your home folder:
 
 ```bash
-git clone -b claude/jolly-edison-2jsz8g https://github.com/birish03/forceteki.git
+git clone https://github.com/birish03/forceteki.git
 ```
 
 ```bash
-git clone -b claude/jolly-edison-2jsz8g https://github.com/birish03/forceteki-client.git
+git clone https://github.com/birish03/forceteki-client.git
 ```
 
 ```bash
