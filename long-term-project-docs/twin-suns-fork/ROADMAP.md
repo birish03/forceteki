@@ -163,7 +163,7 @@ The user wants Petranaki's 4-player *layout*, with Karabast's look: every player
 - Readable game log with player colours.
 - Build on upstream's `feat/animation-system` branches if they have landed, otherwise our own CSS/Framer layer.
 
-### Phase 7a — Private playtest server (brought forward 2026-12-02)
+### Phase 7a — Private playtest server (brought forward 2026-12-02) — code done 2026-12-02; waiting on the user's droplet
 The site the user and friends actually play on. The user is building the droplet, domain and Docker host meanwhile (`HOSTING.md`, "What the user does"). Three parts, in this order:
 
 **7a.1 Self-hosting config and deploy files.** See `HOSTING.md` for details.

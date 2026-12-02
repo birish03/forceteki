@@ -153,7 +153,7 @@ settings: production mode reads them at startup, and that is why DynamoDB Local 
 4. The host starts once 3 or 4 players are in.
 5. In-game chat works with nicknames. Voice on Discord alongside works well too.
 
-(This is the flow once 7a.2 and 7a.3 are built. Until then the same steps work with Karabast's home page and anonymous names.)
+The friend flow, the nickname and the home page were checked end to end with four browsers against the production build (`tools/twin-suns-selfhost.js`; screenshots in `GALLERY.md`).
 
 **What was easy to miss:**
 - Nothing needs installing on the friends' side; it is all in the browser.

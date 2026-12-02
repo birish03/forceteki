@@ -16,6 +16,81 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-02 — Session 7, continued: Phase 7a (the self-hosted server), code done
+
+Same branches. The user is setting up the droplet and domain. All the code for 7a is done and was checked end to end in Claude's container, so the only steps left need the droplet: filling in `selfhost/.env` and running `deploy.sh` (`HOSTING.md`, "Deploying").
+
+### 7a.1 Self-hosting config and deploy files
+- **Engine** (`GameNodeConfig`):
+  - `SELF_HOSTED=true` lets anonymous players choose nicknames, chat, spectate and play best of three, with no action timers or rematch cooldown;
+  - `CLIENT_BASE_URL` sets where lobby links point;
+  - unset, a deployed server behaves exactly as before (spec `SelfHostedConfig`).
+- **Client:**
+  - a `Dockerfile` (Next standalone, with the engine's address baked in at build time);
+  - `COOKIE_DOMAIN`;
+  - with `NEXT_PUBLIC_SELF_HOSTED`, deck imports go through the deck proxy, which on a self-hosted server fetches like any server (no Origin header and no CORS check), limited to known deck sites.
+- **`selfhost/`** in the engine repo:
+  - `docker-compose.yml`: Caddy, client, engine, DynamoDB Local with a health check, and a one-off table creation;
+  - `Caddyfile`;
+  - `.env.example`;
+  - `deploy.sh`: pulls both repos on the branch, downloads card data in a Node container with 3 tries, builds and starts.
+
+### 7a.2 Nicknames, no accounts
+- **Engine:**
+  - with `allowAnonymousNicknames`, a valid nickname becomes the anonymous player's name: 2–20 letters, digits, spaces and `_ - . '`, and no profanity;
+  - an invalid nickname is ignored;
+  - a nickname someone in the lobby already uses (ignoring case) is refused, both through `join-lobby` and through an invite link;
+  - spec `Nicknames` (5).
+- **Client:**
+  - `selfHosted.ts` holds the switch, the rules, the stored nickname and `SiteName`;
+  - `NicknameGate` asks for a nickname before anything loads;
+  - the nickname rides on the anonymous identity, in request bodies and the socket handshake;
+  - sign-in is hidden (`NEXT_PUBLIC_HIDE_LOGIN`).
+
+### 7a.3 Lobby-first home page, without Karabast branding
+- `SelfHostedHome` shows:
+  - the site name (placeholder "Twin Suns");
+  - the nickname card;
+  - the existing create-lobby form, reused rather than copied: Twin Suns by default, always private, best of three without sign-in;
+  - join-by-link help;
+  - a footer: fan-project disclaimer and "Built on Karabast (MIT)".
+- Hidden on a self-hosted build: news, public games, quick match, navbar, tutorials and announcements.
+- The KARABAST titles (lobby, preferences, drawer, page title) use `SiteName`.
+- Images are unoptimized, so there's no server-side resizing.
+- A build without `NEXT_PUBLIC_SELF_HOSTED` is unchanged.
+
+### Checked in Claude's container
+- Both images were built from the real Dockerfiles. Only in this sandbox, a generated copy adds the proxy certificate after each `FROM`.
+- The stack ran from the real `docker-compose.yml`, with stand-in hostnames `play.localhost` and `api.localhost` and Caddy's local certificates. What worked:
+  - HTTPS for both hostnames;
+  - the health check;
+  - the development-only routes being absent.
+- Four browsers (`tools/twin-suns-selfhost.js`):
+  - each picked a nickname;
+  - the host created a Twin Suns lobby by pasting deck JSON;
+  - the others joined through the copied invite link and pasted theirs;
+  - all readied, and all four reached the board.
+- Screenshots are in `GALLERY.md`.
+- Not tested here: Let's Encrypt certificates and deck imports from deck sites. This sandbox's containers have no internet, so both are first exercised on the droplet.
+
+**Verification**
+- Engine:
+  - eslint clean;
+  - non-game group **1,332 specs, 0 failures**.
+  - Game code is unchanged since session 7's full run.
+- Client:
+  - lint has no errors;
+  - **57 tests** pass;
+  - the production build passes.
+
+**Next**
+1. **User:** finish the droplet (domain, DNS, firewall, Docker, swap), then follow `HOSTING.md`, "Deploying". Claude can help read logs if the first deploy fails.
+2. **Playtest checkpoint** with 4 friends.
+3. **Phase 6** (clarity and animations), steered by the playtest.
+4. Items 3–6 of session 7's Next list below.
+
+---
+
 ## 2026-12-02 — Session 7: Phase 5 wrapped up; no single-opponent reads left in the cards
 
 Same branches (`claude/jolly-edison-2jsz8g` in both repos). Also this session:

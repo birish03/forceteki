@@ -9,6 +9,21 @@ Phases 1–4 are engine and server work: they have no new visuals, and their pro
 
 ---
 
+## 2026-12-02 — Phase 7a: the self-hosted server
+
+Folder: [`screenshots/2026-12-02-phase7a-self-hosted/`](screenshots/2026-12-02-phase7a-self-hosted/)
+
+The production build, run as `selfhost/docker-compose.yml` runs it: Caddy over HTTPS, the client, the engine in production mode, and DynamoDB Local. It used stand-in hostnames (`play.localhost`, `api.localhost`). Four automated browsers (`tools/twin-suns-selfhost.js`) played it the way friends will.
+
+| | |
+|---|---|
+| ![Pick a nickname](screenshots/2026-12-02-phase7a-self-hosted/01-pick-a-nickname.jpg) | **1. First visit:** pick a nickname. Nothing else loads until you do, including when you arrive by an invite link. |
+| ![Home page](screenshots/2026-12-02-phase7a-self-hosted/02-home-page.jpg) | **2. The home page** exists to start a game. It has your nickname (with a Change button) and the create-lobby form, defaulting to Twin Suns and private. There's no Karabast logo, news, public games, quick match or sign-in. Paste a deck link, or the deck's JSON. |
+| ![Lobby](screenshots/2026-12-02-phase7a-self-hosted/03-lobby-with-nicknames.jpg) | **3. The lobby**, after the host shared the invite link and three friends opened it. Everyone appears under their nickname, and the lobby title is the site's placeholder name. |
+| ![Game started](screenshots/2026-12-02-phase7a-self-hosted/04-game-started.jpg) | **4. The game started** for all four, each seat named by nickname. |
+
+---
+
 ## 2026-12-01 — Phase 5b: the table layout
 
 Folder: [`screenshots/2026-12-01-phase5b-table-layout/`](screenshots/2026-12-01-phase5b-table-layout/)
