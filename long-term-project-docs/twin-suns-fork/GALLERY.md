@@ -9,6 +9,21 @@ Phases 1–4 are engine and server work: they have no new visuals, and their pro
 
 ---
 
+## 2026-12-02 — Phase 6 start: a smaller table
+
+Folder: [`screenshots/2026-12-02-phase6-table-scale/`](screenshots/2026-12-02-phase6-table-scale/)
+
+After the first playtest the user asked for everything to be smaller, so a full arena fits without scrolling. A busy board drawn through `/BoardPreview` (the captured `twinSunsBoard` state with extra units and a full hand), at 1440×820 and 1280×680.
+
+| | |
+|---|---|
+| ![Before](screenshots/2026-12-02-phase6-table-scale/01-before.jpg) | **1. Before.** Leaders and bases take a third of each seat, so the arenas are short. The power and HP numbers are sized to the window, so on small units they swamp the card. |
+| ![After](screenshots/2026-12-02-phase6-table-scale/02-after.jpg) | **2. After.** Leaders and bases are drawn small (hover for the whole card), and the arenas get the room. Each arena picks the number of columns that lets its units be largest. The numbers, tokens and base damage are sized to the card. The hand tray is lower. |
+| ![Smaller window](screenshots/2026-12-02-phase6-table-scale/03-after-smaller-window.jpg) | **3. A smaller window** (1280×680). Every unit is still in view. |
+| ![Hovered hand card](screenshots/2026-12-02-phase6-table-scale/04-hand-card-hovered.jpg) | **4. Hovering a hand card** grows it out over the table. The full-size preview still appears beside it. A hand of twelve fits by overlapping more. |
+
+---
+
 ## 2026-12-02 — Phase 7a: the self-hosted server
 
 Folder: [`screenshots/2026-12-02-phase7a-self-hosted/`](screenshots/2026-12-02-phase7a-self-hosted/)

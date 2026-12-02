@@ -16,6 +16,26 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-02 — Session 7, continued: the server is live; the table made smaller (Phase 6 starts)
+
+The deploy worked. The user and two friends played a few turns of a 3-player game on the droplet, and the invite link worked. Their first request: everything on the table is too big. With more than two units an arena felt cramped, and leaders, bases and the hand were larger than needed.
+
+Client changes (screenshots in `GALLERY.md`, "Phase 6 start"):
+- **Seat** (`TwinSunsSeat.tsx`): the leader and base row takes 25% of the seat instead of 34%. Hovering a leader or base shows the whole card.
+- **Arena** (`SeatArena.tsx`): measures itself (new `_hooks/useElementSize.ts`), then picks the number of columns that makes the units largest (`unitWidthFor`, tested in `test/gameboard/twinSunsUnitLayout.test.ts`). The old version guessed columns from a fixed aspect ratio. A unit is now at most 96px wide (it was 7.5rem).
+- **Card numbers sized to the card** (`Cards/cardScale.ts`): GameCard's power/HP/damage, tokens and strip labels, LeaderBaseCard's captured-card labels and the base damage counter now read optional CSS variables. Their fallbacks are the old values, so the 1v1 board is unchanged. The table sets the variables in container query units of each card's wrapper (`unitCardScale` and `leaderBaseCardScale` in `twinSunsSeats.ts`).
+- **Hand**: the tray is 15dvh, down from 20, and the table is 85dvh. `PlayerHand` takes `hoverScale`: a hovered card grows 1.6× out over the table. Without the scroll box, which would clip it, cards overlap up to 80% so a large hand still fits. Only the Twin Suns board passes it, through `PlayerCardTray`'s `handHoverScale`.
+
+**Next:**
+1. The user redeploys (`deploy.sh`) and tries it in a game.
+2. More Phase 6 work, steered by what the playtests show.
+3. Backlog from earlier entries:
+   - the TSTODO cards;
+   - undo approval from every opponent;
+   - the Bounty collector choice.
+
+---
+
 ## 2026-12-02 — Session 7, continued: the first deploy on the droplet
 
 The user's first `deploy.sh` on the droplet failed twice before this fix: Docker wasn't installed, then nginx held ports 80/443. `deploy.sh` now checks both. The build then ran for 42 minutes until the engine's `tsc` was killed for lack of memory (exit 137). The client's `npm ci` was running beside it.
