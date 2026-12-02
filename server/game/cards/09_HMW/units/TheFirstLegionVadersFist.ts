@@ -26,10 +26,9 @@ export default class TheFirstLegionVadersFist extends NonLeaderUnitCard {
 
                 return {
                     title: `Enemy cards, including those not in play, lose the ${TextHelper.trait(trait)} trait for this phase`,
-                    chooseOpponent: true,
                     immediateEffect: AbilityHelper.immediateEffects.allCardsForPlayerLastingEffect((context) => ({
                         duration: Duration.UntilEndOfPhase,
-                        target: context.getOpponent(),
+                        target: context.player.opponents,
                         cardTargetMode: AllCardsTargetMode.OnlyControlled,
                         ongoingEffectDescription: `remove the ${TextHelper.trait(trait)} trait from all cards controlled by`,
                         effect: AbilityHelper.ongoingEffects.allCardsForPlayerLoseTrait(trait),

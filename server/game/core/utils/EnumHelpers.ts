@@ -352,13 +352,32 @@ export namespace EnumHelpers {
         });
     };
 
-    export const asConcretePlayer = (player: Player | RelativePlayer, contextPlayer: Player): Player => {
+    /**
+     * The one player meant: `Self` is `contextPlayer`, `Opponent` the only opponent, or with several the opponent chosen
+     * for the ability (`context.getOpponent()`, CR 11.4.2) when a context is given.
+     */
+    export const asConcretePlayer = (player: Player | RelativePlayer, contextPlayer: Player, context?: { getOpponent(): Player }): Player => {
         if (player === RelativePlayer.Self) {
             return contextPlayer;
         } else if (player === RelativePlayer.Opponent) {
-            return contextPlayer.opponent;
+            return context ? context.getOpponent() : contextPlayer.opponent;
         }
         return player;
+    };
+
+    /** Every player meant: `Self` is `contextPlayer` alone, and `Opponent` every opponent of theirs. */
+    export const asConcretePlayers = (player: RelativePlayer, contextPlayer: Player): Player[] => {
+        return player === RelativePlayer.Self ? [contextPlayer] : contextPlayer.opponents;
+    };
+
+    /** Whether `player` is `relativeTo` itself (`Self`) or one of its opponents (`Opponent`), or is the player given. */
+    export const playerMatches = (player: Player, relativePlayer: Player | RelativePlayer, relativeTo: Player): boolean => {
+        if (relativePlayer === RelativePlayer.Self) {
+            return player === relativeTo;
+        } else if (relativePlayer === RelativePlayer.Opponent) {
+            return relativeTo.isOpponentOf(player);
+        }
+        return player === relativePlayer;
     };
 
     export const asRelativePlayer = (player: Player, otherPlayer: Player): RelativePlayer => {

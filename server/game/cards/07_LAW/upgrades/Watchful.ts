@@ -20,7 +20,7 @@ export default class Watchful extends UpgradeCard {
                 activePromptTitle: 'Choose a deck and look at the top card',
                 mode: TargetMode.Player,
                 effectChoices: (relativePlayer, context) => (
-                    EnumHelpers.asConcretePlayer(relativePlayer, context.player) === context.player
+                    EnumHelpers.asConcretePlayer(relativePlayer, context.player, context) === context.player
                         ? 'Your deck'
                         : 'Opponent\'s deck'
                 ),

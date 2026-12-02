@@ -67,6 +67,8 @@ export class AllCardsForPlayerLastingEffectSystem<TContext extends AbilityContex
         const effectProperties: (target: Player) => IOngoingAllCardsForPlayerEffectProps = (target) => ({
             matchTarget,
             targetController: EnumHelpers.asRelativePlayer(target, context.source.controller),
+            // the player itself: with several opponents "the opponent" would not say which
+            targetPlayer: target,
             cardTargetMode,
             isLastingEffect: true,
             ability: context.ability,

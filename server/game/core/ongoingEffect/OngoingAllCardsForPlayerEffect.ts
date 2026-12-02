@@ -19,18 +19,23 @@ export enum AllCardsTargetMode {
 }
 
 export interface IOngoingAllCardsForPlayerEffectProps extends Omit<IOngoingCardEffectProps, 'targetZoneFilter'> {
+
+    /** Whose cards, relative to the source's controller: theirs (`Self`) or every opponent's (`Opponent`) */
     targetController: RelativePlayer;
+
+    /** Whose cards, when it is one given player; takes the place of {@link targetController} */
+    targetPlayer?: Player;
     cardTargetMode: AllCardsTargetMode;
 }
 
 @registerState()
 export class OngoingAllCardsForPlayerEffect extends OngoingEffect<Card> {
     public readonly cardTargetMode: AllCardsTargetMode;
-    public readonly player: Player;
+    public readonly players: Player[];
+    public readonly targetController: RelativePlayer;
     public readonly targetsSourceOnly: boolean;
     public readonly targetZoneFilter: ZoneFilter;
     public readonly targetCardTypeFilter: CardTypeFilter[];
-    public readonly targetController: RelativePlayer;
 
     public declare matchTarget: (target: Card, context: AbilityContext) => boolean;
 
@@ -39,7 +44,9 @@ export class OngoingAllCardsForPlayerEffect extends OngoingEffect<Card> {
 
         super(game, source, properties, effect);
 
-        this.player = EnumHelpers.asConcretePlayer(properties.targetController, source.controller);
+        this.players = properties.targetPlayer
+            ? [properties.targetPlayer]
+            : EnumHelpers.asConcretePlayers(properties.targetController, source.controller);
         this.cardTargetMode = properties.cardTargetMode;
 
         this.targetsSourceOnly = false;
@@ -68,15 +75,15 @@ export class OngoingAllCardsForPlayerEffect extends OngoingEffect<Card> {
         return this.game.allCards.filter((card) => this.matchesCardTargetMode(card));
     }
 
-    /** Whether the card's owner / controller relationship to {@link player} matches the configured {@link cardTargetMode} */
+    /** Whether the card's owner / controller relationship to one of {@link players} matches the configured {@link cardTargetMode} */
     private matchesCardTargetMode(card: Card): boolean {
         switch (this.cardTargetMode) {
             case AllCardsTargetMode.OnlyOwned:
-                return card.owner === this.player;
+                return this.players.includes(card.owner);
             case AllCardsTargetMode.OnlyControlled:
-                return card.controller === this.player;
+                return this.players.includes(card.controller);
             case AllCardsTargetMode.OwnedOrControlled:
-                return card.owner === this.player || card.controller === this.player;
+                return this.players.includes(card.owner) || this.players.includes(card.controller);
             default:
                 Contract.fail(`Unknown card target mode: ${this.cardTargetMode}`);
         }
