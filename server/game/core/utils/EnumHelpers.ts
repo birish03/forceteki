@@ -203,6 +203,12 @@ export namespace EnumHelpers {
     export const zoneMoveRequiresControllerReset = (prevZone: ZoneName, nextZone: MoveZoneDestination): boolean => {
         const isControlledZone = (zoneName: ZoneName) => isArena(zoneName) || zoneName === ZoneName.Resource || zoneName === ZoneName.Base;
 
+        // outside the game is always the owner's, wherever the card comes from (e.g. a captured card of an eliminated
+        // player, held by another player; Twin Suns)
+        if (asConcreteZone(nextZone) === ZoneName.OutsideTheGame) {
+            return true;
+        }
+
         return isControlledZone(prevZone) && !isControlledZone(asConcreteZone(nextZone));
     };
 

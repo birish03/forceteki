@@ -16,6 +16,64 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-02 — Session 7, continued: pull requests to `main`; crashes found by bots, fixed
+
+**Pull requests** (into the forks' own `main`, not Karabast's; the user merges them):
+- https://github.com/birish03/forceteki/pull/1
+- https://github.com/birish03/forceteki-client/pull/1
+
+`selfhost/.env.example` now deploys `BRANCH=main`. A droplet set up before the merge changes its `.env` to match.
+
+**Track B (bots) started on branch `ts/bots`**, with its own log in `TRACK-B-BOTS.md` on that branch. Milestone B1 is done: a random bot that answers any prompt as a browser would, and a self-play runner (`npm run bot-selfplay` there) that plays whole seeded 3–4 player games with random legal decks.
+
+**What the bots found, fixed here on the main track** (specs in `test/scenarios/TwinSuns/MultiplayerBotFindings.spec.ts`). The first 48 games: 7 crashed and many more logged errors. After the fixes, 60 more games all finished. The fixes:
+- **Engine:**
+  - a card revealed to "the opponent" is shown to every opponent in turn (`ViewCardSystem.getViewOnlyPromptedPlayers`);
+  - a player-targeting system's default target and an opponent-chosen target no longer crash in legality checks made before an opponent is chosen (`PlayerTargetSystem.defaultTargets`, `TargetResolver.getChoosingPlayer` returns null until then);
+  - indirect damage to one opponent goes only on their cards, and they distribute it (`DistributeIndirectDamageToCardsSystem.targetPlayer`, `DistributeAmongTargetsSystem.choosingPlayer`);
+  - a card moved outside the game always goes back to its owner's control (an eliminated player's card captured under another player's unit; `EnumHelpers.zoneMoveRequiresControllerReset`);
+  - resourcing your own card reads the same in chat whether it's named as Self or as the player;
+  - `Player.getEnemyArenaUnits()` returns every opponent's units.
+- **Cards that named "the opponent" when they meant a specific player.** They now name that player as chooser (`choosingPlayer`) or as the player who resolves the step (`resolvingPlayer`):
+  - Look the Other Way;
+  - Syril Karn;
+  - In Debt to Crimson Dawn;
+  - The Conflict Within;
+  - New Tactics;
+  - Qui-Gon Jinn (The Negotiations Will Be Short);
+  - Mysterious Disappearance;
+  - Galactic Escalation;
+  - A New Adventure;
+  - Baylan Skoll;
+  - Rio Durant;
+  - Third Sister;
+  - Survivors' Gauntlet.
+- **Cards that read every opponent, or the defending player, instead of a chosen one:**
+  - Thrawn (Victory Is Mine);
+  - Brutal Traditions;
+  - Knobby White Ice Spider;
+  - Equalize;
+  - Commence the Festivities;
+  - Lawbringer;
+  - Backed by Black Sun;
+  - Sabé;
+  - You're All Clear, Kid;
+  - Cal Kestis (the chosen opponent picks one of their own units);
+  - The Eye of Aldhani (one delayed effect per opponent).
+- **Cards that now ask for an opponent:**
+  - Admiral Trench (Chk-chk-chk-chk) asks which opponent discards;
+  - Kouhun Assassination's title no longer names an opponent before one is chosen.
+- **Crashes that could also hit 1v1:**
+  - Take Cover and It Binds All Things when nothing was healed;
+  - Lothal Insurgent once it has left play.
+
+**Next:**
+1. The user merges both PRs, sets `BRANCH=main` on the droplet, and redeploys.
+2. Playtest, then Phase 6.
+3. On `ts/bots`: more self-play rounds as fixes land, then B2 (rules of thumb).
+
+---
+
 ## 2026-12-02 — Session 7, continued: rulings for the Phase 3 leftovers
 
 The user ruled on the open card questions: go with Claude's defaults, except that undo needs no approval (`RULES.md`, "Our rulings"). New specs:

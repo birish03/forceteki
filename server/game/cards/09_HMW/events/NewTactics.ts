@@ -1,7 +1,7 @@
 import type { IAbilityHelper } from '../../../AbilityHelper';
 import { EventCard } from '../../../core/card/EventCard';
 import type { IEventAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
-import { NamedAction, RelativePlayer, TargetMode, WildcardCardType } from '../../../core/Constants';
+import { NamedAction, TargetMode, WildcardCardType } from '../../../core/Constants';
 
 export default class NewTactics extends EventCard {
     protected override getImplementationId() {
@@ -21,7 +21,7 @@ export default class NewTactics extends EventCard {
                 deck: {
                     mode: TargetMode.Select,
                     dependsOn: 'unit',
-                    choosingPlayer: (context) => (context.targets.unit.owner === context.player ? RelativePlayer.Self : RelativePlayer.Opponent),
+                    choosingPlayer: (context) => context.targets.unit.owner,
                     activePromptTitle: (context) => `Move ${context.targets.unit.title} to [Top] or [Bottom] of your deck`,
                     choices: (context) => ({
                         [NamedAction.Top]: AbilityHelper.immediateEffects.moveToTopOfDeck({ target: context.targets.unit }),

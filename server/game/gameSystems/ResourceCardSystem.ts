@@ -76,7 +76,8 @@ export class ResourceCardSystem<TContext extends AbilityContext = AbilityContext
             }
         }
 
-        if (properties.targetPlayer === RelativePlayer.Self) {
+        // the player's own resources, whether named as Self or as the player
+        if (properties.targetPlayer === RelativePlayer.Self || properties.targetPlayer === context.player) {
             if (numberOfTargets === 1 && card === context.source) {
                 return [`move {0} to their resources${suffix}`, [this.getTargetMessage(card, context)]];
             }
