@@ -126,7 +126,12 @@ forceteki/selfhost/deploy.sh
 `deploy.sh`:
 1. pulls both repos (the branch in `.env`);
 2. downloads the card data in a Node container, so the droplet needs no Node install;
-3. builds the client and engine images. The engine compiles the whole rules engine, which takes several minutes on a small droplet; that is what the swap file is for;
+3. builds the engine image, then the client image, one at a time so they don't compete for memory. Neither build
+   type-checks: the engine uses `npm run build-transpile`, which emits exactly the JavaScript a full `tsc` does (checked
+   file by file) in seconds and with little memory, and the client skips Next's type check. The code is type-checked in
+   CI and on development machines instead. A full `tsc` needs about 2.5 GB on its own, which is what failed on the
+   droplet. The client build still needs about 2 GB, so keep the swap file; `deploy.sh` warns when memory plus swap is
+   under 3 GB;
 4. starts Caddy, the client, the engine and DynamoDB Local.
 
 On first start the engine's table is created, and Caddy obtains the HTTPS certificates. DNS must already point at the droplet.
@@ -171,7 +176,7 @@ The friend flow, the nickname and the home page were checked end to end with fou
 
 ## Running it
 
-- **Updates:** `./deploy.sh` (a minute or two; most of it is the engine compile).
+- **Updates:** `./deploy.sh` (a few minutes; most of it is installing the client's packages and building it).
 - **Costs:** the droplet about $24 a month, plus the domain. DigitalOcean bills a droplet even while powered off. To pause
   spending between playtest seasons, take a snapshot and destroy it (snapshots cost cents).
 - **Backups:** nothing on the server needs backing up. Players' nicknames and decks live in their own browsers, and the code is

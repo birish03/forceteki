@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "cross-env NODE_ENV=development node scripts/run-server.js",
     "build": "node scripts/build-server.js",
+    "build-transpile": "node scripts/build-server-transpile.js",
     "build-dev": "node scripts/build-dev.js",
     "build-test": "node scripts/build-test.js",
     "docker-build": "node scripts/docker/build-image.js",

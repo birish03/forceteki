@@ -30,6 +30,12 @@ if ! docker compose --project-directory "$here" ps --status running 2>/dev/null 
         fi
     done
 fi
+# Building the client needs about 2 GB; less memory plus swap than ~3 GB makes the build crawl or get killed
+memory_mb=$(awk '/^(MemTotal|SwapTotal):/ { total += $2 } END { print int(total / 1024) }' /proc/meminfo)
+if [ "$memory_mb" -lt 3000 ]; then
+    echo "Warning: this server has ${memory_mb} MB of memory plus swap. Add a swap file (HOSTING.md, step 5) or the build" >&2
+    echo "may run out of memory." >&2
+fi
 for name in PLAY_HOST API_HOST COOKIE_DOMAIN NEXTAUTH_SECRET INTRASERVICE_SECRET; do
     if [ -z "${!name:-}" ]; then
         echo "$name is empty in $here/.env" >&2
@@ -63,8 +69,10 @@ for attempt in 1 2 3; do
     sleep 20
 done
 
+# One image at a time: both builds at once can run a small droplet out of memory
 echo "== Building images"
-docker compose --project-directory "$here" build
+docker compose --project-directory "$here" build engine
+docker compose --project-directory "$here" build client
 
 echo "== Starting"
 docker compose --project-directory "$here" up -d --remove-orphans

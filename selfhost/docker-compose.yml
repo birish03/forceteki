@@ -41,6 +41,9 @@ services:
     engine:
         build:
             context: ..
+            args:
+                # the same JavaScript as the CI-checked build, without type-checking, which a small droplet can't afford
+                SERVER_BUILD: build-transpile
         image: twin-suns-engine:latest
         restart: unless-stopped
         environment:

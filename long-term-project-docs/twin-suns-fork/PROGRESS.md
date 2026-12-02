@@ -16,6 +16,26 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-02 — Session 7, continued: the first deploy on the droplet
+
+The user's first `deploy.sh` on the droplet failed twice before this fix: Docker wasn't installed, then nginx held ports 80/443. `deploy.sh` now checks both. The build then ran for 42 minutes until the engine's `tsc` was killed for lack of memory (exit 137). The client's `npm ci` was running beside it.
+
+- **Engine:** `npm run build-transpile` (`scripts/build-server-transpile.js`) compiles each file with `ts.transpileModule`, with no type check. Its output was compared with a full `tsc`: all 2604 JavaScript files are byte-identical and the 3 JSON files are equal. It takes 7 s; a full `tsc` takes 34 s and a 2.4 GB heap on a 4-core machine. The engine `Dockerfile` takes `ARG SERVER_BUILD` (default `build`, so upstream's image is unchanged), and `selfhost/docker-compose.yml` sets it to `build-transpile`. A per-file transpile can't emit `const enum`, and the project has none.
+- **Client:** `NEXT_SKIP_TYPECHECK=true` in its Dockerfile sets Next's `typescript.ignoreBuildErrors`; `npm run lint` type-checks in CI.
+- **`deploy.sh`:**
+  - builds the engine and then the client, one at a time;
+  - warns when memory plus swap is under 3 GB.
+- **Checked in Claude's container:**
+  - both images build: the engine in 39 s, the client in 105 s, with the whole machine peaking at about 3.2 GB while the client built;
+  - the stack serves `/api/health` and the home page over HTTPS;
+  - `tools/twin-suns-selfhost.js` took four browsers to the board.
+
+**Next:**
+1. The user stops the running build (Ctrl+C), pulls and reruns `forceteki/selfhost/deploy.sh`. If the droplet has no swap file, add 4 GB first (HOSTING.md step 5).
+2. Then the playtest with friends, then Phase 6.
+
+---
+
 ## 2026-12-02 — Session 7, continued: Phase 7a (the self-hosted server), code done
 
 Same branches. The user is setting up the droplet and domain. All the code for 7a is done and was checked end to end in Claude's container, so the only steps left need the droplet: filling in `selfhost/.env` and running `deploy.sh` (`HOSTING.md`, "Deploying").
