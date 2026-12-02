@@ -855,6 +855,12 @@ export class Lobby {
                     CommandRejectionReason.NotAllowed,
                     'that kind of rematch is not offered after a best-of-one game'
                 );
+                // Twin Suns (3-4 players) is played as single games only
+                rejectCommandUnless(
+                    !(mode === RematchMode.Bo1ConvertToBo3 && this.gameFormat === SwuGameFormat.TwinSuns),
+                    CommandRejectionReason.NotAllowed,
+                    'a Twin Suns game cannot become a best-of-three match'
+                );
                 break;
             case GamesToWinMode.BestOfThree:
                 // Bo3 mode - only NewBo3 is allowed for rematch (regular/reset should use proceedToNextBo3Game)
