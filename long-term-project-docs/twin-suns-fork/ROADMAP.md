@@ -262,25 +262,49 @@ Only if more people than the friend group use it:
 ### Phase 8 — Extras
 - 3-player polish (layout and balance edge cases).
 - 2v2 (`teamId`, shared win, teammate targeting rules).
-- **Bots** for filling empty seats and solo practice. Assessment (2026-12-02); nothing exists upstream:
-  - **How a bot plays:** a seat with no browser, driven inside the engine. It reads the same prompt a player gets (which cards are selectable, which buttons) and answers with the same commands a client sends. So it can only ever make legal moves, and needs no rules of its own.
-  - **Tier 1, random legal moves.** About 1–2 sessions, most of it covering every prompt type: multi-select, damage distribution, number and dropdown choices, trigger order, deck searches. Useful for filling a seat and for testing, but too dumb to be a real opponent.
-  - **Tier 2, rules of thumb.** About 2–4 sessions on top of tier 1:
-    - play the best card it can afford;
-    - make trades that come out ahead;
-    - claim counters sensibly;
-    - pick targets by value;
-    - Twin Suns judgement: finish off a player who is low, since that heals 5 and starts the end of the game; avoid being the weakest base when the game is about to end; go after whoever is winning.
-    Roughly Petranaki's level, or a bit better.
-  - **Tier 3, lookahead.** About 2–4 more sessions. The engine can already take a snapshot and roll back to it (that's how undo works). So the bot can try each legal action, play it out to its next decision, score the board (bases, units, cards, counters) and roll back.
-    - That makes it tactically sharp: it spots lethal, avoids bad attacks and uses removal well.
-    - It must only simulate what it is allowed to know: no peeking at hands or the order of decks.
-    - It stays weak at long plans and table politics.
-  - **Server cost.** Tiers 1–2 cost next to nothing. Tier 3 runs many small simulations per decision. On the 2 vCPU droplet a time budget of about 1–2 seconds per decision is enough for one or two bots, but not a crowd.
-  - **Card coverage.** A general scoring handles most cards. Unusual cards (control swaps, rotations, Vermillion) will be played poorly unless given hints.
-  - **Possible tier 4:** an LLM picking among the legal moves. It would be smarter strategically, but slow (seconds per decision) and costs money per game. Only worth it if tiers 2–3 disappoint.
-  - Shares groundwork with the hot-seat mode below (a seat not tied to a socket).
+- Bots: moved to their own track, see **Track B — Bots** below.
 - A dev "hot-seat" mode where one browser controls all seats.
+
+## Track B — Bots (added 2026-12-02; built in parallel, merged after the playtests)
+Bots fill empty seats and give solo practice. Neither we nor Karabast have any yet. They are built **alongside** the main phases, on their own branch, and merged into `main` once the playtests with friends are done. The user's decision: start early while there's time, ship later.
+
+**How a bot plays.** A seat with no browser, driven inside the engine. It reads the same prompt a player gets (which cards are selectable, which buttons) and answers with the same commands a client sends. So it can only make legal moves, and it needs no rules of its own.
+
+**How it is kept separate**
+- Branch `ts/bots`, started from `main` once the current work is merged there. `main` is merged into it regularly, so it never falls far behind.
+- New code only, in its own folder (`server/game/bots/`, plus specs under `test/scenarios/Bots/`). Existing files gain only small, marked hooks:
+  - a lobby seat that isn't tied to a socket;
+  - an "Add bot" button in the lobby.
+- Behind a switch (`BOTS_ENABLED`), so even after merging, bots stay off until they're wanted.
+- It can run in a separate Claude session from the playtest and Phase 6 work. They touch different files, and conflicts would only be in the lobby hooks.
+
+**Milestones**
+- **B1. Bot driver and self-play.** A bot that answers every prompt type with a random legal choice:
+  - multi-select, damage distribution, number and dropdown choices, trigger order, deck searches;
+  - plus a headless harness that plays whole 3–4 bot games with real decks.
+  - Bonus: that harness is also a **crash fuzzer** for the card sweep. Thousands of random 4-player games will find crashes before the friends do. Useful even before the bots are smart. About 1–2 sessions.
+- **B2. Rules of thumb.** About 2–4 sessions:
+  - play the best affordable card;
+  - make favourable trades;
+  - claim counters sensibly;
+  - pick targets by value;
+  - Twin Suns judgement: finish a low player (heal 5, the game's end begins), avoid having the lowest base near the end, go after whoever is winning.
+  Roughly Petranaki's level or a little better.
+- **B3. In the lobby.**
+  - "Add bot" fills a seat, with a difficulty choice. Bots show by a bot name in chat and on the table.
+  - A game with bots is never sent to stats.
+  - About 1 session.
+- **B4. Lookahead.** The engine can already snapshot and roll back (that's how undo works). The bot tries each legal action, plays it out to its next decision, scores the board and rolls back. About 2–4 sessions.
+  - It only simulates what it is allowed to know: no peeking at hands or deck order.
+  - On the 2 vCPU droplet it works to about 1–2 seconds of thinking per decision: fine for one or two bots, not a crowd.
+- **B5 (only if B4 disappoints).** An LLM choosing among the legal moves. Smarter at strategy, but slower and costs money per game.
+
+**Limits to expect.** Weak at long plans and table politics. Unusual cards (control swaps, rotations, Vermillion) are played poorly unless given hints.
+
+**Merging into `main`.** After the friend playtests, when the main track is quiet:
+1. merge `main` into `ts/bots` one last time;
+2. run the full suites, the bot self-play run, and a live game with a bot;
+3. then merge to `main`, with `BOTS_ENABLED` off until the group wants it.
 
 ## Critical files (Karabast fork)
 - **Engine:**
