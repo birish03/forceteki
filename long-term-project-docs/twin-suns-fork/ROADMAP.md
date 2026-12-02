@@ -177,7 +177,7 @@ Not rules work, so it can go alongside Phase 6, after the playtests settle what'
   - **Choosing:** unlock the client's existing cosmetics tab for self-hosted players. The choice is kept in the browser and sent with the nickname. The engine checks it against the catalogue, as it does for the nickname.
   - **Images:** two options:
     - **a. Karabast's:** point at Karabast's public URLs. That's quick, but it hotlinks their bucket. Many of their card backs are sponsor or community designs (stores, podcasts), so ask the Karabast maintainers first.
-    - **b. Our own (preferred):** we add our own images, served by Caddy from a folder on the droplet. Karabast's default card back and background stay available. Anyone in the group can send in a design, which is added by putting the file in the folder and adding a line to the manifest.
+    - **b. Our own — chosen by the user (2026-12-02).** The user uploads PNGs to `selfhost/cosmetics/cardbacks/` and `selfhost/cosmetics/backgrounds/` in the engine repo. The file name is the title, and the sizes are in the folder's README: card backs 718 × 1000, backgrounds 2880 × 1800, the same as Karabast's defaults. The deploy converts them to WebP, Caddy serves them, and the manifest is built from the folder. Karabast's default card back and background stay available.
 - Size: small, about a session. It mostly reuses Karabast's own cosmetics code.
 
 **2. Alt arts (Hyperspace, Showcase, Prestige, Serialized, …).** You play with your fancy versions, like at the table:
@@ -187,8 +187,12 @@ Not rules work, so it can go alongside Phase 6, after the playtests settle what'
   - so Karabast's image bucket only has the original printings.
 - Plan:
   1. **Variant map.** A script of our own (kept apart from `fetchdata.js`, for cheap upstream merges) writes, for each original card, its variants: the variant type, set, number and art link.
-  2. **Our own card-image storage.** This brings Phase 7's "own card-image storage" forward. Run the image pipeline over the variants: full card plus the cropped in-play image, in our sizes. Host the images on the droplet (Caddy) or in DigitalOcean Spaces (about $5 a month). Full-art variants may need their own crop for the in-play view.
-  3. **Choosing art.** A player setting: Standard, Best available or Random alt. The art is picked once, when the deck loads, so a card doesn't change art mid-game. "Best available" goes by a tier order. The proposed order, to confirm: Serialized > Prestige > Showcase > Hyperspace foil > Hyperspace > Standard. If a swudb deck already names a variant printing, we use that one.
+  2. **Our own card-image storage, for the alt arts only.** The standard art stays on Karabast's public `karabast-data` bucket, which is what we use today; mirroring that too remains a Phase 7 item. This brings Phase 7's "own card-image storage" forward. Run the image pipeline over the variants: full card plus the cropped in-play image, in our sizes. Host the images on the droplet (Caddy) or in DigitalOcean Spaces (about $5 a month). Full-art variants may need their own crop for the in-play view.
+  3. **Choosing art.** A player setting: Standard, Best available or Random alt. The art is picked once, when the deck loads, so a card doesn't change art mid-game. If a swudb deck already names a variant printing, we use that one. Decided by the user (2026-12-02):
+     - **No foils:** a foil looks the same as its non-foil art on screen.
+     - **Leaders:** the Showcase art, which is in practice a leader's only alt art; otherwise Standard.
+     - **Other cards, Best available:** Prestige > Hyperspace > Standard. It always takes Prestige when a card has one.
+     - **Random alt:** picks at random among the card's alt arts, Weekly Play (OP promo) art included, and may also pick Standard. Weekly Play art is only used by Random, never by Best available.
   4. **Engine → client.** Each card gets an art field in the game state. It's purely cosmetic and never read by the rules. The client builds image links from it, falling back to the standard art. Everyone sees the owner's art, as at a real table. This changes `getState`, so the captured states are regenerated.
 - Notes:
   - the variant images are FFG's art, fine for a private group but not for public distribution;

@@ -49,7 +49,9 @@ The existing 1v1 specs of every changed card pass unchanged.
 3. Phase 6b, added to `ROADMAP.md` at the user's request:
    - card backs and table backgrounds (our own manifest, chosen per browser);
    - alt arts (a variant map, our own image hosting, art picked when the deck loads).
-   The tier order for "best available" art is still to confirm with the user.
+   The user chose:
+   - their own card backs and backgrounds, as PNGs in `selfhost/cosmetics/` (sizes in its README);
+   - art tiers: Prestige > Hyperspace > Standard, no foils, Showcase for leaders, Weekly Play only at random (`ROADMAP.md`, Phase 6b).
 4. Remaining TSTODOs (none block play):
    - another player's leader upgrade on a unit that leaves (11.3.1);
    - `AttackFlow` with units owned by different opponents;
