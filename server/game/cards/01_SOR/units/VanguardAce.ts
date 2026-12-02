@@ -25,7 +25,9 @@ export default class VanguardAce extends NonLeaderUnitCard {
                 const otherFriendlyCardsPlayedThisPhase = this.cardsPlayedThisWatcher.getCardsPlayed(
                     (cardPlay) =>
                         cardPlay.playedBy === context.player &&
-                        (cardPlay.card !== context.source || cardPlay.inPlayId !== context.source.inPlayId)
+                        // once this unit has left play (defeated before this resolves) it can't be given Experience, and its own plays
+                        // can't be told apart, so they don't count (as Lothal Insurgent)
+                        (cardPlay.card !== context.source || (context.source.isInPlay() && cardPlay.inPlayId !== context.source.inPlayId))
                 );
 
                 return { amount: otherFriendlyCardsPlayedThisPhase.length };
