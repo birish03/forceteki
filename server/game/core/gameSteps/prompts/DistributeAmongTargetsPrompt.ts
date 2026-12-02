@@ -15,6 +15,11 @@ import { EnumHelpers } from '../../utils/EnumHelpers';
  * Result will be passed to `properties.resultsHandler`.
  */
 export class DistributeAmongTargetsPrompt extends UiPrompt {
+    // an eliminated player chooses nothing (Twin Suns, CR 11.3.2): see UiPrompt
+    protected override endsWhenOnlyEliminatedPlayersAreAsked(): boolean {
+        return true;
+    }
+
     private readonly _activePrompt: IPlayerPromptStateProperties;
     private readonly distributeType: string;
 

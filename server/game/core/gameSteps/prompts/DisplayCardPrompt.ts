@@ -8,6 +8,11 @@ import { DisplayCardSelectionState, PromptType, type SelectCardMode, type IDispl
 import { UiPrompt } from './UiPrompt';
 
 export abstract class DisplayCardPrompt<TProperties extends IDisplayCardPromptPropertiesBase> extends UiPrompt {
+    // an eliminated player chooses nothing (Twin Suns, CR 11.3.2): see UiPrompt
+    protected override endsWhenOnlyEliminatedPlayersAreAsked(): boolean {
+        return true;
+    }
+
     protected readonly properties: TProperties;
 
     private readonly choosingPlayer: Player;
