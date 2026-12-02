@@ -68,7 +68,10 @@ Same branches as below. The user compared session 6's panel board with Petranaki
 - Engine code is unchanged since the full run below.
 
 **Next**
-1. **Phase 7a: private playtest server** (`HOSTING.md`, planned 2026-12-02). The user sets up the domain, droplet, DNS, firewall, Docker and (optionally) a Discord app. Claude makes the self-hosting code changes listed there, plus the compose and deploy files.
+1. **Phase 7a: private playtest server** (`ROADMAP.md` 7a.1–7a.3, `HOSTING.md`; planned 2026-12-02). The user sets up the domain, droplet, DNS, firewall and Docker. Claude builds, in order:
+   - 7a.1: the self-hosting config and deploy files;
+   - 7a.2: nickname-only identity with no accounts;
+   - 7a.3: the lobby-first home page without Karabast branding.
 2. **Playtest checkpoint**: 4 people in a private lobby on that server. Gather layout feedback.
 3. Table polish (do after the playtest, so feedback can steer it):
    - a deployed leader leaves an empty box where it sat;

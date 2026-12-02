@@ -45,6 +45,8 @@ Production mode assumes it is karabast.net in a few places. None of these are la
 | Client deck import | Several deck sites only allow karabast.net in the browser (CORS); the server-side proxy is dev-only | Turn the proxy on for self-hosting: a plain server-side fetch, limited to the known deck sites, with no pretending to be karabast.net |
 | Client | No Docker image | `Dockerfile` (Next.js standalone build; the engine URL is baked in at build time) |
 | New deploy files | — | `docker-compose.yml`, `Caddyfile`, `.env` template, a one-off step that creates the database table, `deploy.sh` |
+| Identity (7a.2) | Anonymous players are named "anonymous 3dea2c"; account sign-in via next-auth | **No accounts.** Each player types a nickname, remembered in their browser, checked by the engine (length, profanity filter, unique in the lobby). Sign-in is hidden. |
+| Home page (7a.3) | Karabast home: logo, quick match, public games, news | Lobby-first page: nickname, Create lobby (Twin Suns, private, deck link), how to join by link. No Karabast branding, apart from a "Built on Karabast (MIT)" credit and a fan-project disclaimer in the footer. |
 
 Also checked:
 - Twin Suns lobbies need no feature flag. Faux Suns stays hidden.
@@ -70,14 +72,8 @@ Also checked:
    ```
    Then add a 4 GB swap file, so compiling the engine image doesn't run out of memory. Follow DigitalOcean's "How To Add Swap
    Space on Ubuntu" guide.
-6. **Sign-in, optional but recommended.**
-   - Without it, everyone plays **anonymously** as "anonymous 3dea2c"-style names, which is confusing with four players.
-   - With **Discord sign-in**, everyone picks a real username:
-     - create an application at discord.com/developers;
-     - under OAuth2, add the redirect `https://play.<domain>/api/auth/callback/discord`;
-     - keep the **client ID and secret** for the server's `.env`.
-   - Never paste secrets into chat. They go only in the `.env` file on the droplet.
-7. **Tell Claude the two hostnames** (not secrets), so the templates can be filled in.
+6. **No sign-in setup.** By decision (roadmap 7a.2) there are no accounts. Players pick a nickname, so no Discord or Google app is needed.
+7. **Tell Claude the two hostnames** (not secrets), so the templates can be filled in. Secrets (`NEXTAUTH_SECRET`, `INTRASERVICE_SECRET`) are generated on the droplet and go only in its `.env` file, never into chat.
 
 ## Deploying (once the Phase 7a code is merged)
 
@@ -93,8 +89,7 @@ git clone https://github.com/birish03/forceteki-client.git
 
 Then fill in the `.env` from the template:
 - the hostnames;
-- `NEXTAUTH_SECRET` and `INTRASERVICE_SECRET`, each from `openssl rand -base64 32` and identical for engine and client;
-- the Discord client ID and secret, if used.
+- `NEXTAUTH_SECRET` and `INTRASERVICE_SECRET`, each from `openssl rand -base64 32` and identical for engine and client. The client still runs next-auth internally even with sign-in hidden.
 
 Then run `./deploy.sh`. It:
 1. pulls both repos;
@@ -106,18 +101,21 @@ Then run `./deploy.sh`. It:
 `docker compose logs -f engine` shows the server log.
 
 **Deploy between sessions, not during one.** Lobbies and games live in the engine's memory, so a restart ends any game in
-progress. Accounts and saved decks are in the database volume and survive restarts.
+progress. Nicknames and decks are in each player's browser, so a restart doesn't lose them. The database holds only server
+settings: production mode reads them at startup, and that is why DynamoDB Local stays in the stack even without accounts.
 
 ## How the friends play
 
-1. Everyone opens `https://play.<domain>`. They sign in with Discord, or play anonymously.
-2. Each player imports a **Twin Suns deck**: two leaders and the Twin Suns deck rules. A swudb (or other supported deckbuilder)
-   link pasted into the deck box works, as on Karabast.
-3. One player creates a lobby:
-   - Create Lobby → format **Twin Suns** → **Private**;
-   - the lobby shows an invite link to copy and share (for example in Discord).
-4. The others open the link, load their deck and press Ready. The host starts once 3 or 4 players are in.
-5. Voice on Discord alongside works well. In-game chat works too, once anonymous chat is switched on or everyone is signed in.
+1. The host opens `https://play.<domain>` and types a nickname the first time.
+2. The host creates a lobby:
+   - **Create lobby**: Twin Suns and private are the defaults;
+   - pastes their **swudb deck link** (a Twin Suns deck: two leaders, Twin Suns deck rules);
+   - copies the lobby's invite link into the group chat.
+3. Each friend opens the link, types a nickname the first time, pastes their swudb link, and presses Ready.
+4. The host starts once 3 or 4 players are in.
+5. In-game chat works with nicknames. Voice on Discord alongside works well too.
+
+(This is the flow once 7a.2 and 7a.3 are built. Until then the same steps work with Karabast's home page and anonymous names.)
 
 **What was easy to miss:**
 - Nothing needs installing on the friends' side; it is all in the browser.
@@ -129,8 +127,8 @@ progress. Accounts and saved decks are in the database volume and survive restar
 - **Updates:** `./deploy.sh` (a minute or two; most of it is the engine compile).
 - **Costs:** the droplet about $24 a month, plus the domain. DigitalOcean bills a droplet even while powered off. To pause
   spending between playtest seasons, take a snapshot and destroy it (snapshots cost cents).
-- **Backups:** only the database volume (accounts and saved decks) matters, and losing it is low-stakes. DigitalOcean's weekly
-  droplet backups (+20%) cover it if wanted.
+- **Backups:** nothing on the server needs backing up. Players' nicknames and decks live in their own browsers, and the code is
+  on GitHub. Rebuilding the droplet from scratch is just the deploy steps again.
 - **Security:** keep the droplet patched (enable unattended-upgrades), SSH keys only, and only 80/443/22 open. Don't advertise
   the URL; it is meant for friends.
 
@@ -138,7 +136,7 @@ progress. Accounts and saved decks are in the database volume and survive restar
 
 - **Card images** are still served from Karabast's public S3 bucket. That's fine for a handful of friends, but moving to our
   own image storage is part of Phase 7 before anything wider. A courtesy note to the Karabast maintainers would be good.
-- **Branding:** the site still says Karabast and links its Terms page to karabast.net. It's acceptable for a private test; the
-  Phase 7 rebrand fixes it before anything public.
+- **Branding:** until 7a.3 lands, the site still says Karabast and links its Terms page to karabast.net. After 7a.3 only the
+  "Built on Karabast (MIT)" credit remains.
 - **Undo with approval** isn't supported with several opponents yet (TSTODO). In a lobby with undo requests the request is
   refused with a chat message.

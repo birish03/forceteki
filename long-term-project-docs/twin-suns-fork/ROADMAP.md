@@ -40,7 +40,7 @@ Goal: a Twin Suns simulator (4p first, then 3p, then 2v2) with Karabast-level ru
 4. **Eliminated player's cards:** what happens to units they control but don't own, captured cards, upgrades on others' units, and lasting effects they created?
 5. **Wording:** how "an opponent", "each opponent", "the defending player" and Bounty resolve; which opponent you may attack (any opponent?); Plot and other recent keywords.
 6. **Ban list:** Twin Suns suspended cards, if any.
-7. **Hosting (Phase 7):** VPS vs. a free tier; domain; sign-in method (next-auth with Discord or Google).
+7. **Hosting (Phase 7):** VPS vs. a free tier; domain; sign-in method (next-auth with Discord or Google). *Answered 2026-12-02:* a DigitalOcean droplet with our own domain, and no sign-in at all (nicknames); see Phase 7a.
 8. **Upstream:** whether to share our work with Karabast maintainers later. Optional, since we're independent, but cheap if our code mirrors their PR #3226 design.
 9. **Petranaki UX reference:** screenshots or recordings of a 4p Petranaki game, so the user can mark what they like and dislike.
 
@@ -48,7 +48,7 @@ Goal: a Twin Suns simulator (4p first, then 3p, then 2v2) with Karabast-level ru
 - GitHub: forks of `SWU-Karabast/forceteki` and `SWU-Karabast/forceteki-client` under the user's account, added to future sessions with push access.
 - The CR v8.0 PDF (upload) or permission to allow its host.
 - Feedback at playtest checkpoints (end of Phases 2, 5 and 6), ideally 4 people.
-- Later: a hosting account and domain (Phase 7).
+- A hosting account and domain (Phase 7a, in progress on the user's side): droplet, DNS, firewall, Docker. See `HOSTING.md`.
 
 ## Working across sessions
 Containers are ephemeral, so **all project memory lives in the engine fork**:
@@ -160,17 +160,58 @@ The user wants Petranaki's 4-player *layout*, with Karabast's look: every player
 - Build on upstream's `feat/animation-system` branches if they have landed, otherwise our own CSS/Framer layer.
 
 ### Phase 7a — Private playtest server (brought forward 2026-12-02)
-The minimal hosting needed for the Phase 5 playtest. Plan and the user's checklist: `HOSTING.md`. It covers:
-- one droplet running Caddy, the client, the engine (production mode) and DynamoDB Local in Docker Compose;
-- env switches for a self-hosted server: lobby link base URL, anonymous chat and spectating, no timers, cookie domain, a deck-import proxy;
-- a client Dockerfile;
-- `deploy.sh`.
+The site the user and friends actually play on. The user is building the droplet, domain and Docker host meanwhile (`HOSTING.md`, "What the user does"). Three parts, in this order:
 
-### Phase 7 — Hosting for friends
-- Docker Compose (engine, client, optional DynamoDB Local) on a small VPS, HTTPS via Caddy.
-- next-auth sign-in.
+**7a.1 Self-hosting config and deploy files.** See `HOSTING.md` for details.
+- One droplet runs Caddy, the client, the engine (production mode) and DynamoDB Local in Docker Compose.
+- Env switches for a self-hosted server:
+  - the base URL for lobby links;
+  - anonymous chat and spectating;
+  - no timers;
+  - a deck-import proxy.
+- A client Dockerfile and `deploy.sh`.
+
+**7a.2 No accounts: join by link, pick a nickname** (user decision 2026-12-02). Nobody signs in.
+- Flow: a player opens an invite link, types a **nickname**, pastes a **swudb link**, and is in.
+- Nickname:
+  - Asked once and remembered in the browser (localStorage, next to the existing anonymous id), with a way to change it.
+  - Sent to the engine with the anonymous identity. It replaces "anonymous 3dea2c" everywhere the name shows: lobby, board, chat, game log, end screen.
+  - The engine checks it:
+    - length;
+    - the existing profanity filter;
+    - **unique within the lobby** — a clash is refused with a clear message. Winners are recorded by name, so two players with the same name would be ambiguous.
+  - The client's own copy of the anonymous name format (`User.usernameForId`) must change in step with the engine's.
+- Decks: anonymous decks already live in the browser's localStorage, so pasting a swudb link once is enough per browser.
+- Hide sign-in everywhere (`NEXT_PUBLIC_HIDE_LOGIN` already exists), and with it everything account-only: saved server decks, preferences sync, cosmetics, reports, mod tools.
+- Same browser = same player: refreshing or reconnecting keeps your seat. A different browser or device is a new player. That's fine for friends.
+
+**7a.3 A lobby-first home page, without Karabast branding** (user decision 2026-12-02).
+- The home page exists to start a game. It has:
+  - your nickname;
+  - a **Create lobby** card: format **Twin Suns** by default, private, with a deck link box;
+  - "Join with a link" help text.
+- Removed: Karabast logo and name, quick match, public game list, news and announcements, the decks page, cosmetics and login. The other formats stay in the format dropdown, for 2-player testing.
+- Name and title: a neutral placeholder (for example "Twin Suns") until the user picks a name and logo.
+- Keep:
+  - a small footer, "Unofficial fan project, not affiliated with Disney, Lucasfilm or Fantasy Flight Games. Built on Karabast (MIT).";
+  - the MIT license notices in both repos.
+  - Drop the Terms page links to karabast.net.
+- **Keep upstream merges cheap:** gate the changes behind one self-hosted switch or a `branding` config, plus a separate home page component. Avoid deleting or rewriting upstream components in place, so `git merge upstream/main` keeps working.
+
+**Exit:** four people on four networks:
+- open `https://play.<domain>`;
+- pick nicknames;
+- paste swudb Twin Suns decks;
+- join one private lobby by link;
+- play a game to the end.
+
+### Phase 7 — If it grows
+Only if more people than the friend group use it:
+- Real accounts (next-auth with Discord, which we already inherit), with saved decks and preferences.
 - Our own card-image storage, so we don't hotlink Karabast's S3. Their `images-scripts/process_cards.py` can generate the images.
-- Rebrand the name and logo so we don't look like official Karabast.
+- A real name and logo.
+- Public lobbies.
+- Reports and moderation.
 
 ### Phase 8 — Extras
 - 3-player polish (layout and balance edge cases).
