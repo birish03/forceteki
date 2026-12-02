@@ -55,18 +55,25 @@ export interface IGameNodeConfig {
  * Builds the config from environment variables, reproducing the behaviour the game node had when
  * each of these was read inline. `development` is the permissive local-dev profile; anything else is
  * treated as a deployed environment.
+ *
+ * Two variables are for a self-hosted server (a private server for a group of friends, see the Twin Suns fork's
+ * long-term-project-docs/twin-suns-fork/HOSTING.md):
+ * - `SELF_HOSTED=true`: nobody signs in, so anonymous players may chat and spectate, and there are no action timers
+ *   or rematch cooldown.
+ * - `CLIENT_BASE_URL`: the address of the client, which lobby and spectate links point at (karabast.net otherwise).
  */
-export function buildGameNodeConfigFromEnvironment(): IGameNodeConfig {
-    const isDevelopment = process.env.ENVIRONMENT === 'development';
+export function buildGameNodeConfigFromEnvironment(env: NodeJS.ProcessEnv = process.env): IGameNodeConfig {
+    const isDevelopment = env.ENVIRONMENT === 'development';
+    const isSelfHosted = env.SELF_HOSTED === 'true';
 
     return {
-        allowAnonymousSpectators: isDevelopment,
-        allowAnonymousBestOfThree: isDevelopment && process.env.FORCE_BLOCK_BO3_ANON_LOCAL !== 'true',
-        allowAnonymousChat: isDevelopment && process.env.FORCE_ENABLE_ANON_CHAT === 'true',
-        enforceRematchCooldown: !isDevelopment,
+        allowAnonymousSpectators: isDevelopment || isSelfHosted,
+        allowAnonymousBestOfThree: isSelfHosted || (isDevelopment && env.FORCE_BLOCK_BO3_ANON_LOCAL !== 'true'),
+        allowAnonymousChat: isSelfHosted || (isDevelopment && env.FORCE_ENABLE_ANON_CHAT === 'true'),
+        enforceRematchCooldown: !isDevelopment && !isSelfHosted,
         matchmakingPreferencePolicy: { ...defaultMatchmakingPreferencePolicy },
-        actionTimersEnabled: !isDevelopment || process.env.USE_LOCAL_ACTION_TIMER === 'true',
-        clientBaseUrl: isDevelopment ? 'http://localhost:3000' : 'https://karabast.net',
-        metricsLoggingEnabled: !isDevelopment || process.env.FORCE_ENABLE_STATS_LOGGING === 'true',
+        actionTimersEnabled: !isSelfHosted && (!isDevelopment || env.USE_LOCAL_ACTION_TIMER === 'true'),
+        clientBaseUrl: env.CLIENT_BASE_URL || (isDevelopment ? 'http://localhost:3000' : 'https://karabast.net'),
+        metricsLoggingEnabled: !isDevelopment || env.FORCE_ENABLE_STATS_LOGGING === 'true',
     };
 }

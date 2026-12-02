@@ -75,30 +75,68 @@ Also checked:
 6. **No sign-in setup.** By decision (roadmap 7a.2) there are no accounts. Players pick a nickname, so no Discord or Google app is needed.
 7. **Tell Claude the two hostnames** (not secrets), so the templates can be filled in. Secrets (`NEXTAUTH_SECRET`, `INTRASERVICE_SECRET`) are generated on the droplet and go only in its `.env` file, never into chat.
 
-## Deploying (once the Phase 7a code is merged)
+## Deploying
 
-On the droplet:
+The deploy files are in `selfhost/` in the engine repo:
+- `docker-compose.yml`
+- `Caddyfile`
+- `.env.example`
+- `deploy.sh`
+
+Until the work is merged into `main`, use the branch `claude/jolly-edison-2jsz8g`. It is already in `.env.example`.
+
+On the droplet, logged in over SSH, put both repos side by side in your home folder:
 
 ```bash
-git clone https://github.com/birish03/forceteki.git
+git clone -b claude/jolly-edison-2jsz8g https://github.com/birish03/forceteki.git
 ```
 
 ```bash
-git clone https://github.com/birish03/forceteki-client.git
+git clone -b claude/jolly-edison-2jsz8g https://github.com/birish03/forceteki-client.git
 ```
 
-Then fill in the `.env` from the template:
-- the hostnames;
-- `NEXTAUTH_SECRET` and `INTRASERVICE_SECRET`, each from `openssl rand -base64 32` and identical for engine and client. The client still runs next-auth internally even with sign-in hidden.
+```bash
+cp forceteki/selfhost/.env.example forceteki/selfhost/.env
+```
 
-Then run `./deploy.sh`. It:
-1. pulls both repos;
-2. runs `get-cards` so the engine has current card data;
-3. builds the images;
-4. creates the database table if it is missing;
-5. restarts the stack.
+```bash
+openssl rand -base64 32
+```
 
-`docker compose logs -f engine` shows the server log.
+Run that last command twice, for two different secrets. Then edit `forceteki/selfhost/.env` (for example with `nano`):
+- `PLAY_HOST` and `API_HOST`: the two hostnames;
+- `COOKIE_DOMAIN`: the parent domain with a leading dot, for example `.example.com`;
+- `NEXTAUTH_SECRET` and `INTRASERVICE_SECRET`: the two secrets.
+
+Then build and start everything:
+
+```bash
+forceteki/selfhost/deploy.sh
+```
+
+`deploy.sh`:
+1. pulls both repos (the branch in `.env`);
+2. downloads the card data in a Node container, so the droplet needs no Node install;
+3. builds the client and engine images. The engine compiles the whole rules engine, which takes several minutes on a small droplet; that is what the swap file is for;
+4. starts Caddy, the client, the engine and DynamoDB Local.
+
+On first start the engine's table is created, and Caddy obtains the HTTPS certificates. DNS must already point at the droplet.
+
+To see what's running and read the logs:
+
+```bash
+docker compose --project-directory forceteki/selfhost ps
+```
+
+```bash
+docker compose --project-directory forceteki/selfhost logs -f engine
+```
+
+**Checked before handing over (2026-12-02):** the whole stack was built and run in Claude's container with stand-in hostnames (`play.localhost` and `api.localhost`, with Caddy's local certificates). What worked:
+- HTTPS for both hostnames;
+- the engine's health check;
+- the client page loading and talking to the engine;
+- the development-only routes (test decks) being absent.
 
 **Deploy between sessions, not during one.** Lobbies and games live in the engine's memory, so a restart ends any game in
 progress. Nicknames and decks are in each player's browser, so a restart doesn't lose them. The database holds only server

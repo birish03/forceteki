@@ -28,6 +28,9 @@ const parsedEnv = z
         INTRASERVICE_SECRET: z.string().optional(),
         PROFILE_CAPTURE_SECRET: z.string().optional(),
         DEBUG_MOD_ACTION_CACHE: z.string().optional(),
+        // a self-hosted server (see GameNodeConfig)
+        SELF_HOSTED: z.string().optional(),
+        CLIENT_BASE_URL: z.string().optional(),
     })
     .safeParse(process.env);
 

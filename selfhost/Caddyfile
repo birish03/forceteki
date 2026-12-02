@@ -1,0 +1,11 @@
+# HTTPS for the two hostnames, with certificates from Let's Encrypt (kept in the caddy-data volume).
+# Caddy passes websockets (the engine's socket.io connection on /ws) through as they are.
+
+{$PLAY_HOST} {
+	encode zstd gzip
+	reverse_proxy client:3000
+}
+
+{$API_HOST} {
+	reverse_proxy engine:9500
+}
