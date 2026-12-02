@@ -34,7 +34,9 @@ export default class SurvivorsGauntlet extends NonLeaderUnitCard {
                     cardTypeFilter: WildcardCardType.Unit,
                     zoneFilter: WildcardZoneName.AnyArena,
                     controller: (context) => EnumHelpers.asRelativePlayer(context.player, context.targets.chooseUpgrade.parentCard.controller),
+                    // the same player: with several opponents, "enemy" alone would allow any opponent's unit
                     cardCondition: (card, context) =>
+                        card.controller === context.targets.chooseUpgrade.parentCard.controller &&
                         context.targets.chooseUpgrade.isUpgrade() &&
                         context.targets.chooseUpgrade.parentCard !== card &&
                         context.targets.chooseUpgrade.canAttach(card, context, context.targets.chooseUpgrade.parentCard.controller),

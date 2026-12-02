@@ -1,5 +1,4 @@
 import type { IAbilityHelper } from '../../../AbilityHelper';
-import { EnumHelpers } from '../../../core/utils/EnumHelpers';
 import { EventCard } from '../../../core/card/EventCard';
 import type { IEventAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NamedAction, TargetMode, WildcardCardType } from '../../../core/Constants';
@@ -36,7 +35,7 @@ export default class LookTheOtherWay extends EventCard {
                         }),
                         promptButtonText: NamedAction.Exhaust
                     },
-                    choosingPlayer: (context) => EnumHelpers.asRelativePlayer(context.player, context.targets.targetUnit.controller),
+                    choosingPlayer: (context) => context.targets.targetUnit.controller,
                     activePromptTitle: (context) => `[Exhaust] ${context.targets.targetUnit.title} or [Pay] ${TextHelper.resource(2)}`,
                     highlightCards: (context) => context.targets.targetUnit,
                 }

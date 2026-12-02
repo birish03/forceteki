@@ -25,33 +25,33 @@ export default class SabeQueensShadow extends LeaderUnitCard {
             },
             optional: true,
             immediateEffect: abilityHelper.immediateEffects.exhaust(),
-            ifYouDo: {
+            // the defending player is the one whose base was damaged (with several opponents, not a choice)
+            ifYouDo: (ifYouDoContext) => ({
                 title: 'Look at the top 2 cards of the defending player\'s deck. Discard 1 of those cards',
-                chooseOpponent: true,
-                immediateEffect: abilityHelper.immediateEffects.lookAtAndSelectCard((context) => ({
-                    target: context.getOpponent().getTopCardsOfDeck(2),
+                immediateEffect: abilityHelper.immediateEffects.lookAtAndSelectCard({
+                    target: ifYouDoContext.event.card.controller.getTopCardsOfDeck(2),
                     canChooseFewer: false,
                     immediateEffect: abilityHelper.immediateEffects.discardSpecificCard(),
-                }))
-            }
+                })
+            })
         });
     }
 
     protected override setupLeaderUnitSideAbilities(registrar: ILeaderUnitAbilityRegistrar, abilityHelper: IAbilityHelper) {
         registrar.addTriggeredAbility({
             title: 'Look at the opponent\'s hand. You may discard a card from it. If you do, that player draws a card.',
-            chooseOpponent: true,
             when: {
                 onDamageDealt: (event, context) =>
                     // TODO: refactor damage enum types to account for the fact that overwhelm is combat damage
                     event.damageSource?.attack?.attacker === context.source &&
                     ((event.type === DamageType.Combat && event.damageSource.attack.getAllTargets().some((target) => target.isBase())) || event.type === DamageType.Overwhelm)
             },
+            // "the opponent" is the player whose base this unit damaged
             immediateEffect: abilityHelper.immediateEffects.lookAtAndSelectCard((context) => ({
-                target: context.getOpponent().hand,
+                target: context.event.card.controller.hand,
                 immediateEffect: abilityHelper.immediateEffects.sequential([
                     abilityHelper.immediateEffects.discardSpecificCard(),
-                    abilityHelper.immediateEffects.draw((context) => ({ target: context.getOpponent() }))
+                    abilityHelper.immediateEffects.draw({ target: context.event.card.controller })
                 ])
             }))
         });

@@ -1,0 +1,202 @@
+import { TextHelper as TextHelperForSpecs } from '../../../server/game/core/utils/TextHelper';
+
+// Crashes found by bots playing random 3-4 player games (roadmap Track B, npm run bot-selfplay on ts/bots): engine code
+// and cards that still read a single opponent. Each case is the situation a bot game reached, set up directly.
+describe('Twin Suns: what the bots found', function () {
+    integration(function (contextRef) {
+        it('a card revealed to the opponent is shown to every opponent in turn', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['this-is-the-way'],
+                    deck: ['sabine-wren#explosives-artist', 'battlefield-marine', 'supercommando-squad', 'protector', 'inferno-four#unforgetting', 'devotion', 'consular-security-force', 'echo-base-defender', 'swoop-racer'],
+                    hasInitiative: true,
+                },
+                player2: {},
+                player3: {},
+                player4: {},
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.thisIsTheWay);
+            context.player1.clickCardInDisplayCardPrompt(context.devotion);
+            context.player1.clickDone();
+
+            for (const opponent of [context.player2, context.player3, context.player4]) {
+                expect(opponent).toHaveExactViewableDisplayPromptCards([context.devotion]);
+                opponent.clickDone();
+            }
+
+            expect(context.devotion).toBeInZone('hand', context.player1);
+            expect(context.player2).toBeActivePlayer();
+        });
+
+        it('indirect damage to an opponent goes only on that opponent\'s cards, and they distribute it', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['torpedo-barrage'], hasInitiative: true },
+                player2: { spaceArena: ['lurking-tie-phantom'] },
+                player3: { groundArena: ['wampa'] },
+                player4: { groundArena: ['atst'] },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.torpedoBarrage);
+            context.player1.clickPrompt('Deal indirect damage to opponent: player3');
+
+            expect(context.player3).toHavePrompt('Distribute 5 indirect damage among targets');
+            expect(context.player3).toBeAbleToSelectExactly([context.wampa, context.p3Base]);
+            context.player3.setDistributeIndirectDamagePromptState(new Map([
+                [context.p3Base, 3],
+                [context.wampa, 2],
+            ]));
+
+            expect(context.p3Base.damage).toBe(3);
+            expect(context.wampa.damage).toBe(2);
+            expect(context.lurkingTiePhantom.damage).toBe(0);
+            expect(context.atst.damage).toBe(0);
+            expect(context.player2).toBeActivePlayer();
+        });
+
+        it('Galactic Escalation has every player resource the top card of their own deck', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['galactic-escalation'], deck: ['wampa'], resources: 6, hasInitiative: true },
+                player2: { deck: ['atst'] },
+                player3: { deck: ['battlefield-marine'] },
+                player4: { deck: ['pyke-sentinel'] },
+            });
+            const { context } = contextRef;
+
+            const resourceCounts = context.allPlayers.map((player) => player.resources.length);
+            context.player1.clickCard(context.galacticEscalation);
+
+            expect(context.wampa).toBeInZone('resource', context.player1);
+            expect(context.atst).toBeInZone('resource', context.player2);
+            expect(context.battlefieldMarine).toBeInZone('resource', context.player3);
+            expect(context.pykeSentinel).toBeInZone('resource', context.player4);
+            expect(context.allPlayers.map((player) => player.resources.length)).toEqual(resourceCounts.map((count) => count + 1));
+        });
+
+        it('A New Adventure lets the returned unit\'s controller play it, whichever opponent that is', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['a-new-adventure'], hasInitiative: true },
+                player2: { groundArena: ['wampa'] },
+                player3: { groundArena: ['atst'] },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.aNewAdventure);
+            context.player1.clickCard(context.atst);
+
+            expect(context.player3).toHavePassAbilityPrompt('Play AT-ST for free');
+            context.player3.clickPrompt('Trigger');
+            expect(context.atst).toBeInZone('groundArena', context.player3);
+        });
+
+        it('Look the Other Way asks the controller of the chosen unit to pay or exhaust it', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['look-the-other-way'], hasInitiative: true },
+                player2: { groundArena: ['wampa'] },
+                player3: { groundArena: ['atst'], resources: 4 },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.lookTheOtherWay);
+            context.player1.clickCard(context.atst);
+
+            expect(context.player3).toHaveExactPromptButtons(['Exhaust', 'Pay']);
+            context.player3.clickPrompt('Exhaust');
+            expect(context.atst.exhausted).toBeTrue();
+        });
+
+        it('Knobby White Ice Spider counts every opponent\'s units', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['knobby-white-ice-spider'], resources: 10, hasInitiative: true },
+                player2: { groundArena: ['wampa'] },
+                player3: { groundArena: ['atst', 'pyke-sentinel'] },
+                player4: { spaceArena: ['tieln-fighter'] },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.knobbyWhiteIceSpider);
+            expect(context.knobbyWhiteIceSpider).toHaveExactUpgradeNames(['advantage', 'advantage', 'advantage', 'advantage']);
+        });
+
+        it('Equalize compares the player\'s units with the chosen unit\'s controller', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['equalize'], groundArena: ['pyke-sentinel'], hasInitiative: true },
+                player2: { groundArena: ['wampa'] },
+                player3: { groundArena: ['atst', 'battlefield-marine'] },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.equalize);
+            context.player1.clickCard(context.atst);
+
+            // player1 has 1 unit and player3 has 2, so another unit gets -2/-2
+            expect(context.player1).toBeAbleToSelectExactly([context.pykeSentinel, context.wampa, context.battlefieldMarine]);
+            context.player1.clickCard(context.battlefieldMarine);
+            expect(context.battlefieldMarine.getPower()).toBe(1);
+            expect(context.battlefieldMarine.getHp()).toBe(1);
+        });
+
+        it('Lawbringer gives -2/-2 to the units of every opponent with the chosen aspect', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['lawbringer#shadow-over-lothal'], resources: 10, hasInitiative: true },
+                player2: { groundArena: ['battlefield-marine'] },
+                player3: { spaceArena: ['frontline-shuttle'] },
+                player4: { groundArena: ['atst'] },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.lawbringer);
+            context.player1.clickPrompt(TextHelperForSpecs.Command);
+
+            // Command units of player2 and player3 get -2/-2; player4's Villainy AT-ST doesn't
+            expect(context.battlefieldMarine.getPower()).toBe(1);
+            expect(context.frontlineShuttle.getHp()).toBe(context.frontlineShuttle.getPrintedHp() - 2);
+            expect(context.atst.getPower()).toBe(context.atst.getPrintedPower());
+        });
+
+        it('Cal Kestis\'s action: the player chooses an opponent, who chooses one of their own ready units to exhaust', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { leader: 'cal-kestis#i-cant-keep-hiding', hasForceToken: true, hasInitiative: true },
+                player2: { groundArena: ['wampa'] },
+                player3: { groundArena: ['atst', 'pyke-sentinel'] },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.calKestis);
+            context.player1.clickPrompt('An opponent chooses a ready unit they control. Exhaust that unit');
+            expect(context.player1).toHaveExactPromptButtons(['player2', 'player3']);
+            context.player1.clickPrompt('player3');
+
+            expect(context.player3).toBeAbleToSelectExactly([context.atst, context.pykeSentinel]);
+            context.player3.clickCard(context.pykeSentinel);
+            expect(context.pykeSentinel.exhausted).toBeTrue();
+            expect(context.wampa.exhausted).toBeFalse();
+        });
+
+        it('Take Cover gives no Shield when no damage was healed', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['take-cover'], groundArena: ['wampa'], hasInitiative: true },
+                player2: {},
+                player3: {},
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.takeCover);
+            context.player1.setDistributeHealingPromptState(new Map());
+            expect(context.wampa).toHaveExactUpgradeNames([]);
+            expect(context.player2).toBeActivePlayer();
+        });
+    });
+});

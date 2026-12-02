@@ -34,6 +34,7 @@ export class IndirectDamageToPlayerSystem<TContext extends AbilityContext = Abil
         new DistributeIndirectDamageToCardsSystem({
             amountToDistribute: indirectDamageAmount,
             player: choosingPlayer,
+            targetPlayer: properties.target[0],
         }).queueGenerateEventGameSteps(events, context);
     }
 
