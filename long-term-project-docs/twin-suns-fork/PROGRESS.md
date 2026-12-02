@@ -68,15 +68,16 @@ Same branches as below. The user compared session 6's panel board with Petranaki
 - Engine code is unchanged since the full run below.
 
 **Next**
-1. **Playtest checkpoint**: 4 people in a private lobby. Gather layout feedback.
-2. Table polish (do after the playtest, so feedback can steer it):
+1. **Phase 7a: private playtest server** (`HOSTING.md`, planned 2026-12-02). The user sets up the domain, droplet, DNS, firewall, Docker and (optionally) a Discord app. Claude makes the self-hosting code changes listed there, plus the compose and deploy files.
+2. **Playtest checkpoint**: 4 people in a private lobby on that server. Gather layout feedback.
+3. Table polish (do after the playtest, so feedback can steer it):
    - a deployed leader leaves an empty box where it sat;
    - the ongoing-effects panel overlaps the outer corner of an arena;
    - long names are cut short when a strip has several chips;
    - the last-played card and the action timer aren't shown (the empty 3p quarter could hold them);
    - card sizes on very full arenas;
    - portrait and mobile.
-3. Items 4–6 of session 6's Next list below (still open).
+4. Items 4–6 of session 6's Next list below (still open).
 
 ---
 

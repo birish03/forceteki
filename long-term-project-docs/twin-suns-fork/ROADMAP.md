@@ -159,6 +159,13 @@ The user wants Petranaki's 4-player *layout*, with Karabast's look: every player
 - Readable game log with player colours.
 - Build on upstream's `feat/animation-system` branches if they have landed, otherwise our own CSS/Framer layer.
 
+### Phase 7a — Private playtest server (brought forward 2026-12-02)
+The minimal hosting needed for the Phase 5 playtest. Plan and the user's checklist: `HOSTING.md`. It covers:
+- one droplet running Caddy, the client, the engine (production mode) and DynamoDB Local in Docker Compose;
+- env switches for a self-hosted server: lobby link base URL, anonymous chat and spectating, no timers, cookie domain, a deck-import proxy;
+- a client Dockerfile;
+- `deploy.sh`.
+
 ### Phase 7 — Hosting for friends
 - Docker Compose (engine, client, optional DynamoDB Local) on a small VPS, HTTPS via Caddy.
 - next-auth sign-in.
