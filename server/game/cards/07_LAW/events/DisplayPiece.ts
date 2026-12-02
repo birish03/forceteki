@@ -24,7 +24,9 @@ export default class DisplayPiece extends EventCard {
                 ifYouDoCondition: () => ifYouDoContext.target.zoneName === ZoneName.Discard,
                 immediateEffect: abilityHelper.immediateEffects.resourceCard({
                     target: ifYouDoContext.target,
-                    targetPlayer: RelativePlayer.Opponent
+                    // "its controller": whoever controlled the unit when it was defeated, which with several opponents is the one
+                    // whose unit was chosen (CR 11.4.2)
+                    targetPlayer: ifYouDoContext.events[0]?.lastKnownInformation?.controller ?? ifYouDoContext.target.controller
                 })
             })
         });
