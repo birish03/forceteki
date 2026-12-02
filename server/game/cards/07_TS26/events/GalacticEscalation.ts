@@ -1,7 +1,6 @@
 import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { IEventAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { EventCard } from '../../../core/card/EventCard';
-import { EnumHelpers } from '../../../core/utils/EnumHelpers';
 
 export default class GalacticEscalation extends EventCard {
     protected override getImplementationId() {
@@ -15,10 +14,10 @@ export default class GalacticEscalation extends EventCard {
         registrar.setEventAbility({
             title: 'Each player resources the top card of their deck',
             immediateEffect: AbilityHelper.immediateEffects.simultaneous((context) =>
-                context.game.getPlayers().map((player) =>
+                [context.player, ...context.player.opponents].map((player) =>
                     AbilityHelper.immediateEffects.resourceCard({
                         target: player.getTopCardOfDeck(),
-                        targetPlayer: EnumHelpers.asRelativePlayer(player, context.player)
+                        targetPlayer: player
                     })
                 )
             )

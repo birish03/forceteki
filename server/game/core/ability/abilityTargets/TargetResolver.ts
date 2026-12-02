@@ -131,7 +131,16 @@ export abstract class TargetResolver<TProps extends ITargetResolverBase<AbilityC
         if (typeof playerProp === 'object' && playerProp != null) {
             return playerProp;
         }
-        return playerProp === RelativePlayer.Opponent ? context.getOpponent() : context.player;
+        if (playerProp !== RelativePlayer.Opponent) {
+            return context.player;
+        }
+
+        // with several opponents, the opponent who chooses is only known once the player has chosen one (CR 11.4.2,
+        // AbilityResolver.chooseOpponent). Before that (e.g. while listing the actions a player can take), it is no one.
+        if (!context.chosenOpponent && context.player.opponents.length > 1) {
+            return null;
+        }
+        return context.getOpponent();
     }
 
     /** Whether an opponent (rather than the ability's player) chooses this target */

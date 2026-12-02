@@ -3,7 +3,6 @@ import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityR
 import type { Card } from '../../../core/card/Card';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
 import { Aspect, NamedAction, TargetMode, WildcardCardType } from '../../../core/Constants';
-import { EnumHelpers } from '../../../core/utils/EnumHelpers';
 import { TextHelper } from '../../../core/utils/TextHelper';
 
 export default class SyrilKarnWhereIsHe extends NonLeaderUnitCard {
@@ -28,7 +27,7 @@ export default class SyrilKarnWhereIsHe extends NonLeaderUnitCard {
                     controllerChoice: {
                         mode: TargetMode.SelectUnless,
                         dependsOn: 'targetUnit',
-                        choosingPlayer: (context) => EnumHelpers.asRelativePlayer(context.player, context.targets.targetUnit.controller),
+                        choosingPlayer: (context) => context.targets.targetUnit.controller,
                         activePromptTitle: (context) => `${this.buildCardName(context.targets.targetUnit)} takes 2 [Damage] or [Discard] a card`,
                         unlessEffect: {
                             effect: (context) => abilityHelper.immediateEffects.discardCardsFromOwnHand({

@@ -13,6 +13,7 @@ import { Contract } from '../core/utils/Contract';
 import { Helpers } from '../core/utils/Helpers';
 import type { GiveTokenUpgradeSystem } from './GiveTokenUpgradeSystem';
 import type { FormatMessage } from '../core/chat/GameChat';
+import type { Player } from '../core/Player';
 import { ChatHelpers } from '../core/chat/ChatHelpers';
 
 export interface IDistributeAmongTargetsSystemProperties<TContext extends AbilityContext = AbilityContext> extends ICardTargetSystemProperties {
@@ -29,6 +30,9 @@ export interface IDistributeAmongTargetsSystemProperties<TContext extends Abilit
 
     activePromptTitle?: string;
     player?: RelativePlayer;
+
+    /** The exact player who distributes, where `player` can't say which of several opponents it is (Twin Suns) */
+    choosingPlayer?: Player;
     cardTypeFilter?: CardTypeFilter | CardTypeFilter[];
     controller?: RelativePlayerFilter;
     zoneFilter?: ZoneFilter | ZoneFilter[];
@@ -170,10 +174,10 @@ export abstract class DistributeAmongTargetsSystem<
 
     public override queueGenerateEventGameSteps(events: GameEvent[], context: TContext, additionalProperties: Partial<TProperties> = {}): void {
         const properties = this.generatePropertiesFromContext(context, additionalProperties);
-        if (properties.player === RelativePlayer.Opponent && !context.getOpponent()) {
+        if (!properties.choosingPlayer && properties.player === RelativePlayer.Opponent && !context.getOpponent()) {
             return;
         }
-        const player = properties.player === RelativePlayer.Opponent ? context.getOpponent() : context.player;
+        const player = properties.choosingPlayer ?? (properties.player === RelativePlayer.Opponent ? context.getOpponent() : context.player);
         const amountToDistribute = Helpers.derive(properties.amountToDistribute, context);
 
         if (amountToDistribute === 0) {

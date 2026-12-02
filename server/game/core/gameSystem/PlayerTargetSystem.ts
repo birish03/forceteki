@@ -22,7 +22,13 @@ export abstract class PlayerTargetSystem<TContext extends AbilityContext = Abili
     }
 
     public override defaultTargets(context: TContext): Player[] {
-        return context.player ? [context.getOpponent()] : [];
+        if (!context.player) {
+            return [];
+        }
+
+        // with several opponents and none chosen yet (a legality check made before the player chooses one), any of them
+        // could be the one, so each is considered (Twin Suns)
+        return context.chosenOpponent || context.player.opponents.length <= 1 ? [context.getOpponent()] : context.player.opponents;
     }
 
     public override checkEventCondition(event, additionalProperties: Partial<TProperties>): boolean {

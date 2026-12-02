@@ -1,3 +1,4 @@
+import type { AbilityContext } from '../../../core/ability/AbilityContext';
 import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { IEventAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { EventCard } from '../../../core/card/EventCard';
@@ -23,17 +24,21 @@ export default class BackedByBlackSun extends EventCard {
             },
             then: {
                 title: 'Deal damage to a unit equal to the number of damaged enemy units',
-                chooseOpponent: true,
                 optional: true,
-                contextTitle: (context) => `Deal ${context.getOpponent().getArenaUnits({ condition: (x) => x.canBeDamaged() && x.damage > 0 }).length} damage to a unit`,
+                contextTitle: (context) => `Deal ${this.damagedEnemyUnitCount(context)} damage to a unit`,
                 targetResolver: {
-                    activePromptTitle: (context) => `Deal ${context.getOpponent().getArenaUnits({ condition: (x) => x.canBeDamaged() && x.damage > 0 }).length} damage to a unit`,
+                    activePromptTitle: (context) => `Deal ${this.damagedEnemyUnitCount(context)} damage to a unit`,
                     cardTypeFilter: WildcardCardType.Unit,
                     immediateEffect: abilityHelper.immediateEffects.damage((context) => ({
-                        amount: context.getOpponent().getArenaUnits({ condition: (x) => x.canBeDamaged() && x.damage > 0 }).length,
+                        amount: this.damagedEnemyUnitCount(context),
                     }))
                 }
             }
         });
+    }
+
+    /** Damaged enemy units: those of every opponent */
+    private damagedEnemyUnitCount(context: AbilityContext): number {
+        return context.player.getEnemyArenaUnits({ condition: (unit) => unit.canBeDamaged() && unit.damage > 0 }).length;
     }
 }

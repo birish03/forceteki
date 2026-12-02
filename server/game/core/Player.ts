@@ -320,6 +320,11 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
         return this.game.allArenas.getUnitCards({ ...filter, controller: this });
     }
 
+    /** "Enemy units": the units every opponent controls (with several opponents, all of theirs; Twin Suns) */
+    public getEnemyArenaUnits(filter: IAllArenasForPlayerSpecificTypeCardFilterProperties = {}) {
+        return this.opponents.flatMap((opponent) => opponent.getArenaUnits(filter));
+    }
+
     public hasSomeArenaCard(filter: IAllArenasForPlayerCardFilterProperties) {
         return this.game.allArenas.hasSomeCard({ ...filter, controller: this });
     }

@@ -58,6 +58,13 @@ export class RevealSystem<TContext extends AbilityContext = AbilityContext> exte
         }
     }
 
+    /** A card revealed to "the opponent" is shown to every opponent, one after another (with one opponent, to them) */
+    protected override getViewOnlyPromptedPlayers(properties: IRevealProperties, context: TContext): Player[] {
+        return properties.promptedPlayer === RelativePlayer.Opponent
+            ? context.player.opponents
+            : super.getViewOnlyPromptedPlayers(properties, context);
+    }
+
     public override addPropertiesToEvent(event, cards, context: TContext, additionalProperties: Record<string, any> = {}): void {
         super.addPropertiesToEvent(event, cards, context, additionalProperties);
 

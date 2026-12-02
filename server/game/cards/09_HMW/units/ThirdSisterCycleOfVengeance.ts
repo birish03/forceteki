@@ -27,6 +27,7 @@ export default class ThirdSisterCycleOfVengeance extends NonLeaderUnitCard {
                     title: 'Deal 3 damage to a unit',
                     optional: true,
                     canBeTriggeredBy: EnumHelpers.asRelativePlayer(step1Context.player, step1Controller),
+                    resolvingPlayer: step1Controller,
                     targetResolver: {
                         cardTypeFilter: WildcardCardType.Unit,
                         controller: WildcardRelativePlayer.Any,
@@ -38,6 +39,7 @@ export default class ThirdSisterCycleOfVengeance extends NonLeaderUnitCard {
                             title: 'Deal 4 damage to a unit',
                             optional: true,
                             canBeTriggeredBy: EnumHelpers.asRelativePlayer(step2Context.player, step2Controller),
+                            resolvingPlayer: step2Controller,
                             targetResolver: {
                                 cardTypeFilter: WildcardCardType.Unit,
                                 controller: WildcardRelativePlayer.Any,

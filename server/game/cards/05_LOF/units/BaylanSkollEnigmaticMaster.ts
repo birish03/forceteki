@@ -29,6 +29,7 @@ export default class BaylanSkollEnigmaticMaster extends NonLeaderUnitCard {
                     title: `Play ${thenContext.target?.title} for free`,
                     optional: true,
                     canBeTriggeredBy: EnumHelpers.asRelativePlayer(thenContext.player, thenContext.target?.controller),
+                    resolvingPlayer: thenContext.target?.controller,
                     immediateEffect: AbilityHelper.immediateEffects.playCardFromHand({
                         target: thenContext.target,
                         playAsType: WildcardCardType.Unit,

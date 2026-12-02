@@ -25,6 +25,8 @@ export default class ANewAdventure extends EventCard {
                 optional: true,
                 // TODO: Update this to use a GameSystem that lets the opponent play a card
                 canBeTriggeredBy: EnumHelpers.asRelativePlayer(thenContext.player, thenContext.target?.controller),
+                // the unit's controller, who with several opponents is not just "the opponent"
+                resolvingPlayer: thenContext.target?.controller,
                 immediateEffect: AbilityHelper.immediateEffects.playCardFromHand({
                     target: thenContext.target,
                     playAsType: WildcardCardType.Unit,

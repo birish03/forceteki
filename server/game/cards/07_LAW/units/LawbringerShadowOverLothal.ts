@@ -42,8 +42,7 @@ export default class LawbringerShadowOverLothal extends NonLeaderUnitCard {
             }),
             abilityHelper.immediateEffects.forThisPhaseCardEffect((context) => ({
                 title: `Each enemy ${TextHelper.aspect(aspect)} unit gets -2/-2 for this phase`,
-                chooseOpponent: true,
-                target: context.getOpponent().getArenaUnits({ aspect: aspect }),
+                target: context.player.getEnemyArenaUnits({ aspect: aspect }),
                 effect: abilityHelper.ongoingEffects.modifyStats({ power: -2, hp: -2 })
             })),
         ]);

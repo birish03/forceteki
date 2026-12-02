@@ -2,7 +2,6 @@ import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { IUpgradeAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { UpgradeCard } from '../../../core/card/UpgradeCard';
 import { NamedAction, TargetMode } from '../../../core/Constants';
-import { EnumHelpers } from '../../../core/utils/EnumHelpers';
 import { TextHelper } from '../../../core/utils/TextHelper';
 
 export default class TheConflictWithin extends UpgradeCard {
@@ -22,7 +21,7 @@ export default class TheConflictWithin extends UpgradeCard {
             },
             targetResolver: {
                 mode: TargetMode.SelectUnless,
-                choosingPlayer: (context) => EnumHelpers.asRelativePlayer(context.player, context.source.controller),
+                choosingPlayer: (context) => context.source.controller,
                 activePromptTitle: (context) => `[Exhaust] ${context.source.title} or [Pay] ${TextHelper.resource(3)}`,
                 unlessEffect: {
                     effect: (context) => AbilityHelper.immediateEffects.payResources({
