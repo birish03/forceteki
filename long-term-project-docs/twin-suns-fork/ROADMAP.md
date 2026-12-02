@@ -162,6 +162,12 @@ The user wants Petranaki's 4-player *layout*, with Karabast's look: every player
 - Trigger and resolution banner; highlighted cards changed by the last action.
 - Readable game log with player colours.
 - Build on upstream's `feat/animation-system` branches if they have landed, otherwise our own CSS/Framer layer.
+- **Fully reversible (user decision, 2026-12-02).** If a feature turns out to be too much, it must come out cleanly:
+  - **Additive only.** Each feature is its own component, in its own folder (`Gameboard/TwinSunsBoard/clarity/`). The existing board, log and prompts are not rewritten. They gain at most one mount point per feature.
+  - **Engine changes are additive too.** A feature that needs data from the engine (for example a "last actions" feed) gets new, optional fields in the game state. Nothing existing changes shape, so the client works with or without them.
+  - **A switch per feature,** in the client's preferences: announcements, attack arrows, highlights and the coloured log. Each player can turn one off for themselves. One server-wide switch (`NEXT_PUBLIC_TWIN_SUNS_CLARITY=off`) hides them all at the next deploy.
+  - **One feature per commit series,** never mixed with other work, so `git revert` of that series removes it entirely.
+  - Spectators and captures: render captures are taken with the features off, so turning one off never changes the captured boards. Features needing new state get their own capture.
 
 ### Phase 6b — Quality of life: sleeves, table backgrounds, alt arts (added 2026-12-02, user wishes)
 Not rules work, so it can go alongside Phase 6, after the playtests settle what's most needed.
@@ -256,7 +262,24 @@ Only if more people than the friend group use it:
 ### Phase 8 — Extras
 - 3-player polish (layout and balance edge cases).
 - 2v2 (`teamId`, shared win, teammate targeting rules).
-- Simple bots for filling seats and solo testing.
+- **Bots** for filling empty seats and solo practice. Assessment (2026-12-02); nothing exists upstream:
+  - **How a bot plays:** a seat with no browser, driven inside the engine. It reads the same prompt a player gets (which cards are selectable, which buttons) and answers with the same commands a client sends. So it can only ever make legal moves, and needs no rules of its own.
+  - **Tier 1, random legal moves.** About 1–2 sessions, most of it covering every prompt type: multi-select, damage distribution, number and dropdown choices, trigger order, deck searches. Useful for filling a seat and for testing, but too dumb to be a real opponent.
+  - **Tier 2, rules of thumb.** About 2–4 sessions on top of tier 1:
+    - play the best card it can afford;
+    - make trades that come out ahead;
+    - claim counters sensibly;
+    - pick targets by value;
+    - Twin Suns judgement: finish off a player who is low, since that heals 5 and starts the end of the game; avoid being the weakest base when the game is about to end; go after whoever is winning.
+    Roughly Petranaki's level, or a bit better.
+  - **Tier 3, lookahead.** About 2–4 more sessions. The engine can already take a snapshot and roll back to it (that's how undo works). So the bot can try each legal action, play it out to its next decision, score the board (bases, units, cards, counters) and roll back.
+    - That makes it tactically sharp: it spots lethal, avoids bad attacks and uses removal well.
+    - It must only simulate what it is allowed to know: no peeking at hands or the order of decks.
+    - It stays weak at long plans and table politics.
+  - **Server cost.** Tiers 1–2 cost next to nothing. Tier 3 runs many small simulations per decision. On the 2 vCPU droplet a time budget of about 1–2 seconds per decision is enough for one or two bots, but not a crowd.
+  - **Card coverage.** A general scoring handles most cards. Unusual cards (control swaps, rotations, Vermillion) will be played poorly unless given hints.
+  - **Possible tier 4:** an LLM picking among the legal moves. It would be smarter strategically, but slow (seconds per decision) and costs money per game. Only worth it if tiers 2–3 disappoint.
+  - Shares groundwork with the hot-seat mode below (a seat not tied to a socket).
 - A dev "hot-seat" mode where one browser controls all seats.
 
 ## Critical files (Karabast fork)
