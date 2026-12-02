@@ -117,7 +117,11 @@ export interface IPlayersAtFirstAction {
  * Identity a test client presents to the API. Mirrors the payload the real client builds in
  * `getUserPayload`, which is a bare `{ id, username }` object for anonymous users.
  */
-export type ITestUserPayload = Pick<IUser, 'id' | 'username'>;
+export type ITestUserPayload = Pick<IUser, 'id' | 'username'> & {
+
+    /** On a self-hosted server, the nickname an anonymous player chose */
+    nickname?: string;
+};
 
 /**
  * The card data and deck validator are expensive to build (the validator reads every card), so they

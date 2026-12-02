@@ -28,6 +28,7 @@ export default class RioDurantBeckettsRightHands extends NonLeaderUnitCard {
                 optional: true,
                 // TODO: Update this to use a GameSystem that lets the opponent play a card
                 canBeTriggeredBy: EnumHelpers.asRelativePlayer(thenContext.player, thenContext.target?.owner),
+                resolvingPlayer: thenContext.target?.owner,
                 immediateEffect: AbilityHelper.immediateEffects.simultaneous([
                     AbilityHelper.immediateEffects.forThisPhaseCardEffect({
                         effect: AbilityHelper.ongoingEffects.gainKeyword(KeywordName.Shielded),

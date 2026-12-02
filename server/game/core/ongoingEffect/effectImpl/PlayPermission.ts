@@ -145,10 +145,11 @@ export namespace PlayPermissionHelpers {
         switch (player) {
             case RelativePlayer.Self:
                 return [createdByPlayer];
+            // a card that grants one chosen opponent a permission names that player instead (Stolen AT-Hauler)
             case RelativePlayer.Opponent:
-                return [createdByPlayer.opponent];
+                return [...createdByPlayer.opponents];
             case WildcardRelativePlayer.Any:
-                return [createdByPlayer, createdByPlayer.opponent];
+                return [createdByPlayer, ...createdByPlayer.opponents];
             default:
                 Contract.fail(`Unknown relative player: ${player}`);
         }

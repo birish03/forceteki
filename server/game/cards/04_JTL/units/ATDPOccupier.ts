@@ -15,14 +15,12 @@ export default class ATDPOccupier extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addDecreaseCostAbility({
             title: `This unit costs ${TextHelper.resource(1)} less to play for each damaged ground unit`,
-            amount: (_card, player) =>
-                player.getArenaUnits({
+            // every player's damaged ground units
+            amount: (_card, player) => [player, ...player.opponents]
+                .reduce((total, eachPlayer) => total + eachPlayer.getArenaUnits({
                     arena: ZoneName.GroundArena,
                     condition: (card) => card.canBeDamaged() && card.damage > 0
-                }).length + player.opponent.getArenaUnits({
-                    arena: ZoneName.GroundArena,
-                    condition: (card) => card.canBeDamaged() && card.damage > 0
-                }).length
+                }).length, 0)
         });
     }
 }

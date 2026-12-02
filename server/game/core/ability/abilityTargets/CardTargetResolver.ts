@@ -356,7 +356,11 @@ export class CardTargetResolver extends TargetResolver<ICardTargetsResolver<Abil
     }
 
     private isChoosingFromHidden(legalTargets: Card[], context: AbilityContext): boolean {
-        const choosingPlayer = typeof this.properties.choosingPlayer === 'function' ? this.properties.choosingPlayer(context) : this.properties.choosingPlayer;
+        const choosingPlayerProp = typeof this.properties.choosingPlayer === 'function' ? this.properties.choosingPlayer(context) : this.properties.choosingPlayer;
+        // a given player is placed relative to the ability's player
+        const choosingPlayer: RelativePlayer = typeof choosingPlayerProp === 'object' && choosingPlayerProp != null
+            ? EnumHelpers.asRelativePlayer(choosingPlayerProp, context.player)
+            : choosingPlayerProp as RelativePlayer;
         const zones = new Set<ZoneName>(legalTargets.map((card) => card.zoneName));
         return (!!this.properties.cardTypeFilter || !!this.properties.cardCondition) &&
           (

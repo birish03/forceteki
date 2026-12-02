@@ -33,7 +33,8 @@ export default class TheGhostWhaleWatching extends NonLeaderUnitCard {
                     // TODO: event.damageSource.controller will eventually be non-optional
                     const controller = event.damageSource.controller ?? event.damageSource.card.controller;
                     // If the damage was dealt by a friendly unit via an ability
-                    return event.damageSource.card.isUnit() && controller === context.player;
+                    // the source may be no card at all (e.g. the Blast counter's damage)
+                    return event.damageSource.card?.isCard() && event.damageSource.card.isUnit() && controller === context.player;
 
                 case DamageSourceType.Attack:
                     // If the damage was dealt by a friendly unit via combat

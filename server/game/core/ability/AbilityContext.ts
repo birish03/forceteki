@@ -68,6 +68,9 @@ export class AbilityContext<TSource extends Card = Card> {
 
     /** The opponent chosen for this ability when its player has several opponents (CR 11.4.2); see {@link getOpponent} */
     public chosenOpponent: Player | null = null;
+
+    /** Set once `player` has been chosen by another player before resolving; see {@link PlayerOrCardAbility.getResolvingPlayerChoice} */
+    public resolvingPlayerChosen = false;
     public gameActionsResolutionChain: GameSystem[] = [];
     public playType?: PlayType;
     public cardStateWhenInitiated: any = null;
@@ -152,6 +155,7 @@ export class AbilityContext<TSource extends Card = Card> {
         copy.subResolution = this.subResolution;
         copy.choosingPlayerOverride = this.choosingPlayerOverride;
         copy.chosenOpponent = this.chosenOpponent;
+        copy.resolvingPlayerChosen = this.resolvingPlayerChosen;
         copy.gameActionsResolutionChain = this.gameActionsResolutionChain;
         copy.playType = this.playType;
         copy.events = this.events;

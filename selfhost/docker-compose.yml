@@ -1,0 +1,117 @@
+# A self-hosted Twin Suns server: Caddy (HTTPS), the client, the engine and DynamoDB Local on one machine.
+# How to set it up and run it: long-term-project-docs/twin-suns-fork/HOSTING.md. Settings come from .env beside this
+# file (copy .env.example). Expects forceteki-client checked out next to forceteki:
+#   ~/forceteki/selfhost/docker-compose.yml   ~/forceteki-client/
+# Run ./deploy.sh rather than `docker compose` directly: it also refreshes the card data the engine image needs.
+
+name: twin-suns
+
+services:
+    caddy:
+        image: caddy:2.10.2
+        restart: unless-stopped
+        ports:
+            - "80:80"
+            - "443:443"
+            - "443:443/udp"
+        environment:
+            PLAY_HOST: ${PLAY_HOST:?set PLAY_HOST in .env}
+            API_HOST: ${API_HOST:?set API_HOST in .env}
+        volumes:
+            - ./Caddyfile:/etc/caddy/Caddyfile:ro
+            - caddy-data:/data
+            - caddy-config:/config
+        depends_on:
+            - client
+            - engine
+
+    client:
+        build:
+            context: ../../forceteki-client
+            args:
+                NEXT_PUBLIC_ROOT_URL: https://${API_HOST}
+        image: twin-suns-client:latest
+        restart: unless-stopped
+        environment:
+            NEXTAUTH_URL: https://${PLAY_HOST}
+            NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:?set NEXTAUTH_SECRET in .env}
+            INTRASERVICE_SECRET: ${INTRASERVICE_SECRET:?set INTRASERVICE_SECRET in .env}
+            COOKIE_DOMAIN: ${COOKIE_DOMAIN:?set COOKIE_DOMAIN in .env}
+
+    engine:
+        build:
+            context: ..
+            args:
+                # the same JavaScript as the CI-checked build, without type-checking, which a small droplet can't afford
+                SERVER_BUILD: build-transpile
+        image: twin-suns-engine:latest
+        restart: unless-stopped
+        environment:
+            ENVIRONMENT: production
+            NODE_ENV: production
+            SELF_HOSTED: "true"
+            CLIENT_BASE_URL: https://${PLAY_HOST}
+            ADDITIONAL_CORS_ORIGINS: https://${PLAY_HOST}
+            NEXTAUTH_SECRET: ${NEXTAUTH_SECRET}
+            INTRASERVICE_SECRET: ${INTRASERVICE_SECRET}
+            # DynamoDB Local instead of AWS: the SDK's endpoint override, with credentials DynamoDB Local doesn't check
+            AWS_ENDPOINT_URL_DYNAMODB: http://dynamodb:8000
+            AWS_REGION: us-east-1
+            AWS_ACCESS_KEY_ID: local
+            AWS_SECRET_ACCESS_KEY: local
+            # Production mode requires these; a private server sends nothing to Karabast's Discord or the stats sites
+            DISCORD_BUG_REPORT_WEBHOOK_URL: http://localhost/disabled
+            DISCORD_ERROR_REPORT_WEBHOOK_URL: http://localhost/disabled
+            DISCORD_PLAYER_REPORT_WEBHOOK_URL: http://localhost/disabled
+            DISCORD_ROLE_ASSIGNMENT_WEBHOOK_URL: http://localhost/disabled
+            PROFILE_CAPTURE_SECRET: ${INTRASERVICE_SECRET}
+            SWUSTATS_API_KEY: disabled
+            SWUSTATS_CLIENT_ID: disabled
+            SWUSTATS_CLIENT_SECRET: disabled
+            SWUBASE_CLIENT_ID: disabled
+            SWUBASE_CLIENT_SECRET: disabled
+        depends_on:
+            dynamodb-init:
+                condition: service_completed_successfully
+
+    dynamodb:
+        image: amazon/dynamodb-local:3.1.0
+        restart: unless-stopped
+        # DynamoDB Local writes its database file into the volume, which Docker creates owned by root
+        user: root
+        command: "-jar DynamoDBLocal.jar -sharedDb -dbPath /home/dynamodblocal/data"
+        volumes:
+            - dynamodb-data:/home/dynamodblocal/data
+        healthcheck:
+            # DynamoDB answers an unsigned request with HTTP 400, which still shows it is accepting connections
+            test: ["CMD-SHELL", "curl -sS -o /dev/null http://localhost:8000"]
+            interval: 3s
+            timeout: 5s
+            retries: 20
+
+    # Creates the engine's table on first start (the engine only creates it in development mode, which always uses
+    # localhost:8000, so this runs in the database container's network). Does nothing once the table exists.
+    dynamodb-init:
+        image: twin-suns-engine:latest
+        # the engine service builds this image
+        pull_policy: never
+        network_mode: service:dynamodb
+        environment:
+            ENVIRONMENT: development
+            USE_LOCAL_DYNAMODB: "true"
+            GAME_NODE_HOST: localhost
+            GAME_NODE_NAME: init
+            GAME_NODE_SOCKET_IO_PORT: "9500"
+        command:
+            - node
+            - -e
+            - "require('./app/server/services/DynamoDBService').getDynamoDbServiceAsync().then(() => process.exit(0), (err) => { console.error(err); process.exit(1); })"
+        depends_on:
+            dynamodb:
+                condition: service_healthy
+        restart: "no"
+
+volumes:
+    caddy-data:
+    caddy-config:
+    dynamodb-data:

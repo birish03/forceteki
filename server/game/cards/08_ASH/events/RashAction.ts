@@ -37,7 +37,8 @@ export default class RashAction extends EventCard {
                                     abilityHelper.immediateEffects.conditional({
                                         condition: (context) => this.damageDealtWatcher.unitHasDealtCombatDamageToBaseThisAttack(context.source, context),
                                         onTrue: abilityHelper.immediateEffects.discardCardsFromOwnHand((context) => ({
-                                            target: context.source.controller.opponent,
+                                            // the opponent whose base took the damage: the defending player
+                                            target: context.event.attack.getDefendingPlayer(),
                                             amount: 1
                                         }))
                                     })

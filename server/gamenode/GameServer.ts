@@ -35,7 +35,8 @@ import { MeleeDeckFetcher } from '../utils/deck/MeleeDeckFetcher';
 import { DeckFetchError } from '../utils/deck/DeckFetchError';
 import { DeckLinkResolver } from '../utils/deck/DeckLinkResolver';
 import type { IQueueFormatKey, QueuedPlayer } from './QueueHandler';
-import { isQueueFormatKey, QueueHandler } from './QueueHandler';
+import { QueueHandler } from './QueueHandler';
+import { isLobbyFormatKey, isQueueFormatKey } from './MatchConfigurations';
 import { getMatchmakingSearchContext } from './MatchmakingRules';
 import type { IMatchmakingSearchContext } from './MatchmakingRules';
 import { Helpers } from '../game/core/utils/Helpers';
@@ -431,6 +432,7 @@ export class GameServer {
         this.cosmeticsService = cosmeticsService;
         this.modActionService = modActionCache;
         this.userFactory = userFactory ?? new UserFactory();
+        this.userFactory.allowAnonymousNicknames = config.allowAnonymousNicknames;
         this.modActionSubmissionHandler = modActionCache ? new ModActionSubmissionHandler(modActionCache, this.userFactory) : undefined;
         this.playerReportService = new PlayerReportService(this.userFactory, () => this.modActionService, this.scheduler);
 
@@ -1655,6 +1657,11 @@ export class GameServer {
                     this.dailyActiveUserIds.add(req.user.getId());
                 }
 
+                if (typeof lobbyName !== 'string') {
+                    logger.warn(`GameServer (create-lobby): User ${user.getId()} sent a lobby name that is not a string`);
+                    return res.status(400).json({ success: false, message: 'Invalid lobby name' });
+                }
+
                 // Check for profanity
                 if (userOrLobbyNameContainsProfanity(lobbyName)) {
                     logger.warn(`GameServer (create-lobby): User ${user.getId()} attempted to use a lobby name containing profanity: ${lobbyName}`);
@@ -1693,9 +1700,14 @@ export class GameServer {
                     return res.status(400).json({ success: false, message: `Invalid card pool '${cardPool}'` });
                 }
 
-                // Twin Suns (3-4 players) is played as a single game: there is no best of three
-                if (format === SwuGameFormat.TwinSuns && gamesToWinMode !== GamesToWinMode.BestOfOne) {
-                    return res.status(400).json({ success: false, message: 'Twin Suns lobbies are best of one' });
+                if (!EnumHelpers.isEnumValue(gamesToWinMode, GamesToWinMode)) {
+                    logger.warn(`GameServer (create-lobby): Invalid games to win mode parameter ${gamesToWinMode}`);
+                    return res.status(400).json({ success: false, message: `Invalid games to win mode '${gamesToWinMode}'` });
+                }
+
+                if (!isLobbyFormatKey({ format, cardPool, gamesToWinMode })) {
+                    logger.warn(`GameServer (create-lobby): User ${user.getId()} asked for a lobby that cannot be created: ${format} / ${cardPool} / ${gamesToWinMode}`);
+                    return res.status(400).json({ success: false, message: 'A lobby cannot be created for that format, card pool and best-of mode' });
                 }
 
                 if (format === SwuGameFormat.FauxSuns && !this.isFeatureEnabledFor(FeatureFlag.FauxSunsAccess, user)) {
@@ -1785,6 +1797,11 @@ export class GameServer {
                     return res.status(400).json({ success: false, message: 'Lobby is full' });
                 }
 
+                // with nicknames, two players in one lobby can't share a name: the game tells players (and winners) apart by name
+                if (this.config.allowAnonymousNicknames && lobby.hasOtherUserNamed(user.getUsername(), user.getId())) {
+                    return res.status(400).json({ success: false, message: `Someone in this lobby is already called ${user.getUsername()}. Pick another nickname.` });
+                }
+
                 // Check Bo3 access restrictions for anonymous users
                 const bo3AccessError = this.validateBo3Access(user, lobby.gamesToWinMode, lobby.isPrivate, 'join a public best of three lobby');
                 if (bo3AccessError) {
@@ -1830,11 +1847,6 @@ export class GameServer {
                     return res.status(400).json({ success: false, message: `Invalid game format '${format}'` });
                 }
 
-                if (format === SwuGameFormat.TwinSuns) {
-                    // TSTODO: matchmaking pairs two players; Twin Suns (3-4 players) games are test-only for now
-                    return res.status(403).json({ success: false, message: 'Twin Suns is not available yet' });
-                }
-
                 if (!EnumHelpers.isEnumValue(cardPool, CardPool)) {
                     logger.error(`GameServer (enter-queue): Invalid card pool parameter ${cardPool}`);
                     return res.status(400).json({ success: false, message: `Invalid card pool '${cardPool}'` });
@@ -1863,11 +1875,7 @@ export class GameServer {
                 }
 
                 await this.processDeckValidation(resolvedDeck, false, { format, cardPool }, res, () => {
-                    const success = this.enterQueue(format, cardPool, gamesToWinMode, user, resolvedDeck, matchmakingCompetitivenessPreference);
-                    if (!success) {
-                        logger.error(`GameServer (enter-queue): Error in enter-queue User ${user.getId()} failed to enter queue`);
-                        return res.status(500).json({ success: false, message: 'Failed to enter queue' });
-                    }
+                    this.enterQueue(format, cardPool, gamesToWinMode, user, resolvedDeck, matchmakingCompetitivenessPreference);
                     res.status(200).json({ success: true });
                 });
             } catch (err) {
@@ -3241,6 +3249,13 @@ export class GameServer {
                 return Promise.resolve();
             }
 
+            // with nicknames, two players in one lobby can't share a name (as for join-lobby)
+            if (this.config.allowAnonymousNicknames && lobby.hasOtherUserNamed(user.getUsername(), user.getId())) {
+                ioSocket.emit('connection_error', `Someone in this lobby is already called ${user.getUsername()}. Pick another nickname.`);
+                ioSocket.disconnect();
+                return Promise.resolve();
+            }
+
             const socket = new Socket(ioSocket);
 
             // check if user is already in a lobby
@@ -3306,7 +3321,7 @@ export class GameServer {
         user: User,
         deck: ISwuDbFormatDecklist,
         matchmakingPreference: MatchmakingCompetitivenessPreference
-    ): boolean {
+    ): void {
         const formatKey: IQueueFormatKey = {
             format,
             cardPool,
@@ -3322,8 +3337,6 @@ export class GameServer {
                 socket: null
             }
         );
-
-        return true;
     }
 
     private async matchmakeAllQueuesAsync(): Promise<void> {

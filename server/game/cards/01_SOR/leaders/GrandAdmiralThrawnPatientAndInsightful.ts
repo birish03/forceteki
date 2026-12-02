@@ -77,14 +77,15 @@ export default class GrandAdmiralThrawnPatientAndInsightful extends LeaderUnitCa
                 onPhaseStarted: (event) => event.phase === PhaseName.Action
             },
             immediateEffect: AbilityHelper.immediateEffects.lookAt((context) => {
-                const ownTopCard = context.player.getTopCardOfDeck();
-                const opponentTopCard = context.getOpponent().getTopCardOfDeck();
-
                 const target = [];
                 const displayTextByCardUuid = new Map<string, string>();
 
-                this.checkAddTopCard(ownTopCard, 'Yourself', target, displayTextByCardUuid);
-                this.checkAddTopCard(opponentTopCard, 'Opponent', target, displayTextByCardUuid);
+                this.checkAddTopCard(context.player.getTopCardOfDeck(), 'Yourself', target, displayTextByCardUuid);
+                // every opponent's, each named when there are several
+                const opponents = context.player.opponents;
+                for (const opponent of opponents) {
+                    this.checkAddTopCard(opponent.getTopCardOfDeck(), opponents.length === 1 ? 'Opponent' : opponent.name, target, displayTextByCardUuid);
+                }
 
                 return { target, displayTextByCardUuid, useDisplayPrompt: true };
             })

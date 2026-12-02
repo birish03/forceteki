@@ -120,6 +120,9 @@ export function signInRefusalCode(error: unknown): 'ACCOUNT_NOT_FOUND' | 'EMAIL_
  * based on authentication status and data
  */
 export class UserFactory {
+    /** Whether an anonymous player may choose a nickname (set by the server from its config: a self-hosted server) */
+    public allowAnonymousNicknames = false;
+
     private dbServicePromise = getUserStoreAsync();
     private MS_PER_DAY = 24 * 60 * 60 * 1000;
     private readonly accountCreations = new Map<string, Promise<AuthenticatedUser>>();
@@ -394,7 +397,8 @@ export class UserFactory {
      * Creates an anonymous user from the `user` field of a socket handshake query or request body.
      *
      * Only the id is taken from the client, and it must be a UUID. The
-     * username is always derived from the id, so a client cannot choose its own anonymous name.
+     * username is derived from the id, so a client cannot choose its own anonymous name, except on a server that allows
+     * nicknames ({@link allowAnonymousNicknames}): there a valid `nickname` is the name, and an invalid one is ignored.
      */
     public createAnonymousUserFromQuery(query?: ParsedUrlQuery): AnonymousUser {
         const queryUser = typeof query.user === 'string'
@@ -408,6 +412,11 @@ export class UserFactory {
 
         if (typeof id !== 'string' || !isUuid(id)) {
             throw new Error(`Anonymous user id is not a valid UUID: '${String(id).substring(0, 64)}'`);
+        }
+
+        const nickname = this.allowAnonymousNicknames ? AnonymousUser.normalizeNickname(queryUser.nickname) : null;
+        if (nickname) {
+            return new AnonymousUser(id, nickname, true);
         }
 
         const username = AnonymousUser.usernameForId(id);

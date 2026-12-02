@@ -13,16 +13,13 @@ export default class TheChaosOfWar extends EventCard {
     public override setupCardAbilities(registrar: IEventAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.setEventAbility({
             title: 'Deal damage to each player’s base equal to the number of cards in that player’s hand.',
-            immediateEffect: AbilityHelper.immediateEffects.simultaneous([
-                AbilityHelper.immediateEffects.damage((context) => ({
-                    amount: context.getOpponent().hand.length,
-                    target: context.getOpponent().base,
-                })),
-                AbilityHelper.immediateEffects.damage((context) => ({
-                    amount: context.player.hand.length,
-                    target: context.player.base,
-                })),
-            ]),
+            // every player, each by their own hand size
+            immediateEffect: AbilityHelper.immediateEffects.simultaneous((context) =>
+                [...context.player.opponents, context.player].map((player) => AbilityHelper.immediateEffects.damage({
+                    amount: player.hand.length,
+                    target: player.base,
+                }))
+            ),
         });
     }
 }

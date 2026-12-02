@@ -22,8 +22,8 @@ export default class BrutalTraditions extends UpgradeCard {
     public override setupCardAbilities(registrar: IUpgradeAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addActionAbility({
             title: 'If an enemy unit was defeated this phase, play this upgrade from your discard pile',
-            chooseOpponent: true,
-            condition: (context) => this.cardsDefeatedThisPhaseWatcher.someDefeatedUnitControlledByPlayer(context.getOpponent()),
+            // an enemy unit: one any opponent controlled
+            condition: (context) => context.player.opponents.some((opponent) => this.cardsDefeatedThisPhaseWatcher.someDefeatedUnitControlledByPlayer(opponent)),
             immediateEffect: AbilityHelper.immediateEffects.playCardFromOutOfPlay({ playAsType: WildcardCardType.Upgrade }),
             zoneFilter: ZoneName.Discard
         });

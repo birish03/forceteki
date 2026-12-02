@@ -43,8 +43,9 @@ export default class DengarTakeYourShot extends NonLeaderUnitCard {
         const highestCostAmongDefeated = allDefeatedEnemyUnitEvents
             .map((event) => event.lastKnownInformation)
             .reduce((max, lki) => Math.max(max, lki.card.cost), 0);
-        const highestCostAmongInPlay = context.game
-            .getArenaUnits({ controller: context.getOpponent() })
+        // pooled across every opponent's units
+        const highestCostAmongInPlay = context.player.opponents
+            .flatMap((opponent) => context.game.getArenaUnits({ controller: opponent }))
             .reduce((max, unit) => Math.max(max, unit.cost), 0);
 
         return defeatedUnitCost >= highestCostAmongInPlay && defeatedUnitCost >= highestCostAmongDefeated;

@@ -113,31 +113,41 @@ export abstract class ViewCardSystem<TContext extends AbilityContext = AbilityCo
         event.promptHandler = useDisplayPrompt ? this.buildPromptHandler(cards, properties, context) : null;
     }
 
-    private buildPromptHandler(cards: Card[], properties: IViewCardProperties, context: TContext): () => void {
-        const promptedPlayer = this.getPromptedPlayer(properties, context);
+    /**
+     * The players shown a view-only prompt, each in turn. By default only {@link getPromptedPlayer}; a reveal to the
+     * opponent is shown to every opponent (Twin Suns).
+     */
+    protected getViewOnlyPromptedPlayers(properties: IViewCardProperties, context: TContext): Player[] {
+        return [this.getPromptedPlayer(properties, context)];
+    }
 
+    private buildPromptHandler(cards: Card[], properties: IViewCardProperties, context: TContext): () => void {
         switch (properties.interactMode) {
             case ViewCardInteractMode.ViewOnly:
-                return this.buildViewOnlyPrompt(promptedPlayer, cards, properties, context);
+                return this.buildViewOnlyPrompt(this.getViewOnlyPromptedPlayers(properties, context), cards, properties, context);
             case ViewCardInteractMode.SelectCards:
-                return this.buildSelectCardsPrompt(promptedPlayer, cards, properties, context);
+                return this.buildSelectCardsPrompt(this.getPromptedPlayer(properties, context), cards, properties, context);
             case ViewCardInteractMode.PerCardButtons:
-                return this.buildPerCardButtonsPrompt(promptedPlayer, cards, properties, context);
+                return this.buildPerCardButtonsPrompt(this.getPromptedPlayer(properties, context), cards, properties, context);
             default:
                 Contract.fail(`Unrecognized interact mode ${(properties as any).interactMode}`);
         }
     }
 
-    private buildViewOnlyPrompt(promptedPlayer: Player, cards: Card[], properties: IViewCardOnlyProperties, context: TContext) {
-        return () => context.game.promptDisplayCardsBasic(
-            promptedPlayer,
-            {
-                activePromptTitle: properties.activePromptTitle,
-                displayCards: cards,
-                source: context.source,
-                displayTextByCardUuid: properties.displayTextByCardUuid
+    private buildViewOnlyPrompt(promptedPlayers: Player[], cards: Card[], properties: IViewCardOnlyProperties, context: TContext) {
+        return () => {
+            for (const promptedPlayer of promptedPlayers) {
+                context.game.promptDisplayCardsBasic(
+                    promptedPlayer,
+                    {
+                        activePromptTitle: properties.activePromptTitle,
+                        displayCards: cards,
+                        source: context.source,
+                        displayTextByCardUuid: properties.displayTextByCardUuid
+                    }
+                );
             }
-        );
+        };
     }
 
     private buildSelectCardsPrompt(promptedPlayer: Player, cards: Card[], properties: IViewAndSelectCardsProperties, context: TContext) {

@@ -27,7 +27,8 @@ export default class LothalInsurgent extends NonLeaderUnitCard {
                 condition: (context) => this.cardsPlayedThisWatcher.someCardPlayed(
                     (cardPlay) =>
                         cardPlay.playedBy === context.player &&
-                        (cardPlay.card !== context.source || cardPlay.inPlayId !== context.source.inPlayId)
+                        // once this unit has left play (defeated before this resolves), its own plays can't be told apart, so they don't count
+                        (cardPlay.card !== context.source || (context.source.isInPlay() && cardPlay.inPlayId !== context.source.inPlayId))
                 ),
                 onTrue: AbilityHelper.immediateEffects.sequential([
                     AbilityHelper.immediateEffects.draw((context) => ({ target: context.getOpponent() })),

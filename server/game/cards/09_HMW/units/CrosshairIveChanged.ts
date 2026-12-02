@@ -1,7 +1,9 @@
 import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
-import { PhaseName } from '../../../core/Constants';
+import { EventName, PhaseName } from '../../../core/Constants';
+import type { TriggeredAbilityContext } from '../../../core/ability/TriggeredAbilityContext';
+import type { Player } from '../../../core/Player';
 
 export default class CrosshairIveChanged extends NonLeaderUnitCard {
     protected override getImplementationId() {
@@ -26,16 +28,24 @@ export default class CrosshairIveChanged extends NonLeaderUnitCard {
 
         registrar.addTriggeredAbility({
             title: 'Deal 2 damage to opponent\'s base',
-            chooseOpponent: true,
             collectiveTrigger: true,
             when: {
                 onCardsDrawn: (event, context) =>
-                    event.player === context.getOpponent() && context.game.currentPhase === PhaseName.Action,
+                    context.player.isOpponentOf(event.player) && context.game.currentPhase === PhaseName.Action,
             },
+            // each opponent who drew in this batch of draws takes 2 damage to their own base
             immediateEffect: abilityHelper.immediateEffects.damage((context) => ({
                 amount: 2,
-                target: context.getOpponent().base
+                target: this.opponentsWhoDrew(context).map((opponent) => opponent.base)
             }))
         });
+    }
+
+    private opponentsWhoDrew(context: TriggeredAbilityContext): Player[] {
+        const events: any[] = context.event.window?.events ?? [context.event];
+        const players = events
+            .filter((event) => event.name === EventName.OnCardsDrawn && context.player.isOpponentOf(event.player))
+            .map((event) => event.player as Player);
+        return [...new Set(players)];
     }
 }

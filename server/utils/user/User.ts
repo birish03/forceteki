@@ -1,3 +1,4 @@
+import { userOrLobbyNameContainsProfanity } from '../profanityFilter/ProfanityFilter';
 import type { IModerationAction, IUserDataEntity, IUserPreferences } from '../../services/DynamoDBInterfaces';
 
 /**
@@ -165,6 +166,28 @@ export class AnonymousUser extends User {
      */
     public static usernameForId(id: string): string {
         return `anonymous ${id.substring(0, 6)}`;
+    }
+
+    /** The shortest and longest nickname an anonymous player may choose (on a server that allows nicknames) */
+    public static readonly NicknameLength = { min: 2, max: 20 };
+
+    /**
+     * A nickname as an anonymous player may use it: spaces trimmed and collapsed, 2-20 letters, digits, spaces and
+     * `_ - . '`, and no profanity (the filter used for usernames and lobby names). Returns null for anything else.
+     */
+    public static normalizeNickname(nickname: unknown): string | null {
+        if (typeof nickname !== 'string') {
+            return null;
+        }
+
+        const normalized = nickname.trim().replace(/\s+/g, ' ');
+        if (normalized.length < AnonymousUser.NicknameLength.min || normalized.length > AnonymousUser.NicknameLength.max) {
+            return null;
+        }
+        if (!(/^[\p{L}\p{N} _.'-]+$/u).test(normalized) || userOrLobbyNameContainsProfanity(normalized)) {
+            return null;
+        }
+        return normalized;
     }
 
     public id: string;

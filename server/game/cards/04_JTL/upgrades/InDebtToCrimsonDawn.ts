@@ -2,7 +2,6 @@ import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { IUpgradeAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { UpgradeCard } from '../../../core/card/UpgradeCard';
 import { NamedAction, TargetMode } from '../../../core/Constants';
-import { EnumHelpers } from '../../../core/utils/EnumHelpers';
 import { TextHelper } from '../../../core/utils/TextHelper';
 
 export default class InDebtToCrimsonDawn extends UpgradeCard {
@@ -22,7 +21,7 @@ export default class InDebtToCrimsonDawn extends UpgradeCard {
             },
             targetResolver: {
                 mode: TargetMode.SelectUnless,
-                choosingPlayer: (context) => EnumHelpers.asRelativePlayer(context.player, context.source.parentCard.controller),
+                choosingPlayer: (context) => context.source.parentCard.controller,
                 activePromptTitle: (context) => `[Exhaust] ${context.source.parentCard.title} or [Pay] ${TextHelper.resource(2)}`,
                 unlessEffect: {
                     effect: (context) => AbilityHelper.immediateEffects.payResources({

@@ -121,6 +121,7 @@ export class AbilityResolver extends BaseStepWithPipeline {
 
     private initialise() {
         this.pipeline.initialise([
+            new SimpleStep(this.game, () => this.chooseResolvingPlayer(), 'chooseResolvingPlayer'),
             new SimpleStep(this.game, () => this.checkAbility(), 'checkAbility'),
             new SimpleStep(this.game, () => this.chooseOpponent(), 'chooseOpponent'),
             new SimpleStep(this.game, () => this.checkForOpponentPass(), 'checkForOpponentPass'),
@@ -165,6 +166,43 @@ export class AbilityResolver extends BaseStepWithPipeline {
             this.resolutionCommitted = true;
             return;
         }
+    }
+
+    /**
+     * An ability whose player is chosen by another player (see {@link PlayerOrCardAbility.getResolvingPlayerChoice}) passes
+     * to the chosen player here, before anything else about it is decided, including whether to resolve an optional one.
+     */
+    private chooseResolvingPlayer() {
+        if (this.cancelled || this.context.resolvingPlayerChosen) {
+            return;
+        }
+
+        const choice = this.context.ability.getResolvingPlayerChoice(this.context);
+        if (!choice) {
+            return;
+        }
+
+        const choose = (player: Player) => {
+            const previousPlayer = this.context.player;
+            this.context.player = player;
+            this.context.resolvingPlayerChosen = true;
+            if (this.passAbilityHandler?.playerChoosing === previousPlayer) {
+                this.passAbilityHandler.playerChoosing = player;
+            }
+        };
+
+        if (choice.choices.length === 1) {
+            choose(choice.choices[0]);
+            return;
+        }
+
+        this.game.promptWithHandlerMenu(choice.chooser, {
+            activePromptTitle: choice.promptTitle,
+            waitingPromptTitle: 'Waiting for opponent to choose a player',
+            source: this.context.source,
+            choices: choice.choices.map((player) => player.name),
+            handlers: choice.choices.map((player) => () => choose(player))
+        });
     }
 
     /**

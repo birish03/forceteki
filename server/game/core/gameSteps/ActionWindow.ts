@@ -180,7 +180,9 @@ export class ActionWindow extends UiPrompt {
     }
 
     public override waitingPrompt() {
-        return { menuTitle: 'Waiting for opponent to take an action or pass' };
+        // with several opponents, say which one is taking their turn
+        const waitingFor = this.game.getPlayers().length > 2 ? this.activePlayer.name : 'opponent';
+        return { menuTitle: `Waiting for ${waitingFor} to take an action or pass` };
     }
 
     public override menuCommand(player: Player, choice: string, uuid: string) {

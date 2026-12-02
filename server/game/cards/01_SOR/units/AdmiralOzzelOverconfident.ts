@@ -1,3 +1,4 @@
+import type { AbilityContext } from '../../../core/ability/AbilityContext';
 import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
@@ -16,8 +17,9 @@ export default class AdmiralOzzelOverconfident extends NonLeaderUnitCard {
         registrar.addActionAbility({
             title: `Play an ${TextHelper.Trait.Imperial} unit from your hand. It enters play ready`,
             cost: AbilityHelper.costs.exhaustSelf(),
-            immediateEffect: AbilityHelper.immediateEffects.sequential([
-                AbilityHelper.immediateEffects.selectCard({
+            // then each opponent in turn order may ready a unit (with one opponent, just them)
+            immediateEffect: AbilityHelper.immediateEffects.sequential((context) => [
+                AbilityHelper.immediateEffects.selectCard<AbilityContext<NonLeaderUnitCard>>({
                     activePromptTitle: `Play an ${TextHelper.Trait.Imperial} unit from your hand. It enters play ready`,
                     // TODO: figure out how to make this assume that the played card must be from hand, unless specified otherwise
                     controller: RelativePlayer.Self,
@@ -25,13 +27,13 @@ export default class AdmiralOzzelOverconfident extends NonLeaderUnitCard {
                     cardCondition: (card) => card.hasSomeTrait(Trait.Imperial),
                     immediateEffect: AbilityHelper.immediateEffects.playCardFromHand({ entersReady: true, playAsType: WildcardCardType.Unit })
                 }),
-                AbilityHelper.immediateEffects.selectCard({
+                ...context.player.opponents.map((opponent) => AbilityHelper.immediateEffects.selectCard<AbilityContext<NonLeaderUnitCard>>({
                     activePromptTitle: 'Ready a unit',
-                    player: RelativePlayer.Opponent,
+                    player: opponent,
                     optional: true,
                     cardTypeFilter: WildcardCardType.Unit,
                     immediateEffect: AbilityHelper.immediateEffects.ready()
-                })
+                }))
             ])
         });
     }

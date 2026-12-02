@@ -43,6 +43,8 @@ export default class AdmiralTrenchChkchkchkchk extends LeaderUnitCard {
     protected override setupLeaderUnitSideAbilities(registrar: ILeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addTriggeredAbility({
             title: 'Reveal the top 4 cards of your deck. An opponent discards 2 of them. Draw 1 of the remaining cards and discard the other',
+            // with several opponents, the player chooses which opponent picks the 2 cards
+            chooseOpponent: true,
             when: {
                 onLeaderDeployed: (event, context) => {
                     return event.card === context.source;

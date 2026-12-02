@@ -23,9 +23,9 @@ export default class YoureAllClearKid extends EventCard {
             },
             ifYouDo: {
                 title: 'If an opponent controls no space, give an experience token to a unit',
-                chooseOpponent: true,
                 optional: true,
-                ifYouDoCondition: (context) => !context.getOpponent().hasSomeArenaUnit({ arena: ZoneName.SpaceArena }),
+                // any one opponent with no space units
+                ifYouDoCondition: (context) => context.player.opponents.some((opponent) => !opponent.hasSomeArenaUnit({ arena: ZoneName.SpaceArena })),
                 targetResolver: {
                     cardTypeFilter: WildcardCardType.Unit,
                     immediateEffect: AbilityHelper.immediateEffects.giveExperience()

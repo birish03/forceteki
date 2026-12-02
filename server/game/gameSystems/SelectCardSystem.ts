@@ -17,7 +17,7 @@ export type ISelectCardProperties<TContext extends AbilityContext = AbilityConte
   & DistributiveOmit<ICardTargetResolver<TContext>, 'immediateEffect'>
   & Required<Pick<ICardTargetResolver<TContext>, 'immediateEffect'>>
   & {
-      player?: RelativePlayer;
+      player?: RelativePlayer | Player;
       cancelHandler?: () => void;
       onSelectHandler?: (card: Card | Card[]) => void;
       optional?: boolean;

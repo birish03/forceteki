@@ -193,7 +193,9 @@ export class ResourcePrompt extends InitiativePlayerFirstPrompt {
 
     public override complete() {
         // the player with the initiative resources first, so their card and anything it triggers resolve before their opponent's
-        this.game.getPlayersInInitiativeOrder().forEach((player) => this.resourceSelectedCards(player));
+        this.game.getPlayersInInitiativeOrder()
+            .filter((player) => !player.isEliminated)
+            .forEach((player) => this.resourceSelectedCards(player));
 
         return super.complete();
     }

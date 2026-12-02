@@ -320,6 +320,11 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
         return this.game.allArenas.getUnitCards({ ...filter, controller: this });
     }
 
+    /** "Enemy units": the units every opponent controls (with several opponents, all of theirs; Twin Suns) */
+    public getEnemyArenaUnits(filter: IAllArenasForPlayerSpecificTypeCardFilterProperties = {}) {
+        return this.opponents.flatMap((opponent) => opponent.getArenaUnits(filter));
+    }
+
     public hasSomeArenaCard(filter: IAllArenasForPlayerCardFilterProperties) {
         return this.game.allArenas.hasSomeCard({ ...filter, controller: this });
     }
@@ -1269,6 +1274,8 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
             base: this.base?.getSummary(activePlayer),
             id: this.id,
             left: this.left,
+            // only sent once true (Twin Suns, CR 11.3), so a 1v1 state is unchanged
+            isEliminated: this.isEliminated ? true : undefined,
             name: this.name,
             // optionSettings: this.optionSettings,
             phase: this.game.currentPhase,

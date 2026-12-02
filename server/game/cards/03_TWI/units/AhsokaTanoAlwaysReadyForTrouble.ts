@@ -27,9 +27,9 @@ export default class AhsokaTanoAlwaysReadyForTrouble extends NonLeaderUnitCard {
         registrar.addConstantAbility({
             title: `Gain ${TextHelper.Ambush}`,
             condition: (context) => {
+                // fewer units than any one opponent
                 const player = context.player;
-                const opponent = player.opponent;
-                return player.getArenaUnits().length < opponent.getArenaUnits().length;
+                return player.opponents.some((opponent) => player.getArenaUnits().length < opponent.getArenaUnits().length);
             },
             ongoingEffect: AbilityHelper.ongoingEffects.gainKeyword(KeywordName.Ambush)
         });

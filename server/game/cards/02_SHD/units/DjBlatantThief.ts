@@ -1,7 +1,6 @@
 import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
-import { RelativePlayer } from '../../../core/Constants';
 
 export default class DjBlatantThief extends NonLeaderUnitCard {
     protected override getImplementationId() {
@@ -17,6 +16,8 @@ export default class DjBlatantThief extends NonLeaderUnitCard {
             when: {
                 whenPlayedUsingSmuggle: true,
             },
+            // "an enemy resource": with several opponents, the player chooses whose
+            chooseOpponent: true,
             immediateEffect: AbilityHelper.immediateEffects.sequential((sequentialContext) => [
                 AbilityHelper.immediateEffects.takeControlOfResource((context) => ({ target: context.player })),
                 AbilityHelper.immediateEffects.whenSourceLeavesPlayDelayedCardEffect(() => ({
@@ -28,7 +29,8 @@ export default class DjBlatantThief extends NonLeaderUnitCard {
                         // the effect fizzles if the stolen card is no longer a resource (e.g. it was defeated) since there is nothing to return
                         condition: () => sequentialContext.events[0]?.card.isResource(),
                         onTrue: AbilityHelper.immediateEffects.resourceCard(() => ({
-                            targetPlayer: RelativePlayer.Opponent,
+                            // its owner (with several opponents, the one it was taken from)
+                            targetPlayer: sequentialContext.events[0]?.card.owner,
                             target: sequentialContext.events[0]?.card,
                             readyResource: !sequentialContext.events[0]?.card.exhausted
                         }))

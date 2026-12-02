@@ -17,7 +17,8 @@ export default class KouhunAssassination extends EventCard {
         registrar.setEventAbility({
             title: `Your opponent may discard a card from their hand. If they do, give a non-${TextHelper.Trait.Vehicle} unit -8/-8 for this phase`,
             chooseOpponent: true,
-            contextTitle: (context) => `${context.getOpponent().name} discards a card from hand. If they do, ${context.player.name} gives a non-${TextHelper.Trait.Vehicle} unit -8/-8 for this phase`,
+            // before the player chooses among several opponents, the opponent isn't known yet
+            contextTitle: (context) => `${context.chosenOpponent?.name ?? (context.player.opponents.length === 1 ? context.getOpponent().name : 'An opponent')} discards a card from hand. If they do, ${context.player.name} gives a non-${TextHelper.Trait.Vehicle} unit -8/-8 for this phase`,
             targetResolver: {
                 activePromptTitle: 'Choose a card to discard from your hand',
                 zoneFilter: ZoneName.Hand,

@@ -40,13 +40,14 @@ export class TriggeredAbilityWindow extends TriggerWindowBase {
     /**
      * An optional ("may") trigger gets its Trigger/Pass decision inline in the resolution-order prompt, skipping
      * the interstitial "You may trigger this ability" prompt. When the opponent is the chooser
-     * (`playerChoosingOptional`), the choice is left without inline handlers and falls back to the interstitial.
+     * (`playerChoosingOptional`), or another player is yet to choose who resolves it (`getResolvingPlayerChoice`), the
+     * choice is left without inline handlers and falls back to the interstitial, shown to the player who decides.
      */
     protected override buildContextChoice(context: TriggeredAbilityContext): IResolutionChoice {
         const choice = super.buildContextChoice(context);
 
         const chooser = context.ability.playerChoosingOptional ?? RelativePlayer.Self;
-        if (!context.ability.optional || chooser !== RelativePlayer.Self) {
+        if (!context.ability.optional || chooser !== RelativePlayer.Self || context.ability.getResolvingPlayerChoice(context)) {
             return choice;
         }
 

@@ -1,3 +1,5 @@
+import type { AbilityContext } from '../../../core/ability/AbilityContext';
+import type { Card } from '../../../core/card/Card';
 import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { ILeaderUnitAbilityRegistrar, ILeaderUnitLeaderSideAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { LeaderUnitCard } from '../../../core/card/LeaderUnitCard';
@@ -19,7 +21,7 @@ export default class CalKestisICantKeepHiding extends LeaderUnitCard {
                 choosingPlayer: RelativePlayer.Opponent,
                 controller: RelativePlayer.Opponent,
                 cardTypeFilter: WildcardCardType.Unit,
-                cardCondition: (card) => card.canBeExhausted() && !card.exhausted,
+                cardCondition: (card, context) => this.isReadyUnitOfChosenOpponent(card, context),
                 immediateEffect: AbilityHelper.immediateEffects.exhaust()
             },
         });
@@ -32,9 +34,17 @@ export default class CalKestisICantKeepHiding extends LeaderUnitCard {
                 choosingPlayer: RelativePlayer.Opponent,
                 controller: RelativePlayer.Opponent,
                 cardTypeFilter: WildcardCardType.Unit,
-                cardCondition: (card) => card.canBeExhausted() && !card.exhausted,
+                cardCondition: (card, context) => this.isReadyUnitOfChosenOpponent(card, context),
                 immediateEffect: AbilityHelper.immediateEffects.exhaust()
             },
         });
+    }
+
+    /**
+     * A ready unit the opponent controls. With several opponents, the player first chooses the opponent (who then
+     * chooses one of their own units); before that choice any opponent's ready unit counts.
+     */
+    private isReadyUnitOfChosenOpponent(card: Card, context: AbilityContext): boolean {
+        return card.canBeExhausted() && !card.exhausted && (context.chosenOpponent == null || card.controller === context.chosenOpponent);
     }
 }

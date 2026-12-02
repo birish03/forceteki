@@ -21,9 +21,11 @@ export default class MysteriousDisappearance extends EventCard {
                 unit: {
                     dependsOn: 'player',
                     // The chosen player picks from their own units, regardless of who played this.
-                    choosingPlayer: (context) => (context.targets.player === context.player ? RelativePlayer.Self : RelativePlayer.Opponent),
+                    choosingPlayer: (context) => context.targets.player,
                     controller: (context) => (context.targets.player === context.player ? RelativePlayer.Self : RelativePlayer.Opponent),
                     cardTypeFilter: WildcardCardType.NonLeaderUnit,
+                    // only that player's own units (with several opponents, "an opponent's" would include them all)
+                    cardCondition: (card, context) => card.controller === context.targets.player,
                     // Worded from the chooser's point of view, since it may be the opponent reading it.
                     activePromptTitle: (context) => (context.targets.player === context.player
                         ? 'Choose a non-leader unit. You may defeat it.'

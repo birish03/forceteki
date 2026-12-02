@@ -1,4 +1,5 @@
 import type { AbilityContext } from '../core/ability/AbilityContext';
+import type { Player } from '../core/Player';
 import type { Card } from '../core/card/Card';
 import { CardType, EffectName, EventName, ZoneName, RelativePlayer, WildcardCardType, GameStateChangeRequired, PlayType } from '../core/Constants';
 import { type ICardTargetSystemProperties, CardTargetSystem } from '../core/gameSystem/CardTargetSystem';
@@ -11,7 +12,8 @@ import { Helpers } from '../core/utils/Helpers';
 export interface IResourceCardProperties extends ICardTargetSystemProperties {
     // TODO: remove completely if faceup logic is not needed
     // faceup?: boolean;
-    targetPlayer?: RelativePlayer;
+    // a relative player, or the given player (such as a card's owner, with several opponents)
+    targetPlayer?: RelativePlayer | Player;
     readyResource?: boolean;
 }
 
@@ -74,20 +76,22 @@ export class ResourceCardSystem<TContext extends AbilityContext = AbilityContext
             }
         }
 
-        if (properties.targetPlayer === RelativePlayer.Self) {
+        // the player's own resources, whether named as Self or as the player
+        if (properties.targetPlayer === RelativePlayer.Self || properties.targetPlayer === context.player) {
             if (numberOfTargets === 1 && card === context.source) {
                 return [`move {0} to their resources${suffix}`, [this.getTargetMessage(card, context)]];
             }
             return [`move {0} to their resources${suffix}`, [ChatHelpers.pluralize(numberOfTargets, 'a card', 'cards')]];
         }
 
+        const resourceControllingPlayer = this.getResourceControllingPlayer(properties, context);
         if (numberOfTargets === 1 && card === context.source) {
-            return [`move {0} to {1}'s resources${suffix}`, [this.getTargetMessage(card, context), card.controller.opponent]];
+            return [`move {0} to {1}'s resources${suffix}`, [this.getTargetMessage(card, context), resourceControllingPlayer]];
         }
-        if (numberOfTargets === 1 && card === context.getOpponent().getTopCardOfDeck()) {
-            return [`move the top card of {0}'s deck to their resources${suffix}`, [context.getOpponent()]];
+        if (numberOfTargets === 1 && card === resourceControllingPlayer.getTopCardOfDeck()) {
+            return [`move the top card of {0}'s deck to their resources${suffix}`, [resourceControllingPlayer]];
         }
-        return [`move {0} to {1}'s resources${suffix}`, [ChatHelpers.pluralize(numberOfTargets, 'a card', 'cards'), context.getOpponent()]];
+        return [`move {0} to {1}'s resources${suffix}`, [ChatHelpers.pluralize(numberOfTargets, 'a card', 'cards'), resourceControllingPlayer]];
     }
 
     public override addPropertiesToEvent(event: any, card: Card, context: TContext, additionalProperties?: Partial<IResourceCardProperties>): void {
@@ -123,7 +127,10 @@ export class ResourceCardSystem<TContext extends AbilityContext = AbilityContext
         return super.canAffectInternal(card, context);
     }
 
-    private getResourceControllingPlayer(properties: IResourceCardProperties, context: TContext) {
+    private getResourceControllingPlayer(properties: Pick<IResourceCardProperties, 'targetPlayer'>, context: TContext): Player {
+        if (typeof properties.targetPlayer === 'object') {
+            return properties.targetPlayer;
+        }
         return properties.targetPlayer === RelativePlayer.Self ? context.player : context.getOpponent();
     }
 }

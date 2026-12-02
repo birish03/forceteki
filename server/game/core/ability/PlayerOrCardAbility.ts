@@ -36,6 +36,13 @@ export type IPlayerOrCardAbilityProps<TContext extends AbilityContext> = IAbilit
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface IPlayerOrCardAbilityState extends IGameObjectBaseState { }
 
+/** See {@link PlayerOrCardAbility.getResolvingPlayerChoice} */
+export interface IResolvingPlayerChoice {
+    chooser: Player;
+    choices: Player[];
+    promptTitle: string;
+}
+
 /**
  * Base class representing an ability that can be done by the player
  * or triggered by card text. This includes card actions, reactions,
@@ -87,6 +94,15 @@ export abstract class PlayerOrCardAbility extends GameObjectBase {
             return true;
         }
         return this.targetResolvers.some((targetResolver) => targetResolver.isChosenByOpponent(context));
+    }
+
+    /**
+     * When another player first chooses who resolves this ability, which player chooses and whom from. The ability is
+     * the chooser's (`context.player`) until they choose, then the chosen player's. For example, with several opponents
+     * the controller of a Bounty unit they defeated chooses which opponent collects it (CR 7.5.13f).
+     */
+    public getResolvingPlayerChoice(_context: AbilityContext): IResolvingPlayerChoice | null {
+        return null;
     }
 
     public constructor(game: Game, card: Card, properties: IPlayerOrCardAbilityProps<AbilityContext>, type = AbilityType.Action) {

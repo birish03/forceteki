@@ -978,6 +978,14 @@ export class Game extends EventEmitter {
             return null;
         }
 
+        // Twin Suns: the player who ran out of time is eliminated, and the others play on
+        if (formatUsesElimination(this.format)) {
+            player.actionTimer.stop();
+            this.addAlert(AlertType.Notification, '{0} is eliminated for running out of time.', player);
+            this.eliminatePlayerLeavingGame(player);
+            return null;
+        }
+
         // a draw if the opponent was about to time out too; read before their timer is stopped, which would drop their turn time
         const opponentTimer = player.opponent.actionTimer;
         const isDraw = ByoyomiTimer.isTimeoutDraw(opponentTimer);
@@ -1284,13 +1292,7 @@ export class Game extends EventEmitter {
 
         // Twin Suns: a player who concedes is eliminated (nobody heals for it), and the game ends at the end of the phase
         if (formatUsesElimination(this.format)) {
-            if (!player.isEliminated && !this.isEnded) {
-                this.eliminatePlayer(player);
-                this.state.gameEndsAtEndOfPhase = true;
-                if (this.getPlayers().filter((remaining) => !remaining.isEliminated).length < 2) {
-                    this.endTwinSunsGame();
-                }
-            }
+            this.eliminatePlayerLeavingGame(player);
             return;
         }
 
@@ -1298,6 +1300,22 @@ export class Game extends EventEmitter {
 
         if (otherPlayer) {
             this.endGame(otherPlayer, GameEndReason.Concede);
+        }
+    }
+
+    /**
+     * Twin Suns: eliminates a player who leaves the game without their base being destroyed (conceding or running out of
+     * time). Nobody heals for it, and the game ends at the end of the phase, or now if fewer than two players remain.
+     */
+    public eliminatePlayerLeavingGame(player: Player): void {
+        if (player.isEliminated || this.isEnded) {
+            return;
+        }
+
+        this.eliminatePlayer(player);
+        this.state.gameEndsAtEndOfPhase = true;
+        if (this.getPlayers().filter((remaining) => !remaining.isEliminated).length < 2) {
+            this.endTwinSunsGame();
         }
     }
 
@@ -2034,6 +2052,8 @@ export class Game extends EventEmitter {
                     manualMode: this.manualMode,
                     owner: this.owner,
                     players: playerState,
+                    // with more than two players the client lays out opponents by seat (clockwise turn order); a 1v1 state is unchanged
+                    seatOrder: this.getPlayers().length > 2 ? this.getPlayers().map((player) => player.id) : undefined,
                     phase: this.currentPhase,
                     newMessages: newMessages,
                     messageOffset: lastMessageOffset,
@@ -2206,6 +2226,12 @@ export class Game extends EventEmitter {
             return false;
         }
 
+        // Twin Suns: with several opponents an undo needs nobody's approval (a decision for our games among friends),
+        // rather than asking every opponent
+        if (this.getPlayerById(playerId).opponents.length > 1) {
+            return false;
+        }
+
         if (rollbackInformation.requiresConfirmation || this.freeUndoLimit.hasReachedLimit(playerId)) {
             return true;
         }
@@ -2217,15 +2243,13 @@ export class Game extends EventEmitter {
             return true;
         }
 
-        // check if opponent has revealed information on their turn
-        const opponent = player.opponent;
-
         // if it's the undoing player's action, no risk of revealed information
         if (this.currentPhase === PhaseName.Action && this.actionPhaseActivePlayer === player) {
             return false;
         }
 
-        return !!opponent.hasResolvedAbilityThisTimepoint;
+        // check if an opponent has revealed information on their turn
+        return player.opponents.some((opponent) => opponent.hasResolvedAbilityThisTimepoint);
     }
 
     /**

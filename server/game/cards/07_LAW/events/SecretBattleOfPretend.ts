@@ -21,7 +21,10 @@ export default class SecretBattleOfPretend extends EventCard {
             },
             ifYouDo: (ifYouDoContext) => {
                 const differentAspectCount = new Set(ifYouDoContext.target?.aspects).size;
-                const numCards = Math.min(differentAspectCount, ifYouDoContext.player.opponent.getArenaUnits({ arena: ifYouDoContext.target?.zoneName }).length);
+                // enemy units of any opponent in that arena
+                const enemyUnitsInArena = ifYouDoContext.player.opponents
+                    .reduce((total, opponent) => total + opponent.getArenaUnits({ arena: ifYouDoContext.target?.zoneName }).length, 0);
+                const numCards = Math.min(differentAspectCount, enemyUnitsInArena);
                 return {
                     title: 'For each different aspect it has, exhaust an enemy unit in the same arena',
                     targetResolver: {

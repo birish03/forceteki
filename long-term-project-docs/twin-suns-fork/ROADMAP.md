@@ -40,7 +40,7 @@ Goal: a Twin Suns simulator (4p first, then 3p, then 2v2) with Karabast-level ru
 4. **Eliminated player's cards:** what happens to units they control but don't own, captured cards, upgrades on others' units, and lasting effects they created?
 5. **Wording:** how "an opponent", "each opponent", "the defending player" and Bounty resolve; which opponent you may attack (any opponent?); Plot and other recent keywords.
 6. **Ban list:** Twin Suns suspended cards, if any.
-7. **Hosting (Phase 7):** VPS vs. a free tier; domain; sign-in method (next-auth with Discord or Google).
+7. **Hosting (Phase 7):** VPS vs. a free tier; domain; sign-in method (next-auth with Discord or Google). *Answered 2026-12-02:* a DigitalOcean droplet with our own domain, and no sign-in at all (nicknames); see Phase 7a.
 8. **Upstream:** whether to share our work with Karabast maintainers later. Optional, since we're independent, but cheap if our code mirrors their PR #3226 design.
 9. **Petranaki UX reference:** screenshots or recordings of a 4p Petranaki game, so the user can mark what they like and dislike.
 
@@ -48,7 +48,7 @@ Goal: a Twin Suns simulator (4p first, then 3p, then 2v2) with Karabast-level ru
 - GitHub: forks of `SWU-Karabast/forceteki` and `SWU-Karabast/forceteki-client` under the user's account, added to future sessions with push access.
 - The CR v8.0 PDF (upload) or permission to allow its host.
 - Feedback at playtest checkpoints (end of Phases 2, 5 and 6), ideally 4 people.
-- Later: a hosting account and domain (Phase 7).
+- A hosting account and domain (Phase 7a, in progress on the user's side): droplet, DNS, firewall, Docker. See `HOSTING.md`.
 
 ## Working across sessions
 Containers are ephemeral, so **all project memory lives in the engine fork**:
@@ -123,6 +123,38 @@ Reuse the Faux Suns code (`ClaimCounterSystem`, `SwuGameFormat.FauxSuns`, Twin S
 - Reuse the existing pieces: `UnitsBoard`, `BoardLeaders`, `ClaimCounterIndicators`, `PlayerHand`, `Resources`.
 - Clear UI for choosing which player to target or attack.
 - Turn indicator by seat; elimination and game-over screens.
+- **Status:** built in session 6 as opponent panels plus one focused opponent. The table layout below replaces it (user decision, 2026-12-01).
+- **Status, 2026-12-02:** done apart from the playtest, which waits for the Phase 7a server.
+  - The table layout (5b) is built.
+  - Attacks across the table and the choose-an-opponent prompt have control tests.
+  - No card or engine path reads a single opponent outside 1v1-only code.
+
+### Phase 5b — Table layout (decided 2026-12-01, before the playtest and Phase 6) — built in session 6
+Change from the sketch below, by user request: your hand gets a full-width tray at the bottom of the screen. The bottom-right opponent's strip moves to the bottom edge of their own quarter.
+
+The user wants Petranaki's 4-player *layout*, with Karabast's look: every player's arenas visible at once, both of each player's leaders with their text, and the four bases together in the centre. Nothing is hidden behind a click.
+
+```
++----------------------------------+----------------------------------+
+| P2 strip: name, counters, R, hand, deck, discard | P3 strip (mirrored)   |
+| [ P2 space ]      [ P2 ground ]  | [ P3 space ]      [ P3 ground ]  |
+| [leader][leader]  [  P2 base  ]  | [  P3 base  ]  [leader][leader]  |
+|------------------------------ prompt ------------------------------|
+| [leader][leader]  [  P1 base  ]  | [  P4 base  ]  [leader][leader]  |
+| [ P1 space ]      [ P1 ground ]  | [ P4 space ]      [ P4 ground ]  |
+| P1 tray: hand, resources, actions | P4 strip: name, counters, R, ... |
++----------------------------------+----------------------------------+
+```
+- Seats go clockwise from you: you bottom-left, then top-left, top-right, bottom-right, so turns move around the table.
+- Each quadrant faces the centre: its bases and leaders sit next to the middle line, and its arenas toward the outer edge. Every player has space on the left and ground on the right, the same as 1v1.
+- Your hand, resources and action buttons fill your half of the bottom row. The opponent bottom-right has a slim strip there.
+- Reuse what we have: `getOpponents`/`seatOrder`, `UnitsBoard` (one player's arena), `BoardLeaders` (full leaders), `LeaderBaseCard`, the claim-counter logic for each player, `EliminatedBanner`, the shared-victory title, `/BoardPreview` and both browser scripts.
+- Drop `TwinSunsOpponentPanels` and `useFocusedOpponent`: the "Targets" glow and the auto-switching are no longer needed.
+- Risks to settle while building:
+  - **Space:** a quadrant is about 580×480 px at 1440×1000 with chat open, so cards in play must be smaller than 1v1's, and a crowded arena needs to shrink or overlap its cards.
+  - **Leader text:** two landscape leaders per player in the middle rows is tight, and the text will be small (hover still previews the full card).
+- Later polish (Phase 6 or 8), not 5b: three players (the empty quadrant could hold the last-played card), portrait and mobile, card-size tuning for big boards.
+- **Exit:** the `twinSunsBoard` render tests and the 4-browser run pass on the table layout, and screenshots are in `GALLERY.md`. Then comes the Phase 5 playtest.
 
 ### Phase 6 — Clarity and animations
 - Action announcements ("P2 attacks P4's base with X").
@@ -130,18 +162,149 @@ Reuse the Faux Suns code (`ClaimCounterSystem`, `SwuGameFormat.FauxSuns`, Twin S
 - Trigger and resolution banner; highlighted cards changed by the last action.
 - Readable game log with player colours.
 - Build on upstream's `feat/animation-system` branches if they have landed, otherwise our own CSS/Framer layer.
+- **Fully reversible (user decision, 2026-12-02).** If a feature turns out to be too much, it must come out cleanly:
+  - **Additive only.** Each feature is its own component, in its own folder (`Gameboard/TwinSunsBoard/clarity/`). The existing board, log and prompts are not rewritten. They gain at most one mount point per feature.
+  - **Engine changes are additive too.** A feature that needs data from the engine (for example a "last actions" feed) gets new, optional fields in the game state. Nothing existing changes shape, so the client works with or without them.
+  - **A switch per feature,** in the client's preferences: announcements, attack arrows, highlights and the coloured log. Each player can turn one off for themselves. One server-wide switch (`NEXT_PUBLIC_TWIN_SUNS_CLARITY=off`) hides them all at the next deploy.
+  - **One feature per commit series,** never mixed with other work, so `git revert` of that series removes it entirely.
+  - Spectators and captures: render captures are taken with the features off, so turning one off never changes the captured boards. Features needing new state get their own capture.
 
-### Phase 7 — Hosting for friends
-- Docker Compose (engine, client, optional DynamoDB Local) on a small VPS, HTTPS via Caddy.
-- next-auth sign-in.
-- Our own card-image storage, so we don't hotlink Karabast's S3. Their `images-scripts/process_cards.py` can generate the images.
-- Rebrand the name and logo so we don't look like official Karabast.
+### Phase 6b — Quality of life: sleeves, table backgrounds, alt arts (added 2026-12-02, user wishes)
+Not rules work, so it can go alongside Phase 6, after the playtests settle what's most needed.
+
+**1. Card backs ("sleeves") and table backgrounds.** Karabast has both as "cosmetics":
+- How Karabast does it:
+  - the catalogue is a list in the database (`CosmeticsService`), each entry with a title and a type (`cardback`, `background`, `playmat`);
+  - the images sit in Karabast's own storage bucket;
+  - only signed-in players can pick one, and the choice is saved with the account;
+  - the repo's local test list has about 22 card backs, 16 backgrounds and 9 playmats. Playmats are switched off in the client.
+- What we need, since we have no accounts:
+  - **Catalogue:** load a list into our DynamoDB Local at deploy, from a manifest file in `selfhost/`.
+  - **Choosing:** unlock the client's existing cosmetics tab for self-hosted players. The choice is kept in the browser and sent with the nickname. The engine checks it against the catalogue, as it does for the nickname.
+  - **Images:** two options:
+    - **a. Karabast's:** point at Karabast's public URLs. That's quick, but it hotlinks their bucket. Many of their card backs are sponsor or community designs (stores, podcasts), so ask the Karabast maintainers first.
+    - **b. Our own — chosen by the user (2026-12-02).** The user uploads PNGs to `selfhost/cosmetics/cardbacks/` and `selfhost/cosmetics/backgrounds/` in the engine repo. The file name is the title, and the sizes are in the folder's README: card backs 718 × 1000, backgrounds 2880 × 1800, the same as Karabast's defaults. The deploy converts them to WebP, Caddy serves them, and the manifest is built from the folder. Karabast's default card back and background stay available.
+- Size: small, about a session. It mostly reuses Karabast's own cosmetics code.
+
+**2. Alt arts (Hyperspace, Showcase, Prestige, Serialized, …).** You play with your fancy versions, like at the table:
+- What exists today:
+  - the official card data has every variant, each pointing at its original card, with its own art;
+  - but Karabast's card download (`scripts/fetchdata.js`, "just filter out variants for now") and its image pipeline (`images-scripts/process_cards.py`) both skip variants;
+  - so Karabast's image bucket only has the original printings.
+- Plan:
+  1. **Variant map.** A script of our own (kept apart from `fetchdata.js`, for cheap upstream merges) writes, for each original card, its variants: the variant type, set, number and art link.
+  2. **Our own card-image storage, for the alt arts only.** The standard art stays on Karabast's public `karabast-data` bucket, which is what we use today; mirroring that too remains a Phase 7 item. This brings Phase 7's "own card-image storage" forward. Run the image pipeline over the variants: full card plus the cropped in-play image, in our sizes. Host the images on the droplet (Caddy) or in DigitalOcean Spaces (about $5 a month). Full-art variants may need their own crop for the in-play view.
+  3. **Choosing art.** A player setting: Standard, Best available or Random alt. The art is picked once, when the deck loads, so a card doesn't change art mid-game. If a swudb deck already names a variant printing, we use that one. Decided by the user (2026-12-02):
+     - **No foils:** a foil looks the same as its non-foil art on screen.
+     - **Leaders:** the Showcase art, which is in practice a leader's only alt art; otherwise Standard.
+     - **Other cards, Best available:** Prestige > Hyperspace > Standard. It always takes Prestige when a card has one.
+     - **Random alt:** picks at random among the card's alt arts, Weekly Play (OP promo) art included, and may also pick Standard. Weekly Play art is only used by Random, never by Best available.
+  4. **Engine → client.** Each card gets an art field in the game state. It's purely cosmetic and never read by the rules. The client builds image links from it, falling back to the standard art. Everyone sees the owner's art, as at a real table. This changes `getState`, so the captured states are regenerated.
+- Notes:
+  - the variant images are FFG's art, fine for a private group but not for public distribution;
+  - check how swudb deck exports name variant printings.
+- Size: a few sessions, mostly the image pipeline and hosting.
+
+### Phase 7a — Private playtest server (brought forward 2026-12-02) — code done 2026-12-02; waiting on the user's droplet
+The site the user and friends actually play on. The user is building the droplet, domain and Docker host meanwhile (`HOSTING.md`, "What the user does"). Three parts, in this order:
+
+**7a.1 Self-hosting config and deploy files.** See `HOSTING.md` for details.
+- One droplet runs Caddy, the client, the engine (production mode) and DynamoDB Local in Docker Compose.
+- Env switches for a self-hosted server:
+  - the base URL for lobby links;
+  - anonymous chat and spectating;
+  - no timers;
+  - a deck-import proxy.
+- A client Dockerfile and `deploy.sh`.
+
+**7a.2 No accounts: join by link, pick a nickname** (user decision 2026-12-02). Nobody signs in.
+- Flow: a player opens an invite link, types a **nickname**, pastes a **swudb link**, and is in.
+- Nickname:
+  - Asked once and remembered in the browser (localStorage, next to the existing anonymous id), with a way to change it.
+  - Sent to the engine with the anonymous identity. It replaces "anonymous 3dea2c" everywhere the name shows: lobby, board, chat, game log, end screen.
+  - The engine checks it:
+    - length;
+    - the existing profanity filter;
+    - **unique within the lobby** — a clash is refused with a clear message. Winners are recorded by name, so two players with the same name would be ambiguous.
+  - The client's own copy of the anonymous name format (`User.usernameForId`) must change in step with the engine's.
+- Decks: anonymous decks already live in the browser's localStorage, so pasting a swudb link once is enough per browser.
+- Hide sign-in everywhere (`NEXT_PUBLIC_HIDE_LOGIN` already exists), and with it everything account-only: saved server decks, preferences sync, cosmetics, reports, mod tools.
+- Same browser = same player: refreshing or reconnecting keeps your seat. A different browser or device is a new player. That's fine for friends.
+
+**7a.3 A lobby-first home page, without Karabast branding** (user decision 2026-12-02).
+- The home page exists to start a game. It has:
+  - your nickname;
+  - a **Create lobby** card: format **Twin Suns** by default, private, with a deck link box;
+  - "Join with a link" help text.
+- Removed: Karabast logo and name, quick match, public game list, news and announcements, the decks page, cosmetics and login. The other formats stay in the format dropdown, for 2-player testing.
+- Name and title: a neutral placeholder (for example "Twin Suns") until the user picks a name and logo.
+- Keep:
+  - a small footer, "Unofficial fan project, not affiliated with Disney, Lucasfilm or Fantasy Flight Games. Built on Karabast (MIT).";
+  - the MIT license notices in both repos.
+  - Drop the Terms page links to karabast.net.
+- **Keep upstream merges cheap:** gate the changes behind one self-hosted switch or a `branding` config, plus a separate home page component. Avoid deleting or rewriting upstream components in place, so `git merge upstream/main` keeps working.
+
+**Exit:** four people on four networks:
+- open `https://play.<domain>`;
+- pick nicknames;
+- paste swudb Twin Suns decks;
+- join one private lobby by link;
+- play a game to the end.
+
+### Phase 7 — If it grows
+Only if more people than the friend group use it:
+- Real accounts (next-auth with Discord, which we already inherit), with saved decks and preferences.
+- Our own card-image storage, so we don't hotlink Karabast's S3. Their `images-scripts/process_cards.py` can generate the images. (Brought forward if Phase 6b's alt arts are done; it starts with the variant images.)
+- A real name and logo.
+- Public lobbies.
+- Reports and moderation.
 
 ### Phase 8 — Extras
 - 3-player polish (layout and balance edge cases).
 - 2v2 (`teamId`, shared win, teammate targeting rules).
-- Simple bots for filling seats and solo testing.
+- Bots: moved to their own track, see **Track B — Bots** below.
 - A dev "hot-seat" mode where one browser controls all seats.
+
+## Track B — Bots (added 2026-12-02; built in parallel, merged after the playtests)
+Bots fill empty seats and give solo practice. Neither we nor Karabast have any yet. They are built **alongside** the main phases, on their own branch, and merged into `main` once the playtests with friends are done. The user's decision: start early while there's time, ship later.
+
+**How a bot plays.** A seat with no browser, driven inside the engine. It reads the same prompt a player gets (which cards are selectable, which buttons) and answers with the same commands a client sends. So it can only make legal moves, and it needs no rules of its own.
+
+**How it is kept separate**
+- Branch `ts/bots`, started from `main` once the current work is merged there. `main` is merged into it regularly, so it never falls far behind.
+- New code only, in its own folder (`server/game/bots/`, plus specs under `test/scenarios/Bots/`). Existing files gain only small, marked hooks:
+  - a lobby seat that isn't tied to a socket;
+  - an "Add bot" button in the lobby.
+- Behind a switch (`BOTS_ENABLED`), so even after merging, bots stay off until they're wanted.
+- It can run in a separate Claude session from the playtest and Phase 6 work. They touch different files, and conflicts would only be in the lobby hooks.
+
+**Milestones**
+- **B1. Bot driver and self-play.** A bot that answers every prompt type with a random legal choice:
+  - multi-select, damage distribution, number and dropdown choices, trigger order, deck searches;
+  - plus a headless harness that plays whole 3–4 bot games with real decks.
+  - Bonus: that harness is also a **crash fuzzer** for the card sweep. Thousands of random 4-player games will find crashes before the friends do. Useful even before the bots are smart. About 1–2 sessions.
+- **B2. Rules of thumb.** About 2–4 sessions:
+  - play the best affordable card;
+  - make favourable trades;
+  - claim counters sensibly;
+  - pick targets by value;
+  - Twin Suns judgement: finish a low player (heal 5, the game's end begins), avoid having the lowest base near the end, go after whoever is winning.
+  Roughly Petranaki's level or a little better.
+- **B3. In the lobby.**
+  - "Add bot" fills a seat, with a difficulty choice. Bots show by a bot name in chat and on the table.
+  - A game with bots is never sent to stats.
+  - About 1 session.
+- **B4. Lookahead.** The engine can already snapshot and roll back (that's how undo works). The bot tries each legal action, plays it out to its next decision, scores the board and rolls back. About 2–4 sessions.
+  - It only simulates what it is allowed to know: no peeking at hands or deck order.
+  - On the 2 vCPU droplet it works to about 1–2 seconds of thinking per decision: fine for one or two bots, not a crowd.
+- **B5 (only if B4 disappoints).** An LLM choosing among the legal moves. Smarter at strategy, but slower and costs money per game.
+
+**Limits to expect.** Weak at long plans and table politics. Unusual cards (control swaps, rotations, Vermillion) are played poorly unless given hints.
+
+**Merging into `main`.** After the friend playtests, when the main track is quiet:
+1. merge `main` into `ts/bots` one last time;
+2. run the full suites, the bot self-play run, and a live game with a bot;
+3. then merge to `main`, with `BOTS_ENABLED` off until the group wants it.
 
 ## Critical files (Karabast fork)
 - **Engine:**

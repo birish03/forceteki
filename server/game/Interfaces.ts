@@ -177,6 +177,12 @@ export interface IAbilityProps<TContext extends AbilityContext> {
     // TODO: Update this property's interaction with SubSteps (then/ifYouDo) and the card A New Adventure
     canBeTriggeredBy?: RelativePlayerFilter;
 
+    /**
+     * For a then / ifYouDo step: the exact player who resolves it, where `canBeTriggeredBy` (relative to the card's
+     * controller) can't say which of several opponents it is. `canBeTriggeredBy` must still match that player.
+     */
+    resolvingPlayer?: Player;
+
     /** If this is a gained ability, gives the source card that is giving the ability */
     gainAbilitySource?: Card;
 

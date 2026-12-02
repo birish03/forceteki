@@ -25,7 +25,8 @@ export default class ForcedPacification extends EventCard {
             },
             ifYouDo: (ifYouDoContext) => {
                 const defeatResolved = ifYouDoContext.events.filter((e) => e.name === EventName.OnCardDefeated && e.resolutionStatus === EventResolutionStatus.RESOLVED).length;
-                const enemyUnitCount = ifYouDoContext.player.opponent.getArenaUnits().length;
+                // enemy units of every opponent
+                const enemyUnitCount = ifYouDoContext.player.opponents.reduce((total, opponent) => total + opponent.getArenaUnits().length, 0);
                 const exhaustCount = Math.min(defeatResolved * 2, enemyUnitCount);
 
                 return ({

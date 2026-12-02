@@ -1,4 +1,5 @@
-import { CardPool, GamesToWinMode, SwuGameFormat } from '../../../../server/game/core/Constants';
+import { CardPool, GamesToWinMode, RematchMode, SwuGameFormat } from '../../../../server/game/core/Constants';
+import { CommandRejectionReason, LobbyCommand } from '../../../../server/gamenode/SocketCommands';
 import { serverIntegration } from '../../../helpers/server/ServerIntegrationHelper';
 import type { ServerTestHarness } from '../../../helpers/server/ServerTestHarness';
 import type { TestClient } from '../../../helpers/server/TestClient';
@@ -53,6 +54,27 @@ describe('Twin Suns lobby', function () {
                 expect(client.gameState).toBeTruthy();
                 expect(Object.keys(client.gameState.players).length).toBe(4);
             }
+        });
+
+        it('offers a rematch after the game but never a conversion to best of three', async function () {
+            const { owner, guests } = await openTwinSunsLobbyAsync(contextRef.harness, 2);
+            const everyone = [owner, ...guests];
+            for (const client of everyone) {
+                await client.setReadyStatusAsync(true);
+            }
+            await owner.startGameAsync();
+
+            // two of the three concede, which ends the game (CR 12.7)
+            await guests[0].concedeAsync();
+            await guests[1].concedeAsync();
+            expect(owner.gameState.winners.length).toBe(1);
+
+            await owner.requestRematchAsync(RematchMode.Bo1ConvertToBo3);
+            expect(owner.rejections).toEqual([{ command: LobbyCommand.RequestRematch, reason: CommandRejectionReason.NotAllowed }]);
+            expect(guests[0].lobbyState.rematchRequest).toBeFalsy();
+
+            await owner.requestRematchAsync(RematchMode.Reset);
+            expect(guests[0].lobbyState.rematchRequest?.mode).toBe(RematchMode.Reset);
         });
 
         it('does not start with only two players', async function () {

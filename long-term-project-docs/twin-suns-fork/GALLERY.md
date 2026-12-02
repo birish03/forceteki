@@ -9,6 +9,80 @@ Phases 1–4 are engine and server work: they have no new visuals, and their pro
 
 ---
 
+## 2026-12-02 — Phase 6 start: a smaller table
+
+Folder: [`screenshots/2026-12-02-phase6-table-scale/`](screenshots/2026-12-02-phase6-table-scale/)
+
+After the first playtest the user asked for everything to be smaller, so a full arena fits without scrolling. A busy board drawn through `/BoardPreview` (the captured `twinSunsBoard` state with extra units and a full hand), at 1440×820 and 1280×680.
+
+| | |
+|---|---|
+| ![Before](screenshots/2026-12-02-phase6-table-scale/01-before.jpg) | **1. Before.** Leaders and bases take a third of each seat, so the arenas are short. The power and HP numbers are sized to the window, so on small units they swamp the card. |
+| ![After](screenshots/2026-12-02-phase6-table-scale/02-after.jpg) | **2. After.** Leaders and bases are drawn small (hover for the whole card), and the arenas get the room. Each arena picks the number of columns that lets its units be largest. The numbers, tokens and base damage are sized to the card. The hand tray is lower. |
+| ![Smaller window](screenshots/2026-12-02-phase6-table-scale/03-after-smaller-window.jpg) | **3. A smaller window** (1280×680). Every unit is still in view. |
+| ![Hovered hand card](screenshots/2026-12-02-phase6-table-scale/04-hand-card-hovered.jpg) | **4. Hovering a hand card** grows it out over the table. The full-size preview still appears beside it. A hand of twelve fits by overlapping more. |
+
+---
+
+## 2026-12-02 — Phase 7a: the self-hosted server
+
+Folder: [`screenshots/2026-12-02-phase7a-self-hosted/`](screenshots/2026-12-02-phase7a-self-hosted/)
+
+The production build, run as `selfhost/docker-compose.yml` runs it: Caddy over HTTPS, the client, the engine in production mode, and DynamoDB Local. It used stand-in hostnames (`play.localhost`, `api.localhost`). Four automated browsers (`tools/twin-suns-selfhost.js`) played it the way friends will.
+
+| | |
+|---|---|
+| ![Pick a nickname](screenshots/2026-12-02-phase7a-self-hosted/01-pick-a-nickname.jpg) | **1. First visit:** pick a nickname. Nothing else loads until you do, including when you arrive by an invite link. |
+| ![Home page](screenshots/2026-12-02-phase7a-self-hosted/02-home-page.jpg) | **2. The home page** exists to start a game. It has your nickname (with a Change button) and the create-lobby form, defaulting to Twin Suns and private. There's no Karabast logo, news, public games, quick match or sign-in. Paste a deck link, or the deck's JSON. |
+| ![Lobby](screenshots/2026-12-02-phase7a-self-hosted/03-lobby-with-nicknames.jpg) | **3. The lobby**, after the host shared the invite link and three friends opened it. Everyone appears under their nickname, and the lobby title is the site's placeholder name. |
+| ![Game started](screenshots/2026-12-02-phase7a-self-hosted/04-game-started.jpg) | **4. The game started** for all four, each seat named by nickname. |
+
+---
+
+## 2026-12-01 — Phase 5b: the table layout
+
+Folder: [`screenshots/2026-12-01-phase5b-table-layout/`](screenshots/2026-12-01-phase5b-table-layout/)
+
+This replaces the panel board below. Every player has a quarter of the table, with you bottom left and the others clockwise in turn order. All arenas, both leaders of each player (with their text) and all four bases are in view at once. The bases sit together in the middle, around the prompt. Your hand fills a full-width tray at the bottom. Opponents show only their card counts.
+
+Shots 1–3 come from a live game (`tools/twin-suns-4p.js`, four browsers). Shots 4–8 draw the engine's captured states through `/BoardPreview` (`tools/twin-suns-preview.js`).
+
+| | |
+|---|---|
+| ![Action phase](screenshots/2026-12-01-phase5b-table-layout/01-action-phase-start.jpg) | **1. First action of the game.** The top-left player has the initiative, glows red and is marked "Their turn". The prompt names them. Each opponent's strip shows resources, hand, deck and a Discard button that opens their discard pile. Unclaimed counters wait in the middle. |
+| ![After Blast](screenshots/2026-12-01-phase5b-table-layout/02-after-blast-their-turn.jpg) | **2. After claiming Blast.** The three other bases took 1 damage. The player who claimed it now holds Initiative and Blast (blue chips, since it's you), and the turn has moved on clockwise. |
+| ![Your turn](screenshots/2026-12-01-phase5b-table-layout/03-your-turn.jpg) | **3. Your turn.** Your seat glows blue with "Your turn", and your leader with a usable action is highlighted. Opponents' counters are red chips in their strips. |
+| ![Units and an elimination](screenshots/2026-12-01-phase5b-table-layout/04-units-and-an-elimination.jpg) | **4. Units at the table** (captured state). Each player's space and ground units are in their own arenas, with upgrades and shields. The units shrink as an arena fills. The eliminated player top left is greyed out. |
+| ![Eliminated](screenshots/2026-12-01-phase5b-table-layout/05-eliminated-player.jpg) | **5. The eliminated player's view.** They are now bottom left, with the banner. |
+| ![Spectator](screenshots/2026-12-01-phase5b-table-layout/06-spectator.jpg) | **6. A spectator** sees every player by seat, from seat 1. |
+| ![Shared victory](screenshots/2026-12-01-phase5b-table-layout/07-shared-victory.jpg) | **7. A shared victory** (two winners filled in). |
+| ![Three players](screenshots/2026-12-01-phase5b-table-layout/08-three-players.jpg) | **8. Three players.** The bottom-right quarter is left empty. |
+
+---
+
+## 2026-12-01 — Phase 5: the 4-player board (replaced by Phase 5b)
+
+Folder: [`screenshots/2026-12-01-phase5-twin-suns-board/`](screenshots/2026-12-01-phase5-twin-suns-board/)
+
+Shots 1–5 come from a live game: four automated browsers (`tools/twin-suns-4p.js`) create and join a Twin Suns lobby with
+test decks and play setup and the first actions. Shots 6–9 draw the engine's captured `twinSunsBoard` state through the
+client's development-only `/BoardPreview` page (`tools/twin-suns-preview.js`), for situations a short live game doesn't
+reach. The cards there come from the capture, so the names are `player1`–`player4`.
+
+| | |
+|---|---|
+| ![Choosing who starts](screenshots/2026-12-01-phase5-twin-suns-board/01-setup-choose-initiative.jpg) | **1. Setup.** Each opponent has a panel along the top, in turn order. The player who won the flip picks who starts with the initiative from a button per player. |
+| ![Action phase](screenshots/2026-12-01-phase5-twin-suns-board/02-action-phase-start.jpg) | **2. First action of the game.** Each panel shows the opponent's base and damage, their two leaders, and their hand, deck, resource and unit counts. The board below shows your arenas against those of the outlined opponent. |
+| ![After Blast](screenshots/2026-12-01-phase5-twin-suns-board/03-after-blast-their-turn.jpg) | **3. After claiming Blast.** All three opponents' bases took 1 damage. The next player's panel glows red with "Their turn", the board switches to them, and the prompt names them: "Waiting for … to take an action or pass". |
+| ![Next player's turn](screenshots/2026-12-01-phase5-twin-suns-board/04-next-players-turn.jpg) | **4. The next player's view.** The opponent who claimed Blast shows Initiative and Blast chips. Counters held by the opponent on the board also sit on the board's edge. |
+| ![Another opponent shown](screenshots/2026-12-01-phase5-twin-suns-board/05-looking-at-another-opponent.jpg) | **5. Looking at another opponent.** Clicking a panel shows that opponent's arenas on the board. |
+| ![After an elimination](screenshots/2026-12-01-phase5-twin-suns-board/06-after-an-elimination.jpg) | **6. After an elimination** (captured state). player2 is greyed out and marked Eliminated. player3 holds Plan, and it is player4's turn. player1's units and upgrades are on the board, and player1 holds the initiative. |
+| ![Eliminated](screenshots/2026-12-01-phase5-twin-suns-board/07-eliminated-player.jpg) | **7. The eliminated player's view.** A banner explains that the game ends at the end of the phase. "Keep watching" closes it. |
+| ![Spectator](screenshots/2026-12-01-phase5-twin-suns-board/08-spectator.jpg) | **8. A spectator.** The spectator watches from seat 1, with every player named by seat. |
+| ![Shared victory](screenshots/2026-12-01-phase5-twin-suns-board/09-shared-victory.jpg) | **9. A shared victory** (the captured state with two winners filled in). The end screen reads "Shared victory: player1 and player4" (CR 12.7), with no best-of-three conversion. |
+
+---
+
 ## 2026-12-01 — Phase 4: a 4-player Twin Suns lobby
 
 Folder: [`screenshots/2026-12-01-phase4-twin-suns-lobby/`](screenshots/2026-12-01-phase4-twin-suns-lobby/)

@@ -1,3 +1,4 @@
+import type { Player } from './core/Player';
 import type { AbilityContext } from './core/ability/AbilityContext';
 import type { TriggeredAbilityContext } from './core/ability/TriggeredAbilityContext';
 import type { GameSystem } from './core/gameSystem/GameSystem';
@@ -90,7 +91,8 @@ export interface ITargetResolverBase<TContext extends AbilityContext> {
 
     // TODO: allow this be a concrete player object as well as a RelativePlayer enum
     /** Selects which player is choosing the target (defaults to the player controlling the source card) */
-    choosingPlayer?: ((context: TContext) => RelativePlayer) | RelativePlayer;
+    // a relative player, or a given player (with several opponents, a step that each opponent takes in turn)
+    choosingPlayer?: ((context: TContext) => RelativePlayer | Player) | RelativePlayer | Player;
     hideIfNoLegalTargets?: boolean;
     immediateEffect?: GameSystem<TContext>;
     dependsOn?: string;

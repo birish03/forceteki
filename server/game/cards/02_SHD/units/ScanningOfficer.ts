@@ -38,7 +38,7 @@ export default class ScanningOfficer extends NonLeaderUnitCard {
                         }),
                         AbilityHelper.immediateEffects.resourceCard({
                             targetPlayer: RelativePlayer.Opponent,
-                            target: thenContext.player.opponent.getTopCardsOfDeck(smuggleCards.length)
+                            target: thenContext.getOpponent().getTopCardsOfDeck(smuggleCards.length)
                         })
                     ];
                 })

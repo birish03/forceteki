@@ -39,7 +39,8 @@ export default class TheCloneWars extends EventCard {
                     }),
                     AbilityHelper.immediateEffects.createBattleDroid({
                         amount: parseInt(thenContext.select),
-                        target: thenContext.player.opponent
+                        // each opponent creates the full number
+                        target: thenContext.player.opponents
                     })
                 ])
             })

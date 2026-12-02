@@ -205,7 +205,7 @@ global.integration = function (definitions, enableUndo = false) {
             }
 
             const playersWithUnresolvedPrompts = context.allPlayers
-                .filter((player) => player.currentPrompt().menuTitle !== 'Choose an action' && !player.currentPrompt().menuTitle.startsWith('Waiting for opponent'));
+                .filter((player) => player.currentPrompt().menuTitle !== 'Choose an action' && !player.currentPrompt().menuTitle.startsWith('Waiting for '));
 
             if (playersWithUnresolvedPrompts.length > 0) {
                 if (parallelMode) {

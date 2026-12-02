@@ -27,10 +27,12 @@ export default class TakeCover extends EventCard {
                 cardTypeFilter: WildcardCardType.Unit,
                 maxTargets: 1,
             }),
+            // no unit to shield when no damage was healed (none chosen)
             then: (thenContext) => ({
                 title: 'Give a Shield token',
+                thenCondition: () => thenContext.events.some((x) => x.name === EventName.OnDamageHealed),
                 immediateEffect: abilityHelper.immediateEffects.giveShield({
-                    target: thenContext.events.find((x) => x.name === EventName.OnDamageHealed).card
+                    target: thenContext.events.find((x) => x.name === EventName.OnDamageHealed)?.card
                 })
             })
         });

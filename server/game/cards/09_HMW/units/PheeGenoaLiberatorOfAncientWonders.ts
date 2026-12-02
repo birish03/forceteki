@@ -1,7 +1,7 @@
 import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
-import { NamedAction, RelativePlayer, TargetMode } from '../../../core/Constants';
+import { NamedAction, TargetMode } from '../../../core/Constants';
 import { TextHelper } from '../../../core/utils/TextHelper';
 
 export default class PheeGenoaLiberatorOfAncientWonders extends NonLeaderUnitCard {
@@ -15,14 +15,14 @@ export default class PheeGenoaLiberatorOfAncientWonders extends NonLeaderUnitCar
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, abilityHelper: IAbilityHelper) {
         registrar.addTriggeredAbility({
             title: `Exhaust the deployed leader unless its controller pays ${TextHelper.resource(2)}`,
-            chooseOpponent: true,
             contextTitle: (context) => `Exhaust ${context.event.card.title} unless its controller pays ${TextHelper.resource(2)}`,
             when: {
-                onLeaderDeployed: (event, context) => event.card.controller === context.getOpponent()
+                onLeaderDeployed: (event, context) => context.player.isOpponentOf(event.card.controller)
             },
             targetResolver: {
                 mode: TargetMode.SelectUnless,
-                choosingPlayer: RelativePlayer.Opponent,
+                // the deployed leader's controller
+                choosingPlayer: (context) => context.event.card.controller,
                 activePromptTitle: (context) => `[Exhaust] ${context.event.card.title} or [Pay] ${TextHelper.resource(2)}`,
 
                 // A leader deployed as a pilot is an upgrade and cannot be exhausted, but the choice is still offered

@@ -16,6 +16,479 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-02 — Session 7, continued: pull requests to `main`; crashes found by bots, fixed
+
+**Pull requests** (into the forks' own `main`, not Karabast's; the user merges them):
+- https://github.com/birish03/forceteki/pull/1
+- https://github.com/birish03/forceteki-client/pull/1
+
+`selfhost/.env.example` now deploys `BRANCH=main`. A droplet set up before the merge changes its `.env` to match.
+
+**Track B (bots) started on branch `ts/bots`**, with its own log in `TRACK-B-BOTS.md` on that branch. Milestone B1 is done: a random bot that answers any prompt as a browser would, and a self-play runner (`npm run bot-selfplay` there) that plays whole seeded 3–4 player games with random legal decks.
+
+**What the bots found, fixed here on the main track** (specs in `test/scenarios/TwinSuns/MultiplayerBotFindings.spec.ts`). The first 48 games: 7 crashed and many more logged errors. After the fixes, the third round of 60 games had 57 finish. The last fixes below took both stuck games to a normal finish. The fixes:
+- **Engine:**
+  - a card revealed to "the opponent" is shown to every opponent in turn (`ViewCardSystem.getViewOnlyPromptedPlayers`);
+  - a player-targeting system's default target and an opponent-chosen target no longer crash in legality checks made before an opponent is chosen (`PlayerTargetSystem.defaultTargets`, `TargetResolver.getChoosingPlayer` returns null until then);
+  - indirect damage to one opponent goes only on their cards, and they distribute it (`DistributeIndirectDamageToCardsSystem.targetPlayer`, `DistributeAmongTargetsSystem.choosingPlayer`);
+  - a card moved outside the game always goes back to its owner's control (an eliminated player's card captured under another player's unit; `EnumHelpers.zoneMoveRequiresControllerReset`);
+  - resourcing your own card reads the same in chat whether it's named as Self or as the player;
+  - `Player.getEnemyArenaUnits()` returns every opponent's units.
+- **Cards that named "the opponent" when they meant a specific player.** They now name that player as chooser (`choosingPlayer`) or as the player who resolves the step (`resolvingPlayer`):
+  - Look the Other Way;
+  - Syril Karn;
+  - In Debt to Crimson Dawn;
+  - The Conflict Within;
+  - New Tactics;
+  - Qui-Gon Jinn (The Negotiations Will Be Short);
+  - Mysterious Disappearance;
+  - Galactic Escalation;
+  - A New Adventure;
+  - Baylan Skoll;
+  - Rio Durant;
+  - Third Sister;
+  - Survivors' Gauntlet.
+- **Cards that read every opponent, or the defending player, instead of a chosen one:**
+  - Thrawn (Victory Is Mine);
+  - Brutal Traditions;
+  - Knobby White Ice Spider;
+  - Equalize;
+  - Commence the Festivities;
+  - Lawbringer;
+  - Backed by Black Sun;
+  - Sabé;
+  - You're All Clear, Kid;
+  - Cal Kestis (the chosen opponent picks one of their own units);
+  - The Eye of Aldhani (one delayed effect per opponent).
+- **Cards that now ask for an opponent:**
+  - Admiral Trench (Chk-chk-chk-chk) asks which opponent discards;
+  - Kouhun Assassination's title no longer names an opponent before one is chosen.
+- **A game that could freeze:** an effect asked a just-eliminated player to choose (e.g. "each player discards 2", Guerilla Insurgency, The Inquisitor's TIE), and nobody could act again. Now:
+  - a card-choosing prompt (select or view cards, or split damage) meant only for eliminated players ends by itself (`UiPrompt.endsWhenOnlyEliminatedPlayersAreAsked`, opted into by `SelectCardPrompt`, `DisplayCardPrompt` and `DistributeAmongTargetsPrompt`; game-flow choices such as who takes the initiative are left alone);
+  - discarding skips eliminated players;
+  - the resource and mulligan prompts don't wait on an eliminated player (`InitiativePlayerFirstPrompt`). A player eliminated during the regroup resource step, by the card being resourced, froze the game in a bot run.
+- **More cards fixed by the third round:**
+  - Let the Wookiee Win and Watto ask which opponent chooses;
+  - Admiral Ozzel lets each opponent ready a unit in turn;
+  - The Ghost (Whale Watching) and Jango Fett (Concealing the Conspiracy) accept damage with no source card, such as Blast;
+  - the trigger-order title handles events without a card.
+- **Crashes that could also hit 1v1:**
+  - Take Cover and It Binds All Things when nothing was healed;
+  - Lothal Insurgent once it has left play.
+
+**Next:**
+1. The user merges both PRs, sets `BRANCH=main` on the droplet, and redeploys.
+2. Playtest, then Phase 6.
+3. On `ts/bots`: more self-play rounds as fixes land, then B2 (rules of thumb).
+
+---
+
+## 2026-12-02 — Session 7, continued: rulings for the Phase 3 leftovers
+
+The user ruled on the open card questions: go with Claude's defaults, except that undo needs no approval (`RULES.md`, "Our rulings"). New specs:
+- `test/scenarios/TwinSuns/MultiplayerCardRulings.spec.ts` (11);
+- `MultiplayerBounty.spec.ts` (+3);
+- `MultiplayerUndo.spec.ts` (approval removed).
+
+The existing 1v1 specs of every changed card pass unchanged.
+
+- **Undo:** with several opponents, `Game.confirmationRequiredForRollback` returns false, so an undo goes through at once. The refusal message is gone.
+- **Bounty, controller's own unit:** the player chooses which opponent collects it. Generic support for it:
+  - `PlayerOrCardAbility.getResolvingPlayerChoice` (another player chooses who resolves an ability);
+  - a new first step in `AbilityResolver` (`chooseResolvingPlayer`) that hands the context to the chosen player;
+  - `TriggeredAbilityWindow` doesn't put Trigger/Pass inline for such a trigger, so the chosen opponent makes that choice;
+  - `AbilityContext.resolvingPlayerChosen`.
+- **Cards:**
+  - **Breach:** `chooseOpponent` on the excess-damage step.
+  - **The Wrong Ride:** a Select prompt of every split, which auto-resolves with one opponent.
+  - **Impropriety Among Thieves:** one unit per opponent (`ExactlyVariable` with one per controller), rotated a seat round the table.
+  - **Reveal Intentions:** discards go in player order, each from the hand of the player to the right; written for any number of players.
+  - **Vermillion:** any deck, any player, and the controller picks who gets the Credits. New `resolvingPlayer` property on then / ifYouDo steps names the exact player who resolves them.
+- Verified:
+  - lint, validate-cards and validate-specs;
+  - the 311 specs of the changed cards, Bounty and the Twin Suns scenarios;
+  - the full suite (`test-parallel`: 10970 specs, 0 failures);
+  - the undo suite (`test-parallel-undo`: 9440 specs, 0 failures).
+
+**Next:**
+1. The user redeploys and playtests (the smaller table and these rulings).
+2. Phase 6 work, steered by the playtests.
+3. Phase 6b, added to `ROADMAP.md` at the user's request:
+   - card backs and table backgrounds (our own manifest, chosen per browser);
+   - alt arts (a variant map, our own image hosting, art picked when the deck loads).
+   The user chose:
+   - their own card backs and backgrounds, as PNGs in `selfhost/cosmetics/` (sizes in its README);
+   - art tiers: Prestige > Hyperspace > Standard, no foils, Showcase for leaders, Weekly Play only at random (`ROADMAP.md`, Phase 6b).
+4. Remaining TSTODOs (none block play):
+   - another player's leader upgrade on a unit that leaves (11.3.1);
+   - `AttackFlow` with units owned by different opponents;
+   - per-player visibility refinements;
+   - stats and the lobby list for 3–4 players;
+   - multiplayer specs for the rest of `card-test-needs/`.
+
+---
+
+## 2026-12-02 — Session 7, continued: the server is live; the table made smaller (Phase 6 starts)
+
+The deploy worked. The user and two friends played a few turns of a 3-player game on the droplet, and the invite link worked. Their first request: everything on the table is too big. With more than two units an arena felt cramped, and leaders, bases and the hand were larger than needed.
+
+Client changes (screenshots in `GALLERY.md`, "Phase 6 start"):
+- **Seat** (`TwinSunsSeat.tsx`): the leader and base row takes 25% of the seat instead of 34%. Hovering a leader or base shows the whole card.
+- **Arena** (`SeatArena.tsx`): measures itself (new `_hooks/useElementSize.ts`), then picks the number of columns that makes the units largest (`unitWidthFor`, tested in `test/gameboard/twinSunsUnitLayout.test.ts`). The old version guessed columns from a fixed aspect ratio. A unit is now at most 96px wide (it was 7.5rem).
+- **Card numbers sized to the card** (`Cards/cardScale.ts`): GameCard's power/HP/damage, tokens and strip labels, LeaderBaseCard's captured-card labels and the base damage counter now read optional CSS variables. Their fallbacks are the old values, so the 1v1 board is unchanged. The table sets the variables in container query units of each card's wrapper (`unitCardScale` and `leaderBaseCardScale` in `twinSunsSeats.ts`).
+- **Hand**: the tray is 15dvh, down from 20, and the table is 85dvh. `PlayerHand` takes `hoverScale`: a hovered card grows 1.6× out over the table. Without the scroll box, which would clip it, cards overlap up to 80% so a large hand still fits. Only the Twin Suns board passes it, through `PlayerCardTray`'s `handHoverScale`.
+
+**Next:**
+1. The user redeploys (`deploy.sh`) and tries it in a game.
+2. More Phase 6 work, steered by what the playtests show.
+3. Backlog from earlier entries:
+   - the TSTODO cards;
+   - undo approval from every opponent;
+   - the Bounty collector choice.
+
+---
+
+## 2026-12-02 — Session 7, continued: the first deploy on the droplet
+
+The user's first `deploy.sh` on the droplet failed twice before this fix: Docker wasn't installed, then nginx held ports 80/443. `deploy.sh` now checks both. The build then ran for 42 minutes until the engine's `tsc` was killed for lack of memory (exit 137). The client's `npm ci` was running beside it.
+
+- **Engine:** `npm run build-transpile` (`scripts/build-server-transpile.js`) compiles each file with `ts.transpileModule`, with no type check. Its output was compared with a full `tsc`: all 2604 JavaScript files are byte-identical and the 3 JSON files are equal. It takes 7 s; a full `tsc` takes 34 s and a 2.4 GB heap on a 4-core machine. The engine `Dockerfile` takes `ARG SERVER_BUILD` (default `build`, so upstream's image is unchanged), and `selfhost/docker-compose.yml` sets it to `build-transpile`. A per-file transpile can't emit `const enum`, and the project has none.
+- **Client:** `NEXT_SKIP_TYPECHECK=true` in its Dockerfile sets Next's `typescript.ignoreBuildErrors`; `npm run lint` type-checks in CI.
+- **`deploy.sh`:**
+  - builds the engine and then the client, one at a time;
+  - warns when memory plus swap is under 3 GB.
+- **Checked in Claude's container:**
+  - both images build: the engine in 39 s, the client in 105 s, with the whole machine peaking at about 3.2 GB while the client built;
+  - the stack serves `/api/health` and the home page over HTTPS;
+  - `tools/twin-suns-selfhost.js` took four browsers to the board.
+
+**Next:**
+1. The user stops the running build (Ctrl+C), pulls and reruns `forceteki/selfhost/deploy.sh`. If the droplet has no swap file, add 4 GB first (HOSTING.md step 5).
+2. Then the playtest with friends, then Phase 6.
+
+---
+
+## 2026-12-02 — Session 7, continued: Phase 7a (the self-hosted server), code done
+
+Same branches. The user is setting up the droplet and domain. All the code for 7a is done and was checked end to end in Claude's container, so the only steps left need the droplet: filling in `selfhost/.env` and running `deploy.sh` (`HOSTING.md`, "Deploying").
+
+### 7a.1 Self-hosting config and deploy files
+- **Engine** (`GameNodeConfig`):
+  - `SELF_HOSTED=true` lets anonymous players choose nicknames, chat, spectate and play best of three, with no action timers or rematch cooldown;
+  - `CLIENT_BASE_URL` sets where lobby links point;
+  - unset, a deployed server behaves exactly as before (spec `SelfHostedConfig`).
+- **Client:**
+  - a `Dockerfile` (Next standalone, with the engine's address baked in at build time);
+  - `COOKIE_DOMAIN`;
+  - with `NEXT_PUBLIC_SELF_HOSTED`, deck imports go through the deck proxy, which on a self-hosted server fetches like any server (no Origin header and no CORS check), limited to known deck sites.
+- **`selfhost/`** in the engine repo:
+  - `docker-compose.yml`: Caddy, client, engine, DynamoDB Local with a health check, and a one-off table creation;
+  - `Caddyfile`;
+  - `.env.example`;
+  - `deploy.sh`: pulls both repos on the branch, downloads card data in a Node container with 3 tries, builds and starts.
+
+### 7a.2 Nicknames, no accounts
+- **Engine:**
+  - with `allowAnonymousNicknames`, a valid nickname becomes the anonymous player's name: 2–20 letters, digits, spaces and `_ - . '`, and no profanity;
+  - an invalid nickname is ignored;
+  - a nickname someone in the lobby already uses (ignoring case) is refused, both through `join-lobby` and through an invite link;
+  - spec `Nicknames` (5).
+- **Client:**
+  - `selfHosted.ts` holds the switch, the rules, the stored nickname and `SiteName`;
+  - `NicknameGate` asks for a nickname before anything loads;
+  - the nickname rides on the anonymous identity, in request bodies and the socket handshake;
+  - sign-in is hidden (`NEXT_PUBLIC_HIDE_LOGIN`).
+
+### 7a.3 Lobby-first home page, without Karabast branding
+- `SelfHostedHome` shows:
+  - the site name (placeholder "Twin Suns");
+  - the nickname card;
+  - the existing create-lobby form, reused rather than copied: Twin Suns by default, always private, best of three without sign-in;
+  - join-by-link help;
+  - a footer: fan-project disclaimer and "Built on Karabast (MIT)".
+- Hidden on a self-hosted build: news, public games, quick match, navbar, tutorials and announcements.
+- The KARABAST titles (lobby, preferences, drawer, page title) use `SiteName`.
+- Images are unoptimized, so there's no server-side resizing.
+- A build without `NEXT_PUBLIC_SELF_HOSTED` is unchanged.
+
+### Checked in Claude's container
+- Both images were built from the real Dockerfiles. Only in this sandbox, a generated copy adds the proxy certificate after each `FROM`.
+- The stack ran from the real `docker-compose.yml`, with stand-in hostnames `play.localhost` and `api.localhost` and Caddy's local certificates. What worked:
+  - HTTPS for both hostnames;
+  - the health check;
+  - the development-only routes being absent.
+- Four browsers (`tools/twin-suns-selfhost.js`):
+  - each picked a nickname;
+  - the host created a Twin Suns lobby by pasting deck JSON;
+  - the others joined through the copied invite link and pasted theirs;
+  - all readied, and all four reached the board.
+- Screenshots are in `GALLERY.md`.
+- Not tested here: Let's Encrypt certificates and deck imports from deck sites. This sandbox's containers have no internet, so both are first exercised on the droplet.
+
+**Verification**
+- Engine:
+  - eslint clean;
+  - non-game group **1,332 specs, 0 failures**.
+  - Game code is unchanged since session 7's full run.
+- Client:
+  - lint has no errors;
+  - **57 tests** pass;
+  - the production build passes.
+
+**Next**
+1. **User:** finish the droplet (domain, DNS, firewall, Docker, swap), then follow `HOSTING.md`, "Deploying". Claude can help read logs if the first deploy fails.
+2. **Playtest checkpoint** with 4 friends.
+3. **Phase 6** (clarity and animations), steered by the playtest.
+4. Items 3–6 of session 7's Next list below.
+
+---
+
+## 2026-12-02 — Session 7: Phase 5 wrapped up; no single-opponent reads left in the cards
+
+Same branches (`claude/jolly-edison-2jsz8g` in both repos). Also this session:
+- planned Phase 7a (`HOSTING.md`);
+- recorded the user's no-accounts and lobby-first home page decisions (roadmap 7a.2 and 7a.3).
+
+### Phase 5 wrap-up
+- **Control captures:**
+  - `twin-suns-attack`: attacking a unit of the opponent across the table;
+  - `twin-suns-choose-opponent`: Viper Probe Droid in 4p.
+- **Client tests:** `TwinSunsAttack` and `TwinSunsChooseOpponent`. They show every opponent's units and bases are targets, each in its own seat, and that the choose-an-opponent popup lists each opponent by name and sends the pick.
+- **Client fix:** a prompt choosing from a discard pile or resources used to open the first other player's pile. It now opens the pile that holds the selectable cards, named after its owner. 1v1 titles are unchanged.
+- **Server fix:** a Twin Suns lobby now refuses a best-of-three conversion. A rematch is still offered, and any one other player accepting it restarts everyone. Spec in `TwinSunsLobby`.
+
+### Engine core (no more single-opponent reads outside 1v1-only paths)
+- `EnumHelpers`:
+  - `asConcretePlayer` takes the ability context and uses its chosen opponent;
+  - new `asConcretePlayers` (Self, or every opponent);
+  - new `playerMatches` (Opponent = any opponent).
+- All-cards-for-player effects carry the concrete player (`targetPlayer`), and a plain Opponent effect covers every opponent.
+- Each of these now works with several opponents:
+  - damage modification "only from an opponent";
+  - put into play under an opponent's control;
+  - play permissions;
+  - a Bounty's HP change credit;
+  - `LookAtSystem`'s chat message (it crashed any look at an opponent's hand);
+  - `ResourceCardSystem` (its target may be a given player);
+  - `TakeControlOfResourceSystem`.
+- `LoseGameSystem` (Final Showdown) eliminates the player in Twin Suns instead of ending the game.
+- A target's `choosingPlayer` (and `SelectCardSystem`'s `player`) may be a given player, so "each opponent does X" can prompt each opponent in turn.
+
+### Card sweep
+Every `.opponent` read in the cards is gone. Every remaining `getOpponent()` is in a card that asks which opponent. Each card follows its notes in `../twin-suns/card-test-needs/`:
+- **Every opponent:**
+  - The Clone Wars, Execute Order 66, Turbolaser Salvo, Nameless Terror, Tusken Tracker, Bo-Katan, The Eye of Aldhani, Single Reactor Ignition, Qira, Regional Governor, Ryder Azadi, The Chaos of War, Cripple Authority, Guerilla Insurgency, Devastator, Nemik's Manifesto;
+  - Thrawn's start-of-phase look (it stopped every round);
+  - The First Legion, Galen Erso, Seismic Detonation, Crosshair;
+  - pooled counts: AT-DP Occupier, Punishing One, War Juggernaut, Forced Pacification, Secret Battle of Pretend, Nute Gunray, Hotshot Maneuver, Let's Talk, Finalizer, Dengar, General Grievous;
+  - Jar Jar Binks;
+  - Confidence in Victory (no opponent may have units there).
+- **Any one opponent** (conditions and cost reductions):
+  - Savage Opress, Ahsoka Tano, Republic Defense Carrier (the most units), Crix Madine (more than each);
+  - 17 constant abilities: Hunter of the Haxion Brood, Sugi, Jango Fett, Life Wind Sage, Terentatek, Lothal E-Wing, Duchess's Champion, Jyn Erso, Kazuda, Corellian Hounds, Hunting Assassin Droid, Corrupt Politician, Dedra Meero, Garnac, Yord Fandar, General Grievous (leader) and IG-88 (Murderous Phlutdroid);
+  - Reputable Hunter, Home One, Blade Squadron, Special Forces TIE, Fully Armed and Operational.
+- **A specific player:**
+  - Choose Sides / Double-Cross (the enemy unit's controller);
+  - Lightspeed Assault and Annihilator (the defeated unit's controller);
+  - Rash Action (the defending player);
+  - IG-88 leader (the defending player);
+  - Krayt Dragon, Phee Genoa, Seasoned Fleet Admiral, Lux Bonteri (the opponent who acted);
+  - Give In to Your Anger (the unit's controller);
+  - DJ (the stolen resource goes back to its owner);
+  - Stolen AT-Hauler.
+- **Asks which opponent:** Never Tell Me the Odds, Cikatro Vizago, Elzar Mann, Scanning Officer, DJ, The Wrong Ride.
+- **TSTODOs** (they work, but simplified with several opponents):
+  - The Wrong Ride and Scanning Officer use one chosen opponent's resources instead of any combination;
+  - Breach sends the excess damage to the enemy unit's controller's base instead of a chosen enemy base;
+  - Impropriety Among Thieves swaps with one opponent instead of rotating among everyone;
+  - Vermillion: picking a third player to play the card still lets the chosen opponent play it;
+  - Reveal Intentions (no ruling): the exchange is with one chosen opponent.
+- **New 3-player specs:**
+  - `MultiplayerOpponentEffects` (4);
+  - `MultiplayerCardSweep` (11);
+  - `MultiplayerCardSweepConditions` (11).
+- The existing 1v1 specs of every changed card pass unchanged.
+
+**Verification**
+- Engine:
+  - `npx eslint --quiet`: clean.
+  - `validate-cards` and `validate-specs`: pass.
+  - `npm run test-parallel`: **10,947 specs, 0 failures**.
+  - `npm run test-parallel-undo`: **9,425 specs, 0 failures**.
+  - `capture-states --check`: 9 captures pass.
+  - Non-game group: **1,324 specs, 0 failures**.
+- Client: lint has no errors, and `test:run` passes **15 files, 53 tests**.
+- One lesson: Jar Jar Binks picks a random target from an ordered list. Rewriting the list changed the seeded 1v1 result, so the original order (opponents' bases before your own) was kept.
+
+**Next**
+1. **Phase 7a** (`ROADMAP.md`, `HOSTING.md`), with the user setting up the droplet and domain in parallel. Claude builds:
+   - 7a.1: self-hosting config and deploy files;
+   - 7a.2: nicknames, no accounts;
+   - 7a.3: the lobby-first home page without Karabast branding.
+2. **Playtest checkpoint** on that server.
+3. The TSTODOs above, plus the undo that needs approval from every opponent (`Game.rollbackToSnapshot`).
+4. Phase 3 remainder:
+   - per-card multiplayer specs from `../twin-suns/card-test-needs/` (most cards there still have only 1v1 specs);
+   - the Bounty collector choice when you defeat your own Bounty unit.
+5. Table polish after playtest feedback (see session 6, continued).
+6. Merge both branches into the forks' `main` once reviewed.
+
+---
+
+## 2026-12-01 — Session 6, continued: Phase 5b (the table layout)
+
+Same branches as below. The user compared session 6's panel board with Petranaki's 4-player layout and asked for that layout in Karabast's style. Your own hand gets a full-width tray at the bottom, since opponents' hands only need a count. Screenshots are in `GALLERY.md`.
+
+### Client
+- `TwinSunsBoard` is now a 2×2 table (`TwinSunsSeat` ×4).
+  - You sit bottom left, and the others go clockwise in turn order (`SeatPosition`, `SeatsInTurnOrder`).
+  - Each seat faces the middle:
+    - its leaders (full cards with their text) and base sit beside the middle of the table, with the base on the inner side, so the four bases form the centre;
+    - its space and ground arenas are further out;
+    - its strip is on the outer edge.
+  - The prompt (`BoardPrompt`, taken out of `Board`) and the unclaimed counters sit in a row through the middle.
+  - With 3 players, the bottom-right quarter is empty.
+- `SeatStrip` holds:
+  - the name;
+  - "Your turn" / "Their turn" / "Eliminated";
+  - counter chips (blue for you, red for opponents);
+  - for opponents: resources, credits, hand, deck, and a Discard button that opens their pile and highlights when a card in it can be selected.
+- `SeatArena`:
+  - one player's units in one arena;
+  - units shrink as the arena fills (columns chosen for the arena's shape, sized with container query units), capped at 7.5rem.
+- The active seat glows (blue for you, red for opponents). An eliminated seat is greyed out.
+- Your tray (`PlayerCardTray`) runs the full width at the bottom, 20% of the screen high.
+- Shared pieces, so nothing is copied:
+  - `arenaUnits.ts` (`unitsInArena`, `cardsCapturedBy`, also used by `UnitsBoard`);
+  - `BoardPrompt` (used by `Board`);
+  - `useDiscardPilePopup` (used by `DeckDiscard`; names the player with several opponents);
+  - `OngoingEffectsPanel` takes `placement` and `hideWhenEmpty`.
+- Removed `TwinSunsOpponentPanels` and `useFocusedOpponent`.
+- Reverted the Phase 5 edits to `Board` and `ClaimCounterIndicators`, so the 1v1 board's code is upstream's again apart from `BoardPrompt`.
+- `LeaderBaseCard` marks a base with `data-base-uuid`, for tests.
+- Tests: `TwinSunsBoard.{player1,player2,spectator}` were rewritten for the table, and `TwinSunsBoard3p.player1` is new.
+
+### Engine
+- New render capture `twinSunsBoard3p` (player1, 3 players).
+
+### Checked live (4 browsers)
+- Setup, Blast, Plan, the turn glow and counters moving between strips all work on the table layout.
+- Nobody could afford a unit in round 1 of the live run, so units at the table are shown from the captured state.
+
+**Verification**
+- Client:
+  - lint: no errors;
+  - `test:run`: **13 files, 50 tests, all pass**;
+  - `build`: passes.
+- Engine:
+  - eslint: clean;
+  - `validate-specs`: pass;
+  - `capture-states --check`: 7 captures pass.
+- Engine code is unchanged since the full run below.
+
+**Next**
+1. **Phase 7a: private playtest server** (`ROADMAP.md` 7a.1–7a.3, `HOSTING.md`; planned 2026-12-02). The user sets up the domain, droplet, DNS, firewall and Docker. Claude builds, in order:
+   - 7a.1: the self-hosting config and deploy files;
+   - 7a.2: nickname-only identity with no accounts;
+   - 7a.3: the lobby-first home page without Karabast branding.
+2. **Playtest checkpoint**: 4 people in a private lobby on that server. Gather layout feedback.
+3. Table polish (do after the playtest, so feedback can steer it):
+   - a deployed leader leaves an empty box where it sat;
+   - the ongoing-effects panel overlaps the outer corner of an arena;
+   - long names are cut short when a strip has several chips;
+   - the last-played card and the action timer aren't shown (the empty 3p quarter could hold them);
+   - card sizes on very full arenas;
+   - portrait and mobile.
+4. Items 4–6 of session 6's Next list below (still open).
+
+---
+
+## 2026-12-01 — Session 6: Phase 5 (the 4-player board)
+
+Engine branch: `claude/jolly-edison-2jsz8g`. Client branch: `claude/jolly-edison-2jsz8g` in `forceteki-client` (not yet merged to its `main`).
+
+### Setup
+- The environment setup script failed on a one-off 502 from the card API during `get-cards`. The script now retries `get-cards` 3 times and doesn't block the session if it still fails. It is untested until a fresh container is built.
+- Merged upstream `main` into both repos.
+  - Engine: upstream now checks `create-lobby` and `enter-queue` against a table of allowed format, card pool and best-of combinations (`MatchConfigurations.ts`). Twin Suns is in the lobby table as Unlimited best of one. That replaces our own best-of-one check and our Twin Suns queue refusal. `MatchConfiguration.spec` lists Twin Suns too.
+  - Client: one upstream commit, with no conflicts.
+
+### Engine
+- `Game.getState` sends `seatOrder` (player ids in seat order) when there are more than 2 players.
+- `Player.getStateSummary` sends `isEliminated: true` once a player is out.
+- Both fields are left out of a 1v1 state, so the 1v1 captures don't change.
+- With more than 2 players, the action window's waiting prompt names the active player: "Waiting for player4 to take an action or pass". The test helpers (`isWaitingForActionWindow`) accept either wording.
+- **Fixed three crashes in live multiplayer games** (from reads of a single `.opponent` in engine core):
+  - The live run crashed on the first state sent in a lobby with undo requests on. `confirmationRequiredForRollback` now checks every opponent for revealed information.
+  - An undo that needs approval now asks every opponent. TSTODO: until then it is refused with a chat message.
+  - A player who runs out of time is eliminated, and the game goes on. This uses the same path as conceding (`eliminatePlayerLeavingGame`).
+- New spec `test/scenarios/TwinSuns/MultiplayerUndo.spec.ts`.
+- New render capture `twinSunsBoard` (player1, player2, spectator). Four players:
+  - player1 has just eliminated player2;
+  - player3 has claimed Plan;
+  - it is player4's turn.
+
+### Client
+- `TwinSunsBoard` replaces the opponent tray and board when there are more than 2 players.
+  - The panels and board fill the top 82% of the screen. The player's own tray stays at the bottom, as in 1v1.
+- `TwinSunsOpponentPanels`: one panel per opponent, left to right in turn order. Each panel shows:
+  - the opponent's base, which can be clicked when it is a legal target;
+  - their leaders, as art;
+  - the counters they hold;
+  - their hand, deck, resource and unit counts;
+  - "Their turn" with a red glow, "Eliminated" (greyed out), or "Targets" with a yellow glow when they have a card the player can select now and their arenas aren't on the board.
+- Clicking a panel shows that opponent's arenas on the board (`useFocusedOpponent`). When an opponent's turn starts, the board switches to them. An eliminated opponent's arenas are never shown.
+- `getOpponents(player)` in the game context returns the other players in turn order, from `seatOrder`.
+- `Board`, `UnitsBoard` and `ClaimCounterIndicators` take the opponent to show.
+  - Upgrades and captured cards are matched across every player.
+  - A counter held by an opponent who isn't on the board appears only on that opponent's panel.
+  - The initiative goes to the middle when nobody holds it (CR 11.3.4).
+- When the game ends:
+  - `EliminatedBanner` tells an eliminated player the game goes on until the end of the phase, and has a "Keep watching" button.
+  - The end-of-game title says "Shared victory: A and B" for a Twin Suns tie.
+  - "Convert to Best of 3" is hidden.
+- Development-only `/BoardPreview` page draws the board from a game state in localStorage. `tools/twin-suns-preview.js` uses it to screenshot the captures.
+- New render tests `TwinSunsBoard.{player1,player2,spectator}.test.tsx` (7 tests).
+
+### Checked live (4 browsers, `tools/twin-suns-4p.js`)
+- Lobby, setup (choosing initiative from a button per player, mulligans, resources) and the action phase all work.
+- Claiming Blast hit all three opponents' bases.
+- Claiming Plan moved the turn on.
+- The panels, the turn glow and the board switching between opponents all work.
+- Screenshots are in `GALLERY.md`.
+- **Not yet checked live:**
+  - attacking a unit or base of an opponent whose arenas aren't on the board (the panel's base can be clicked; the "Targets" glow is unit-tested only);
+  - the choose-an-opponent prompt (a button menu, covered by engine specs);
+  - a real elimination (shown from the capture instead).
+
+**Verification**
+- Engine:
+  - `npx eslint --quiet`: clean.
+  - `validate-cards` and `validate-specs`: pass.
+  - `npm run test-parallel`: **10,920 specs, 0 failures**.
+  - `npm run test-parallel-undo`: **9,399 specs, 0 failures**.
+  - `capture-states --check`: pass (6 captures).
+  - Non-game group: **1,323 specs, 0 failures**.
+- Client:
+  - `npm run lint`: no errors.
+  - `npm run test:run`: **12 files, 48 tests, all pass**, against these states (`npm run states -- --local ../forceteki`).
+  - `npm run build`: passes.
+
+**Next**
+1. **Phase 5b: the table layout** (see `ROADMAP.md`). After seeing the session 6 board, the user asked for Petranaki's layout: every player's arenas and leaders visible, the bases in the centre, and Karabast's look. We build it now, before the playtest and Phase 6, so the playtest tests the layout we keep and Phase 6's arrows and announcements are built once.
+2. **Playtest checkpoint** (the roadmap's end of Phase 5), on the table layout: 4 people in a private lobby.
+3. Phase 5 polish found this session (re-check each on the table layout):
+   - a deployed leader leaves an empty box in its panel;
+   - the last-played card and the action timer aren't shown in Twin Suns (they lived in the 1v1 opponent tray);
+   - chat names spectators' players only as Player 1 and Player 2;
+   - rematch and "report opponent" assume a single opponent;
+   - the public game list doesn't show more than two players.
+4. Engine: an undo that needs approval should ask every opponent (TSTODO in `Game.rollbackToSnapshot`). Check the remaining engine-core `.opponent` reads: `PlayPermission`, `TriggerWindowBase`'s 1v1 order, `PlayerOrCardAbility`, `EnumHelpers`.
+5. Phase 3 remainder (unchanged from session 5): the 33 `.opponent` card reads, the 18 "each opponent" cards, "any opponent" constant abilities, the Bounty collector choice, and the per-card multiplayer specs.
+6. Merge both `claude/jolly-edison-2jsz8g` branches into the forks' `main` once reviewed.
+
+---
+
 ## 2026-12-01 — Session 5: Phase 3 (choose an opponent, Bounty, card migration) and Phase 4 started (lobbies)
 
 Branches: `ts/phase3-opponent-choice` (Phase 3) and, on top of it, the Phase 4 lobby commit.
