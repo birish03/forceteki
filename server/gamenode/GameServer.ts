@@ -432,6 +432,7 @@ export class GameServer {
         this.cosmeticsService = cosmeticsService;
         this.modActionService = modActionCache;
         this.userFactory = userFactory ?? new UserFactory();
+        this.userFactory.allowAnonymousNicknames = config.allowAnonymousNicknames;
         this.modActionSubmissionHandler = modActionCache ? new ModActionSubmissionHandler(modActionCache, this.userFactory) : undefined;
         this.playerReportService = new PlayerReportService(this.userFactory, () => this.modActionService, this.scheduler);
 
@@ -1794,6 +1795,11 @@ export class GameServer {
 
                 if (lobby.isFilled()) {
                     return res.status(400).json({ success: false, message: 'Lobby is full' });
+                }
+
+                // with nicknames, two players in one lobby can't share a name: the game tells players (and winners) apart by name
+                if (this.config.allowAnonymousNicknames && lobby.hasOtherUserNamed(user.getUsername(), user.getId())) {
+                    return res.status(400).json({ success: false, message: `Someone in this lobby is already called ${user.getUsername()}. Pick another nickname.` });
                 }
 
                 // Check Bo3 access restrictions for anonymous users
@@ -3239,6 +3245,13 @@ export class GameServer {
             // check if the lobby is full
             if (lobby.isFilled() || lobby.hasOngoingGame()) {
                 logger.warn(`GameServer: Requested lobby ${requestedLobby.lobbyId} is full or already in game, disconnecting user ${user.getId()}`);
+                ioSocket.disconnect();
+                return Promise.resolve();
+            }
+
+            // with nicknames, two players in one lobby can't share a name (as for join-lobby)
+            if (this.config.allowAnonymousNicknames && lobby.hasOtherUserNamed(user.getUsername(), user.getId())) {
+                ioSocket.emit('connection_error', `Someone in this lobby is already called ${user.getUsername()}. Pick another nickname.`);
                 ioSocket.disconnect();
                 return Promise.resolve();
             }

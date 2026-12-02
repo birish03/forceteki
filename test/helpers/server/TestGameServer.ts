@@ -69,6 +69,7 @@ export function buildTestConfig(overrides: TestConfigOverrides = {}): IGameNodeC
 
         clientBaseUrl: 'http://localhost:3000',
         metricsLoggingEnabled: false,
+        allowAnonymousNicknames: false,
         ...overrides,
     };
 }

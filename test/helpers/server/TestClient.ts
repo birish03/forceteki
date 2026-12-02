@@ -47,6 +47,12 @@ export interface ITestClientOptions {
 
     /** Extra profile fields (e.g. `preferences`, `moderation`) for the account created for an authenticated client without an `account`. */
     profile?: Partial<IUserProfileDataEntity>;
+
+    /**
+     * Only for anonymous clients: the nickname sent with the client's identity, as the self-hosted client does. A server
+     * that allows nicknames names the player after it; others ignore it.
+     */
+    nickname?: string;
 }
 
 /** Options for {@link TestClient.connectAsync}. */
@@ -136,7 +142,8 @@ export class TestClient {
         private readonly harness: ServerTestHarness,
         public readonly id: string,
         public readonly username: string,
-        private readonly authToken: string | null
+        private readonly authToken: string | null,
+        public readonly nickname?: string
     ) {}
 
     public static create(harness: ServerTestHarness, id: string, options: ITestClientOptions = {}): TestClient {
@@ -144,7 +151,7 @@ export class TestClient {
             if (options.username) {
                 throw new Error('TestClient: an anonymous client cannot choose its username - the server derives it from the id');
             }
-            return new TestClient(harness, id, AnonymousUser.usernameForId(id), null);
+            return new TestClient(harness, id, AnonymousUser.usernameForId(id), null, options.nickname);
         }
 
         const account = options.account ?? harness.db.seedAccount({ id, username: options.username, profile: options.profile });
@@ -184,7 +191,7 @@ export class TestClient {
 
     /** The bare `{ id, username }` an anonymous client sends, which is all the real client's `getUserPayload` builds for one. */
     public userPayload(): ITestUserPayload {
-        return { id: this.id, username: this.username };
+        return { id: this.id, username: this.username, ...(this.nickname != null ? { nickname: this.nickname } : {}) };
     }
 
     /**

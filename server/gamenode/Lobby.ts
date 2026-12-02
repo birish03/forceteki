@@ -1290,6 +1290,11 @@ export class Lobby {
         return getFormatPlayerCount(this.gameFormat).min;
     }
 
+    /** Whether a user other than `userId` in this lobby goes by `username` (ignoring case) */
+    public hasOtherUserNamed(username: string, userId: string): boolean {
+        return this.users.some((user) => user.id !== userId && user.username.toLowerCase() === username.toLowerCase());
+    }
+
     public isFilled(): boolean {
         return this.users.length >= this.maxPlayers;
     }
