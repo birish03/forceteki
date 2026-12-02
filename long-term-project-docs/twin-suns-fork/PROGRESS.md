@@ -39,8 +39,9 @@ The existing 1v1 specs of every changed card pass unchanged.
   - **Vermillion:** any deck, any player, and the controller picks who gets the Credits. New `resolvingPlayer` property on then / ifYouDo steps names the exact player who resolves them.
 - Verified:
   - lint, validate-cards and validate-specs;
-  - the 311 specs of the changed cards, Bounty and the Twin Suns scenarios.
-  - The full suite and the undo suite were still running at commit time.
+  - the 311 specs of the changed cards, Bounty and the Twin Suns scenarios;
+  - the full suite (`test-parallel`: 10970 specs, 0 failures);
+  - the undo suite (`test-parallel-undo`: 9440 specs, 0 failures).
 
 **Next:**
 1. The user redeploys and playtests (the smaller table and these rulings).
