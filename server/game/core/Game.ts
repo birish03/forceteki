@@ -2202,12 +2202,6 @@ export class Game extends EventEmitter {
                 return false;
             }
 
-            // TSTODO: an undo that needs approval would need every opponent to approve it; until then it is refused
-            if (player.opponents.length > 1) {
-                this.addAlert(AlertType.Notification, '{0} cannot undo here: in a game with several opponents an undo that needs approval is not supported yet', player);
-                return false;
-            }
-
             let undoTypePromptMessage = message;
             if (settings.type !== SnapshotType.Quick && settings.type !== SnapshotType.Action) {
                 undoTypePromptMessage = `to ${message}`;
@@ -2229,6 +2223,12 @@ export class Game extends EventEmitter {
 
     private confirmationRequiredForRollback(playerId: string, rollbackInformation: ICanRollBackResult): boolean {
         if (this.snapshotManager.undoMode !== UndoMode.Request) {
+            return false;
+        }
+
+        // Twin Suns: with several opponents an undo needs nobody's approval (a decision for our games among friends),
+        // rather than asking every opponent
+        if (this.getPlayerById(playerId).opponents.length > 1) {
             return false;
         }
 

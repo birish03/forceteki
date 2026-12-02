@@ -335,6 +335,9 @@ export abstract class CardAbilityStep extends PlayerOrCardAbility {
 
     private getCanBeTriggeredBy(subAbilityStep, context: AbilityContext) {
         Contract.assertFalse(subAbilityStep.canBeTriggeredBy === WildcardRelativePlayer.Any, 'Cannot use WildcardRelativePlayer.Any in a then/ifYouDo');
+        if (subAbilityStep.resolvingPlayer) {
+            return subAbilityStep.resolvingPlayer;
+        }
         if (subAbilityStep.canBeTriggeredBy) {
             return subAbilityStep.canBeTriggeredBy === RelativePlayer.Self ? context.player : context.getOpponent();
         }

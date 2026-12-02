@@ -32,7 +32,7 @@ Status key:
 | 7.6.10 (multiplayer) | When several players' triggered abilities wait at once, the active player picks one player at a time to resolve all of theirs. | **done**, our extension of the two-player rule (`TriggerWindowBase.promptForNextResolvingPlayer`; `MultiplayerTriggerOrder.spec.ts`). 1v1 keeps its You/Opponent prompt. | 2 |
 | 7.1.4 / 7.1.4a | When an ability affects several players and they can't be affected at once, its controller picks the order. **New in v9.0:** choices made about *hidden* information (e.g. each player discards a card from hand) are made independently, then resolved at the same time. Choices about *open* information (e.g. each player defeats a friendly unit) are made one after another, then resolved at the same time. | todo | 2, 3 |
 | 1.5.2e | **New in v9.0:** "exchange control" of two cards means one card the player controls and one card **an opponent** controls; the two players swap them. No eligible card on either side means no exchange. | todo | 3 |
-| 7.5.13f/g Bounty | Bounty is resolved by an opponent of its controller. With more than 2 players, the opponent who defeated or captured the unit is the one who may collect. If you defeat or capture your own unit, you choose an opponent. | **done** for the opponent who defeated or captured it (`BountyAbility.getBountyCollector`; `MultiplayerBounty.spec.ts`). TSTODO: when you defeat your own Bounty unit with several opponents, the next opponent in turn order collects, instead of you choosing. | 3 |
+| 7.5.13f/g Bounty | Bounty is resolved by an opponent of its controller. With more than 2 players, the opponent who defeated or captured the unit is the one who may collect. If you defeat or capture your own unit, you choose an opponent. | **done** (`BountyAbility.getBountyCollector`; `MultiplayerBounty.spec.ts`). When you defeat or capture your own unit, the trigger is yours until you choose the opponent, who then decides whether to collect it (`getResolvingPlayerChoice`, `AbilityResolver.chooseResolvingPlayer`). Confirmed by the user, 2026-12-02. | 3 |
 
 ## §12 Twin Suns
 
@@ -52,6 +52,19 @@ Status key:
 | 12.7.1 | After the first elimination, the game ends when the **current phase** ends. Most base HP wins. | **done** (`Phase.endPhase` then `Game.checkTwinSunsGameEndAtEndOfPhase`). It ends at once if fewer than 2 players remain. | 2 |
 | 12.7.2 | "This phase" effects still expire, and "at the end of the phase" triggers still resolve, before the game ends. | **done** (the check runs after the end-of-phase window) | 2 |
 | 12.7.3 | Players tied for most HP share the win. | **done** ("X and Y share the victory"); the client still needs a shared-win screen | 2, 5 |
+
+## Our rulings (decided by the user, 2026-12-02)
+Card text that needed a decision with 3–4 players. Specs: `test/scenarios/TwinSuns/MultiplayerCardRulings.spec.ts`.
+
+| Topic | Ruling | Where |
+|---|---|---|
+| "The player to their right" | The previous player in turn order: turns go clockwise, so the next player is on your left. "Player order" starts with the player who has the initiative. | Impropriety Among Thieves, Reveal Intentions |
+| Impropriety Among Thieves | You choose a ready non-leader unit of every player in one go. Each chosen unit moves to the player on its controller's left, and goes back to its owner at the start of regroup. If any opponent has no such unit, nothing happens. | `ImproprietyAmongThieves.ts` |
+| Reveal Intentions | In player order, each player discards a card from the hand of the player to their right; then everyone draws. | `RevealIntentions.ts` |
+| The Wrong Ride | The 2 enemy resources may come from any opponents: both from one, or one each from two. | `TheWrongRide.ts` |
+| Breach | The excess damage goes to the enemy base the player chooses, not necessarily the damaged unit's controller's. | `Breach.ts` |
+| Vermillion | Its controller chooses any player's deck to reveal from, the player who may play the card, and, if they do, which other player creates the Credits (themselves included). | `VermillionQirasAuctionHouse.ts`; follow-up steps can name their player with `resolvingPlayer` |
+| Undo | With several opponents an undo never needs approval: it happens at once (a choice for our games among friends). 1v1 games are unchanged. | `Game.confirmationRequiredForRollback`; `MultiplayerUndo.spec.ts` |
 
 ## Questions answered by CR v8.0
 These were open in our plan; the official text settles them.

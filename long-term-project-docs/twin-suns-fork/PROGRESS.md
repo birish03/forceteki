@@ -16,6 +16,44 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-02 — Session 7, continued: rulings for the Phase 3 leftovers
+
+The user ruled on the open card questions: go with Claude's defaults, except that undo needs no approval (`RULES.md`, "Our rulings"). New specs:
+- `test/scenarios/TwinSuns/MultiplayerCardRulings.spec.ts` (11);
+- `MultiplayerBounty.spec.ts` (+3);
+- `MultiplayerUndo.spec.ts` (approval removed).
+
+The existing 1v1 specs of every changed card pass unchanged.
+
+- **Undo:** with several opponents, `Game.confirmationRequiredForRollback` returns false, so an undo goes through at once. The refusal message is gone.
+- **Bounty, controller's own unit:** the player chooses which opponent collects it. Generic support for it:
+  - `PlayerOrCardAbility.getResolvingPlayerChoice` (another player chooses who resolves an ability);
+  - a new first step in `AbilityResolver` (`chooseResolvingPlayer`) that hands the context to the chosen player;
+  - `TriggeredAbilityWindow` doesn't put Trigger/Pass inline for such a trigger, so the chosen opponent makes that choice;
+  - `AbilityContext.resolvingPlayerChosen`.
+- **Cards:**
+  - **Breach:** `chooseOpponent` on the excess-damage step.
+  - **The Wrong Ride:** a Select prompt of every split, which auto-resolves with one opponent.
+  - **Impropriety Among Thieves:** one unit per opponent (`ExactlyVariable` with one per controller), rotated a seat round the table.
+  - **Reveal Intentions:** discards go in player order, each from the hand of the player to the right; written for any number of players.
+  - **Vermillion:** any deck, any player, and the controller picks who gets the Credits. New `resolvingPlayer` property on then / ifYouDo steps names the exact player who resolves them.
+- Verified:
+  - lint, validate-cards and validate-specs;
+  - the 311 specs of the changed cards, Bounty and the Twin Suns scenarios.
+  - The full suite and the undo suite were still running at commit time.
+
+**Next:**
+1. The user redeploys and playtests (the smaller table and these rulings).
+2. Phase 6 work, steered by the playtests.
+3. Remaining TSTODOs (none block play):
+   - another player's leader upgrade on a unit that leaves (11.3.1);
+   - `AttackFlow` with units owned by different opponents;
+   - per-player visibility refinements;
+   - stats and the lobby list for 3–4 players;
+   - multiplayer specs for the rest of `card-test-needs/`.
+
+---
+
 ## 2026-12-02 — Session 7, continued: the server is live; the table made smaller (Phase 6 starts)
 
 The deploy worked. The user and two friends played a few turns of a 3-player game on the droplet, and the invite link worked. Their first request: everything on the table is too big. With more than two units an arena felt cramped, and leaders, bases and the hand were larger than needed.

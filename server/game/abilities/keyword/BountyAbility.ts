@@ -9,6 +9,7 @@ import type { Player } from '../../core/Player';
 import { Contract } from '../../core/utils/Contract';
 import { TextHelper } from '../../core/utils/TextHelper';
 import type { ITriggeredAbilityBaseProps } from '../../Interfaces';
+import type { IResolvingPlayerChoice } from '../../core/ability/PlayerOrCardAbility';
 
 import { registerState } from '../../core/GameObjectUtils';
 
@@ -59,16 +60,43 @@ export class BountyAbility extends TriggeredAbilityBase {
 
     /**
      * Only one opponent collects a Bounty. With more than two players it is the opponent who defeated or captured the
-     * unit (CR 7.5.13g). If its controller defeated or captured it (or nobody was responsible), an opponent collects
-     * it (7.5.13f): with one opponent that is them.
+     * unit (CR 7.5.13g). If its controller defeated or captured it (or nobody was responsible), the controller chooses an
+     * opponent to collect it (7.5.13f): until they choose, the trigger is theirs (see getResolvingPlayerChoice). With
+     * one opponent that is simply the opponent.
      */
     protected override controllerMeetsRequirements(context): boolean {
-        return super.controllerMeetsRequirements(context) && context.player === this.getBountyCollector(context);
+        const collector = this.getBountyCollector(context);
+        if (collector) {
+            return super.controllerMeetsRequirements(context) && context.player === collector;
+        }
+
+        const unitController = this.getUnitController(context);
+        return context.resolvingPlayerChosen
+            ? unitController.opponents.includes(context.player)
+            : context.player === unitController;
     }
 
+    public override getResolvingPlayerChoice(context: AbilityContext): IResolvingPlayerChoice | null {
+        if (context.resolvingPlayerChosen || this.getBountyCollector(context)) {
+            return null;
+        }
+
+        const unitController = this.getUnitController(context);
+        return {
+            chooser: unitController,
+            choices: unitController.opponents,
+            promptTitle: `Choose an opponent to collect the ${this.bountyProperties.title} bounty on ${this.card.title}`,
+        };
+    }
+
+    private getUnitController(context): Player {
+        return context.event?.lastKnownInformation?.controller ?? this.card.controller;
+    }
+
+    /** The opponent who collects the Bounty, or undefined when its controller chooses one of several opponents */
     private getBountyCollector(context): Player | undefined {
         const event = context.event;
-        const unitController: Player = event?.lastKnownInformation?.controller ?? this.card.controller;
+        const unitController = this.getUnitController(context);
 
         let responsiblePlayer: Player | undefined;
         if (event?.name === EventName.OnCardDefeated) {
@@ -82,9 +110,7 @@ export class BountyAbility extends TriggeredAbilityBase {
             return responsiblePlayer;
         }
 
-        // TSTODO: with several opponents, the controller should choose which opponent collects (7.5.13f); until that
-        // prompt exists, the next opponent in turn order collects it
-        return opponents[0];
+        return opponents.length === 1 ? opponents[0] : undefined;
     }
 
     // Bounty abilities always have some game effect because we always do "collecting the bounty" / emitting the onBountyCollected event

@@ -33,13 +33,13 @@ describe('Twin Suns undo with confirmation required', function () {
             }
         });
 
-        it('refuses an undo that would need approval, since every opponent would have to approve it', function () {
+        it('lets a player undo without anyone\'s approval, however many undos they have used', function () {
             const { context } = contextRef;
 
             context.player1.clickCard(context.battlefieldMarine);
             context.player1.clickCard(context.p3Base);
 
-            // the first undo of the game is free
+            // the first undo of the game is free in a 1v1 game too
             contextRef.snapshot.quickRollback(context.player1.id);
             expect(context.p3Base.damage).toBe(0);
 
@@ -47,13 +47,27 @@ describe('Twin Suns undo with confirmation required', function () {
             context.player1.clickCard(context.p3Base);
             expect(context.p3Base.damage).toBe(3);
 
-            // the next one needs the opponents' approval
-            expect(contextRef.snapshot.quickRollbackRequiresConfirmation(context.player1.id)).toBeTrue();
+            // in a 1v1 game the next one would need the opponent's approval; here it goes straight through
+            expect(contextRef.snapshot.quickRollbackRequiresConfirmation(context.player1.id)).toBeFalse();
             contextRef.snapshot.quickRollback(context.player1.id);
 
-            expect(context.p3Base.damage).toBe(3);
-            expect(context.player2).toBeActivePlayer();
-            expect(context.getChatLogs(1)[0]).toContain('player1 cannot undo here');
+            expect(context.p3Base.damage).toBe(0);
+            expect(context.player1).toBeActivePlayer();
+            expect(context.player1).toBeAbleToSelect(context.battlefieldMarine);
+        });
+
+        it('lets a player undo straight after an opponent\'s action, without that opponent\'s approval', function () {
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.battlefieldMarine);
+            context.player1.clickCard(context.p3Base);
+            context.player2.clickCard(context.wampa);
+            context.player2.clickCard(context.p4Base);
+            expect(context.p4Base.damage).toBe(4);
+
+            expect(contextRef.snapshot.quickRollbackRequiresConfirmation(context.player1.id)).toBeFalse();
+            contextRef.snapshot.quickRollback(context.player1.id);
+            expect(context.p4Base.damage).toBe(0);
         });
     });
 });

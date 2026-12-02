@@ -1,7 +1,12 @@
 import { EventCard } from '../../../core/card/EventCard';
 import type { IEventAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import type { IAbilityHelper } from '../../../AbilityHelper';
-import { PhaseName, RelativePlayer, WildcardCardType, WildcardZoneName } from '../../../core/Constants';
+import { PhaseName, RelativePlayer, TargetMode, WildcardCardType, WildcardZoneName } from '../../../core/Constants';
+import type { AbilityContext } from '../../../core/ability/AbilityContext';
+import type { Card } from '../../../core/card/Card';
+import type { GameSystem } from '../../../core/gameSystem/GameSystem';
+import type { Player } from '../../../core/Player';
+import { Helpers } from '../../../core/utils/Helpers';
 
 export default class ImproprietyAmongThieves extends EventCard {
     protected override getImplementationId() {
@@ -20,51 +25,58 @@ export default class ImproprietyAmongThieves extends EventCard {
                     controller: RelativePlayer.Self,
                     cardTypeFilter: WildcardCardType.NonLeaderUnit,
                     zoneFilter: WildcardZoneName.AnyArena,
-                    cardCondition: (card) => card.canBeExhausted() && !card.exhausted
+                    cardCondition: (card) => this.isReadyNonLeaderUnit(card)
                 },
-                enemyUnit: {
+                // one ready non-leader unit of each opponent (one unit in a 1v1 game), only if every opponent has one
+                enemyUnits: {
                     dependsOn: 'friendlyUnit',
-                    activePromptTitle: 'Choose an enemy ready non-leader unit',
+                    mode: TargetMode.ExactlyVariable,
+                    numCardsFunc: (context) => context.player.opponents.length,
+                    activePromptTitle: (context) => (context.player.opponents.length > 1
+                        ? 'Choose an enemy ready non-leader unit controlled by each opponent'
+                        : 'Choose an enemy ready non-leader unit'),
                     controller: RelativePlayer.Opponent,
                     cardTypeFilter: WildcardCardType.NonLeaderUnit,
                     zoneFilter: WildcardZoneName.AnyArena,
-                    cardCondition: (card) => card.canBeExhausted() && !card.exhausted,
-                    immediateEffect: AbilityHelper.immediateEffects.simultaneous([
-                        AbilityHelper.immediateEffects.takeControlOfUnit((context) => ({
-                            target: context.targets.friendlyUnit,
-                            // TSTODO: with several opponents every player's unit should rotate to the player on their left; for now
-                            // the player swaps with the chosen enemy unit's controller
-                            newController: context.targets.enemyUnit.controller,
-                        })),
-                        AbilityHelper.immediateEffects.takeControlOfUnit((context) => ({
-                            target: context.targets.enemyUnit,
-                            newController: context.player,
-                        })),
-                        AbilityHelper.immediateEffects.delayedCardEffect((context) => ({
-                            title: 'Owner takes control',
-                            target: context.targets.friendlyUnit,
-                            when: {
-                                onPhaseStarted: (context) => context.phase === PhaseName.Regroup
-                            },
-                            immediateEffect: AbilityHelper.immediateEffects.takeControlOfUnit({
-                                newController: context.targets.friendlyUnit.owner,
-                                excludeLeaderUnit: false
-                            })
-                        })),
-                        AbilityHelper.immediateEffects.delayedCardEffect((context) => ({
-                            title: 'Owner takes control',
-                            target: context.targets.enemyUnit,
-                            when: {
-                                onPhaseStarted: (context) => context.phase === PhaseName.Regroup
-                            },
-                            immediateEffect: AbilityHelper.immediateEffects.takeControlOfUnit({
-                                newController: context.targets.enemyUnit.owner,
-                                excludeLeaderUnit: false
-                            })
-                        }))
-                    ]),
+                    cardCondition: (card, context) => this.isReadyNonLeaderUnit(card) &&
+                      context.player.opponents.every((opponent) => opponent.getArenaUnits().some((unit) => this.isReadyNonLeaderUnit(unit))),
+                    multiSelectCardCondition: (card, selectedCards) => !selectedCards.some((selected) => selected.controller === card.controller),
+                    immediateEffect: AbilityHelper.immediateEffects.simultaneous((context) => this.rotateChosenUnits(context, AbilityHelper)),
                 }
             },
         });
+    }
+
+    private isReadyNonLeaderUnit(card: Card): boolean {
+        return card.isNonLeaderUnit() && card.canBeExhausted() && !card.exhausted;
+    }
+
+    /**
+     * Each player takes control of the chosen unit controlled by the player to their right: each chosen unit moves one seat
+     * on in turn order (the player to its controller's left). With two players the units are exchanged. At the start of
+     * the regroup phase each owner takes back each of their chosen units.
+     */
+    private rotateChosenUnits(context: AbilityContext, AbilityHelper: IAbilityHelper): GameSystem[] {
+        const players = [context.player, ...context.player.opponents];
+        const chosenUnits = [context.targets.friendlyUnit, ...Helpers.asArray(context.targets.enemyUnits)];
+        const unitOf = (player: Player) => chosenUnits.find((unit) => unit.controller === player);
+
+        const takeControl = players.map((player, index) => AbilityHelper.immediateEffects.takeControlOfUnit({
+            target: unitOf(player),
+            newController: players[(index + 1) % players.length],
+        }));
+        const returnToOwners = chosenUnits.map((unit) => AbilityHelper.immediateEffects.delayedCardEffect({
+            title: 'Owner takes control',
+            target: unit,
+            when: {
+                onPhaseStarted: (context) => context.phase === PhaseName.Regroup
+            },
+            immediateEffect: AbilityHelper.immediateEffects.takeControlOfUnit({
+                newController: unit.owner,
+                excludeLeaderUnit: false
+            })
+        }));
+
+        return [...takeControl, ...returnToOwners];
     }
 }

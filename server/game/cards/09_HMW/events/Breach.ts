@@ -47,12 +47,13 @@ export default class Breach extends EventCard {
                 ifYouDoCondition: () =>
                     ifYouDoContext.targets.friendlyUnit.hasSomeKeyword(KeywordName.Overwhelm) &&
                     (ifYouDoContext.resolvedEvents[0]?.availableExcessDamage ?? 0) > 0,
-                immediateEffect: abilityHelper.immediateEffects.damage({
-                    // TSTODO: with several opponents the player may choose any enemy base; for now, the enemy unit's controller's
-                    target: ifYouDoContext.targets.enemyUnit.controller.base,
+                // with several opponents, the player chooses whose base (any enemy base, not only the damaged unit's controller's)
+                chooseOpponent: true,
+                immediateEffect: abilityHelper.immediateEffects.damage((context) => ({
+                    target: context.getOpponent().base,
                     amount: ifYouDoContext.resolvedEvents[0].availableExcessDamage,
                     source: ifYouDoContext.targets.friendlyUnit,
-                })
+                }))
             })
         });
     }
