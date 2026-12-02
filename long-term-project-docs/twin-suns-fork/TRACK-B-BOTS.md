@@ -15,6 +15,30 @@ npm run bot-selfplay -- --games 12 --players 4
 
 ---
 
+## 2026-12-02 — B1 continued: crash rounds until the games run clean
+
+The runner now plays each game in its own process with a time limit (`--game-timeout`, default 120 s). A game caught in an endless loop is reported as `hung` with its seed, rather than stalling the whole run.
+
+Rounds of random games. Every fix went to the main track (`claude/jolly-edison-2jsz8g`, PR #1; see `PROGRESS.md`) and was merged in here:
+
+| Round | Games | Ended normally | Notes |
+|---|---|---|---|
+| 1 | 48 | 28 | first run; 15 games hit a bot bug (distribution Done) |
+| 2 | 48 | 41 | bot fixed; multiplayer single-opponent reads everywhere |
+| 3 | 30 | 30 | after the first batch of engine and card fixes |
+| 4 | 30 | 30 | 5 rarer errors left |
+| 5 | 60 | 57 | 2 frozen games (an eliminated player asked to discard), 1 crash |
+| 6 | 80 | 79 + 1 hung | the hang was a regression from round 5's fix (the regroup resource prompt); fixed |
+| 7 | 80 | **80** | 2 errors left, neither stops the game |
+
+**Still open** (each logged an error but the game went on):
+- Vanguard Ace reads `inPlayId` after leaving play (same fix as Lothal Insurgent);
+- one more card resources "the opponent" through `ResourceCardSystem` with several opponents. Replay seeds g4p*/g3p* from round 7 to find it.
+
+**Next (B2, rules of thumb):** a strategy that plays the best card it can afford, attacks when the trade is good, claims counters sensibly and targets by value, plus the Twin Suns judgement in `ROADMAP.md`. Measure it against `RandomStrategy` in self-play: win rate over 100 seeded games.
+
+---
+
 ## 2026-12-02 — B1: bot driver, self-play runner, crash fuzzer
 
 The main-track work is in pull requests against the forks' `main` (nothing merged yet):
