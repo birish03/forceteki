@@ -108,6 +108,15 @@ Run that last command twice, for two different secrets. Then edit `forceteki/sel
 - `COOKIE_DOMAIN`: the parent domain with a leading dot, for example `.example.com`;
 - `NEXTAUTH_SECRET` and `INTRASERVICE_SECRET`: the two secrets.
 
+Caddy (in the stack) serves HTTPS and gets its own Let's Encrypt certificates, so the droplet must not run another web
+server on ports 80 and 443. If nginx or apache is installed (for example from a certbot tutorial), stop it first:
+
+```bash
+systemctl disable --now nginx
+```
+
+Both hostnames (`PLAY_HOST` and `API_HOST`) need DNS records pointing at the droplet.
+
 Then build and start everything:
 
 ```bash

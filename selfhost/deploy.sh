@@ -15,6 +15,21 @@ if [ ! -f "$here/.env" ]; then
     exit 1
 fi
 set -a; source "$here/.env"; set +a
+
+# What the server needs before anything else: Docker with its compose plugin, and ports 80 and 443 free for Caddy
+if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>&1; then
+    echo "Docker (with its compose plugin) isn't installed. Install it with:  curl -fsSL https://get.docker.com | sh" >&2
+    exit 1
+fi
+if ! docker compose --project-directory "$here" ps --status running 2>/dev/null | grep -q caddy; then
+    for port in 80 443; do
+        if command -v ss >/dev/null 2>&1 && ss -ltnH "sport = :$port" | grep -q .; then
+            echo "Port $port is already in use (another web server such as nginx or apache?). Caddy in this stack serves" >&2
+            echo "HTTPS itself and needs ports 80 and 443: stop the other server first (see HOSTING.md, 'Deploying')." >&2
+            exit 1
+        fi
+    done
+fi
 for name in PLAY_HOST API_HOST COOKIE_DOMAIN NEXTAUTH_SECRET INTRASERVICE_SECRET; do
     if [ -z "${!name:-}" ]; then
         echo "$name is empty in $here/.env" >&2
