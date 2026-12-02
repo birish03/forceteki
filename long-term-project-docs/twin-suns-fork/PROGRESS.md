@@ -46,7 +46,11 @@ The existing 1v1 specs of every changed card pass unchanged.
 **Next:**
 1. The user redeploys and playtests (the smaller table and these rulings).
 2. Phase 6 work, steered by the playtests.
-3. Remaining TSTODOs (none block play):
+3. Phase 6b, added to `ROADMAP.md` at the user's request:
+   - card backs and table backgrounds (our own manifest, chosen per browser);
+   - alt arts (a variant map, our own image hosting, art picked when the deck loads).
+   The tier order for "best available" art is still to confirm with the user.
+4. Remaining TSTODOs (none block play):
    - another player's leader upgrade on a unit that leaves (11.3.1);
    - `AttackFlow` with units owned by different opponents;
    - per-player visibility refinements;

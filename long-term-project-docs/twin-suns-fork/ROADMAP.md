@@ -163,6 +163,38 @@ The user wants Petranaki's 4-player *layout*, with Karabast's look: every player
 - Readable game log with player colours.
 - Build on upstream's `feat/animation-system` branches if they have landed, otherwise our own CSS/Framer layer.
 
+### Phase 6b — Quality of life: sleeves, table backgrounds, alt arts (added 2026-12-02, user wishes)
+Not rules work, so it can go alongside Phase 6, after the playtests settle what's most needed.
+
+**1. Card backs ("sleeves") and table backgrounds.** Karabast has both as "cosmetics":
+- How Karabast does it:
+  - the catalogue is a list in the database (`CosmeticsService`), each entry with a title and a type (`cardback`, `background`, `playmat`);
+  - the images sit in Karabast's own storage bucket;
+  - only signed-in players can pick one, and the choice is saved with the account;
+  - the repo's local test list has about 22 card backs, 16 backgrounds and 9 playmats. Playmats are switched off in the client.
+- What we need, since we have no accounts:
+  - **Catalogue:** load a list into our DynamoDB Local at deploy, from a manifest file in `selfhost/`.
+  - **Choosing:** unlock the client's existing cosmetics tab for self-hosted players. The choice is kept in the browser and sent with the nickname. The engine checks it against the catalogue, as it does for the nickname.
+  - **Images:** two options:
+    - **a. Karabast's:** point at Karabast's public URLs. That's quick, but it hotlinks their bucket. Many of their card backs are sponsor or community designs (stores, podcasts), so ask the Karabast maintainers first.
+    - **b. Our own (preferred):** we add our own images, served by Caddy from a folder on the droplet. Karabast's default card back and background stay available. Anyone in the group can send in a design, which is added by putting the file in the folder and adding a line to the manifest.
+- Size: small, about a session. It mostly reuses Karabast's own cosmetics code.
+
+**2. Alt arts (Hyperspace, Showcase, Prestige, Serialized, …).** You play with your fancy versions, like at the table:
+- What exists today:
+  - the official card data has every variant, each pointing at its original card, with its own art;
+  - but Karabast's card download (`scripts/fetchdata.js`, "just filter out variants for now") and its image pipeline (`images-scripts/process_cards.py`) both skip variants;
+  - so Karabast's image bucket only has the original printings.
+- Plan:
+  1. **Variant map.** A script of our own (kept apart from `fetchdata.js`, for cheap upstream merges) writes, for each original card, its variants: the variant type, set, number and art link.
+  2. **Our own card-image storage.** This brings Phase 7's "own card-image storage" forward. Run the image pipeline over the variants: full card plus the cropped in-play image, in our sizes. Host the images on the droplet (Caddy) or in DigitalOcean Spaces (about $5 a month). Full-art variants may need their own crop for the in-play view.
+  3. **Choosing art.** A player setting: Standard, Best available or Random alt. The art is picked once, when the deck loads, so a card doesn't change art mid-game. "Best available" goes by a tier order. The proposed order, to confirm: Serialized > Prestige > Showcase > Hyperspace foil > Hyperspace > Standard. If a swudb deck already names a variant printing, we use that one.
+  4. **Engine → client.** Each card gets an art field in the game state. It's purely cosmetic and never read by the rules. The client builds image links from it, falling back to the standard art. Everyone sees the owner's art, as at a real table. This changes `getState`, so the captured states are regenerated.
+- Notes:
+  - the variant images are FFG's art, fine for a private group but not for public distribution;
+  - check how swudb deck exports name variant printings.
+- Size: a few sessions, mostly the image pipeline and hosting.
+
 ### Phase 7a — Private playtest server (brought forward 2026-12-02) — code done 2026-12-02; waiting on the user's droplet
 The site the user and friends actually play on. The user is building the droplet, domain and Docker host meanwhile (`HOSTING.md`, "What the user does"). Three parts, in this order:
 
@@ -212,7 +244,7 @@ The site the user and friends actually play on. The user is building the droplet
 ### Phase 7 — If it grows
 Only if more people than the friend group use it:
 - Real accounts (next-auth with Discord, which we already inherit), with saved decks and preferences.
-- Our own card-image storage, so we don't hotlink Karabast's S3. Their `images-scripts/process_cards.py` can generate the images.
+- Our own card-image storage, so we don't hotlink Karabast's S3. Their `images-scripts/process_cards.py` can generate the images. (Brought forward if Phase 6b's alt arts are done; it starts with the variant images.)
 - A real name and logo.
 - Public lobbies.
 - Reports and moderation.
