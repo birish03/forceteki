@@ -81,6 +81,11 @@ export class DiscardCardsFromHandSystem<TContext extends AbilityContext = Abilit
     public override queueGenerateEventGameSteps(events: any[], context: TContext, additionalProperties: Partial<IDiscardCardsFromHandProperties> = {}): void {
         const properties = this.generatePropertiesFromContext(context, additionalProperties);
         for (const player of properties.target as Player[]) {
+            // an eliminated player can't be affected (Twin Suns, CR 11.3.2), e.g. by "each player discards"
+            if (player.isEliminated) {
+                continue;
+            }
+
             const availableHand = player.hand.filter((card) => properties.cardCondition(card, context));
             const choosingPlayer = player;
 

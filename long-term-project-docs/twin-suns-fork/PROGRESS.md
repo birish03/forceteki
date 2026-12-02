@@ -26,7 +26,7 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 **Track B (bots) started on branch `ts/bots`**, with its own log in `TRACK-B-BOTS.md` on that branch. Milestone B1 is done: a random bot that answers any prompt as a browser would, and a self-play runner (`npm run bot-selfplay` there) that plays whole seeded 3–4 player games with random legal decks.
 
-**What the bots found, fixed here on the main track** (specs in `test/scenarios/TwinSuns/MultiplayerBotFindings.spec.ts`). The first 48 games: 7 crashed and many more logged errors. After the fixes, 60 more games all finished. The fixes:
+**What the bots found, fixed here on the main track** (specs in `test/scenarios/TwinSuns/MultiplayerBotFindings.spec.ts`). The first 48 games: 7 crashed and many more logged errors. After the fixes, the third round of 60 games had 57 finish. The last fixes below took both stuck games to a normal finish. The fixes:
 - **Engine:**
   - a card revealed to "the opponent" is shown to every opponent in turn (`ViewCardSystem.getViewOnlyPromptedPlayers`);
   - a player-targeting system's default target and an opponent-chosen target no longer crash in legality checks made before an opponent is chosen (`PlayerTargetSystem.defaultTargets`, `TargetResolver.getChoosingPlayer` returns null until then);
@@ -63,6 +63,12 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 - **Cards that now ask for an opponent:**
   - Admiral Trench (Chk-chk-chk-chk) asks which opponent discards;
   - Kouhun Assassination's title no longer names an opponent before one is chosen.
+- **A game that could freeze:** an effect asked a just-eliminated player to choose (e.g. "each player discards 2", Guerilla Insurgency, The Inquisitor's TIE), and nobody could act again. Now a prompt meant only for eliminated players ends by itself (`UiPrompt`), and discarding skips eliminated players.
+- **More cards fixed by the third round:**
+  - Let the Wookiee Win and Watto ask which opponent chooses;
+  - Admiral Ozzel lets each opponent ready a unit in turn;
+  - The Ghost (Whale Watching) and Jango Fett (Concealing the Conspiracy) accept damage with no source card, such as Blast;
+  - the trigger-order title handles events without a card.
 - **Crashes that could also hit 1v1:**
   - Take Cover and It Binds All Things when nothing was healed;
   - Lothal Insurgent once it has left play.

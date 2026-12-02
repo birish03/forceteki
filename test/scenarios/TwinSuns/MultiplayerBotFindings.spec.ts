@@ -250,5 +250,94 @@ describe('Twin Suns: what the bots found', function () {
             expect(context.tielnFighter).toBeInZone('discard', context.player2);
             expect(context.battlefieldMarine).toHaveExactUpgradeNames(['experience']);
         });
+
+        it('Let the Wookiee Win: the player chooses which opponent picks the effect', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['let-the-wookiee-win'], resources: 8, hasInitiative: true },
+                player2: {},
+                player3: {},
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.letTheWookieeWin);
+            expect(context.player1).toHaveExactPromptButtons(['player2', 'player3']);
+            context.player1.clickPrompt('player3');
+
+            expect(context.player3).toHavePrompt('Choose an effect for Let the Wookiee Win');
+            expect(context.player2).not.toHavePrompt('Choose an effect for Let the Wookiee Win');
+            context.player3.clickPrompt('Your opponent readies up to 6 resources');
+            expect(context.player2).toBeActivePlayer();
+        });
+
+        it('Admiral Ozzel lets each opponent in turn ready a unit', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { groundArena: ['admiral-ozzel#overconfident'], hand: ['atst'], resources: 6, hasInitiative: true },
+                player2: { groundArena: [{ card: 'wampa', exhausted: true }] },
+                player3: { groundArena: [{ card: 'battlefield-marine', exhausted: true }] },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.admiralOzzel);
+            context.player1.clickPrompt('Play an Imperial unit from your hand. It enters play ready');
+            context.player1.clickCard(context.atst);
+
+            expect(context.player2).toHavePrompt('Ready a unit');
+            context.player2.clickCard(context.wampa);
+            expect(context.player3).toHavePrompt('Ready a unit');
+            context.player3.clickCard(context.battlefieldMarine);
+
+            expect(context.wampa.exhausted).toBeFalse();
+            expect(context.battlefieldMarine.exhausted).toBeFalse();
+            expect(context.player2).toBeActivePlayer();
+        });
+
+        it('an eliminated player isn\'t asked to discard, so the game doesn\'t wait on them', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    groundArena: ['battlefield-marine'],
+                    hand: ['guerilla-insurgency', 'wampa', 'atst'],
+                    resources: 10,
+                    hasInitiative: true,
+                },
+                player2: {
+                    hand: ['pyke-sentinel', 'alliance-xwing', 'frontline-shuttle'],
+                    base: { card: 'administrators-tower', damage: 27 },
+                },
+                player3: { hand: ['vanquish', 'resupply', 'tieln-fighter'], resources: 2 },
+            });
+            const { context } = contextRef;
+
+            // player2's base is destroyed and they are eliminated
+            context.player1.clickCard(context.battlefieldMarine);
+            context.player1.clickCard(context.p2Base);
+            expect(context.player2Object.isEliminated).toBeTrue();
+
+            context.player3.clickPrompt('Claim Initiative');
+
+            // each remaining player defeats a resource and discards 2 cards; player2 is skipped
+            context.player1.clickCard(context.guerillaInsurgency);
+            for (const player of [context.player1, context.player3]) {
+                if (player.player.promptState.selectableCards.some((card) => card.zoneName === 'resource')) {
+                    player.clickCard(player.player.promptState.selectableCards[0]);
+                }
+            }
+
+            expect(context.player1).toHavePrompt('Choose 2 cards to discard for Guerilla Insurgency\'s effect');
+            context.player1.clickCard(context.wampa);
+            context.player1.clickCard(context.atst);
+            context.player1.clickDone();
+
+            expect(context.player3).toHavePrompt('Choose 2 cards to discard for Guerilla Insurgency\'s effect');
+            context.player3.clickCard(context.vanquish);
+            context.player3.clickCard(context.resupply);
+            context.player3.clickDone();
+
+            expect(context.pykeSentinel).toBeInZone('hand', context.player2);
+            // player3 took a counter, so has passed for the round: it is player1's action again
+            expect(context.player1).toBeActivePlayer();
+        });
     });
 });

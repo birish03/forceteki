@@ -56,6 +56,13 @@ export abstract class UiPrompt extends BaseStep {
             }
         }
 
+        // a prompt for players who have all been eliminated meanwhile (e.g. "discard 2 cards" for a player whose base the
+        // same attack destroyed) can't be answered: an eliminated player makes no choices (Twin Suns, CR 11.3.2), so the
+        // prompt ends with nothing chosen rather than wait forever
+        if (!this.isComplete() && this.isOnlyForEliminatedPlayers()) {
+            this.complete();
+        }
+
         const completed = this.isComplete();
 
         if (completed) {
@@ -67,6 +74,11 @@ export abstract class UiPrompt extends BaseStep {
         this.firstContinue = false;
 
         return completed;
+    }
+
+    private isOnlyForEliminatedPlayers(): boolean {
+        const activePlayers = this.game.getPlayers().filter((player) => this.activeCondition(player));
+        return activePlayers.length > 0 && activePlayers.every((player) => player.isEliminated);
     }
 
     public isComplete(): boolean {

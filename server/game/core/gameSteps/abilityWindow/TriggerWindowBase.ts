@@ -399,7 +399,9 @@ export abstract class TriggerWindowBase extends BaseStep {
     }
 
     private getOverrideTitle(context: TriggeredAbilityContext) {
-        return `${context.ability.getTitle(context)}: ${context.event.card.title}`;
+        // some events (a player's) have no card
+        const subject = context.event.card?.title;
+        return subject ? `${context.ability.getTitle(context)}: ${subject}` : context.ability.getTitle(context);
     }
 
     private getRepeatedAbilityTriggers(abilitiesToResolve: TriggeredAbilityContext[]) {
