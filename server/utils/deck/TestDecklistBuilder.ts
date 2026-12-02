@@ -3,6 +3,8 @@ import { Contract } from '../../game/core/utils/Contract';
 import type { IDeckValidationFailures, ISwuDbFormatCardEntry, ISwuDbFormatDecklist } from './DeckInterfaces';
 import type { DeckValidator } from './DeckValidator';
 import { formatRules } from './SwuSetData';
+import type { IRandomness } from '../../game/core/Randomness';
+import { Helpers } from '../../game/core/utils/Helpers';
 
 export interface ITestDecklistOptions {
     format: SwuGameFormat;
@@ -13,6 +15,12 @@ export interface ITestDecklistOptions {
 
     /** Default `Karabast local test`. */
     author?: string;
+
+    /**
+     * When given, the leaders, base and cards are picked at random (still legal), for varied decks such as the bots'
+     * self-play games. Without it the deck is always the same: the first legal candidates.
+     */
+    randomness?: IRandomness;
 }
 
 /** Copies of each card in a format with no copy limit (Limited), which keeps the deck varied. */
@@ -30,7 +38,11 @@ export function buildTestDecklist(deckValidator: DeckValidator, options: ITestDe
     const rules = formatRules.get(format);
     Contract.assertNotNullLike(rules, `No format rules found for format '${format}'`);
 
-    const { leaders, bases, deckCards } = deckValidator.getDeckbuildingCandidates(format, cardPool);
+    const candidates = deckValidator.getDeckbuildingCandidates(format, cardPool);
+    const pick = (setCodes: string[]) => (options.randomness ? Helpers.shuffle(setCodes, options.randomness) : setCodes);
+    const leaders = pick(candidates.leaders);
+    const bases = pick(candidates.bases);
+    const deckCards = pick(candidates.deckCards);
     if (leaders.length < rules.leaderCount || bases.length === 0) {
         throw new Error(`No legal leader or base for ${format}/${cardPool}`);
     }

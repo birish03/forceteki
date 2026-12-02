@@ -69,6 +69,7 @@ const gameGroupExemptions: IGameGroupExemption[] = [
     })),
     { pattern: 'server/core/GameObjectBaseInitialization.spec.ts', reason: 'engine unit test of the state registration decorators' },
     { pattern: 'server/core/event/EventWindow.spec.ts', reason: 'engine unit test of event windows' },
+    { pattern: 'scenarios/Bots/SelfPlay.spec.ts', reason: 'whole bot games, which build their own Game as the self-play runner does' },
 ];
 
 const PARTITION_GAP_CHECK = 'partition-gap';
