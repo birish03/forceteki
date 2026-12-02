@@ -8,15 +8,17 @@ import { DamageSystem } from './DamageSystem';
 import type { IDistributeAmongTargetsSystemProperties } from './DistributeAmongTargetsSystem';
 import { DistributeAmongTargetsSystem } from './DistributeAmongTargetsSystem';
 
-export type IDistributeIndirectDamageToCardsSystemProperties<TContext extends AbilityContext = AbilityContext> =
-  Omit<IDistributeAmongTargetsSystemProperties<TContext>, 'canChooseNoTargets' | 'controller' | 'maxTargets'> & {
+interface IIndirectDamageTargetPlayerProperties {
 
-      /**
-         * The player taking the indirect damage, when it is one of several opponents (Twin Suns): it goes only on their
-         * cards, and they distribute it unless an effect lets the dealing player do so
-         */
-      targetPlayer?: Player;
-  };
+    /**
+     * The player taking the indirect damage, when it is one of several opponents (Twin Suns): it goes only on their
+     * cards, and they distribute it unless an effect lets the dealing player do so
+     */
+    targetPlayer?: Player;
+}
+
+export type IDistributeIndirectDamageToCardsSystemProperties<TContext extends AbilityContext = AbilityContext> =
+  Omit<IDistributeAmongTargetsSystemProperties<TContext>, 'canChooseNoTargets' | 'controller' | 'maxTargets'> & IIndirectDamageTargetPlayerProperties;
 
 /**
  * System for distributing indirect damage among target cards.
