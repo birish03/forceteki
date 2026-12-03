@@ -63,6 +63,7 @@ export function buildTestConfig(overrides: TestConfigOverrides = {}): IGameNodeC
         allowAnonymousBestOfThree: false,
         allowAnonymousChat: false,
         enforceRematchCooldown: true,
+        enforceNewLobbyWait: true,
 
         // off by default so lobbies do not start timers a spec did not ask for
         actionTimersEnabled: false,
