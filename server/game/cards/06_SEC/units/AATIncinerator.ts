@@ -1,7 +1,7 @@
 import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
-import { TargetMode, WildcardCardType, ZoneName } from '../../../core/Constants';
+import { EventName, TargetMode, WildcardCardType, ZoneName } from '../../../core/Constants';
 
 export default class AATIncinerator extends NonLeaderUnitCard {
     protected override getImplementationId () {
@@ -25,7 +25,12 @@ export default class AATIncinerator extends NonLeaderUnitCard {
             }),
             then: (thenContext) => ({
                 title: 'If no friendly units were damaged, deal 2 damage to your base',
-                thenCondition: (context) => !thenContext.events.some((event) => event.lastKnownInformation.controller === context.source.controller),
+                // only damage that was dealt counts: a unit whose Shield took the hit wasn't damaged (its damage event was
+                // replaced, and carries no last known information)
+                thenCondition: (context) => !thenContext.resolvedEvents.some((event) =>
+                    event.name === EventName.OnDamageDealt &&
+                    (event.lastKnownInformation?.controller ?? event.card.controller) === context.source.controller
+                ),
                 immediateEffect: AbilityHelper.immediateEffects.damage({ amount: 2, target: thenContext.player.base }),
             }),
         });

@@ -129,5 +129,26 @@ describe('A New Adventure', function() {
             expect(context.aNewAdventure).toBeInZone('discard');
             expect(context.player2).toBeActivePlayer();
         });
+
+        it('can be played without a valid target in a Twin Suns game', async function() {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['a-new-adventure'],
+                },
+                player2: {
+                    leader: { card: 'grand-admiral-thrawn#how-unfortunate', deployed: true },
+                },
+                player3: {},
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.aNewAdventure);
+            context.player1.clickPrompt('Play anyway');
+
+            expect(context.aNewAdventure).toBeInZone('discard');
+            expect(context.player2).toBeActivePlayer();
+        });
     });
 });
