@@ -78,6 +78,11 @@ export class BaseCard extends BaseCardParent implements IBaseCard {
         return this._upgrades.length > 0;
     }
 
+    /** A base's HP is raised by the house rules' extra base HP, if the lobby's host gave any */
+    public override getHp(): number {
+        return super.getHp() + this.game.houseRules.extraBaseHp;
+    }
+
     /**
      * Add the passed upgrade to this base's upgrade list. The upgrade must already have been moved into
      * the base zone (mirrors {@link IUnitCard.attachUpgrade} for units in an arena).

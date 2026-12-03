@@ -120,15 +120,15 @@ class GameFlowWrapper {
 
     /**
      * Both players pass for the rest of the action window.
-     * In Twin Suns format, all unclaimed tokens are claimed first (in order: Plan, Blast, Initiative),
-     * including handling the Plan token's put-to-bottom-of-deck sub-prompt.
+     * In Twin Suns format, all unclaimed tokens are claimed first (in order: Initiative, Plan, Blast, then the house
+     * rules' Credit and Restore), including handling the Plan token's put-to-bottom-of-deck sub-prompt.
      */
     noMoreActions() {
         if (this.game.format === 'fauxSuns' || this.game.format === 'twinSuns') {
             // Claim Initiative first so player1 (who usually goes first) retains initiative into the next round.
             // Plan and Blast follow. Each player claims at most one counter per round (CR 12.5.4), so in 1v1 the phase
             // ends at the second claim, and with 3-4 players each of the first three active players claims one.
-            const tokenButtons = ['Claim Initiative', 'Claim Plan', 'Claim Blast'];
+            const tokenButtons = ['Claim Initiative', 'Claim Plan', 'Claim Blast', 'Claim Credit', 'Claim Restore'];
             const maxIterations = 10; // safety valve against infinite loops
 
             for (let i = 0; i < maxIterations; i++) {

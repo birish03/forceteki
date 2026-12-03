@@ -445,8 +445,8 @@ export class TestClient {
         await this.sendLobbyMessageAsync(LobbyCommand.UpdateDeck, list, cardId);
     }
 
-    /** `updateSetting`: one of the owner's lobby settings, `requestUndo` or `allowSpectators` (`DeckSelectionCard`). */
-    public async updateSettingAsync(settingName: LobbySettingKeys, value: boolean): Promise<void> {
+    /** `updateSetting`: one of the owner's lobby settings, such as `requestUndo` or the house rules (`DeckSelectionCard`). */
+    public async updateSettingAsync(settingName: LobbySettingKeys, value: boolean | number): Promise<void> {
         await this.sendLobbyMessageAsync(LobbyCommand.UpdateSetting, settingName, value);
     }
 

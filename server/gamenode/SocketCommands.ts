@@ -36,10 +36,20 @@ export enum GameCommand {
     ToggleOptionSetting = 'toggleOptionSetting',
 }
 
-/** The lobby settings a lobby's owner may change with the `updateSetting` command, each a boolean. */
+/** The lobby settings a lobby's owner may change with the `updateSetting` command. */
 export enum LobbySettingKeys {
+
+    /** A boolean */
     RequestUndo = 'requestUndo',
+
+    /** A boolean; it can be turned off only in a private lobby */
     AllowSpectators = 'allowSpectators',
+
+    /** House rule of a private lobby: a whole number of HP added to every base (see IHouseRules) */
+    ExtraBaseHp = 'extraBaseHp',
+
+    /** House rule of a private Twin Suns or Faux Suns lobby: a boolean, whether the Credit and Restore counters are used */
+    CreditAndRestoreCounters = 'creditAndRestoreCounters',
 }
 
 /**

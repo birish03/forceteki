@@ -34,6 +34,7 @@ import { cards } from '../cards/Index';
 
 import {
     AlertType,
+    ClaimCounterType,
     EffectName,
     EventName,
     GameEndReason,
@@ -51,7 +52,9 @@ import {
     WildcardZoneName,
     ZoneName
 } from './Constants';
-import type { ClaimCounterType, TokenName } from './Constants';
+import type { TokenName } from './Constants';
+import type { IHouseRules } from './HouseRules';
+import { hasAnyHouseRule, NoHouseRules } from './HouseRules';
 import { StateWatcherRegistrar } from './stateWatcher/StateWatcherRegistrar';
 import { DistributeAmongTargetsPrompt } from './gameSteps/prompts/DistributeAmongTargetsPrompt';
 import HandlerMenuMultipleSelectionPrompt from './gameSteps/prompts/HandlerMenuMultipleSelectionPrompt';
@@ -166,66 +169,73 @@ export class Game extends EventEmitter {
         this.state.isInitiativeClaimed = value;
     }
 
-    public get isPlanCounterClaimed() {
-        this.assertFauxSuns('isPlanCounterClaimed');
-        return this.state.isPlanCounterClaimed;
+    /**
+     * The counters a player may claim in this game's action phase, in the order they are offered: the Initiative in
+     * every format, and in Twin Suns and Faux Suns also the Plan and Blast counters (CR 12.5), with the Credit and
+     * Restore counters if the house rules add them
+     */
+    public get claimCounterTypes(): ClaimCounterType[] {
+        if (!formatUsesClaimCounters(this.format)) {
+            return [ClaimCounterType.Initiative];
+        }
+
+        const twinSunsCounters = [ClaimCounterType.Initiative, ClaimCounterType.Plan, ClaimCounterType.Blast];
+        return this.houseRules.creditAndRestoreCounters
+            ? [...twinSunsCounters, ClaimCounterType.Credit, ClaimCounterType.Restore]
+            : twinSunsCounters;
     }
 
-    public set isPlanCounterClaimed(value: boolean) {
-        this.assertFauxSuns('isPlanCounterClaimed');
-        this.state.isPlanCounterClaimed = value;
+    /** The player who claimed a counter this round, or null if nobody has */
+    public getCounterClaimer(counterType: ClaimCounterType): Player | null {
+        if (counterType === ClaimCounterType.Initiative) {
+            return this.isInitiativeClaimed ? this.initiativePlayer : null;
+        }
+
+        this.assertCounterInGame(counterType);
+        return this.gameObjectManager.get(this.state.counterClaimers[counterType]);
     }
 
-    public get isBlastCounterClaimed() {
-        this.assertFauxSuns('isBlastCounterClaimed');
-        return this.state.isBlastCounterClaimed;
+    public isCounterClaimed(counterType: ClaimCounterType): boolean {
+        return this.getCounterClaimer(counterType) != null;
     }
 
-    public set isBlastCounterClaimed(value: boolean) {
-        this.assertFauxSuns('isBlastCounterClaimed');
-        this.state.isBlastCounterClaimed = value;
+    /** Records that a player has claimed a counter. The initiative stays with them until another player claims it. */
+    public setCounterClaimer(counterType: ClaimCounterType, player: Player): void {
+        if (counterType === ClaimCounterType.Initiative) {
+            this.initiativePlayer = player;
+            this.isInitiativeClaimed = true;
+            return;
+        }
+
+        this.assertCounterInGame(counterType);
+        this.state.counterClaimers = { ...this.state.counterClaimers, [counterType]: player.getObjectId() };
     }
 
-    public get planCounterClaimedByPlayer(): Player | null {
-        this.assertFauxSuns('planCounterClaimedByPlayer');
-        return this.gameObjectManager.get(this.state.planCounterClaimedByPlayer);
+    /** At the end of the action phase, every counter can be claimed again (the initiative stays with its holder) */
+    public resetClaimedCounters(): void {
+        this.isInitiativeClaimed = false;
+        this.state.counterClaimers = {};
     }
 
-    public set planCounterClaimedByPlayer(value: Player | null) {
-        this.assertFauxSuns('planCounterClaimedByPlayer');
-        this.state.planCounterClaimedByPlayer = value?.getObjectId();
-    }
-
-    public get blastCounterClaimedByPlayer(): Player | null {
-        this.assertFauxSuns('blastCounterClaimedByPlayer');
-        return this.gameObjectManager.get(this.state.blastCounterClaimedByPlayer);
-    }
-
-    public set blastCounterClaimedByPlayer(value: Player | null) {
-        this.assertFauxSuns('blastCounterClaimedByPlayer');
-        this.state.blastCounterClaimedByPlayer = value?.getObjectId();
-    }
-
-    /** Throws if this game isn't running the Faux Suns format. Guards state that's only meaningful there. */
-    private assertFauxSuns(propertyName: string): void {
-        Contract.assertTrue(formatUsesClaimCounters(this.format), `${propertyName} is only valid in the FauxSuns and TwinSuns formats, but this game's format is ${this.format}`);
+    private assertCounterInGame(counterType: ClaimCounterType): void {
+        Contract.assertTrue(this.claimCounterTypes.includes(counterType), `The ${counterType} counter is not used in this game (format ${this.format})`);
     }
 
     /**
-     * Whether at least one claim counter (Initiative/Plan/Blast) can still be claimed this round, per rule
-     * 12.6.1.A: a player may pass only if no counter is available or they already took one. Claiming a
-     * counter immediately ends that player's turn for the phase, so each player can claim at most one
-     * counter per round — meaning at most `min(3, player count)` of the three counters can ever be claimed
-     * in a single round, regardless of how many total counters exist. Always false outside FauxSuns.
+     * Whether at least one claim counter can still be claimed this round, per rule 12.6.1.A: a player may pass only
+     * if no counter is available or they already took one. Claiming a counter immediately ends that player's turn for
+     * the phase, so each player can claim at most one counter per round — meaning at most as many counters as there
+     * are players can ever be claimed in a single round, however many there are. Always false outside Twin Suns and
+     * Faux Suns.
      */
     public hasUnclaimedClaimableCounter(): boolean {
         if (!formatUsesClaimCounters(this.format)) {
             return false;
         }
 
-        const claimedCount = [this.isInitiativeClaimed, this.isPlanCounterClaimed, this.isBlastCounterClaimed]
-            .filter(Boolean).length;
-        const maxClaimableCounters = Math.min(3, this.getPlayers().length);
+        const counterTypes = this.claimCounterTypes;
+        const claimedCount = counterTypes.filter((counterType) => this.isCounterClaimed(counterType)).length;
+        const maxClaimableCounters = Math.min(counterTypes.length, this.getPlayers().length);
         return claimedCount < maxClaimableCounters;
     }
 
@@ -452,6 +462,9 @@ export class Game extends EventEmitter {
     public readonly onBo3SetForfeit?: (losingPlayerId: string, game: Game) => void;
     public manualMode: boolean;
     public format: SwuGameFormat;
+
+    /** The house rules the lobby's host added to this game (see {@link IHouseRules}) */
+    public houseRules: Readonly<IHouseRules>;
     public currentlyResolving: ICurrentlyResolving;
     public state: IGameState;
     public tokenFactories: Record<string, (player: Player, additionalProperties?: any) => ITokenCard> | null;
@@ -526,6 +539,7 @@ export class Game extends EventEmitter {
 
         this.manualMode = false;
         this.format = details.format ?? SwuGameFormat.Premier;
+        this.houseRules = details.houseRules ?? NoHouseRules;
 
         this.initializeCurrentlyResolving();
 
@@ -535,10 +549,7 @@ export class Game extends EventEmitter {
             actionPhaseActivePlayer: null,
             roundNumber: 0,
             isInitiativeClaimed: false,
-            isPlanCounterClaimed: false,
-            isBlastCounterClaimed: false,
-            planCounterClaimedByPlayer: null,
-            blastCounterClaimedByPlayer: null,
+            counterClaimers: {},
             allCards: [],
             actionNumber: 0,
             winnerNames: [],
@@ -1765,7 +1776,6 @@ export class Game extends EventEmitter {
         return this.actionNumber;
     }
 
-    // TSTODO: update Blast to blast all opponents
     public claimCounter(player: Player, counterType: ClaimCounterType): void {
         new ClaimCounterSystem({ counterType }).resolve(
             player,
@@ -2069,6 +2079,7 @@ export class Game extends EventEmitter {
                     spectators: [],
                     started: this.started,
                     format: this.format,
+                    houseRules: this.getHouseRulesSummary(),
                     winners: this.winnerNames,
                     undoEnabled: this.isUndoEnabled,
                     ongoingEffects,
@@ -2086,6 +2097,15 @@ export class Game extends EventEmitter {
         } catch (e) {
             this.reportSerializationFailure(e);
         }
+    }
+
+    /** The house rules in effect, for the client to show; undefined in a game without any, so its state is unchanged */
+    private getHouseRulesSummary(): IHouseRules | undefined {
+        const houseRules: IHouseRules = {
+            extraBaseHp: this.houseRules.extraBaseHp,
+            creditAndRestoreCounters: this.claimCounterTypes.includes(ClaimCounterType.Credit),
+        };
+        return hasAnyHouseRule(houseRules) ? houseRules : undefined;
     }
 
     public setUndoConfirmationRequired(enabled: boolean): void {

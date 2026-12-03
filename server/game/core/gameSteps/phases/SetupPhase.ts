@@ -4,7 +4,7 @@ import { Phase, PhaseInitializeMode } from './Phase';
 import { SimpleStep } from '../SimpleStep';
 import { ResourcePrompt } from '../prompts/ResourcePrompt';
 import { MulliganPrompt } from '../prompts/MulliganPrompt';
-import { PhaseName, SnapshotType } from '../../Constants';
+import { AlertType, ClaimCounterType, PhaseName, SnapshotType } from '../../Constants';
 import { PromptType } from '../PromptInterfaces';
 import type { SnapshotManager } from '../../snapshot/SnapshotManager';
 import { SnapshotTimepoint } from '../../snapshot/SnapshotInterfaces';
@@ -21,6 +21,7 @@ export class SetupPhase extends Phase {
         const setupStep: IStep[] = [];
         if (initializeMode !== PhaseInitializeMode.RollbackToWithinPhase) {
             setupStep.push(
+                new SimpleStep(game, () => this.announceHouseRules(), 'announceHouseRules'),
                 new SimpleStep(game, () => this.chooseFirstPlayer(), 'chooseFirstPlayer'),
                 new SimpleStep(game, () => this.drawStartingHands(), 'drawStartingHands'),
                 new SimpleStep(game, () => this.takeSnapshot(SnapshotTimepoint.Mulligan), 'takeSnapshotBeforeMulligan'),
@@ -55,6 +56,21 @@ export class SetupPhase extends Phase {
                 playerId: player.id
             });
         });
+    }
+
+    /** Tells everyone at the table the house rules the lobby's host added, if any */
+    private announceHouseRules() {
+        const rules: string[] = [];
+        if (this.game.houseRules.extraBaseHp > 0) {
+            rules.push(`every base has ${this.game.houseRules.extraBaseHp} extra HP`);
+        }
+        if (this.game.claimCounterTypes.includes(ClaimCounterType.Credit)) {
+            // eslint-disable-next-line forceteki/no-raw-token-text -- "Restore" refers to the house rules' Restore counter, not the Restore keyword
+            rules.push('the Credit and Restore counters can be claimed too');
+        }
+        if (rules.length > 0) {
+            this.game.addAlert(AlertType.Notification, `House rules: ${rules.join('; ')}`);
+        }
     }
 
     private chooseFirstPlayer() {

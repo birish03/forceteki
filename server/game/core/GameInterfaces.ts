@@ -10,6 +10,8 @@ import type { ActionWindow } from './gameSteps/ActionWindow';
 import type { UiPrompt } from './gameSteps/prompts/UiPrompt';
 import type { UndoMode } from './snapshot/SnapshotManager';
 import type { IScheduler } from '../../utils/IScheduler';
+import type { IHouseRules } from './HouseRules';
+import { isValidExtraBaseHp } from './HouseRules';
 import { Contract } from './utils/Contract';
 
 export interface GameConfiguration {
@@ -38,6 +40,9 @@ export interface GameConfiguration {
 
     /** Callback to forfeit a Bo3 set when a player times out during a game. Only provided for Bo3 matches. */
     onBo3SetForfeit?: (losingPlayerId: string, game: Game) => void;
+
+    /** The house rules the lobby's host added; none when omitted */
+    houseRules?: IHouseRules;
 }
 
 export interface ICurrentlyResolving {
@@ -55,6 +60,9 @@ export function validateGameConfiguration(configuration: GameConfiguration): voi
     Contract.assertNotNullLike(configuration.cardDataGetter);
     Contract.assertNotNullLike(configuration.pushUpdate);
     Contract.assertNotNullLike(configuration.scheduler);
+    if (configuration.houseRules) {
+        Contract.assertTrue(isValidExtraBaseHp(configuration.houseRules.extraBaseHp), `Invalid extra base HP: ${configuration.houseRules.extraBaseHp}`);
+    }
 }
 
 export interface GameOptions {

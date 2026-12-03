@@ -1,5 +1,6 @@
 const { Contract } = require('../../server/game/core/utils/Contract');
 const { SwuGameFormat } = require('../../server/game/core/Constants.js');
+const { NoHouseRules } = require('../../server/game/core/HouseRules.js');
 const Util = require('./Util.js');
 const DeckBuilder = require('./DeckBuilder.js');
 const GameFlowWrapper = require('./GameFlowWrapper.js');
@@ -128,6 +129,7 @@ class GameStateBuilder {
         }
 
         context.game.format = options.format ?? (players.length > 2 ? SwuGameFormat.TwinSuns : SwuGameFormat.Premier);
+        context.game.houseRules = { ...NoHouseRules, ...options.houseRules };
 
         if (options.hasOwnProperty('enableConfirmationToUndo')) {
             context.game.setUndoConfirmationRequired(!!options.enableConfirmationToUndo);
@@ -372,7 +374,8 @@ class GameStateBuilder {
             'autoSingleTarget',
             'testUndo',
             'enableConfirmationToUndo',
-            'format'
+            'format',
+            'houseRules'
         ];
 
         // Check for unknown properties

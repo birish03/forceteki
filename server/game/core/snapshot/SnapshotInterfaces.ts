@@ -1,5 +1,5 @@
 import type { Card } from '../card/Card';
-import type { PhaseName, RollbackRoundEntryPoint, RollbackSetupEntryPoint, SnapshotType } from '../Constants';
+import type { ClaimCounterType, PhaseName, RollbackRoundEntryPoint, RollbackSetupEntryPoint, SnapshotType } from '../Constants';
 import type { GameObjectId } from '../GameObjectUtils';
 import type { Player } from '../Player';
 import type { IRandomness } from '../Randomness';
@@ -139,10 +139,9 @@ export interface IGameState {
     initiativePlayer: GameObjectId<Player> | null;
     actionPhaseActivePlayer: GameObjectId<Player> | null;
     isInitiativeClaimed: boolean;
-    isPlanCounterClaimed?: boolean;
-    isBlastCounterClaimed?: boolean;
-    planCounterClaimedByPlayer?: GameObjectId<Player> | null;
-    blastCounterClaimedByPlayer?: GameObjectId<Player> | null;
+
+    /** Twin Suns: who claimed each counter this round, apart from the Initiative (see initiativePlayer) */
+    counterClaimers: Partial<Record<ClaimCounterType, GameObjectId<Player>>>;
     allCards: GameObjectId<Card>[];
     actionNumber: number;
     lastGameEventId: number;
