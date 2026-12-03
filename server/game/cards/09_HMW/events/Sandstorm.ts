@@ -21,16 +21,15 @@ export default class Sandstorm extends EventCard {
 
         registrar.setEventAbility({
             title: 'Choose an arena. Give a Weakness token to each exhausted enemy unit in that arena',
-            chooseOpponent: true,
             targetResolver: {
                 mode: TargetMode.Select,
                 activePromptTitle: 'Choose an arena',
                 choices: {
                     ['Space']: abilityHelper.immediateEffects.giveWeakness((context) => ({
-                        target: context.getOpponent().getArenaUnits({ arena: ZoneName.SpaceArena, condition: (c) => c.canBeExhausted() && c.exhausted })
+                        target: context.player.getEnemyArenaUnits({ arena: ZoneName.SpaceArena, condition: (c) => c.canBeExhausted() && c.exhausted })
                     })),
                     ['Ground']: abilityHelper.immediateEffects.giveWeakness((context) => ({
-                        target: context.getOpponent().getArenaUnits({ arena: ZoneName.GroundArena, condition: (c) => c.canBeExhausted() && c.exhausted })
+                        target: context.player.getEnemyArenaUnits({ arena: ZoneName.GroundArena, condition: (c) => c.canBeExhausted() && c.exhausted })
                     }))
                 }
             }

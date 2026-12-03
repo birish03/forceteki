@@ -1,3 +1,4 @@
+import { RegisteredCosmeticType } from '../../../server/utils/cosmetics/CosmeticsInterfaces';
 import { captureState } from '../StateCapture';
 
 describe('Render captures: Twin Suns board', function() {
@@ -41,6 +42,22 @@ describe('Render captures: Twin Suns board', function() {
             });
             const { context } = contextRef;
 
+            // the card backs and table backgrounds players chose (the server resolves them when the game starts); player2 kept the defaults
+            const cosmetic = (type: RegisteredCosmeticType, name: string, title: string) =>
+                ({ id: `${type}-${name}`, title, type, path: `/cosmetics/${type}s/${name}.0123456789.webp` });
+            context.player1Object.user.cosmetics = {
+                cardback: cosmetic(RegisteredCosmeticType.Cardback, 'darth-vader-law-sleeves', 'Darth Vader LAW Sleeves'),
+                background: cosmetic(RegisteredCosmeticType.Background, 'chimera-playmat', 'Chimera Playmat'),
+            };
+            context.player3Object.user.cosmetics = {
+                cardback: cosmetic(RegisteredCosmeticType.Cardback, 'wicket-hmw-sleeves', 'Wicket HMW Sleeves'),
+                background: cosmetic(RegisteredCosmeticType.Background, 'sabine-wren-playmat', 'Sabine Wren Playmat'),
+            };
+            context.player4Object.user.cosmetics = {
+                cardback: cosmetic(RegisteredCosmeticType.Cardback, 'cassian-sec-sleeves', 'Cassian SEC Sleeves'),
+                background: cosmetic(RegisteredCosmeticType.Background, 'chimera-playmat', 'Chimera Playmat'),
+            };
+
             context.player1.clickCard(context.battlefieldMarine);
             context.player1.clickCard(context.p2Base);
 
@@ -76,6 +93,35 @@ describe('Render captures: Twin Suns board', function() {
             const { context } = contextRef;
 
             captureState(context.game, 'twinSunsBoard3p', ['player1']);
+        });
+
+        it('a three-player board with house rules: extra base HP, and the Credit and Restore counters', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                houseRules: { extraBaseHp: 5, creditCounter: true, restoreCounter: true },
+                player1: {
+                    groundArena: ['battlefield-marine'],
+                    base: { card: 'kestro-city', damage: 3 },
+                    hasInitiative: true,
+                },
+                player2: {
+                    hand: ['open-fire'],
+                    groundArena: ['wampa'],
+                    // more than the base's printed 30 HP, less than its 35
+                    base: { card: 'administrators-tower', damage: 31 },
+                },
+                player3: {
+                    spaceArena: ['alliance-xwing'],
+                    base: { card: 'jedha-city', damage: 2 },
+                },
+            });
+            const { context } = contextRef;
+
+            // the Credit counter gives player1 a Credit token and passes the turn; player2 must now claim a counter or act
+            context.player1.clickPrompt('Claim Credit');
+            expect(context.player2).toBeActivePlayer();
+
+            captureState(context.game, 'twinSunsHouseRules', ['player2']);
         });
     });
 });

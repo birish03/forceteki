@@ -2,7 +2,8 @@
 # Builds and (re)starts the self-hosted server. Run from anywhere; see HOSTING.md.
 #   1. pulls both repos (the branch in .env)
 #   2. downloads current card data, which the engine image is built with
-#   3. builds the images and restarts the stack
+#   3. converts the card backs and backgrounds in cosmetics/ into what the server serves (cosmetics/README.md)
+#   4. builds the images and restarts the stack
 # Restarting ends any game in progress, so deploy between sessions.
 set -euo pipefail
 
@@ -50,6 +51,9 @@ if [ "${SKIP_PULL:-}" != "true" ]; then
         git -C "$repo" checkout "$BRANCH"
         git -C "$repo" merge --ff-only "origin/$BRANCH"
     done
+    # The pull may have changed this script, but bash would carry on with the copy it started reading, so a new deploy
+    # step would be skipped until the next deploy. Finish with the script just pulled instead.
+    exec env SKIP_PULL=true bash "$here/deploy.sh" "$@"
 fi
 
 # The card data comes from the official card site through the engine's own script, run in a Node container so the
@@ -68,6 +72,14 @@ for attempt in 1 2 3; do
     echo "Card download failed, retrying in 20 seconds"
     sleep 20
 done
+
+# The card backs and backgrounds: WebP images for Caddy and a catalogue the database step loads. Also in a Node container.
+echo "== Preparing card backs and backgrounds"
+docker run --rm -v "$engine":/app -w /app/selfhost/cosmetics-tool "node:${node_version}-slim" \
+    sh -c "npm ci --ignore-scripts --no-audit --no-fund >/dev/null && node build-cosmetics.js ../cosmetics ../cosmetics-build"
+# A new catalogue restarts the engine and Caddy and reloads the database's list; an unchanged one leaves them running
+COSMETICS_VERSION="$(sha256sum "$here/cosmetics-build/catalogue.json" | cut -c1-16)"
+export COSMETICS_VERSION
 
 # One image at a time: both builds at once can run a small droplet out of memory
 echo "== Building images"

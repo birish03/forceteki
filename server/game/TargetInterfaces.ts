@@ -73,14 +73,14 @@ export interface INumberTargetResolver<TContext extends AbilityContext> extends 
     mode: TargetMode.ChooseNumber;
     min: number | ((context: TContext) => number);
     max: number | ((context: TContext) => number);
-    condition?: (context: AbilityContext) => boolean;
+    condition?: (context: TContext) => boolean;
     logSelection?: boolean;
 }
 
 export interface IDropdownListTargetResolver<TContext extends AbilityContext> extends ITargetResolverBase<TContext> {
     mode: TargetMode.DropdownList;
     options: string[] | ((context: TContext) => string[]);
-    condition?: (context: AbilityContext) => boolean;
+    condition?: (context: TContext) => boolean;
     logSelection?: boolean;
 }
 

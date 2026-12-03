@@ -13,11 +13,10 @@ export default class SabineWrenGalvanizedRevolutionary extends LeaderUnitCard {
     protected override setupLeaderSideAbilities(registrar: ILeaderUnitLeaderSideAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addActionAbility({
             title: 'Deal 1 damage to each base',
-            chooseOpponent: true,
             cost: AbilityHelper.costs.exhaustSelf(),
             immediateEffect: AbilityHelper.immediateEffects.damage((context) => ({
                 amount: 1,
-                target: [context.player.base, context.getOpponent().base]
+                target: context.game.getRemainingPlayers().map((player) => player.base)
             }))
         });
     }
@@ -25,10 +24,9 @@ export default class SabineWrenGalvanizedRevolutionary extends LeaderUnitCard {
     protected override setupLeaderUnitSideAbilities(registrar: ILeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addOnAttackAbility({
             title: 'Deal 1 damage to each enemy base',
-            chooseOpponent: true,
             immediateEffect: AbilityHelper.immediateEffects.damage((context) => ({
                 amount: 1,
-                target: context.getOpponent().base
+                target: context.player.getEnemyBases()
             }))
         });
     }

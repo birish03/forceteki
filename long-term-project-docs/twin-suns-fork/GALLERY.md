@@ -9,6 +9,75 @@ Phases 1–4 are engine and server work: they have no new visuals, and their pro
 
 ---
 
+## 2026-12-03 — House rules, and more room for units
+
+Folder: [`screenshots/2026-12-03-layout-house-rules/`](screenshots/2026-12-03-layout-house-rules/)
+
+The user's annotated screenshot asked for each player's details to move into the empty space between their leaders and base, and for the middle of the table to shrink. Sources:
+- **Boards:** `tools/twin-suns-layout-preview.js`, which draws the captured `twinSunsBoard`, `twinSunsBoard3p` and new `twinSunsHouseRules` states through `/BoardPreview`.
+- **Lobby:** `tools/twin-suns-house-rules-lobby.js`, run against the engine and the self-hosted client.
+
+| | |
+|---|---|
+| ![Before](screenshots/2026-12-03-layout-house-rules/01-four-players-before.jpg) | **1. Before.** Each seat had a strip along its outer edge with the name, counters, resources, hand, deck and discard. A band across the middle held the prompt and the unclaimed counters. |
+| ![After](screenshots/2026-12-03-layout-house-rules/02-four-players-after.jpg) | **2. After.** Each player's details sit between their leaders and their base. The strips and the middle band are gone, so the arenas are taller. The prompt sits on the line between the halves, over the edges of the bases. The unclaimed counters moved to the bottom right, in your tray. |
+| ![Three players](screenshots/2026-12-03-layout-house-rules/03-three-players-after.jpg) | **3. Three players,** with your seat across the bottom. |
+| ![Lobby](screenshots/2026-12-03-layout-house-rules/04-house-rules-lobby.jpg) | **4. House Rules in a lobby.** They sit under Game Settings in the left panel; scroll the panel down to reach them. Han, the host, gives every base 10 extra HP and adds the Credit counter but not Restore (each has its own box), and the chat tells everyone. The other players see the settings greyed out. |
+| ![Your turn](screenshots/2026-12-03-layout-house-rules/05-house-rules-your-turn.jpg) | **5. A game with house rules, on your turn.** Every base is tagged "+5 HP". player1 claimed the Credit counter and has 1 Credit. Plan, Blast and Restore wait above your Pass and Claim buttons; Pass is greyed out while there's a counter you can claim. |
+| ![Smaller window](screenshots/2026-12-03-layout-house-rules/06-four-players-1280x720.jpg) | **6. A 1280×720 window,** four players. |
+| ![Smaller window, house rules](screenshots/2026-12-03-layout-house-rules/07-house-rules-1280x720.jpg) | **7. 1280×720 with house rules.** When the tray is narrow, the "Unclaimed" label drops away and the counters stay. |
+
+---
+
+## 2026-12-03 — Your own card back and background
+
+Folder: [`screenshots/2026-12-03-own-images/`](screenshots/2026-12-03-own-images/)
+
+Chromium against the client in self-hosted mode, with a stand-in catalogue of two card backs. The uploads are made-up images: a 1200×800 "MINE" and a 2400×1350 "MY TABLE".
+
+| | |
+|---|---|
+| ![Upload tile](screenshots/2026-12-03-own-images/01-upload-tile.jpg) | **1. Preferences → Cosmetics on a self-hosted server.** Next to the catalogue's card backs is a "Your Image" tile for uploading your own. The note says who sees what. |
+| ![Own card back](screenshots/2026-12-03-own-images/02-own-card-back.jpg) | **2. After the upload,** your image is chosen, cut to the shape of a card. Replace and Remove sit under it. |
+| ![Own background](screenshots/2026-12-03-own-images/03-own-background.jpg) | **3. The table background works the same way.** It is kept whole, scaled down to fit. |
+| ![At the table](screenshots/2026-12-03-own-images/04-board-with-own-images.jpg) | **4. At the table,** your deck (bottom left) is in your own sleeve, over your own background. The other players see your deck in the default card back, over their own backgrounds. |
+
+---
+
+## 2026-12-03 — Playtest fixes: the three-player table and the distribution buttons
+
+Folder: [`screenshots/2026-12-03-playtest-fixes/`](screenshots/2026-12-03-playtest-fixes/)
+
+From the first playtest's notes. A busy three-player board drawn through `/BoardPreview` (`tools/twin-suns-distribute-preview.js`: the captured `twinSunsBoard3p` state with copies of its units, and for the distribution shots a "distribute 3 damage" prompt in place of player1's action window), at 1440×1000 unless noted.
+
+| | |
+|---|---|
+| ![Before](screenshots/2026-12-03-playtest-fixes/01-three-players-before.jpg) | **1. Before.** With three players, your seat was the bottom left quarter and the bottom right stood empty. |
+| ![After](screenshots/2026-12-03-playtest-fixes/02-three-players-after.jpg) | **2. After.** Your seat spans the bottom, with your leaders and base side by side in the middle. |
+| ![Buttons before](screenshots/2026-12-03-playtest-fixes/03-distribute-buttons-before.jpg) | **3. Before: distributing damage among the opponents' units.** The -1 / +1 buttons under each unit were cut off by the arena (bottom row), or covered the cards below them (top row). |
+| ![Buttons after](screenshots/2026-12-03-playtest-fixes/04-distribute-buttons-after.jpg) | **4. After.** While a distribution is under way, the arenas keep room below each row for the buttons, and the units shrink to fit. |
+| ![Indirect damage](screenshots/2026-12-03-playtest-fixes/05-indirect-damage-own-units.jpg) | **5. Taking indirect damage** across your own units and base. |
+| ![Smaller window](screenshots/2026-12-03-playtest-fixes/06-distribute-buttons-1280x720.jpg) | **6. A 1280×720 window.** The buttons are small, but every one is there. |
+
+---
+
+## 2026-12-03 — Phase 6b.1: card backs and table backgrounds
+
+Folder: [`screenshots/2026-12-03-phase6b-cosmetics/`](screenshots/2026-12-03-phase6b-cosmetics/)
+
+The self-hosted stack, with the four card backs and three backgrounds the user put in `selfhost/cosmetics/`. Four automated browsers (`tools/twin-suns-selfhost.js`): Han chooses before creating the lobby, Leia changes hers during the game, and Chewie and Lando keep the defaults.
+
+| | |
+|---|---|
+| ![Home page](screenshots/2026-12-03-phase6b-cosmetics/01-home-choose-button.jpg) | **1. The home page** has a new row under your nickname: "Your card back and table background", with a Choose button. |
+| ![Card backs](screenshots/2026-12-03-phase6b-cosmetics/02-choose-card-back.jpg) | **2. Choosing a card back.** Each title is the image's file name. Karabast's own card back stays as "Default". |
+| ![Backgrounds](screenshots/2026-12-03-phase6b-cosmetics/03-choose-background.jpg) | **3. Choosing a table background.** The choice is kept in the browser, with the nickname. |
+| ![In-game picker](screenshots/2026-12-03-phase6b-cosmetics/04-in-game-picker.jpg) | **4. During a game,** the menu's Preferences has a Cosmetics tab. Leia picks the Wicket sleeves. |
+| ![Han's board](screenshots/2026-12-03-phase6b-cosmetics/05-host-board.jpg) | **5. Han's table** has his Sabine Wren background. Each opponent's deck count shows their card back: Leia's new Wicket sleeves, the default for Chewie and Lando. Han's own deck, bottom left, is in his Vader sleeves. Once cards are drawn, a small fan of up to three card backs shows each opponent's hand count too. |
+| ![Leia's board](screenshots/2026-12-03-phase6b-cosmetics/06-leia-board-after-change.jpg) | **6. Leia's table, straight after her change:** her Lost And Forgotten background, her deck in the Wicket sleeves, and Han's deck in his Vader sleeves. Nobody had to reload. |
+
+---
+
 ## 2026-12-02 — Phase 6 start: a smaller table
 
 Folder: [`screenshots/2026-12-02-phase6-table-scale/`](screenshots/2026-12-02-phase6-table-scale/)

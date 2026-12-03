@@ -13,9 +13,8 @@ export default class MillenniumFalconBucketOfBolts extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, abilityHelper: IAbilityHelper) {
         registrar.addWhenPlayedAbility({
             title: 'If your base has more damage on it than an enemy base, ready this unit',
-            chooseOpponent: true,
             immediateEffect: abilityHelper.immediateEffects.conditional({
-                condition: (context) => context.player.base.damage > context.getOpponent().base.damage,
+                condition: (context) => context.player.getEnemyBases().some((enemyBase) => context.player.base.damage > enemyBase.damage),
                 onTrue: abilityHelper.immediateEffects.ready()
             })
         });

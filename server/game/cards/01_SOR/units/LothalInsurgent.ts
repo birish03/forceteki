@@ -20,8 +20,7 @@ export default class LothalInsurgent extends NonLeaderUnitCard {
 
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addWhenPlayedAbility({
-            title: 'The opponent draws a discard and discards a random card',
-            chooseOpponent: true,
+            title: 'Each opponent draws a card then discards a random card',
             immediateEffect: AbilityHelper.immediateEffects.conditional({
                 // this card going into play a previous time this phase then being re-played with e.g. Waylay counts as a separately played card
                 condition: (context) => this.cardsPlayedThisWatcher.someCardPlayed(
@@ -31,9 +30,9 @@ export default class LothalInsurgent extends NonLeaderUnitCard {
                         (cardPlay.card !== context.source || (context.source.isInPlay() && cardPlay.inPlayId !== context.source.inPlayId))
                 ),
                 onTrue: AbilityHelper.immediateEffects.sequential([
-                    AbilityHelper.immediateEffects.draw((context) => ({ target: context.getOpponent() })),
+                    AbilityHelper.immediateEffects.draw((context) => ({ target: context.player.opponents })),
                     AbilityHelper.immediateEffects.discardCardsFromOwnHand((context) => ({
-                        target: context.getOpponent(),
+                        target: context.player.opponents,
                         amount: 1,
                         random: true
                     }))

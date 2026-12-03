@@ -17,8 +17,12 @@ services:
         environment:
             PLAY_HOST: ${PLAY_HOST:?set PLAY_HOST in .env}
             API_HOST: ${API_HOST:?set API_HOST in .env}
+            # set by deploy.sh from the cosmetics catalogue: new images restart Caddy, which then mounts the current folder
+            COSMETICS_VERSION: ${COSMETICS_VERSION:-none}
         volumes:
             - ./Caddyfile:/etc/caddy/Caddyfile:ro
+            # the card backs and backgrounds deploy.sh made from cosmetics/, served as https://PLAY_HOST/cosmetics/...
+            - ./cosmetics-build/images:/srv/cosmetics:ro
             - caddy-data:/data
             - caddy-config:/config
         depends_on:
@@ -70,6 +74,8 @@ services:
             SWUSTATS_CLIENT_SECRET: disabled
             SWUBASE_CLIENT_ID: disabled
             SWUBASE_CLIENT_SECRET: disabled
+            # set by deploy.sh from the cosmetics catalogue: a new catalogue restarts the engine, which reads it at startup
+            COSMETICS_VERSION: ${COSMETICS_VERSION:-none}
         depends_on:
             dynamodb-init:
                 condition: service_completed_successfully
@@ -90,7 +96,8 @@ services:
             retries: 20
 
     # Creates the engine's table on first start (the engine only creates it in development mode, which always uses
-    # localhost:8000, so this runs in the database container's network). Does nothing once the table exists.
+    # localhost:8000, so this runs in the database container's network), then loads the card backs and backgrounds
+    # deploy.sh catalogued from cosmetics/ (server/utils/cosmetics/CosmeticsCatalogue.ts).
     dynamodb-init:
         image: twin-suns-engine:latest
         # the engine service builds this image
@@ -102,10 +109,15 @@ services:
             GAME_NODE_HOST: localhost
             GAME_NODE_NAME: init
             GAME_NODE_SOCKET_IO_PORT: "9500"
+            COSMETICS_CATALOGUE: /cosmetics/catalogue.json
+            # a new catalogue makes this run again
+            COSMETICS_VERSION: ${COSMETICS_VERSION:-none}
+        volumes:
+            - ./cosmetics-build:/cosmetics:ro
         command:
             - node
             - -e
-            - "require('./app/server/services/DynamoDBService').getDynamoDbServiceAsync().then(() => process.exit(0), (err) => { console.error(err); process.exit(1); })"
+            - "require('./app/server/utils/cosmetics/CosmeticsCatalogue').initializeSelfHostedDatabaseAsync(process.env.COSMETICS_CATALOGUE).then(() => process.exit(0), (err) => { console.error(err); process.exit(1); })"
         depends_on:
             dynamodb:
                 condition: service_healthy

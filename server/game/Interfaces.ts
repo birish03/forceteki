@@ -156,9 +156,10 @@ export interface IAbilityProps<TContext extends AbilityContext> {
     disableCostReordering?: boolean;
 
     /**
-     * If optional is true, indicates which player will make the choice to resolve the optional ability (defaults to RelativePlayer.Self)
+     * If optional is true, indicates which player will make the choice to resolve the optional ability (defaults to RelativePlayer.Self).
+     * A function names the player itself, such as the defending player, so no opponent needs choosing first (Twin Suns).
      */
-    playerChoosingOptional?: RelativePlayer;
+    playerChoosingOptional?: RelativePlayer | ((context: TContext) => Player);
 
     /**
      * Override the default 'Pass' button text

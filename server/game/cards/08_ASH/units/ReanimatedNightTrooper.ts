@@ -3,6 +3,7 @@ import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityR
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
 import { TargetMode } from '../../../core/Constants';
 import type { Player } from '../../../core/Player';
+import { choicesForEachPlayer, DeckChoiceLabels } from '../../../core/utils/PlayerChoices';
 
 export default class ReanimatedNightTrooper extends NonLeaderUnitCard {
     protected override getImplementationId() {
@@ -15,15 +16,11 @@ export default class ReanimatedNightTrooper extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addWhenDefeatedAbility({
             title: 'Look at the top card of a deck',
-            chooseOpponent: true,
             targetResolver: {
                 activePromptTitle: 'Look at the top card of a deck',
                 mode: TargetMode.Select,
                 showUnresolvable: true,
-                choices: (context) => ({
-                    ['Your deck']: this.lookAtTopCardOfDeckAndChooseDiscard(AbilityHelper, context.player),
-                    ['Opponent\'s deck']: this.lookAtTopCardOfDeckAndChooseDiscard(AbilityHelper, context.getOpponent())
-                })
+                choices: (context) => choicesForEachPlayer(context, DeckChoiceLabels, (player) => this.lookAtTopCardOfDeckAndChooseDiscard(AbilityHelper, player))
             }
         });
     }

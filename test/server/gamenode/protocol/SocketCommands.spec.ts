@@ -89,6 +89,7 @@ const lobbyCommands: Record<LobbyCommand, CommandEntry> = {
     },
     [LobbyCommand.RetransmitGameMessages]: { coveredBy: 'SpectatorIdentity (a player\'s resent game log); a spectator\'s is below' },
     [LobbyCommand.SendChatMessage]: { coveredBy: 'ChatPermissions' },
+    [LobbyCommand.SetCosmetics]: { coveredBy: 'SelfHostedCosmetics' },
     [LobbyCommand.SetReadyStatus]: {
         does: 'marks the sender ready, as the others in the lobby see it',
         runAsync: async (harness) => {
@@ -130,8 +131,15 @@ const lobbyCommands: Record<LobbyCommand, CommandEntry> = {
 
             await owner.updateSettingAsync(LobbySettingKeys.RequestUndo, !requestUndo);
             await owner.updateSettingAsync(LobbySettingKeys.AllowSpectators, !allowSpectators);
+            await owner.updateSettingAsync(LobbySettingKeys.ExtraBaseHp, 10);
 
-            expect(guest.lobbyState.settings).toEqual({ requestUndo: !requestUndo, allowSpectators: !allowSpectators });
+            expect(guest.lobbyState.settings).toEqual({
+                requestUndo: !requestUndo,
+                allowSpectators: !allowSpectators,
+                extraBaseHp: 10,
+                creditCounter: false,
+                restoreCounter: false,
+            });
         },
     },
 };

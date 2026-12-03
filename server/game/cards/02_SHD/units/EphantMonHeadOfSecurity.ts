@@ -22,12 +22,11 @@ export default class EphantMonHeadOfSecurity extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addOnAttackAbility({
             title: 'Choose an enemy non-leader unit that attacked your base this phase. A friendly unit in the same arena captures that unit.',
-            chooseOpponent: true,
             targetResolvers: {
                 enemyUnit: {
                     controller: RelativePlayer.Opponent,
                     cardTypeFilter: WildcardCardType.NonLeaderUnit,
-                    cardCondition: (card, context) => this.attacksThisPhaseWatcher.someUnitAttackedControlledByPlayer({ controller: context.getOpponent(), filter: (entry) => entry.attacker === card && entry.targets.includes(context.player.base) }),
+                    cardCondition: (card, context) => context.player.opponents.some((opponent) => this.attacksThisPhaseWatcher.someUnitAttackedControlledByPlayer({ controller: opponent, filter: (entry) => entry.attacker === card && entry.targets.includes(context.player.base) })),
                 },
                 friendlyUnit: {
                     dependsOn: 'enemyUnit',

@@ -7,7 +7,7 @@ import { RelativePlayer, TargetMode, WildcardCardType } from '../../../core/Cons
 import type { AbilityContext } from '../../../core/ability/AbilityContext';
 import { CostAdjustType } from '../../../core/cost/CostAdjuster';
 import type { IPlayableCard } from '../../../core/card/baseClasses/PlayableOrDeployableCard';
-import type { IChoicesInterface } from '../../../TargetInterfaces';
+import { choicesForEachPlayer, DeckChoiceLabels } from '../../../core/utils/PlayerChoices';
 
 export default class VermillionQirasAuctionHouse extends NonLeaderUnitCard {
     protected override getImplementationId() {
@@ -25,7 +25,10 @@ export default class VermillionQirasAuctionHouse extends NonLeaderUnitCard {
                 activePromptTitle: 'Reveal the top card of a deck',
                 mode: TargetMode.Select,
                 showUnresolvable: true,
-                choices: (context) => this.deckChoices(context, AbilityHelper)
+                choices: (context) => choicesForEachPlayer(context, DeckChoiceLabels, (player) => AbilityHelper.immediateEffects.reveal({
+                    useDisplayPrompt: true,
+                    target: player.getTopCardOfDeck(),
+                }))
             },
             ifYouDo: (outerContext) => ({
                 title: 'Choose a player',
@@ -66,20 +69,6 @@ export default class VermillionQirasAuctionHouse extends NonLeaderUnitCard {
                 })
             })
         });
-    }
-
-    /** The top card of any player's deck: your own, or each opponent's (named when there are several) */
-    private deckChoices(context: AbilityContext, AbilityHelper: IAbilityHelper): IChoicesInterface {
-        const reveal = (player: Player) => AbilityHelper.immediateEffects.reveal({
-            useDisplayPrompt: true,
-            target: player.getTopCardOfDeck(),
-        });
-
-        const opponents = context.player.opponents;
-        return Object.fromEntries([
-            ['Your deck', reveal(context.player)],
-            ...opponents.map((opponent) => [opponents.length > 1 ? `${opponent.name}'s deck` : 'Opponent\'s deck', reveal(opponent)]),
-        ]);
     }
 
     private isMultiplayer(context: AbilityContext): boolean {

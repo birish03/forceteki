@@ -322,6 +322,7 @@ export enum EventName {
     OnCardsDiscardedFromHand = 'onCardsDiscardedFromHand',
     OnCardsDrawn = 'onCardsDrawn',
     OnClaimInitiative = 'onClaimInitiative',
+    OnCreditCounterClaimed = 'onCreditCounterClaimed',
     OnDamageDealt = 'onDamageDealt',
     OnDamageHealed = 'onDamageHealed',
     OnDamageUnitsToPayCost = 'onDamageUnitsToPayCost',
@@ -350,6 +351,7 @@ export enum EventName {
     OnPlanCounterPutOnBottom = 'onPlanCounterPutOnBottom',
     OnReadyResources = 'onReadyResources',
     OnRescue = 'onRescue',
+    OnRestoreCounterClaimed = 'onRestoreCounterClaimed',
     OnRegroupPhaseReadyCards = 'onRegroupPhaseReadyCards',
     OnRoundEnded = 'onRoundEnded',
     OnRoundEndedCleanup = 'onRoundEndedCleanup',
@@ -757,11 +759,16 @@ export enum SwuGameFormat {
     TwinSuns = 'twinSuns',
 }
 
-/** The claim counters available during the action phase. TwinSuns/FauxSuns formats use all three; other formats use only Initiative. */
+/**
+ * The claim counters available during the action phase. Twin Suns and Faux Suns use Initiative, Plan and Blast, and
+ * Credit and Restore too when a lobby's house rules add them (see IHouseRules); other formats use only Initiative.
+ */
 export enum ClaimCounterType {
     Initiative = 'initiative',
     Plan = 'plan',
     Blast = 'blast',
+    Credit = 'credit',
+    Restore = 'restore',
 }
 
 export enum CardPool {

@@ -145,6 +145,9 @@ interface SwuSetupTestOptions extends Omit<ISerializedGameState, 'player1' | 'pl
     /** Deck/rules format being played. Defaults to Premier, or to 'twinSuns' with player3 / player4. Use 'fauxSuns' for 1v1 Twin Suns. Accepts SwuGameFormat enum values or their string equivalents. */
     format?: import('../../server/game/core/Constants').SwuGameFormat | string;
 
+    /** House rules a lobby's host may add (extra base HP, the Credit and Restore counters); none by default */
+    houseRules?: Partial<import('../../server/game/core/HouseRules').IHouseRules>;
+
     [field: string]: any;
 }
 

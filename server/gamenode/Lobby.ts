@@ -9,6 +9,7 @@ import { logger } from '../logger';
 import { GameChat } from '../game/core/chat/GameChat';
 import { SpectatorView } from './SpectatorView';
 import type { IChatPlayer } from '../game/core/chat/GameChat';
+import { AnonymousUser } from '../utils/user/User';
 import type { User } from '../utils/user/User';
 import type { IUser } from '../Settings';
 import { getUserWithDefaultsSet } from '../Settings';
@@ -20,8 +21,12 @@ import { DecklistSection, DeckSource, DeckValidationFailureReason, ScoreType } f
 import type { GameConfiguration } from '../game/core/GameInterfaces';
 import type { GameServer } from './GameServer';
 import { CosmeticsService } from '../utils/cosmetics/CosmeticsService';
+import type { ICosmeticsSelection } from '../utils/cosmetics/CosmeticsService';
+import type { IActiveCosmetics } from '../utils/cosmetics/CosmeticsInterfaces';
 import type { CardPool } from '../game/core/Constants';
-import { formatUsesElimination, getFormatPlayerCount } from '../game/core/GameFormats';
+import { formatUsesClaimCounters, formatUsesElimination, getFormatPlayerCount } from '../game/core/GameFormats';
+import type { IHouseRules } from '../game/core/HouseRules';
+import { hasAnyHouseRule, isValidExtraBaseHp, MaxExtraBaseHp, NoHouseRules } from '../game/core/HouseRules';
 import {
     AlertType,
     ChatObjectType,
@@ -186,6 +191,7 @@ export class Lobby {
     // configurable lobby properties
     private undoMode: UndoMode = UndoMode.Disabled;
     private allowSpectators = false;
+    private houseRules: Readonly<IHouseRules> = NoHouseRules;
 
     private game?: Game;
     public users: LobbyUserWrapper[] = [];
@@ -399,6 +405,9 @@ export class Lobby {
             settings: {
                 requestUndo: this.undoMode === UndoMode.Request,
                 allowSpectators: this.allowSpectators,
+                extraBaseHp: this.houseRules.extraBaseHp,
+                creditCounter: this.houseRules.creditCounter,
+                restoreCounter: this.houseRules.restoreCounter,
             },
         };
     }
@@ -1677,10 +1686,7 @@ export class Lobby {
     private buildGameSettings(): GameConfiguration {
         const players: IUser[] = this.users.map((user) => {
             const preferences = user.socket.user.getPreferences();
-            const cosmeticsSelection = preferences?.cosmetics;
-            const resolvedCosmetics = this.server.cosmeticsService
-                ? this.server.cosmeticsService.resolveActiveCosmetics(cosmeticsSelection)
-                : CosmeticsService.resolveDefaultCosmetics(cosmeticsSelection);
+            const resolvedCosmetics = this.resolveCosmetics(user.socket.user.getCosmeticsSelection());
 
             return getUserWithDefaultsSet({
                 id: user.id,
@@ -1703,6 +1709,7 @@ export class Lobby {
             format: this.gameFormat,
             players,
             undoMode: this.undoMode,
+            houseRules: this.houseRules,
             cardDataGetter: this.cardDataGetter,
             legalCardTitles: this.deckValidator.getLegalCardTitles(this.gameFormat, this.cardPool),
             useActionTimer: this.useActionTimers,
@@ -2234,6 +2241,9 @@ export class Lobby {
         } else if (formatUsesElimination(this.game.format)) {
             // TSTODO: stats for Twin Suns games with 3-4 players
             this.game.statsUpdated = true;
+        } else if (hasAnyHouseRule(this.game.houseRules)) {
+            // a game played with house rules is not a standard game, so its result is not sent to the stats sites
+            this.game.statsUpdated = true;
         } else {
             this.game.statsUpdated = true;
             this.endGameUpdateStatsAsync(this.game, sequenceNumber).catch((error) => {
@@ -2680,11 +2690,61 @@ export class Lobby {
                 this.allowSpectators = settingValue;
                 this.gameChat.addAlert(AlertType.Warning, `{0} has ${settingValue ? 'enabled' : 'disabled'} spectation`, this.lobbyChatPlayer(user));
                 break;
+            case LobbySettingKeys.ExtraBaseHp:
+                rejectCommandUnless(this.isPrivate, CommandRejectionReason.NotAllowed, 'house rules are only for a private lobby');
+                rejectCommandUnless(isValidExtraBaseHp(settingValue), CommandRejectionReason.InvalidArguments, `the extra base HP is not a whole number from 0 to ${MaxExtraBaseHp}`);
+                this.houseRules = { ...this.houseRules, extraBaseHp: settingValue };
+                this.gameChat.addAlert(AlertType.Warning, `{0} has set the extra HP of every base to ${settingValue}`, this.lobbyChatPlayer(user));
+                break;
+            case LobbySettingKeys.CreditCounter:
+            case LobbySettingKeys.RestoreCounter: {
+                const counter = settingName === LobbySettingKeys.CreditCounter ? 'Credit' : 'Restore';
+                rejectCommandUnless(this.isPrivate, CommandRejectionReason.NotAllowed, 'house rules are only for a private lobby');
+                rejectCommandUnless(formatUsesClaimCounters(this.gameFormat), CommandRejectionReason.NotAllowed, `the ${counter} counter is only for Twin Suns and Faux Suns`);
+                this.assertSettingType(settingName, settingValue, 'boolean');
+                this.houseRules = settingName === LobbySettingKeys.CreditCounter
+                    ? { ...this.houseRules, creditCounter: settingValue }
+                    : { ...this.houseRules, restoreCounter: settingValue };
+                this.gameChat.addAlert(AlertType.Warning, `{0} has ${settingValue ? 'added' : 'removed'} the ${counter} counter`, this.lobbyChatPlayer(user));
+                break;
+            }
             default:
                 throw new CommandRejectedError(CommandRejectionReason.InvalidArguments, 'not a lobby setting');
         }
 
         this.sendLobbyState();
+    }
+
+    /**
+     * Changes an anonymous player's card back and background on a server that allows them to choose (a self-hosted
+     * server: the choice is kept in their browser, and also comes with their identity when they connect). In a game it
+     * shows at once, to everyone at the table; otherwise it is used for the next game. A signed-in player saves theirs
+     * in their preferences instead.
+     */
+    private setCosmetics(socket: Socket, ...args: any[]): void {
+        rejectCommandUnless(
+            this.config.allowAnonymousCosmetics && socket.user instanceof AnonymousUser,
+            CommandRejectionReason.NotAllowed,
+            'only an anonymous player on a server that allows it chooses cosmetics this way'
+        );
+        const selection = args.length === 1 ? AnonymousUser.normalizeCosmeticsSelection(args[0]) : null;
+        rejectCommandUnless(selection != null, CommandRejectionReason.InvalidArguments, 'expected one cosmetics selection');
+
+        socket.user.setCosmeticsSelection(selection);
+
+        const player = this.game?.getPlayers().find((gamePlayer) => gamePlayer.id === socket.user.getId());
+        if (player) {
+            // purely cosmetic, so not part of the game's own state: undo leaves it as it is
+            player.user.cosmetics = this.resolveCosmetics(selection);
+            this.sendGameState(this.game);
+        }
+    }
+
+    /** A card back and background choice, resolved against the catalogue (unknown or missing ids become the defaults) */
+    private resolveCosmetics(selection: ICosmeticsSelection | undefined): IActiveCosmetics {
+        return this.server.cosmeticsService
+            ? this.server.cosmeticsService.resolveActiveCosmetics(selection)
+            : CosmeticsService.resolveDefaultCosmetics(selection);
     }
 
     private assertSettingType(settingName: string, settingValue: any, expectedType: string): void {

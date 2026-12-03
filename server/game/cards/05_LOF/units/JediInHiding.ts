@@ -16,10 +16,9 @@ export default class JediInHiding extends NonLeaderUnitCard {
             optional: true,
             immediateEffect: AbilityHelper.immediateEffects.useTheForce(),
             ifYouDo: {
-                title: 'Your opponent discards a card from their hand',
-                chooseOpponent: true,
+                title: 'Each opponent discards a card from their hand',
                 immediateEffect: AbilityHelper.immediateEffects.discardCardsFromOwnHand((context) => ({
-                    target: context.getOpponent(),
+                    target: context.player.opponents,
                     amount: 1
                 }))
             }

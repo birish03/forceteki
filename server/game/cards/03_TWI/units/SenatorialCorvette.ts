@@ -12,10 +12,9 @@ export default class SenatorialCorvette extends NonLeaderUnitCard {
 
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addWhenDefeatedAbility({
-            title: 'The opponent discards a card from their hand',
-            chooseOpponent: true,
+            title: 'Each opponent discards a card from their hand',
             immediateEffect: AbilityHelper.immediateEffects.discardCardsFromOwnHand((context) => ({
-                target: context.getOpponent(),
+                target: context.player.opponents,
                 amount: 1
             })),
         });

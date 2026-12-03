@@ -2,6 +2,7 @@ import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
 import { EventName, TargetMode, WildcardCardType } from '../../../core/Constants';
+import { choicesForEachPlayer, DeckChoiceLabels } from '../../../core/utils/PlayerChoices';
 
 export default class SabineWrenLiberatorOfKrownest extends NonLeaderUnitCard {
     protected override getImplementationId() {
@@ -14,23 +15,14 @@ export default class SabineWrenLiberatorOfKrownest extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addWhenPlayedAbility({
             title: 'Discard 2 cards from a deck. You may deal damage to a unit equal to the difference in those cards\' costs',
-            chooseOpponent: true,
             targetResolver: {
                 mode: TargetMode.Select,
-                choices: ({
-                    'Your deck': AbilityHelper.immediateEffects.sequential([
-                        AbilityHelper.immediateEffects.discardFromDeck((context) => ({
-                            target: context.player,
-                            amount: 2
-                        }))
-                    ]),
-                    'Opponent\'s deck': AbilityHelper.immediateEffects.sequential([
-                        AbilityHelper.immediateEffects.discardFromDeck((context) => ({
-                            target: context.getOpponent(),
-                            amount: 2
-                        }))
-                    ])
-                })
+                choices: (context) => choicesForEachPlayer(context, DeckChoiceLabels, (player) => AbilityHelper.immediateEffects.sequential([
+                    AbilityHelper.immediateEffects.discardFromDeck({
+                        target: player,
+                        amount: 2
+                    })
+                ]))
             },
             ifYouDo: (ifYouDoContext) => {
                 const discardedCards = ifYouDoContext.events

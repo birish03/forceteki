@@ -4,8 +4,10 @@ import type { IPlayerTargetSystemProperties } from '../core/gameSystem/PlayerTar
 import { PlayerTargetSystem } from '../core/gameSystem/PlayerTargetSystem.js';
 import type { Player } from '../core/Player.js';
 import { Contract } from '../core/utils/Contract.js';
+import { CreateCreditTokenSystem } from './CreateCreditTokenSystem.js';
 import { DamageSystem } from './DamageSystem.js';
 import { DrawSystem } from './DrawSystem.js';
+import { HealSystem } from './HealSystem.js';
 import { ClaimPlanCounterPutOnBottomSystem } from './ClaimPlanCounterPutOnBottomSystem.js';
 
 export interface IClaimCounterProperties extends IPlayerTargetSystemProperties {
@@ -16,9 +18,11 @@ const eventNameByCounterType: Record<ClaimCounterType, EventName> = {
     [ClaimCounterType.Initiative]: EventName.OnClaimInitiative,
     [ClaimCounterType.Plan]: EventName.OnPlanCounterClaimed,
     [ClaimCounterType.Blast]: EventName.OnBlastCounterClaimed,
+    [ClaimCounterType.Credit]: EventName.OnCreditCounterClaimed,
+    [ClaimCounterType.Restore]: EventName.OnRestoreCounterClaimed,
 };
 
-/** Handles claiming any of the three action-phase claim counters (Initiative, Plan, Blast). */
+/** Handles claiming any of the action-phase claim counters (Initiative, Plan, Blast, and the house rules' Credit and Restore). */
 export class ClaimCounterSystem<TContext extends AbilityContext = AbilityContext>
     extends PlayerTargetSystem<TContext, IClaimCounterProperties> {
     public override readonly name = 'claimCounter';
@@ -31,25 +35,8 @@ export class ClaimCounterSystem<TContext extends AbilityContext = AbilityContext
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     public override eventHandler(event: any): void {
         const player = event.player as Player;
-        const game = event.context.game;
 
-        switch (event.counterType as ClaimCounterType) {
-            case ClaimCounterType.Initiative:
-                game.initiativePlayer = player;
-                game.isInitiativeClaimed = true;
-                break;
-            case ClaimCounterType.Plan:
-                game.isPlanCounterClaimed = true;
-                game.planCounterClaimedByPlayer = player;
-                break;
-            case ClaimCounterType.Blast:
-                game.isBlastCounterClaimed = true;
-                game.blastCounterClaimedByPlayer = player;
-                break;
-            default:
-                Contract.fail(`Unknown counter type: ${event.counterType}`);
-        }
-
+        event.context.game.setCounterClaimer(event.counterType as ClaimCounterType, player);
         player.passedActionPhase = true;
     }
 
@@ -87,9 +74,23 @@ export class ClaimCounterSystem<TContext extends AbilityContext = AbilityContext
                     new DamageSystem({ type: DamageType.Ability, amount: 1 }).generateRetargetedEvent(opponent.base, context)
                 ));
                 break;
+            case ClaimCounterType.Credit:
+                // house rule: the claimer creates a Credit token
+                event.setContingentEventsGenerator(() => [
+                    new CreateCreditTokenSystem({ amount: 1 }).generateRetargetedEvent(player, context)
+                ]);
+                break;
+            case ClaimCounterType.Restore:
+                // house rule: 1 damage is healed from the claimer's base
+                event.setContingentEventsGenerator(() => [
+                    new HealSystem({ amount: 1 }).generateRetargetedEvent(player.base, context)
+                ]);
+                break;
             case ClaimCounterType.Initiative:
                 // No contingent events.
                 break;
+            default:
+                Contract.fail(`Unknown counter type: ${properties.counterType}`);
         }
     }
 }

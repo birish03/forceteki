@@ -24,6 +24,7 @@ import { commandRejectedEvent, GameCommand, LobbyCommand } from '../../../server
 import type { ISpectatorSeat } from '../../../server/gamenode/SpectatorView';
 import { SpectatorView } from '../../../server/gamenode/SpectatorView';
 import { AnonymousUser } from '../../../server/utils/user/User';
+import type { ICosmeticsSelection } from '../../../server/utils/cosmetics/CosmeticsService';
 
 /** Options for {@link TestClient.create}. */
 export interface ITestClientOptions {
@@ -53,6 +54,12 @@ export interface ITestClientOptions {
      * that allows nicknames names the player after it; others ignore it.
      */
     nickname?: string;
+
+    /**
+     * Only for anonymous clients: the card back and background ids sent with the client's identity, as the self-hosted
+     * client does. A server that allows anonymous players to choose them uses them; others ignore them.
+     */
+    cosmetics?: ICosmeticsSelection;
 }
 
 /** Options for {@link TestClient.connectAsync}. */
@@ -143,7 +150,8 @@ export class TestClient {
         public readonly id: string,
         public readonly username: string,
         private readonly authToken: string | null,
-        public readonly nickname?: string
+        public readonly nickname?: string,
+        public readonly cosmetics?: ICosmeticsSelection
     ) {}
 
     public static create(harness: ServerTestHarness, id: string, options: ITestClientOptions = {}): TestClient {
@@ -151,7 +159,7 @@ export class TestClient {
             if (options.username) {
                 throw new Error('TestClient: an anonymous client cannot choose its username - the server derives it from the id');
             }
-            return new TestClient(harness, id, AnonymousUser.usernameForId(id), null, options.nickname);
+            return new TestClient(harness, id, AnonymousUser.usernameForId(id), null, options.nickname, options.cosmetics);
         }
 
         const account = options.account ?? harness.db.seedAccount({ id, username: options.username, profile: options.profile });
@@ -191,7 +199,12 @@ export class TestClient {
 
     /** The bare `{ id, username }` an anonymous client sends, which is all the real client's `getUserPayload` builds for one. */
     public userPayload(): ITestUserPayload {
-        return { id: this.id, username: this.username, ...(this.nickname != null ? { nickname: this.nickname } : {}) };
+        return {
+            id: this.id,
+            username: this.username,
+            ...(this.nickname != null ? { nickname: this.nickname } : {}),
+            ...(this.cosmetics != null ? { cosmetics: this.cosmetics } : {}),
+        };
     }
 
     /**
@@ -432,9 +445,14 @@ export class TestClient {
         await this.sendLobbyMessageAsync(LobbyCommand.UpdateDeck, list, cardId);
     }
 
-    /** `updateSetting`: one of the owner's lobby settings, `requestUndo` or `allowSpectators` (`DeckSelectionCard`). */
-    public async updateSettingAsync(settingName: LobbySettingKeys, value: boolean): Promise<void> {
+    /** `updateSetting`: one of the owner's lobby settings, such as `requestUndo` or the house rules (`DeckSelectionCard`). */
+    public async updateSettingAsync(settingName: LobbySettingKeys, value: boolean | number): Promise<void> {
         await this.sendLobbyMessageAsync(LobbyCommand.UpdateSetting, settingName, value);
+    }
+
+    /** On a self-hosted server: changes this anonymous player's card back and background, as its settings do */
+    public async setCosmeticsAsync(selection: ICosmeticsSelection): Promise<void> {
+        await this.sendLobbyMessageAsync(LobbyCommand.SetCosmetics, selection);
     }
 
     /** `requestRematch`: asks the opponent for a rematch of this kind (`EndGameOptions`, `LobbyConcededPopup`). */

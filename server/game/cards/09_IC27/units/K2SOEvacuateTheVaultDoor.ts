@@ -13,10 +13,9 @@ export default class K2SOEvacuateTheVaultDoor extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, abilityHelper: IAbilityHelper) {
         registrar.addWhenDefeatedAbility({
             title: 'Deal 5 damage to each enemy unit and each enemy base',
-            chooseOpponent: true,
             immediateEffect: abilityHelper.immediateEffects.damage((context) => ({
                 amount: 5,
-                target: [...context.getOpponent().getArenaUnits(), context.getOpponent().base]
+                target: [...context.player.getEnemyArenaUnits(), ...context.player.getEnemyBases()]
             }))
         });
     }

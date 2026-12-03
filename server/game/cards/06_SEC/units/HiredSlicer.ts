@@ -2,6 +2,7 @@ import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
 import { TargetMode, WildcardCardType } from '../../../core/Constants';
+import { choicesForEachPlayer, DeckChoiceLabels } from '../../../core/utils/PlayerChoices';
 
 export default class HiredSlicer extends NonLeaderUnitCard {
     protected override getImplementationId() {
@@ -14,28 +15,17 @@ export default class HiredSlicer extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addOnAttackAbility({
             title: 'Reveal the top 2 cards of a deck. If you do, exhaust a unit that shares a trait with one of those cards',
-            chooseOpponent: true,
             // Player chooses which deck to reveal from
             targetResolver: {
                 mode: TargetMode.Select,
-                choices: (context) => ({
-                    'Your deck': AbilityHelper.immediateEffects.sequential([
-                        AbilityHelper.immediateEffects.reveal({
-                            target: context.player.getTopCardsOfDeck(2)
-                        }),
-                        AbilityHelper.immediateEffects.moveToBottomOfDeck({
-                            target: context.player.getTopCardsOfDeck(2)
-                        })
-                    ]),
-                    'Opponent\'s deck': AbilityHelper.immediateEffects.sequential([
-                        AbilityHelper.immediateEffects.reveal({
-                            target: context.getOpponent().getTopCardsOfDeck(2)
-                        }),
-                        AbilityHelper.immediateEffects.moveToBottomOfDeck({
-                            target: context.getOpponent().getTopCardsOfDeck(2)
-                        })
-                    ])
-                })
+                choices: (context) => choicesForEachPlayer(context, DeckChoiceLabels, (player) => AbilityHelper.immediateEffects.sequential([
+                    AbilityHelper.immediateEffects.reveal({
+                        target: player.getTopCardsOfDeck(2)
+                    }),
+                    AbilityHelper.immediateEffects.moveToBottomOfDeck({
+                        target: player.getTopCardsOfDeck(2)
+                    })
+                ]))
             },
             ifYouDo: (ifYouDoContext) => {
                 const revealedCards = ifYouDoContext.events[0].cards;

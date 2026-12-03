@@ -1,6 +1,8 @@
 import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
+import { TargetMode } from '../../../core/Constants';
+import { choicesForEachPairOfPlayers } from '../../../core/utils/PlayerChoices';
 
 export default class ChioFainFourArmedSlicer extends NonLeaderUnitCard {
     protected override getImplementationId() {
@@ -11,15 +13,19 @@ export default class ChioFainFourArmedSlicer extends NonLeaderUnitCard {
     }
 
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
-        // THIS IMPLEMENTATION IS NOT ACCURATE FOR TWIN SUNS
         registrar.addOnAttackAbility({
-            title: 'Both players draw a card',
-            chooseOpponent: true,
+            title: 'Choose 2 players. They each draw a card',
+            // with two players there is nothing to choose: both draw
+            contextTitle: (context) => (context.game.getRemainingPlayers().length === 2 ? 'Both players draw a card' : 'Choose 2 players. They each draw a card'),
             optional: true,
-            immediateEffect: AbilityHelper.immediateEffects.draw((context) => ({
-                target: [context.player, context.getOpponent()],
-                amount: 1
-            }))
+            targetResolver: {
+                activePromptTitle: 'Choose 2 players. They each draw a card',
+                mode: TargetMode.Select,
+                choices: (context) => choicesForEachPairOfPlayers(context, (players) => AbilityHelper.immediateEffects.draw({
+                    target: players,
+                    amount: 1
+                }))
+            }
         });
     }
 }

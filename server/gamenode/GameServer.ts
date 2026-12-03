@@ -433,6 +433,7 @@ export class GameServer {
         this.modActionService = modActionCache;
         this.userFactory = userFactory ?? new UserFactory();
         this.userFactory.allowAnonymousNicknames = config.allowAnonymousNicknames;
+        this.userFactory.allowAnonymousCosmetics = config.allowAnonymousCosmetics;
         this.modActionSubmissionHandler = modActionCache ? new ModActionSubmissionHandler(modActionCache, this.userFactory) : undefined;
         this.playerReportService = new PlayerReportService(this.userFactory, () => this.modActionService, this.scheduler);
 
@@ -2719,7 +2720,9 @@ export class GameServer {
 
         // player ditched out of a matchmaking game, make them wait 20s
         const playerLeftMatchmakingTime = this.playerMatchmakingDisconnectedTime.get(userId);
-        if (playerLeftMatchmakingTime) {
+        if (playerLeftMatchmakingTime && !this.config.enforceNewLobbyWait) {
+            this.playerMatchmakingDisconnectedTime.delete(userId);
+        } else if (playerLeftMatchmakingTime) {
             const elapsedSeconds = Math.floor((this.scheduler.now() - playerLeftMatchmakingTime.getTime()) / 1000);
             if (elapsedSeconds < 20) {
                 logger.info(`GameServer: user ${userId} blocked from joining due to leaving a matchmaking game during coundown`);
@@ -2739,7 +2742,10 @@ export class GameServer {
             if (previousLobby) {
                 const userLastActivity = previousLobby.getLastActivityForUser(userId);
 
-                if (previousRole === UserRole.Player && !previousLobby.isMatchComplete && !previousLobby.isAbandonedBy(userId) && userLastActivity != null) {
+                if (
+                    this.config.enforceNewLobbyWait &&
+                    previousRole === UserRole.Player && !previousLobby.isMatchComplete && !previousLobby.isAbandonedBy(userId) && userLastActivity != null
+                ) {
                     const elapsedSeconds = Math.floor((this.scheduler.now() - userLastActivity.getTime()) / 1000);
                     if (elapsedSeconds < 60) {
                         logger.info(`GameServer: user ${userId} blocked from joining due to still being in lobby ${previousLobby.id}`);

@@ -14,14 +14,13 @@ export default class WatchThis extends EventCard {
     public override setupCardAbilities(registrar: IEventAbilityRegistrar, abilityHelper: IAbilityHelper) {
         registrar.setEventAbility({
             title: 'Return a non-leader unit that costs 6 or less to its owner\'s hand. Exhaust each other enemy unit in the same arena',
-            chooseOpponent: true,
             targetResolver: {
                 cardTypeFilter: WildcardCardType.NonLeaderUnit,
                 cardCondition: (card) => card.hasCost() && card.cost <= 6,
                 immediateEffect: abilityHelper.immediateEffects.simultaneous([
                     abilityHelper.immediateEffects.returnToHand(),
                     abilityHelper.immediateEffects.exhaust((context) => ({
-                        target: context.getOpponent().getArenaUnits({ arena: context.target.zoneName, otherThan: context.target })
+                        target: context.player.getEnemyArenaUnits({ arena: context.target.zoneName, otherThan: context.target })
                     }))
                 ])
             }

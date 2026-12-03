@@ -67,7 +67,7 @@ export abstract class PlayerOrCardAbility extends GameObjectBase {
     public readonly optional: boolean;
     public readonly immediateEffect?: GameSystem;
     public readonly canBeTriggeredBy: RelativePlayerFilter;
-    public readonly playerChoosingOptional: RelativePlayer;
+    public readonly playerChoosingOptional: RelativePlayer | ((context: AbilityContext) => Player);
     public readonly chooseOpponent: boolean;
     public readonly optionalButtonTextOverride?: string;
     public readonly card: Card;

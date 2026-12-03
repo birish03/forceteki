@@ -1,5 +1,4 @@
 import { UiPrompt } from './prompts/UiPrompt.js';
-import { formatUsesClaimCounters } from '../GameFormats';
 import { ClaimCounterType, EffectName, EventName, SnapshotType, SubStepCheck } from '../Constants.js';
 import { Contract } from '../utils/Contract.js';
 import type { Game } from '../Game.js';
@@ -151,21 +150,15 @@ export class ActionWindow extends UiPrompt {
     }
 
     private getActionButtons(mustTakeCardAction: boolean): IButton[] {
-        const isFauxSuns = formatUsesClaimCounters(this.game.format);
         const mustClaimToken = this.game.hasUnclaimedClaimableCounter();
 
         const buttons: IButton[] = [
             { text: 'Pass', arg: 'pass', disabled: mustTakeCardAction || mustClaimToken },
         ];
-        if (!this.game.isInitiativeClaimed) {
-            buttons.push({ text: 'Claim Initiative', arg: 'claimInitiative', disabled: mustTakeCardAction });
-        }
-        if (isFauxSuns && !this.game.isPlanCounterClaimed) {
-            // eslint-disable-next-line forceteki/no-raw-token-text -- "Plan" refers to the TwinSuns Plan counter, not the Plan trait
-            buttons.push({ text: 'Claim Plan', arg: 'claimPlan', disabled: mustTakeCardAction });
-        }
-        if (isFauxSuns && !this.game.isBlastCounterClaimed) {
-            buttons.push({ text: 'Claim Blast', arg: 'claimBlast', disabled: mustTakeCardAction });
+        for (const counterType of this.game.claimCounterTypes) {
+            if (!this.game.isCounterClaimed(counterType)) {
+                buttons.push({ ...ActionWindow.claimCounterButtonByType[counterType], disabled: mustTakeCardAction });
+            }
         }
         if (this.game.manualMode) {
             buttons.unshift({ text: 'Manual Action', arg: 'manual', disabled: mustTakeCardAction });
@@ -208,20 +201,12 @@ export class ActionWindow extends UiPrompt {
                 this.pass();
                 return true;
 
-            case 'claimInitiative':
-                this.claimCounter(ClaimCounterType.Initiative);
+            default: {
+                const counterType = ActionWindow.claimCounterTypeByCommand.get(choice);
+                Contract.assertNotNullLike(counterType, `Unknown menu command: ${choice}`);
+                this.claimCounter(counterType);
                 return true;
-
-            case 'claimPlan':
-                this.claimCounter(ClaimCounterType.Plan);
-                return true;
-
-            case 'claimBlast':
-                this.claimCounter(ClaimCounterType.Blast);
-                return true;
-
-            default:
-                Contract.fail(`Unknown menu command: ${choice}`);
+            }
         }
     }
 
@@ -257,11 +242,29 @@ export class ActionWindow extends UiPrompt {
         // }
     }
 
+    /** The action window's button that claims each counter, and the menu command it sends */
+    private static readonly claimCounterButtonByType: Record<ClaimCounterType, Pick<IButton, 'text' | 'arg'>> = {
+        [ClaimCounterType.Initiative]: { text: 'Claim Initiative', arg: 'claimInitiative' },
+        // eslint-disable-next-line forceteki/no-raw-token-text -- "Plan" refers to the TwinSuns Plan counter, not the Plan trait
+        [ClaimCounterType.Plan]: { text: 'Claim Plan', arg: 'claimPlan' },
+        [ClaimCounterType.Blast]: { text: 'Claim Blast', arg: 'claimBlast' },
+        [ClaimCounterType.Credit]: { text: 'Claim Credit', arg: 'claimCredit' },
+        // eslint-disable-next-line forceteki/no-raw-token-text -- "Restore" refers to the house rules' Restore counter, not the Restore keyword
+        [ClaimCounterType.Restore]: { text: 'Claim Restore', arg: 'claimRestore' },
+    };
+
+    private static readonly claimCounterTypeByCommand = new Map<string, ClaimCounterType>(
+        Object.entries(ActionWindow.claimCounterButtonByType).map(([counterType, button]) => [button.arg, counterType as ClaimCounterType])
+    );
+
     private static readonly claimCounterMessageByType: Record<ClaimCounterType, string> = {
         [ClaimCounterType.Initiative]: '{0} claims initiative and passes',
         // eslint-disable-next-line forceteki/no-raw-token-text -- "Plan" refers to the TwinSuns Plan counter, not the Plan trait
         [ClaimCounterType.Plan]: '{0} claims the Plan counter and passes',
         [ClaimCounterType.Blast]: '{0} claims the Blast counter and passes',
+        [ClaimCounterType.Credit]: '{0} claims the Credit counter and passes',
+        // eslint-disable-next-line forceteki/no-raw-token-text -- "Restore" refers to the house rules' Restore counter, not the Restore keyword
+        [ClaimCounterType.Restore]: '{0} claims the Restore counter and passes',
     };
 
     public claimCounter(counterType: ClaimCounterType) {

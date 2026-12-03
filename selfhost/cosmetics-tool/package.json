@@ -1,0 +1,10 @@
+{
+    "name": "twin-suns-cosmetics-tool",
+    "private": true,
+    "description": "Converts selfhost/cosmetics/ into the images and catalogue a self-hosted server serves (run by selfhost/deploy.sh)",
+    "license": "MIT",
+    "type": "commonjs",
+    "dependencies": {
+        "sharp": "0.35.6"
+    }
+}

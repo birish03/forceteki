@@ -14,14 +14,15 @@ export default class Ruthlessness extends UpgradeCard {
     public override setupCardAbilities(registrar: IUpgradeAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addGainTriggeredAbilityTargetingAttached({
             title: 'Deal 2 damage to the defending player’s base',
-            chooseOpponent: true,
             when: {
                 onCardDefeated: (event, context) =>
                     event.isDefeatedByAttacker && DefeatCardSystem.defeatSourceCard(event) === context.source
             },
             immediateEffect: AbilityHelper.immediateEffects.damage((context) => ({
                 amount: 2,
-                target: context.getOpponent().base
+                // a unit defeated by combat damage records the attack, which outlasts an attacker defeated with it;
+                // one defeated by the attacker's ability is defeated while the attack is still going
+                target: (context.event.defeatSource.attack ?? context.source.activeAttack).getDefendingPlayer().base
             }))
         });
     }
