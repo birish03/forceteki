@@ -39,7 +39,16 @@ While the bots branch is playtested, the user put these cards first: the ones th
 ### Checked
 - Lint on the changed files, validate-cards and validate-specs.
 - The full suite in parallel: 11,050 specs, 0 failures.
+- The undo suite: 9,499 specs. Its one failure was the new Lama Su spec below, compiled during the run before its fix; it passes in undo mode now.
+- The non-game specs (1,354), `capture-states --check` and eslint on the whole repo.
 - New 3-player specs: Giant Gorax (2), K-2SO (2), Emissary's Sheathipede (2), Wartime Profiteer (2), Lom Pyke (2), Ziton Moj (2), Theed Security (2), Wartime Refugee (1), Mother Talzin (1).
+
+### Bot crash sweep (`ts/bots`, run in the background)
+- **400 four-player games, rules bot:** all ended. One error: Lama Su (We Modified Their Genetics) crashed in game `sweep-1203-rules4-112`.
+  - Her leader action played Kill Switch on a damaged unit, and its -1 HP defeated that unit. When "deal 1 damage to that unit" resolved, the upgrade had no parent left.
+  - Fixed: no damage when the upgrade is no longer in play; spec added. Replay the game with `npm run bot-selfplay -- --replay sweep-1203-rules4-112 --players 4 --strategies rules`.
+  - Left as a TODO in the card: if the unique rule defeats the new copy while the unit stays, the unit should still take the damage. That needs the engine to remember the unit an upgrade was attached to.
+- **400 three-player games, random bot:** still running when this was written.
 
 ### Next
 - Merge this into `ts/bots`, so the droplet's playtests get these cards, and the user redeploys.

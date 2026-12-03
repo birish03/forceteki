@@ -1,5 +1,26 @@
 describe('Lama Su, We Modified Their Genetics', function() {
     integration(function(contextRef) {
+        it('Lama Su\'s leader side ability deals no damage when the upgrade\'s HP penalty has already defeated that unit', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['kill-switch'],
+                    leader: 'lama-su#we-modified-their-genetics',
+                    groundArena: [{ card: 'wampa', damage: 4 }],
+                },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.lamaSu);
+            context.player1.clickPrompt('Play an upgrade from your hand on a friendly non-Vehicle unit. It costs 1 resource less. If you do, deal 1 damage to that unit.');
+            context.player1.clickCard(context.killSwitch);
+            context.player1.clickCard(context.wampa);
+
+            expect(context.wampa).toBeInZone('discard');
+            expect(context.killSwitch).toBeInZone('discard');
+            expect(context.player2).toBeActivePlayer();
+        });
+
         describe('Lama Su\'s leader side ability', function () {
             beforeEach(async function () {
                 await contextRef.setupTestAsync({
