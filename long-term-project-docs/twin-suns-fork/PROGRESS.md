@@ -16,6 +16,39 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-03 — Session 8, continued: fixes from the first playtest
+
+The user's friends played a few three-player games and sent a list. Ruling from the user: **"each enemy unit" means every opponent's units**, and **"a deck" lets you pick any player's deck, yourself included, in one question.**
+
+### Cards
+An earlier sweep (commit 7023277) had given about 60 cards `chooseOpponent`, so the player picked one opponent where the text reaches further. An audit against the card notes (`twin-suns/card-test-needs/`) fixed 71 cards:
+- **Each enemy unit / base** now hit every opponent, with no opponent asked for: Luke Skywalker (Answering the Call), Disruptive Burst, Hevy, Saw Gerrera, Zillo Beast, Fear and Dead Men, Thermal Detonator, Vanquish the Legion, Bo-Katan (Right Place), Death Field, Assassin Probe, Mace Windu's deploy, Lightmaker, Sandstorm, Prime Minister Almec, Watch This, Resolute, Slaver's Freighter, Clear the Field, Tempest Assault; the bases of Palpatine, Arihnda Pryce, 0-0-0, Arena Acklay, Coleman Trebor, K-2SO (Evacuate) and Sabine Wren (Galvanized).
+- **Every player** (Reckless Gunslinger, AT-AT Suppressor, HK-87, Qi'ra, Wolffe, Shifty Suspects, Guerilla Attack Pod) and **any opponent** for conditions and totals (Darth Sion, Iden Versio, Boba Fett, Krrsantan, A Fine Addition, Greef Karga, Ephant Mon, Trandoshan Hunters, Millennium Falcon).
+- **The defending player** (attack effects): Valiant Assault Ship, Rush Clovis, The Invisible Hand, Trench Run, Red Squadron Y-Wing, Sith Trooper, Tactical Heavy Bomber, Zuckuss, Cad Bane (whose rescue the defending player decides), Stolen Starpath Unit, TIE Bomber, Fallen Lightsaber, Ruthlessness. Moff Gideon, Adi Gallia and Whistling Birds use the player their event names; Hold for Questioning looks at the exhausted unit's controller's hand.
+- **"A deck" in one question** (`core/utils/PlayerChoices.ts`, "Your deck / player2's deck / player3's deck"): Reanimated Night Trooper, Thrawn (both sides), Hired Slicer, Sabine Wren (Liberator), Watchful, Vermillion.
+- **"Choose 2 players"** offers each pair ("You and player2", "player2 and player3", …): Chio Fain, Count Dooku (Offering Aid). With two players the only pair is picked without asking, so 1v1 is unchanged (a Select with a single choice no longer prompts).
+- **Each opponent:** Lothal Insurgent, Senatorial Corvette, Jedi in Hiding.
+- Engine: `Game.getRemainingPlayers()`, `Player.getEnemyBases()`; `playerChoosingOptional` can name a player; a look at an empty deck shows nothing.
+- **Still one chosen opponent, needs engine work:** the cards where *each opponent* makes their own choice: K-2SO (Cassian's Counterpart), Giant Gorax, Emissary's Sheathipede, Wartime Profiteer, Lom Pyke (Making a Withdrawal); and Wartime Refugee, Ziton Moj, Mother Talzin, which carry the same marker. The modal-choice system takes only a relative player, so it needs a "this opponent chooses" form first.
+
+### Table, lobby and server
+- **Invite link:** the lobby keeps Copy Invite Link (with "N seats are still open") until every seat is taken.
+- **Distribution buttons:** the -1 / +1 buttons under units were cut off by the Twin Suns arenas; arenas now keep room for them during a distribution (`GALLERY.md`).
+- **Three-player table:** your seat spans the bottom.
+- **No wait after leaving a game:** the "wait 20s" message came from the server refusing a new lobby for 60 seconds after the player's last action in an unfinished game (20 after dropping out of a matchmaking countdown). New config `enforceNewLobbyWait`, off when `SELF_HOSTED=true`: the new lobby takes the player out of the old one at once.
+
+### Checked
+Engine: lint, validate-cards, validate-specs, the full suite in parallel (11,007 specs, 0 failures), the undo suite, non-game specs, `capture-states --check`; the new 3-player spec `test/scenarios/TwinSuns/MultiplayerEnemiesAndPlayers.spec.ts` (11 specs). Client: lint, the tests (66), and screenshots through `/BoardPreview`.
+
+### Not built yet (the user said these could wait)
+- **House rules:** extra base HP for every base (e.g. +10), and two new tokens beside Plan and Blast, "Take a Credit" and "Restore 1". Each needs a lobby setting the host picks, carried into the game. The tokens also need rulings: claimed like Plan and Blast (once per round, ending your action)?
+- **Your own uploaded card back and background, kept in your browser** (only you see them): client-only; resize on upload, store in IndexedDB, offer as "Your upload" in the picker.
+
+### Next
+Ask the user which of those to build. The user still has to deploy (PR #4 holds the engine side, client branch restarted from `main`).
+
+---
+
 ## 2026-12-03 — Session 8, continued: the first deploy didn't show the new card backs
 
 After merging and deploying, the user saw the Cosmetics tab but only the two "Default" choices. Two deploy bugs, both reproduced with the local stack and fixed in `selfhost/`:

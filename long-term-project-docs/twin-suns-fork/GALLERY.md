@@ -9,6 +9,23 @@ Phases 1–4 are engine and server work: they have no new visuals, and their pro
 
 ---
 
+## 2026-12-03 — Playtest fixes: the three-player table and the distribution buttons
+
+Folder: [`screenshots/2026-12-03-playtest-fixes/`](screenshots/2026-12-03-playtest-fixes/)
+
+From the first playtest's notes. A busy three-player board drawn through `/BoardPreview` (`tools/twin-suns-distribute-preview.js`: the captured `twinSunsBoard3p` state with copies of its units, and for the distribution shots a "distribute 3 damage" prompt in place of player1's action window), at 1440×1000 unless noted.
+
+| | |
+|---|---|
+| ![Before](screenshots/2026-12-03-playtest-fixes/01-three-players-before.jpg) | **1. Before.** With three players, your seat was the bottom left quarter and the bottom right stood empty. |
+| ![After](screenshots/2026-12-03-playtest-fixes/02-three-players-after.jpg) | **2. After.** Your seat spans the bottom, with your leaders and base side by side in the middle. |
+| ![Buttons before](screenshots/2026-12-03-playtest-fixes/03-distribute-buttons-before.jpg) | **3. Before: distributing damage among the opponents' units.** The -1 / +1 buttons under each unit were cut off by the arena (bottom row), or covered the cards below them (top row). |
+| ![Buttons after](screenshots/2026-12-03-playtest-fixes/04-distribute-buttons-after.jpg) | **4. After.** While a distribution is under way, the arenas keep room below each row for the buttons, and the units shrink to fit. |
+| ![Indirect damage](screenshots/2026-12-03-playtest-fixes/05-indirect-damage-own-units.jpg) | **5. Taking indirect damage** across your own units and base. |
+| ![Smaller window](screenshots/2026-12-03-playtest-fixes/06-distribute-buttons-1280x720.jpg) | **6. A 1280×720 window.** The buttons are small, but every one is there. |
+
+---
+
 ## 2026-12-03 — Phase 6b.1: card backs and table backgrounds
 
 Folder: [`screenshots/2026-12-03-phase6b-cosmetics/`](screenshots/2026-12-03-phase6b-cosmetics/)
