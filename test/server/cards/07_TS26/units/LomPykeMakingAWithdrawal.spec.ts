@@ -101,5 +101,85 @@ describe('Lom Pyke, Making A Withdrawal', function () {
             expect(context.confederateTrifighter).toHaveExactUpgradeNames([]);
             expect(context.lomPyke).toHaveExactUpgradeNames([]);
         });
+
+        describe('Lom Pyke\'s ability in a Twin Suns game', function () {
+            const healPrompt = 'Heal 5 damage from your base. If you do, your opponent gives 2 Experience tokens to a unit';
+
+            it('lets each opponent heal, and gives 2 Experience tokens to a unit for each one that does', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        hand: ['lom-pyke#making-a-withdrawal'],
+                        groundArena: ['battlefield-marine'],
+                    },
+                    player2: {
+                        base: { card: 'echo-base', damage: 10 },
+                        groundArena: ['atst'],
+                    },
+                    player3: {
+                        base: { card: 'echo-base', damage: 8 },
+                        spaceArena: ['awing'],
+                    }
+                });
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.lomPyke);
+
+                expect(context.player2).toHavePassAbilityPrompt(healPrompt);
+                context.player2.clickPrompt('Trigger');
+                expect(context.player3).toHavePassAbilityPrompt(healPrompt);
+                context.player3.clickPrompt('Trigger');
+
+                expect(context.p2Base.damage).toBe(5);
+                expect(context.p3Base.damage).toBe(3);
+
+                expect(context.player1).toBeAbleToSelectExactly([context.battlefieldMarine, context.lomPyke, context.atst, context.awing]);
+                context.player1.clickCard(context.lomPyke);
+                expect(context.player1).toBeAbleToSelectExactly([context.battlefieldMarine, context.lomPyke, context.atst, context.awing]);
+                context.player1.clickCard(context.battlefieldMarine);
+
+                expect(context.lomPyke).toHaveExactUpgradeNames(['experience', 'experience']);
+                expect(context.battlefieldMarine).toHaveExactUpgradeNames(['experience', 'experience']);
+                expect(context.player2).toBeActivePlayer();
+            });
+
+            it('asks the opponents in player order, from the player with the initiative, and counts only those who heal', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        hand: ['lom-pyke#making-a-withdrawal'],
+                    },
+                    player2: {
+                        base: { card: 'echo-base', damage: 10 },
+                        groundArena: ['atst'],
+                    },
+                    player3: {
+                        hasInitiative: true,
+                        hand: ['battlefield-marine'],
+                        base: { card: 'echo-base', damage: 8 },
+                    }
+                });
+                const { context } = contextRef;
+
+                // player3 has the initiative, so turns go player3, player1, player2, and so does player order
+                context.player3.clickCard(context.battlefieldMarine);
+                context.player1.clickCard(context.lomPyke);
+
+                expect(context.player3).toHavePassAbilityPrompt(healPrompt);
+                expect(context.player2).not.toHavePassAbilityPrompt(healPrompt);
+                context.player3.clickPrompt('Pass');
+                expect(context.player2).toHavePassAbilityPrompt(healPrompt);
+                context.player2.clickPrompt('Trigger');
+
+                expect(context.player1).toBeAbleToSelectExactly([context.lomPyke, context.atst, context.battlefieldMarine]);
+                context.player1.clickCard(context.atst);
+
+                expect(context.p2Base.damage).toBe(5);
+                expect(context.p3Base.damage).toBe(8);
+                expect(context.atst).toHaveExactUpgradeNames(['experience', 'experience']);
+                expect(context.lomPyke).toHaveExactUpgradeNames([]);
+                expect(context.player2).toBeActivePlayer();
+            });
+        });
     });
 });

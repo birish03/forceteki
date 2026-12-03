@@ -164,5 +164,57 @@ describe('Theed Security', function() {
             expect(context.theedSecurity).toHaveExactUpgradeNames(['experience']);
             expect(context.player2).toBeActivePlayer();
         });
+
+        describe('in a Twin Suns game', function () {
+            it('should give an Experience token to a chosen unit if any opponent controls an upgrade, without asking which opponent', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        hand: ['theed-security'],
+                        groundArena: ['battlefield-marine'],
+                    },
+                    player2: {
+                        groundArena: ['atst'],
+                    },
+                    player3: {
+                        groundArena: [{ card: 'wampa', upgrades: ['academy-training'] }],
+                    }
+                });
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.theedSecurity);
+
+                expect(context.player1).toBeAbleToSelectExactly([context.battlefieldMarine, context.theedSecurity, context.atst, context.wampa]);
+                context.player1.clickCard(context.atst);
+
+                expect(context.atst).toHaveExactUpgradeNames(['experience']);
+                expect(context.player2).toBeActivePlayer();
+            });
+
+            it('should do nothing if no opponent controls an upgrade', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        hand: ['theed-security'],
+                        groundArena: [{ card: 'battlefield-marine', upgrades: ['academy-training'] }],
+                    },
+                    player2: {
+                        groundArena: ['atst'],
+                    },
+                    player3: {
+                        groundArena: ['wampa'],
+                    }
+                });
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.theedSecurity);
+
+                expect(context.theedSecurity.isUpgraded()).toBeFalse();
+                expect(context.battlefieldMarine).toHaveExactUpgradeNames(['academy-training']);
+                expect(context.atst.isUpgraded()).toBeFalse();
+                expect(context.wampa.isUpgraded()).toBeFalse();
+                expect(context.player2).toBeActivePlayer();
+            });
+        });
     });
 });

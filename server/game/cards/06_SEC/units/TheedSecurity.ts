@@ -14,12 +14,11 @@ export default class TheedSecurity extends NonLeaderUnitCard {
     public override setupCardAbilities (registrar: INonLeaderUnitAbilityRegistrar, abilityHelper: IAbilityHelper) {
         registrar.addWhenPlayedAbility({
             title: 'Give an Experience token to a unit',
-            chooseOpponent: true,
             targetResolver: {
                 cardTypeFilter: WildcardCardType.Unit,
                 immediateEffect: abilityHelper.immediateEffects.conditional({
-                    // TODO: Check all opponents for Twin Suns
-                    condition: (context) => context.getOpponent().hasSomeInPlayUpgrade(),
+                    // Twin Suns: any opponent will do
+                    condition: (context) => context.player.opponents.some((opponent) => opponent.hasSomeInPlayUpgrade()),
                     onTrue: abilityHelper.immediateEffects.giveExperience()
                 })
             }
