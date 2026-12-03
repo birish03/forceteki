@@ -408,8 +408,8 @@ export class RulesOfThumbStrategy implements IBotStrategy {
         }
 
         if (effect.kind === EffectKind.Attack) {
-            // choosing one of its units to attack with
-            if (!mine || !card.isUnit()) {
+            // choosing one of its units to attack with (a unit still in hand, e.g. one to play first, has no attack to judge yet)
+            if (!mine || !card.isUnit() || !view.isInArena(card)) {
                 return -1;
             }
             return Math.max(0.1, this.bestAttack(card, view.likelyAttackTargets(card), view).gain);
