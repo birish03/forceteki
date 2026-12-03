@@ -12,8 +12,9 @@ import type { ISwuDbFormatDecklist } from '../../utils/deck/DeckInterfaces';
 import { buildTestDecklist } from '../../utils/deck/TestDecklistBuilder';
 import type { IBotChoice } from './BotChoices';
 import { BotPlayer } from './BotPlayer';
+import { createBotStrategy } from './strategies/BotStrategies';
+import { BotStrategyName } from './strategies/BotStrategyName';
 import type { IBotStrategy } from './strategies/IBotStrategy';
-import { RandomStrategy } from './strategies/RandomStrategy';
 
 export interface ISelfPlayOptions {
     cardDataGetter: CardDataGetter;
@@ -34,8 +35,12 @@ export interface ISelfPlayOptions {
     /** The game stops (as `stalled`) after this many bot answers. Default 4000. */
     maxAnswers?: number;
 
-    /** Default a {@link RandomStrategy} for every seat */
-    strategies?: IBotStrategy[];
+    /**
+     * The strategy for each seat, in seat order (player1 first): a strategy's name, for a new one in that seat, or a
+     * strategy to use as it is (don't give one strategy object to two seats: a strategy may remember its own game).
+     * Fewer than the seats repeat from the start. Default random for every seat.
+     */
+    strategies?: (BotStrategyName | IBotStrategy)[];
 
     /** Also build every player's game state after each answer, as the server does before sending it. Default true. */
     checkGameState?: boolean;
@@ -74,6 +79,9 @@ export interface ISelfPlayResult {
     rounds: number;
     winners: readonly string[];
 
+    /** The strategy in each seat, in seat order (`bot1` first) */
+    strategies: BotStrategyName[];
+
     /** Each player's leaders and base, e.g. `player1: Han Solo + Leia Organa / Echo Base` */
     decks: string[];
     errors: ISelfPlayError[];
@@ -103,6 +111,12 @@ export async function runSelfPlayGameAsync(options: ISelfPlayOptions): Promise<I
     };
 
     const playerIds = Array.from({ length: playerCount }, (_, index) => `bot${index + 1}`);
+    const seatStrategies = options.strategies ?? [BotStrategyName.Random];
+    const strategies = playerIds.map((_, index) => {
+        const strategy = seatStrategies[index % seatStrategies.length];
+        return typeof strategy === 'string' ? createBotStrategy(strategy) : strategy;
+    });
+    const strategyNames = strategies.map((strategy) => strategy.name);
     const decklists = playerIds.map((playerId) => buildTestDecklist(options.deckValidator, {
         format,
         cardPool,
@@ -142,11 +156,10 @@ export async function runSelfPlayGameAsync(options: ISelfPlayOptions): Promise<I
         await game.initialiseAsync();
     } catch (error) {
         recordError(error);
-        return { seed: options.seed, outcome: SelfPlayOutcome.Crashed, answers, rounds: 0, winners: [], decks: describeDecks(playerIds, decklists), errors };
+        return { seed: options.seed, outcome: SelfPlayOutcome.Crashed, answers, rounds: 0, winners: [], strategies: strategyNames, decks: describeDecks(playerIds, decklists), errors };
     }
 
-    const strategies = options.strategies ?? playerIds.map(() => new RandomStrategy());
-    const bots = playerIds.map((playerId, index) => new BotPlayer(game, playerId, strategies[index % strategies.length], random));
+    const bots = playerIds.map((playerId, index) => new BotPlayer(game, playerId, strategies[index], random));
 
     let outcome = SelfPlayOutcome.Stalled;
     let nextBot = 0;
@@ -201,6 +214,7 @@ export async function runSelfPlayGameAsync(options: ISelfPlayOptions): Promise<I
         answers,
         rounds: game.roundNumber,
         winners: game.winnerNames,
+        strategies: strategyNames,
         decks: describeDecks(playerIds, decklists),
         errors,
     };

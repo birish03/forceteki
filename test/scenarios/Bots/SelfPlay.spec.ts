@@ -1,4 +1,5 @@
 import { runSelfPlayGameAsync, SelfPlayOutcome } from '../../../server/game/bots/SelfPlay';
+import { BotStrategyName } from '../../../server/game/bots/strategies/BotStrategyName';
 import { UnitTestCardDataGetter } from '../../../server/utils/cardData/UnitTestCardDataGetter';
 import { DeckValidator } from '../../../server/utils/deck/DeckValidator';
 import * as path from 'path';
@@ -23,6 +24,15 @@ describe('Bot self-play', function () {
             expect(result.errors).toEqual([]);
         });
     }
+
+    it('gives each seat the strategy named for it', async function () {
+        const strategies = [BotStrategyName.RulesOfThumb, BotStrategyName.Random, BotStrategyName.Random];
+        const result = await runSelfPlayGameAsync({ cardDataGetter, deckValidator, seed: 'spec-mixed', playerCount: 3, maxAnswers: 80, strategies });
+
+        expect(result.strategies).toEqual(strategies);
+        expect(result.rounds).toBeGreaterThanOrEqual(1);
+        expect(result.errors).toEqual([]);
+    });
 
     it('plays the same game again from the same seed', async function () {
         const first = await runSelfPlayGameAsync({ cardDataGetter, deckValidator, seed: 'spec-replay', maxAnswers: 80 });

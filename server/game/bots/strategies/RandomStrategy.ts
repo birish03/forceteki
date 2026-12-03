@@ -1,5 +1,6 @@
 import type { IBotChoice } from '../BotChoices';
 import { BotChoiceKind } from '../BotChoices';
+import { BotStrategyName } from './BotStrategyName';
 import type { IBotDecisionContext, IBotStrategy } from './IBotStrategy';
 
 /** After this many answers to one prompt, the bot finishes it (Done, or anything but a card) rather than click more cards */
@@ -11,7 +12,7 @@ const ANSWERS_BEFORE_FINISHING = 6;
  * stops toggling cards once it has answered the same prompt a few times, so it doesn't go round in circles.
  */
 export class RandomStrategy implements IBotStrategy {
-    public readonly name = 'random';
+    public readonly name = BotStrategyName.Random;
 
     public choose(choices: IBotChoice[], context: IBotDecisionContext): IBotChoice {
         let candidates = choices.filter((choice) => !choice.isCancel);

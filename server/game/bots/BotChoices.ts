@@ -171,10 +171,44 @@ function randomDistribution(player: Player, prompt: IDistributeAmongTargetsPromp
         placed++;
     }
 
+    return distributionChoice(prompt, promptUuid, amounts);
+}
+
+function distributionChoice(prompt: IDistributeAmongTargetsPromptData, promptUuid: string, amounts: Map<string, number>): IBotChoice {
     const valueDistribution = [...amounts].map(([uuid, amount]) => ({ uuid, amount }));
+    const placed = valueDistribution.reduce((total, entry) => total + entry.amount, 0);
     return {
         kind: BotChoiceKind.Distribution,
         label: `distribute ${placed} among ${valueDistribution.length}`,
         command: { command: GameCommand.StatefulPromptResults, args: [{ type: prompt.type, valueDistribution }, promptUuid] },
     };
+}
+
+/**
+ * The answer to `player`'s distribution prompt that splits it as a strategy planned (`amounts`: how much on each card,
+ * by uuid), or null if that split isn't legal: a card that isn't a target, more targets than allowed, the wrong total,
+ * or indirect damage over a unit's HP. A strategy that plans its own split still only sends a legal answer.
+ */
+export function plannedDistributionChoice(player: Player, amounts: Map<string, number>): IBotChoice | null {
+    const prompt = player.currentPrompt();
+    const distribution = prompt.distributeAmongTargets;
+    if (!distribution) {
+        return null;
+    }
+
+    const targets = new Map(player.promptState.selectableCards.map((card) => [card.uuid, card]));
+    const placed = new Map([...amounts].filter(([, amount]) => amount > 0));
+    const total = [...placed.values()].reduce((sum, amount) => sum + amount, 0);
+
+    const legal =
+        [...placed.keys()].every((uuid) => targets.has(uuid)) &&
+        placed.size <= (distribution.maxTargets ?? targets.size) &&
+        (distribution.canDistributeLess ? total <= distribution.amount : total === distribution.amount) &&
+        (placed.size > 0 || distribution.canChooseNoTargets) &&
+        (!distribution.isIndirectDamage || [...placed].every(([uuid, amount]) => {
+            const card = targets.get(uuid);
+            return !card.isUnit() || amount <= card.remainingHp;
+        }));
+
+    return legal ? distributionChoice(distribution, prompt.promptUuid, placed) : null;
 }
