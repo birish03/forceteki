@@ -387,5 +387,47 @@ describe('Twin Suns: what the bots found', function () {
             expect(context.battlefieldMarine).toBeInZone('groundArena', context.player2);
             expect(context.player2).toBeActivePlayer();
         });
+
+        it('Rio Durant: passing the When Played ability doesn\'t crash the game', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['rio-durant#becketts-right-hands'], resources: 20, hasInitiative: true },
+                player2: { groundArena: ['battlefield-marine'] },
+                player3: { groundArena: ['wampa'] },
+                player4: {},
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.rioDurant);
+            expect(context.player1).toBeAbleToSelectExactly([context.battlefieldMarine]);
+            context.player1.clickPrompt('Pass');
+
+            expect(context.rioDurant).toBeInZone('groundArena', context.player1);
+            expect(context.battlefieldMarine).toBeInZone('groundArena', context.player2);
+            expect(context.player2).toBeActivePlayer();
+        });
+
+        it('Rio Durant: the owner of the returned unit, whichever opponent that is, may play it for free', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['rio-durant#becketts-right-hands'], resources: 20, hasInitiative: true },
+                player2: { groundArena: ['battlefield-marine'] },
+                player3: { spaceArena: ['alliance-xwing'] },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.rioDurant);
+            expect(context.player1).toBeAbleToSelectExactly([context.battlefieldMarine, context.allianceXwing]);
+            context.player1.clickCard(context.allianceXwing);
+
+            expect(context.allianceXwing).toBeInZone('hand', context.player3);
+            expect(context.player3).toHavePassAbilityPrompt('Play Alliance X-Wing for free. It gains Shielded for this phase');
+            context.player3.clickPrompt('Trigger');
+
+            expect(context.allianceXwing).toBeInZone('spaceArena', context.player3);
+            expect(context.allianceXwing).toHaveExactUpgradeNames(['shield']);
+            expect(context.player3.exhaustedResourceCount).toBe(0);
+            expect(context.player2).toBeActivePlayer();
+        });
     });
 });
