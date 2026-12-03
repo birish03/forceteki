@@ -11,6 +11,7 @@ export enum LobbyCommand {
     RequestRematch = 'requestRematch',
     RetransmitGameMessages = 'retransmitGameMessages',
     SendChatMessage = 'sendChatMessage',
+    SetCosmetics = 'setCosmetics',
     SetReadyStatus = 'setReadyStatus',
     StartGameAsync = 'startGameAsync',
     SubmitReport = 'submitReport',

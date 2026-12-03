@@ -15,16 +15,20 @@ describe('Self-hosted game node configuration', function () {
             enforceRematchCooldown: true,
             actionTimersEnabled: true,
             clientBaseUrl: 'https://karabast.net',
+            allowAnonymousNicknames: false,
+            allowAnonymousCosmetics: false,
         }));
     });
 
-    it('lets anonymous players chat, spectate and play best of three, with no timers or rematch cooldown', function () {
+    it('lets anonymous players choose a nickname and cosmetics, chat, spectate and play best of three, with no timers or rematch cooldown', function () {
         expect(buildGameNodeConfigFromEnvironment({ ...production, SELF_HOSTED: 'true' })).toEqual(jasmine.objectContaining({
             allowAnonymousSpectators: true,
             allowAnonymousBestOfThree: true,
             allowAnonymousChat: true,
             enforceRematchCooldown: false,
             actionTimersEnabled: false,
+            allowAnonymousNicknames: true,
+            allowAnonymousCosmetics: true,
         }));
     });
 

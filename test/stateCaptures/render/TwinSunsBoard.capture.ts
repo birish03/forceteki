@@ -1,3 +1,4 @@
+import { RegisteredCosmeticType } from '../../../server/utils/cosmetics/CosmeticsInterfaces';
 import { captureState } from '../StateCapture';
 
 describe('Render captures: Twin Suns board', function() {
@@ -40,6 +41,22 @@ describe('Render captures: Twin Suns board', function() {
                 },
             });
             const { context } = contextRef;
+
+            // the card backs and table backgrounds players chose (the server resolves them when the game starts); player2 kept the defaults
+            const cosmetic = (type: RegisteredCosmeticType, name: string, title: string) =>
+                ({ id: `${type}-${name}`, title, type, path: `/cosmetics/${type}s/${name}.0123456789.webp` });
+            context.player1Object.user.cosmetics = {
+                cardback: cosmetic(RegisteredCosmeticType.Cardback, 'darth-vader-law-sleeves', 'Darth Vader LAW Sleeves'),
+                background: cosmetic(RegisteredCosmeticType.Background, 'chimera-playmat', 'Chimera Playmat'),
+            };
+            context.player3Object.user.cosmetics = {
+                cardback: cosmetic(RegisteredCosmeticType.Cardback, 'wicket-hmw-sleeves', 'Wicket HMW Sleeves'),
+                background: cosmetic(RegisteredCosmeticType.Background, 'sabine-wren-playmat', 'Sabine Wren Playmat'),
+            };
+            context.player4Object.user.cosmetics = {
+                cardback: cosmetic(RegisteredCosmeticType.Cardback, 'cassian-sec-sleeves', 'Cassian SEC Sleeves'),
+                background: cosmetic(RegisteredCosmeticType.Background, 'chimera-playmat', 'Chimera Playmat'),
+            };
 
             context.player1.clickCard(context.battlefieldMarine);
             context.player1.clickCard(context.p2Base);

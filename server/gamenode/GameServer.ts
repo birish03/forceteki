@@ -433,6 +433,7 @@ export class GameServer {
         this.modActionService = modActionCache;
         this.userFactory = userFactory ?? new UserFactory();
         this.userFactory.allowAnonymousNicknames = config.allowAnonymousNicknames;
+        this.userFactory.allowAnonymousCosmetics = config.allowAnonymousCosmetics;
         this.modActionSubmissionHandler = modActionCache ? new ModActionSubmissionHandler(modActionCache, this.userFactory) : undefined;
         this.playerReportService = new PlayerReportService(this.userFactory, () => this.modActionService, this.scheduler);
 

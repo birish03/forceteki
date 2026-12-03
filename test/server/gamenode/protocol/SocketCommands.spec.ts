@@ -89,6 +89,7 @@ const lobbyCommands: Record<LobbyCommand, CommandEntry> = {
     },
     [LobbyCommand.RetransmitGameMessages]: { coveredBy: 'SpectatorIdentity (a player\'s resent game log); a spectator\'s is below' },
     [LobbyCommand.SendChatMessage]: { coveredBy: 'ChatPermissions' },
+    [LobbyCommand.SetCosmetics]: { coveredBy: 'SelfHostedCosmetics' },
     [LobbyCommand.SetReadyStatus]: {
         does: 'marks the sender ready, as the others in the lobby see it',
         runAsync: async (harness) => {

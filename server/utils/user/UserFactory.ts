@@ -123,6 +123,9 @@ export class UserFactory {
     /** Whether an anonymous player may choose a nickname (set by the server from its config: a self-hosted server) */
     public allowAnonymousNicknames = false;
 
+    /** Whether an anonymous player may choose a card back and background (set by the server from its config: a self-hosted server) */
+    public allowAnonymousCosmetics = false;
+
     private dbServicePromise = getUserStoreAsync();
     private MS_PER_DAY = 24 * 60 * 60 * 1000;
     private readonly accountCreations = new Map<string, Promise<AuthenticatedUser>>();
@@ -399,6 +402,8 @@ export class UserFactory {
      * Only the id is taken from the client, and it must be a UUID. The
      * username is derived from the id, so a client cannot choose its own anonymous name, except on a server that allows
      * nicknames ({@link allowAnonymousNicknames}): there a valid `nickname` is the name, and an invalid one is ignored.
+     * Likewise a server that allows it ({@link allowAnonymousCosmetics}) takes the player's card back and background
+     * choice from `cosmetics`.
      */
     public createAnonymousUserFromQuery(query?: ParsedUrlQuery): AnonymousUser {
         const queryUser = typeof query.user === 'string'
@@ -414,17 +419,25 @@ export class UserFactory {
             throw new Error(`Anonymous user id is not a valid UUID: '${String(id).substring(0, 64)}'`);
         }
 
+        const user = new AnonymousUser(id, this.anonymousUsernameFromQuery(id, queryUser), true);
+        if (this.allowAnonymousCosmetics) {
+            user.setCosmeticsSelection(AnonymousUser.normalizeCosmeticsSelection(queryUser.cosmetics) ?? undefined);
+        }
+        return user;
+    }
+
+    /** An anonymous player's name: their nickname on a server that allows one, otherwise derived from their id */
+    private anonymousUsernameFromQuery(id: string, queryUser: Record<string, unknown>): string {
         const nickname = this.allowAnonymousNicknames ? AnonymousUser.normalizeNickname(queryUser.nickname) : null;
         if (nickname) {
-            return new AnonymousUser(id, nickname, true);
+            return nickname;
         }
 
         const username = AnonymousUser.usernameForId(id);
         if (queryUser.username !== username) {
             logger.info(`Auth Anon-creation: ignoring client-supplied username '${String(queryUser.username).substring(0, 64)}' for user ${id}`, { userId: id });
         }
-
-        return new AnonymousUser(id, username, true);
+        return username;
     }
 
     public async setWelcomeMessageStatus(userId: string): Promise<boolean> {
