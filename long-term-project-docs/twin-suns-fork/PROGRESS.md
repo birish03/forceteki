@@ -16,6 +16,17 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-03 — Session 8, continued: the first deploy didn't show the new card backs
+
+After merging and deploying, the user saw the Cosmetics tab but only the two "Default" choices. Two deploy bugs, both reproduced with the local stack and fixed in `selfhost/`:
+- **The deploy ran its old steps.** `deploy.sh` pulls a new copy of itself, but bash carries on reading the copy it started with, so the new "card backs and backgrounds" step was skipped and no catalogue was loaded. `deploy.sh` now runs the copy it just pulled (`exec` with `SKIP_PULL=true`).
+- **A second deploy would have broken the images.** The conversion tool deleted and recreated its output folder, but the running Caddy kept its bind mount of the deleted folder, so every image returned 404. The tool now empties the folder and keeps it, and Caddy restarts when the catalogue changes (`COSMETICS_VERSION`), which also repairs a server already in that state.
+- Checked from the user's exact state (one deploy without the step, fresh database): a single deploy with the fix loads all 9 choices and serves all 7 images. A later deploy with the same images, adding an image and removing it again all work too.
+
+**Next:** the user pulls and runs `./deploy.sh` once. Then as before: the two bot findings, and playtest reports.
+
+---
+
 ## 2026-12-03 — Session 8: Phase 6b.1, card backs and table backgrounds
 
 The user added four card backs and three backgrounds to `selfhost/cosmetics/`. Self-hosted players now choose theirs, and everyone at the table sees them. Screenshots: `GALLERY.md`.

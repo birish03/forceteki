@@ -138,7 +138,10 @@ forceteki/selfhost/deploy.sh
 On first start the engine's table is created, and Caddy obtains the HTTPS certificates. DNS must already point at the droplet.
 On every start the database step loads the list of card backs and backgrounds, and Caddy serves their images from the play
 site under `/cosmetics/`. A deploy that changes that list also restarts the engine, which would otherwise keep the old list
-for up to an hour.
+for up to an hour, and Caddy.
+
+`deploy.sh` updates itself when it pulls, then carries on with the new copy, so a deploy always runs the steps of the code
+it deploys.
 
 To see what's running and read the logs:
 
