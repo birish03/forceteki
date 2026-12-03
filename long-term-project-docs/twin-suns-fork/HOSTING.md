@@ -126,15 +126,19 @@ forceteki/selfhost/deploy.sh
 `deploy.sh`:
 1. pulls both repos (the branch in `.env`);
 2. downloads the card data in a Node container, so the droplet needs no Node install;
-3. builds the engine image, then the client image, one at a time so they don't compete for memory. Neither build
+3. converts the card backs and table backgrounds in `selfhost/cosmetics/` (see its README), also in a Node container;
+4. builds the engine image, then the client image, one at a time so they don't compete for memory. Neither build
    type-checks: the engine uses `npm run build-transpile`, which emits exactly the JavaScript a full `tsc` does (checked
    file by file) in seconds and with little memory, and the client skips Next's type check. The code is type-checked in
    CI and on development machines instead. A full `tsc` needs about 2.5 GB on its own, which is what failed on the
    droplet. The client build still needs about 2 GB, so keep the swap file; `deploy.sh` warns when memory plus swap is
    under 3 GB;
-4. starts Caddy, the client, the engine and DynamoDB Local.
+5. starts Caddy, the client, the engine and DynamoDB Local.
 
 On first start the engine's table is created, and Caddy obtains the HTTPS certificates. DNS must already point at the droplet.
+On every start the database step loads the list of card backs and backgrounds, and Caddy serves their images from the play
+site under `/cosmetics/`. A deploy that changes that list also restarts the engine, which would otherwise keep the old list
+for up to an hour.
 
 To see what's running and read the logs:
 
@@ -154,7 +158,8 @@ docker compose --project-directory forceteki/selfhost logs -f engine
 
 **Deploy between sessions, not during one.** Lobbies and games live in the engine's memory, so a restart ends any game in
 progress. Nicknames and decks are in each player's browser, so a restart doesn't lose them. The database holds only server
-settings: production mode reads them at startup, and that is why DynamoDB Local stays in the stack even without accounts.
+settings and the list of card backs and backgrounds: production mode reads them at startup, and that is why DynamoDB Local
+stays in the stack even without accounts. Each player's chosen card back and background are kept in their browser too.
 
 ## How the friends play
 
@@ -179,7 +184,8 @@ The friend flow, the nickname and the home page were checked end to end with fou
 - **Updates:** `./deploy.sh` (a few minutes; most of it is installing the client's packages and building it).
 - **Costs:** the droplet about $24 a month, plus the domain. DigitalOcean bills a droplet even while powered off. To pause
   spending between playtest seasons, take a snapshot and destroy it (snapshots cost cents).
-- **Backups:** nothing on the server needs backing up. Players' nicknames and decks live in their own browsers, and the code is
+- **New card backs or backgrounds:** add the images to `selfhost/cosmetics/` on GitHub, then `./deploy.sh`.
+- **Backups:** nothing on the server needs backing up. Players' nicknames, decks and cosmetics choices live in their own browsers, and the code is
   on GitHub. Rebuilding the droplet from scratch is just the deploy steps again.
 - **Security:** keep the droplet patched (enable unattended-upgrades), SSH keys only, and only 80/443/22 open. Don't advertise
   the URL; it is meant for friends.

@@ -22,6 +22,7 @@ import type { TestScheduler } from './TestScheduler';
 import type { FakeHttpClient } from './FakeHttpClient';
 import type { ITestClientOptions } from './TestClient';
 import { TestClient } from './TestClient';
+import type { ICosmeticsSelection } from '../../../server/utils/cosmetics/CosmeticsService';
 
 /** What a spec can ask of {@link ServerTestHarness.createAsync}; every field is optional. */
 export interface IServerTestOptions {
@@ -121,6 +122,9 @@ export type ITestUserPayload = Pick<IUser, 'id' | 'username'> & {
 
     /** On a self-hosted server, the nickname an anonymous player chose */
     nickname?: string;
+
+    /** On a self-hosted server, the card back and background an anonymous player chose, by cosmetic id */
+    cosmetics?: ICosmeticsSelection;
 };
 
 /**

@@ -30,3 +30,6 @@ docs/superpowers/
 
 # Git worktree checkouts
 .worktrees/
+
+# Self-hosted server: what selfhost/deploy.sh makes from selfhost/cosmetics/
+selfhost/cosmetics-build/

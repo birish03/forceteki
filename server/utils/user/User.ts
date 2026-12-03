@@ -1,5 +1,6 @@
 import { userOrLobbyNameContainsProfanity } from '../profanityFilter/ProfanityFilter';
 import type { IModerationAction, IUserDataEntity, IUserPreferences } from '../../services/DynamoDBInterfaces';
+import type { ICosmeticsSelection } from '../cosmetics/CosmeticsService';
 
 /**
  * Abstract base User class
@@ -54,6 +55,14 @@ export abstract class User {
      * Gets the object representation of the user for sending to the client
      */
     public abstract toJSON(): Record<string, any>;
+
+    /**
+     * The card back and table background this user chose, by cosmetic id: a signed-in user's saved preferences, or on a
+     * server that allows it, what an anonymous player chose. An id the server doesn't know resolves to the default.
+     */
+    public getCosmeticsSelection(): ICosmeticsSelection | undefined {
+        return this.getPreferences()?.cosmetics ?? undefined;
+    }
 
     public abstract needsUsernameChange(): boolean;
 
@@ -190,9 +199,34 @@ export class AnonymousUser extends User {
         return normalized;
     }
 
+    /** The longest cosmetic id an anonymous player may send */
+    public static readonly MaxCosmeticIdLength = 128;
+
+    /**
+     * A card back and background choice as an anonymous player may send it (on a server that allows it): the ids that
+     * are strings of a sensible length, and nothing else. Whether an id is in the catalogue is checked when the choice is
+     * resolved, which falls back to the default. Returns null for anything that isn't an object.
+     */
+    public static normalizeCosmeticsSelection(selection: unknown): ICosmeticsSelection | null {
+        if (selection == null || typeof selection !== 'object' || Array.isArray(selection)) {
+            return null;
+        }
+
+        const idOrUndefined = (value: unknown) =>
+            (typeof value === 'string' && value.length > 0 && value.length <= AnonymousUser.MaxCosmeticIdLength ? value : undefined);
+        const cardback = idOrUndefined(Reflect.get(selection, 'cardback'));
+        const background = idOrUndefined(Reflect.get(selection, 'background'));
+
+        return {
+            ...(cardback ? { cardback } : {}),
+            ...(background ? { background } : {}),
+        };
+    }
+
     public id: string;
     public username: string;
     private readonly _hasClientProvidedId: boolean;
+    private cosmeticsSelection?: ICosmeticsSelection;
 
     public constructor(id: string, username: string = 'Anonymous', hasClientProvidedId: boolean = false) {
         super();
@@ -239,6 +273,15 @@ export class AnonymousUser extends User {
 
     public setPreferences(_preferences: IUserPreferences) {
         throw new Error('Anonymous users do not support preferences.');
+    }
+
+    public override getCosmeticsSelection(): ICosmeticsSelection | undefined {
+        return this.cosmeticsSelection;
+    }
+
+    /** Sets the anonymous player's card back and background choice (see {@link normalizeCosmeticsSelection}) */
+    public setCosmeticsSelection(selection: ICosmeticsSelection | undefined): void {
+        this.cosmeticsSelection = selection;
     }
 
     public override getShowWelcomeMessage(): boolean {

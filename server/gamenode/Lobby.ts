@@ -9,6 +9,7 @@ import { logger } from '../logger';
 import { GameChat } from '../game/core/chat/GameChat';
 import { SpectatorView } from './SpectatorView';
 import type { IChatPlayer } from '../game/core/chat/GameChat';
+import { AnonymousUser } from '../utils/user/User';
 import type { User } from '../utils/user/User';
 import type { IUser } from '../Settings';
 import { getUserWithDefaultsSet } from '../Settings';
@@ -20,6 +21,8 @@ import { DecklistSection, DeckSource, DeckValidationFailureReason, ScoreType } f
 import type { GameConfiguration } from '../game/core/GameInterfaces';
 import type { GameServer } from './GameServer';
 import { CosmeticsService } from '../utils/cosmetics/CosmeticsService';
+import type { ICosmeticsSelection } from '../utils/cosmetics/CosmeticsService';
+import type { IActiveCosmetics } from '../utils/cosmetics/CosmeticsInterfaces';
 import type { CardPool } from '../game/core/Constants';
 import { formatUsesElimination, getFormatPlayerCount } from '../game/core/GameFormats';
 import {
@@ -1677,10 +1680,7 @@ export class Lobby {
     private buildGameSettings(): GameConfiguration {
         const players: IUser[] = this.users.map((user) => {
             const preferences = user.socket.user.getPreferences();
-            const cosmeticsSelection = preferences?.cosmetics;
-            const resolvedCosmetics = this.server.cosmeticsService
-                ? this.server.cosmeticsService.resolveActiveCosmetics(cosmeticsSelection)
-                : CosmeticsService.resolveDefaultCosmetics(cosmeticsSelection);
+            const resolvedCosmetics = this.resolveCosmetics(user.socket.user.getCosmeticsSelection());
 
             return getUserWithDefaultsSet({
                 id: user.id,
@@ -2685,6 +2685,38 @@ export class Lobby {
         }
 
         this.sendLobbyState();
+    }
+
+    /**
+     * Changes an anonymous player's card back and background on a server that allows them to choose (a self-hosted
+     * server: the choice is kept in their browser, and also comes with their identity when they connect). In a game it
+     * shows at once, to everyone at the table; otherwise it is used for the next game. A signed-in player saves theirs
+     * in their preferences instead.
+     */
+    private setCosmetics(socket: Socket, ...args: any[]): void {
+        rejectCommandUnless(
+            this.config.allowAnonymousCosmetics && socket.user instanceof AnonymousUser,
+            CommandRejectionReason.NotAllowed,
+            'only an anonymous player on a server that allows it chooses cosmetics this way'
+        );
+        const selection = args.length === 1 ? AnonymousUser.normalizeCosmeticsSelection(args[0]) : null;
+        rejectCommandUnless(selection != null, CommandRejectionReason.InvalidArguments, 'expected one cosmetics selection');
+
+        socket.user.setCosmeticsSelection(selection);
+
+        const player = this.game?.getPlayers().find((gamePlayer) => gamePlayer.id === socket.user.getId());
+        if (player) {
+            // purely cosmetic, so not part of the game's own state: undo leaves it as it is
+            player.user.cosmetics = this.resolveCosmetics(selection);
+            this.sendGameState(this.game);
+        }
+    }
+
+    /** A card back and background choice, resolved against the catalogue (unknown or missing ids become the defaults) */
+    private resolveCosmetics(selection: ICosmeticsSelection | undefined): IActiveCosmetics {
+        return this.server.cosmeticsService
+            ? this.server.cosmeticsService.resolveActiveCosmetics(selection)
+            : CosmeticsService.resolveDefaultCosmetics(selection);
     }
 
     private assertSettingType(settingName: string, settingValue: any, expectedType: string): void {

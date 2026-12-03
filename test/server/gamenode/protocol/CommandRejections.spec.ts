@@ -219,6 +219,14 @@ const refusedCommands: IRefusedCommand[] = [
         read: () => undefined,
     },
     {
+        sent: 'setCosmetics from an anonymous player on a server that does not let them choose',
+        command: LobbyCommand.SetCosmetics,
+        reason: CommandRejectionReason.NotAllowed,
+        setUpAsync: runningGameAsync,
+        sendAsync: (sender) => sender.setCosmeticsAsync({ cardback: 'cardback-black-sleeves', background: 'background-chimera' }),
+        read: ({ owner, guest }) => guest.gameState.players[owner.id].user.cosmetics,
+    },
+    {
         sent: 'chat with something other than a string',
         command: GameCommand.Chat,
         reason: CommandRejectionReason.InvalidArguments,
@@ -238,6 +246,7 @@ const sendLikeAPlayer: Record<LobbyCommand, (client: TestClient) => Promise<void
     [LobbyCommand.RequestRematch]: (client) => client.requestRematchAsync(RematchMode.Regular),
     [LobbyCommand.RetransmitGameMessages]: (client) => client.retransmitGameMessagesAsync(0, 1),
     [LobbyCommand.SendChatMessage]: (client) => client.sendChatMessageAsync('hello'),
+    [LobbyCommand.SetCosmetics]: (client) => client.setCosmeticsAsync({ cardback: 'cardback-black-sleeves' }),
     [LobbyCommand.SetReadyStatus]: (client) => client.setReadyStatusAsync(true),
     [LobbyCommand.StartGameAsync]: (client) => client.startGameAsync(),
     [LobbyCommand.SubmitReport]: (client) => client.submitBugReportAsync('a bug'),

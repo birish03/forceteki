@@ -55,6 +55,13 @@ export interface IGameNodeConfig {
      * Otherwise an anonymous player's name is derived from their id.
      */
     allowAnonymousNicknames: boolean;
+
+    /**
+     * Whether an anonymous player may choose a card back and table background (a self-hosted server, where nobody signs
+     * in): the choice comes with their identity and can be changed with the `setCosmetics` lobby command. Otherwise only
+     * a signed-in player's saved preferences choose them.
+     */
+    allowAnonymousCosmetics: boolean;
 }
 
 /**
@@ -64,8 +71,8 @@ export interface IGameNodeConfig {
  *
  * Two variables are for a self-hosted server (a private server for a group of friends, see the Twin Suns fork's
  * long-term-project-docs/twin-suns-fork/HOSTING.md):
- * - `SELF_HOSTED=true`: nobody signs in, so anonymous players choose a nickname, may chat and spectate, and there are
- *   no action timers or rematch cooldown.
+ * - `SELF_HOSTED=true`: nobody signs in, so anonymous players choose a nickname, card back and table background, may chat
+ *   and spectate, and there are no action timers or rematch cooldown.
  * - `CLIENT_BASE_URL`: the address of the client, which lobby and spectate links point at (karabast.net otherwise).
  */
 export function buildGameNodeConfigFromEnvironment(env: NodeJS.ProcessEnv = process.env): IGameNodeConfig {
@@ -82,5 +89,6 @@ export function buildGameNodeConfigFromEnvironment(env: NodeJS.ProcessEnv = proc
         clientBaseUrl: env.CLIENT_BASE_URL || (isDevelopment ? 'http://localhost:3000' : 'https://karabast.net'),
         metricsLoggingEnabled: !isDevelopment || env.FORCE_ENABLE_STATS_LOGGING === 'true',
         allowAnonymousNicknames: isSelfHosted,
+        allowAnonymousCosmetics: isSelfHosted,
     };
 }

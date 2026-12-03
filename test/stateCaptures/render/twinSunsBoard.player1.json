@@ -368,7 +368,21 @@
       },
       "user": {
         "id": "111",
-        "username": "player1"
+        "username": "player1",
+        "cosmetics": {
+          "cardback": {
+            "id": "cardback-darth-vader-law-sleeves",
+            "title": "Darth Vader LAW Sleeves",
+            "type": "cardback",
+            "path": "/cosmetics/cardbacks/darth-vader-law-sleeves.0123456789.webp"
+          },
+          "background": {
+            "id": "background-chimera-playmat",
+            "title": "Chimera Playmat",
+            "type": "background",
+            "path": "/cosmetics/backgrounds/chimera-playmat.0123456789.webp"
+          }
+        }
       },
       "promptState": {
         "selectOrder": false,
@@ -1195,7 +1209,21 @@
       },
       "user": {
         "id": "333",
-        "username": "player3"
+        "username": "player3",
+        "cosmetics": {
+          "cardback": {
+            "id": "cardback-wicket-hmw-sleeves",
+            "title": "Wicket HMW Sleeves",
+            "type": "cardback",
+            "path": "/cosmetics/cardbacks/wicket-hmw-sleeves.0123456789.webp"
+          },
+          "background": {
+            "id": "background-sabine-wren-playmat",
+            "title": "Sabine Wren Playmat",
+            "type": "background",
+            "path": "/cosmetics/backgrounds/sabine-wren-playmat.0123456789.webp"
+          }
+        }
       },
       "promptState": {},
       "isActionPhaseActivePlayer": false,
@@ -1393,7 +1421,21 @@
       },
       "user": {
         "id": "444",
-        "username": "player4"
+        "username": "player4",
+        "cosmetics": {
+          "cardback": {
+            "id": "cardback-cassian-sec-sleeves",
+            "title": "Cassian SEC Sleeves",
+            "type": "cardback",
+            "path": "/cosmetics/cardbacks/cassian-sec-sleeves.0123456789.webp"
+          },
+          "background": {
+            "id": "background-chimera-playmat",
+            "title": "Chimera Playmat",
+            "type": "background",
+            "path": "/cosmetics/backgrounds/chimera-playmat.0123456789.webp"
+          }
+        }
       },
       "promptState": {},
       "isActionPhaseActivePlayer": true,

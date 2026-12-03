@@ -9,6 +9,23 @@ Phases 1–4 are engine and server work: they have no new visuals, and their pro
 
 ---
 
+## 2026-12-03 — Phase 6b.1: card backs and table backgrounds
+
+Folder: [`screenshots/2026-12-03-phase6b-cosmetics/`](screenshots/2026-12-03-phase6b-cosmetics/)
+
+The self-hosted stack, with the four card backs and three backgrounds the user put in `selfhost/cosmetics/`. Four automated browsers (`tools/twin-suns-selfhost.js`): Han chooses before creating the lobby, Leia changes hers during the game, and Chewie and Lando keep the defaults.
+
+| | |
+|---|---|
+| ![Home page](screenshots/2026-12-03-phase6b-cosmetics/01-home-choose-button.jpg) | **1. The home page** has a new row under your nickname: "Your card back and table background", with a Choose button. |
+| ![Card backs](screenshots/2026-12-03-phase6b-cosmetics/02-choose-card-back.jpg) | **2. Choosing a card back.** Each title is the image's file name. Karabast's own card back stays as "Default". |
+| ![Backgrounds](screenshots/2026-12-03-phase6b-cosmetics/03-choose-background.jpg) | **3. Choosing a table background.** The choice is kept in the browser, with the nickname. |
+| ![In-game picker](screenshots/2026-12-03-phase6b-cosmetics/04-in-game-picker.jpg) | **4. During a game,** the menu's Preferences has a Cosmetics tab. Leia picks the Wicket sleeves. |
+| ![Han's board](screenshots/2026-12-03-phase6b-cosmetics/05-host-board.jpg) | **5. Han's table** has his Sabine Wren background. Each opponent's deck count shows their card back: Leia's new Wicket sleeves, the default for Chewie and Lando. Han's own deck, bottom left, is in his Vader sleeves. Once cards are drawn, a small fan of up to three card backs shows each opponent's hand count too. |
+| ![Leia's board](screenshots/2026-12-03-phase6b-cosmetics/06-leia-board-after-change.jpg) | **6. Leia's table, straight after her change:** her Lost And Forgotten background, her deck in the Wicket sleeves, and Han's deck in his Vader sleeves. Nobody had to reload. |
+
+---
+
 ## 2026-12-02 — Phase 6 start: a smaller table
 
 Folder: [`screenshots/2026-12-02-phase6-table-scale/`](screenshots/2026-12-02-phase6-table-scale/)
