@@ -172,7 +172,7 @@ The user wants Petranaki's 4-player *layout*, with Karabast's look: every player
 ### Phase 6b — Quality of life: sleeves, table backgrounds, alt arts (added 2026-12-02, user wishes)
 Not rules work, so it can go alongside Phase 6, after the playtests settle what's most needed.
 
-**1. Card backs ("sleeves") and table backgrounds.** Karabast has both as "cosmetics":
+**1. Card backs ("sleeves") and table backgrounds — done 2026-12-03** (see `PROGRESS.md` for what was built). Karabast has both as "cosmetics":
 - How Karabast does it:
   - the catalogue is a list in the database (`CosmeticsService`), each entry with a title and a type (`cardback`, `background`, `playmat`);
   - the images sit in Karabast's own storage bucket;
@@ -185,6 +185,10 @@ Not rules work, so it can go alongside Phase 6, after the playtests settle what'
     - **a. Karabast's:** point at Karabast's public URLs. That's quick, but it hotlinks their bucket. Many of their card backs are sponsor or community designs (stores, podcasts), so ask the Karabast maintainers first.
     - **b. Our own — chosen by the user (2026-12-02).** The user uploads PNGs to `selfhost/cosmetics/cardbacks/` and `selfhost/cosmetics/backgrounds/` in the engine repo. The file name is the title, and the sizes are in the folder's README: card backs 718 × 1000, backgrounds 2880 × 1800, the same as Karabast's defaults. The deploy converts them to WebP, Caddy serves them, and the manifest is built from the folder. Karabast's default card back and background stay available.
 - Size: small, about a session. It mostly reuses Karabast's own cosmetics code.
+- As built:
+  - `deploy.sh` converts the folder with `selfhost/cosmetics-tool/` and writes the catalogue, which the stack's database step loads.
+  - A player chooses from the home page or from the game's Preferences, and a change made during a game reaches the whole table at once (the `setCosmetics` lobby command).
+  - Twin Suns opponents' strips show their card back on the hand and deck counts, because the 4-player board has no face-down hand across the table as 1v1 has.
 
 **2. Alt arts (Hyperspace, Showcase, Prestige, Serialized, …).** You play with your fancy versions, like at the table:
 - What exists today:

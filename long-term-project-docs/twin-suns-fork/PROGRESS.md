@@ -16,6 +16,49 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-03 — Session 8: Phase 6b.1, card backs and table backgrounds
+
+The user added four card backs and three backgrounds to `selfhost/cosmetics/`. Self-hosted players now choose theirs, and everyone at the table sees them. Screenshots: `GALLERY.md`.
+
+- **Deploy** (`selfhost/`):
+  - `cosmetics-tool/build-cosmetics.js` (run by `deploy.sh` in a Node container, with `sharp`):
+    - converts each image to WebP, no larger than Karabast's defaults, named with a hash of its contents so a browser never keeps a stale copy;
+    - writes `cosmetics-build/catalogue.json` (gitignored); ids come from file names (`cardback-darth-vader-law-sleeves`), and Karabast's defaults stay as "Default".
+  - The `dynamodb-init` step loads the catalogue (`server/utils/cosmetics/CosmeticsCatalogue.ts`: checked with zod, stale entries removed).
+  - Caddy serves the images at `/cosmetics/` on the play site, cached as immutable.
+  - `COSMETICS_VERSION` (a hash of the catalogue) restarts the engine when the list changes, since it caches the list for an hour.
+- **Engine:**
+  - new config flag `allowAnonymousCosmetics` (on when `SELF_HOSTED`);
+  - an anonymous player's identity can carry `cosmetics: { cardback, background }` beside the nickname (`UserFactory`, `AnonymousUser.normalizeCosmeticsSelection`);
+  - new lobby command `setCosmetics` changes it in a lobby or during a game, and the game state goes out again at once. Refused (`NotAllowed`) on a server without the flag or for a signed-in user;
+  - the choice is resolved against the catalogue as a signed-in player's is: an unknown id gives the default. Spectators still see only defaults.
+- **Client:**
+  - the Cosmetics tab works for self-hosted players. It's in the game's Preferences (players, not spectators) and on the Preferences page, reached from a new "Choose" row on the home page;
+  - the choice is kept in the browser (`swu_preferences`) and sent with the nickname (`anonymousIdentityFields`), and a change made in a lobby or game is sent with `setCosmetics`;
+  - Twin Suns seat strips show each opponent's card back on their hand count (a fan of up to three) and deck count. The 4-player board had no face-down cards across the table, so card backs would otherwise never be seen.
+- **Captures:** the `twinSunsBoard` render board now gives three players cosmetics (player 2 keeps the defaults); `player1` and `player2` regenerated. Client tests check the strips' card backs and that a spectator sees only defaults.
+- **Specs:**
+  - `test/server/gamenode/lobby/SelfHostedCosmetics.spec.ts` (6);
+  - `test/server/utils/cosmetics/CosmeticsCatalogue.spec.ts` (4);
+  - additions to `SelfHostedConfig`, `CommandRejections` and `SocketCommands`.
+- **Verified:**
+  - lint, validate-cards and validate-specs;
+  - `test-parallel`: 10996 specs, 0 failures;
+  - `test-parallel-undo`: 9455 specs, 0 failures;
+  - the non-game group: 1343 specs, 0 failures;
+  - `capture-states --check`;
+  - client: lint (no new warnings) and `test:run` (65 tests).
+  - The production stack was built and run with stand-in hostnames. `deploy.sh`'s conversion step was run in the same Node container image, and the catalogue loaded (9 entries). `tools/twin-suns-selfhost.js` now chooses cosmetics from the home page and during a game, and it passed with four browsers.
+- **Note on the images:** the card backs are full size. The backgrounds are about 1400–1630 px wide, under the README's 2880, so they look soft on a large or high-DPI screen. Bigger originals can replace them under the same file names, and players' choices are kept.
+
+**Next:**
+1. The user pulls on the droplet and runs `./deploy.sh`. Nothing else is needed: the images are already in the repo.
+2. The two bot findings left from Session 7: Vanguard Ace, and the card that resources "the opponent".
+3. Whatever the friends report from playtests.
+4. Then Session 2 of the plan: action announcements and a coloured game log, behind reversible switches (`ROADMAP.md`, Phase 6).
+
+---
+
 ## 2026-12-02 — Session 7, continued: pull requests to `main`; crashes found by bots, fixed
 
 **Pull requests** (into the forks' own `main`, not Karabast's; the user merges them):
