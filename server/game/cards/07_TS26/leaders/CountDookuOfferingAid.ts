@@ -4,6 +4,8 @@ import type {
     ILeaderUnitLeaderSideAbilityRegistrar
 } from '../../../core/card/AbilityRegistrationInterfaces';
 import { LeaderUnitCard } from '../../../core/card/LeaderUnitCard';
+import { TargetMode } from '../../../core/Constants';
+import { choicesForEachPairOfPlayers } from '../../../core/utils/PlayerChoices';
 
 export default class CountDookuOfferingAid extends LeaderUnitCard {
     protected override getImplementationId() {
@@ -14,21 +16,27 @@ export default class CountDookuOfferingAid extends LeaderUnitCard {
     }
 
     protected override setupLeaderSideAbilities(registrar: ILeaderUnitLeaderSideAbilityRegistrar, abilityHelper: IAbilityHelper) {
-        // THIS IMPLEMENTATION IS NOT ACCURATE FOR TWIN SUNS
         registrar.addActionAbility({
-            title: 'Both players heal 1 damage from their base and create a Battle Droid token',
-            chooseOpponent: true,
+            title: 'Choose 2 players. They each heal 1 damage from their base and create a Battle Droid token',
+            // with two players there is nothing to choose: both do
+            contextTitle: (context) => (context.game.getRemainingPlayers().length === 2
+                ? 'Both players heal 1 damage from their base and create a Battle Droid token'
+                : 'Choose 2 players. They each heal 1 damage from their base and create a Battle Droid token'),
             cost: [abilityHelper.costs.exhaustSelf()],
-            immediateEffect: abilityHelper.immediateEffects.simultaneous([
-                abilityHelper.immediateEffects.heal((context) => ({
-                    amount: 1,
-                    target: [context.player.base, context.getOpponent().base]
-                })),
-                abilityHelper.immediateEffects.createBattleDroid((context) => ({
-                    amount: 1,
-                    target: [context.player, context.getOpponent()]
-                })),
-            ])
+            targetResolver: {
+                activePromptTitle: 'Choose 2 players. They each heal 1 damage from their base and create a Battle Droid token',
+                mode: TargetMode.Select,
+                choices: (context) => choicesForEachPairOfPlayers(context, (players) => abilityHelper.immediateEffects.simultaneous([
+                    abilityHelper.immediateEffects.heal({
+                        amount: 1,
+                        target: players.map((player) => player.base)
+                    }),
+                    abilityHelper.immediateEffects.createBattleDroid({
+                        amount: 1,
+                        target: players
+                    }),
+                ]))
+            }
         });
     }
 

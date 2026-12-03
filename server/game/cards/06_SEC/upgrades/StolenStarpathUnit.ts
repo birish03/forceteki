@@ -14,23 +14,21 @@ export default class StolenStarpathUnit extends UpgradeCard {
     public override setupCardAbilities (registrar: IUpgradeAbilityRegistrar, abilityHelper: IAbilityHelper) {
         registrar.addGainOnAttackAbilityTargetingAttached({
             title: 'Name a card, reveal opponent\'s hand, and create a Spy token for each card with that name',
-            chooseOpponent: true,
             targetResolver: {
                 mode: TargetMode.DropdownList,
                 options: this.game.playableCardTitles,
-                condition: (context) => context.getOpponent().hand.length > 0   // skip ability if opponent has no cards in hand
+                condition: (context) => context.source.activeAttack.getDefendingPlayer().hand.length > 0   // skip ability if opponent has no cards in hand
             },
             then: (thenContext) => ({
                 title: 'An opponent reveals their hand. Create a Spy token for each card in their hand with that name',
-                chooseOpponent: true,
-                thenCondition: (context) => context.getOpponent().hand.length > 0,   // skip ability if opponent has no cards in hand
+                thenCondition: (context) => context.source.activeAttack.getDefendingPlayer().hand.length > 0,   // skip ability if opponent has no cards in hand
                 immediateEffect: abilityHelper.immediateEffects.sequential([
                     abilityHelper.immediateEffects.reveal((context) => ({
-                        target: context.getOpponent().hand,
+                        target: context.source.activeAttack.getDefendingPlayer().hand,
                         useDisplayPrompt: true
                     })),
                     abilityHelper.immediateEffects.createSpy((context) => ({
-                        amount: context.getOpponent().hand.filter((x) => x.title === thenContext.select).length,
+                        amount: context.source.activeAttack.getDefendingPlayer().hand.filter((x) => x.title === thenContext.select).length,
                     }))
                 ])
             })

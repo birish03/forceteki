@@ -325,6 +325,11 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
         return this.opponents.flatMap((opponent) => opponent.getArenaUnits(filter));
     }
 
+    /** "Each enemy base": every opponent's base (with several opponents, all of them; Twin Suns) */
+    public getEnemyBases() {
+        return this.opponents.map((opponent) => opponent.base);
+    }
+
     public hasSomeArenaCard(filter: IAllArenasForPlayerCardFilterProperties) {
         return this.game.allArenas.hasSomeCard({ ...filter, controller: this });
     }

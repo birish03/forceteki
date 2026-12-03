@@ -14,13 +14,9 @@ export default class ATATSuppressor extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addWhenPlayedAbility({
             title: 'Exhaust all ground units',
-            chooseOpponent: true,
-            immediateEffect: AbilityHelper.immediateEffects.exhaust((context) => {
-                const opponentGroundUnits = context.getOpponent().getArenaUnits({ arena: ZoneName.GroundArena });
-                const friendlyGroundUnits = context.player.getArenaUnits({ arena: ZoneName.GroundArena });
-
-                return { target: opponentGroundUnits.concat(friendlyGroundUnits) };
-            })
+            immediateEffect: AbilityHelper.immediateEffects.exhaust((context) => ({
+                target: context.game.getArenaUnits({ arena: ZoneName.GroundArena })
+            }))
         });
     }
 }

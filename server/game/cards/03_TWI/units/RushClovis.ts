@@ -13,9 +13,8 @@ export default class RushClovis extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addOnAttackAbility({
             title: 'Create a Battle Droid token.',
-            chooseOpponent: true,
             immediateEffect: AbilityHelper.immediateEffects.conditional({
-                condition: (context) => context.getOpponent().readyResourceCount === 0,
+                condition: (context) => context.source.activeAttack.getDefendingPlayer().readyResourceCount === 0,
                 onTrue: AbilityHelper.immediateEffects.createBattleDroid(),
             })
         });

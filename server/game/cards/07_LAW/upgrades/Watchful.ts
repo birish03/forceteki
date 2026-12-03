@@ -2,7 +2,7 @@ import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { IUpgradeAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { UpgradeCard } from '../../../core/card/UpgradeCard';
 import { TargetMode } from '../../../core/Constants';
-import { EnumHelpers } from '../../../core/utils/EnumHelpers';
+import { choicesForEachPlayer, DeckChoiceLabels } from '../../../core/utils/PlayerChoices';
 
 export default class Watchful extends UpgradeCard {
     protected override getImplementationId () {
@@ -15,19 +15,12 @@ export default class Watchful extends UpgradeCard {
     public override setupCardAbilities (registrar: IUpgradeAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addGainOnAttackAbilityTargetingAttached({
             title: 'Look at the top card of a deck. You may put it on the bottom of that deck.',
-            chooseOpponent: true,
             targetResolver: {
                 activePromptTitle: 'Choose a deck and look at the top card',
-                mode: TargetMode.Player,
-                effectChoices: (relativePlayer, context) => (
-                    EnumHelpers.asConcretePlayer(relativePlayer, context.player, context) === context.player
-                        ? 'Your deck'
-                        : 'Opponent\'s deck'
-                ),
-                immediateEffect: AbilityHelper.immediateEffects.conditional({
-                    condition: (context) => context.player.drawDeck.length > 0 || context.getOpponent().drawDeck.length > 0,
-                    onTrue: AbilityHelper.immediateEffects.lookMoveDeckCardsTopOrBottom({ amount: 1 })
-                })
+                mode: TargetMode.Select,
+                // every deck is offered, even an empty one (which then shows nothing)
+                showUnresolvable: true,
+                choices: (context) => choicesForEachPlayer(context, DeckChoiceLabels, (player) => AbilityHelper.immediateEffects.lookMoveDeckCardsTopOrBottom({ amount: 1, target: player }))
             }
         });
     }

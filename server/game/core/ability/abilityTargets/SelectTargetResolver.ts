@@ -105,6 +105,13 @@ export class SelectTargetResolver extends TargetResolver<ISelectTargetResolver<A
             legalChoices = choices;
         }
 
+        // A Select that offers only one choice at all (e.g. "choose 2 players" with two players) asks nothing: it is
+        // picked, and an optional ability's "Trigger" / "Pass" prompt is left to ask whether to use the ability
+        if (choices.length === 1 && legalChoices.length === 1) {
+            this.setTargetResult(context, legalChoices[0]);
+            return;
+        }
+
         const handlers = legalChoices.map((choice) => {
             return () => {
                 this.setTargetResult(context, choice);

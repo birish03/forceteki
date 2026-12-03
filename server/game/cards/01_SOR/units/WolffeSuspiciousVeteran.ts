@@ -14,14 +14,13 @@ export default class WolffeSuspiciousVeteran extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addTriggeredAbility({
             title: 'Bases can\'t be healed',
-            chooseOpponent: true,
             when: {
                 whenPlayed: true,
                 onAttack: true,
             },
             immediateEffect: AbilityHelper.immediateEffects.forThisPhaseCardEffect((context) => ({
                 effect: AbilityHelper.ongoingEffects.cardCannot(AbilityRestriction.BeHealed),
-                target: [context.player.base, context.getOpponent().base],
+                target: context.game.getRemainingPlayers().map((player) => player.base),
             }))
         });
     }

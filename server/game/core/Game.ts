@@ -763,6 +763,11 @@ export class Game extends EventEmitter {
         return [...this.seatOrder];
     }
 
+    /** The players still in the game: every player but the eliminated ones, who can't be affected by abilities (CR 11.3.2) */
+    public getRemainingPlayers(): Player[] {
+        return this.getPlayers().filter((player) => !player.isEliminated);
+    }
+
     /**
      * Returns the Player object for a name
      */
@@ -1080,7 +1085,7 @@ export class Game extends EventEmitter {
 
         this.state.gameEndsAtEndOfPhase = true;
 
-        if (this.getPlayers().filter((player) => !player.isEliminated).length < 2) {
+        if (this.getRemainingPlayers().length < 2) {
             this.endTwinSunsGame();
         } else {
             this.addMessage('The game will end at the end of this phase');
@@ -1174,7 +1179,7 @@ export class Game extends EventEmitter {
 
     /** The remaining player(s) with the most HP left on their bases win; tied players share the victory (CR 12.7.1, 12.7.3) */
     private endTwinSunsGame(): void {
-        const remainingPlayers = this.getPlayers().filter((player) => !player.isEliminated);
+        const remainingPlayers = this.getRemainingPlayers();
         if (remainingPlayers.length === 0) {
             // every remaining player was eliminated at the same time
             this.endGame(this.getPlayers(), GameEndReason.GameRules);

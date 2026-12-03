@@ -3,6 +3,8 @@ import type { IBasicAbilityRegistrar, ILeaderUnitAbilityRegistrar, ILeaderUnitLe
 import type { ILeaderUnitCard } from '../../../core/card/LeaderUnitCard';
 import { LeaderUnitCard } from '../../../core/card/LeaderUnitCard';
 import { PhaseName, TargetMode } from '../../../core/Constants';
+import type { AbilityContext } from '../../../core/ability/AbilityContext';
+import { choicesForEachPlayer } from '../../../core/utils/PlayerChoices';
 
 export default class GrandAdmiralThrawnPatientAndInsightful extends LeaderUnitCard {
     protected override getImplementationId() {
@@ -17,19 +19,11 @@ export default class GrandAdmiralThrawnPatientAndInsightful extends LeaderUnitCa
 
         registrar.addActionAbility({
             title: 'Reveal the top card of any player\'s deck',
-            chooseOpponent: true,
             cost: [AbilityHelper.costs.abilityActivationResourceCost(1), AbilityHelper.costs.exhaustSelf()],
             targetResolver: {
                 mode: TargetMode.Select,
                 showUnresolvable: true,
-                choices: {
-                    ['Reveal the top card of your deck']: AbilityHelper.immediateEffects.reveal((context) => ({
-                        target: context.player.getTopCardOfDeck(),
-                    })),
-                    ['Reveal the top card of the opponent\'s deck']: AbilityHelper.immediateEffects.reveal((context) => ({
-                        target: context.getOpponent().getTopCardOfDeck(),
-                    }))
-                }
+                choices: (context) => this.revealTopCardChoices(context, AbilityHelper)
             },
             ifYouDo: (ifYouDoContext) => ({
                 title: 'Exhaust a unit that costs the same as or less than the revealed card',
@@ -46,19 +40,11 @@ export default class GrandAdmiralThrawnPatientAndInsightful extends LeaderUnitCa
 
         registrar.addOnAttackAbility({
             title: 'Reveal the top card of any player\'s deck',
-            chooseOpponent: true,
             optional: true,
             targetResolver: {
                 mode: TargetMode.Select,
                 showUnresolvable: true,
-                choices: {
-                    ['Reveal the top card of your deck']: AbilityHelper.immediateEffects.reveal((context) => ({
-                        target: context.player.getTopCardOfDeck(),
-                    })),
-                    ['Reveal the top card of the opponent\'s deck']: AbilityHelper.immediateEffects.reveal((context) => ({
-                        target: context.getOpponent().getTopCardOfDeck(),
-                    }))
-                }
+                choices: (context) => this.revealTopCardChoices(context, AbilityHelper)
             },
             ifYouDo: (ifYouDoContext) => ({
                 title: 'Exhaust a unit that costs the same as or less than the revealed card',
@@ -68,6 +54,15 @@ export default class GrandAdmiralThrawnPatientAndInsightful extends LeaderUnitCa
                 }
             })
         });
+    }
+
+    /** "Reveal the top card of any player's deck": every player's deck in one prompt (Twin Suns) */
+    private revealTopCardChoices(context: AbilityContext, AbilityHelper: IAbilityHelper) {
+        return choicesForEachPlayer(context, {
+            self: 'Reveal the top card of your deck',
+            onlyOpponent: 'Reveal the top card of the opponent\'s deck',
+            named: (playerName) => `Reveal the top card of ${playerName}'s deck`,
+        }, (player) => AbilityHelper.immediateEffects.reveal({ target: player.getTopCardOfDeck() }));
     }
 
     private addLookTrigger(registrar: IBasicAbilityRegistrar<ILeaderUnitCard>, AbilityHelper: IAbilityHelper) {

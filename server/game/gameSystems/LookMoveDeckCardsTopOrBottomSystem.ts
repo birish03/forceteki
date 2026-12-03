@@ -34,6 +34,11 @@ export class LookMoveDeckCardsTopOrBottomSystem<TContext extends AbilityContext 
             context.game.snapshotManager.setRequiresConfirmationToRollbackCurrentSnapshot(context.player.id);
         }
 
+        if (deckLength === 0) {
+            // an empty deck has nothing to look at (it can still be chosen, e.g. among every player's deck)
+            return;
+        }
+
         if (deckLength === 1) {
             const lookAtEvent = new LookAtSystem({
                 target: player.drawDeck[0],

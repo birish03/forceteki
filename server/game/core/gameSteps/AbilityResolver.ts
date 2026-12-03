@@ -237,7 +237,8 @@ export class AbilityResolver extends BaseStepWithPipeline {
         }
 
         if (this.passAbilityHandler.playerChoosing === null) {
-            this.passAbilityHandler.playerChoosing = this.context.getOpponent();
+            const chooser = this.context.ability.playerChoosingOptional;
+            this.passAbilityHandler.playerChoosing = typeof chooser === 'function' ? chooser(this.context) : this.context.getOpponent();
         }
 
         // if the opponent is choosing whether or not to pass, show that prompt at this stage before any targeting / costs happen
