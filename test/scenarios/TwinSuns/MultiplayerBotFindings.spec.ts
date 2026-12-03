@@ -339,5 +339,95 @@ describe('Twin Suns: what the bots found', function () {
             // player3 took a counter, so has passed for the round: it is player1's action again
             expect(context.player1).toBeActivePlayer();
         });
+
+        it('Vanguard Ace defeated before its When Played resolves gives no Experience and doesn\'t crash', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['vanguard-ace', 'battlefield-marine'],
+                    spaceArena: ['ravager#final-imperial-command'],
+                    resources: 20,
+                    hasInitiative: true,
+                },
+                player2: { spaceArena: ['tieln-fighter'] },
+                player3: {},
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.battlefieldMarine);
+            context.player1.clickPrompt('Pass');
+            context.player2.clickPrompt('Claim Initiative');
+            context.player3.clickPrompt('Claim Blast');
+
+            // Ravager's trigger resolves first and has Vanguard Ace deal its 1 damage to itself
+            context.player1.clickCard(context.vanguardAce);
+            context.player1.clickPrompt('Deal 1 damage to a unit in the space arena');
+            context.player1.clickCard(context.vanguardAce);
+
+            expect(context.vanguardAce).toBeInZone('discard', context.player1);
+            expect(context.tielnFighter.damage).toBe(0);
+            // the others took counters, so have passed for the round
+            expect(context.player1).toBeActivePlayer();
+        });
+
+        it('Display Piece: the defeated unit\'s controller resources it, whichever opponent that is', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['display-piece'], resources: 20, hasInitiative: true },
+                player2: { groundArena: ['battlefield-marine'] },
+                player3: { groundArena: ['wampa'] },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.displayPiece);
+            expect(context.player1).toBeAbleToSelectExactly([context.battlefieldMarine, context.wampa]);
+            context.player1.clickCard(context.wampa);
+
+            expect(context.wampa).toBeInZone('resource', context.player3);
+            expect(context.battlefieldMarine).toBeInZone('groundArena', context.player2);
+            expect(context.player2).toBeActivePlayer();
+        });
+
+        it('Rio Durant: passing the When Played ability doesn\'t crash the game', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['rio-durant#becketts-right-hands'], resources: 20, hasInitiative: true },
+                player2: { groundArena: ['battlefield-marine'] },
+                player3: { groundArena: ['wampa'] },
+                player4: {},
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.rioDurant);
+            expect(context.player1).toBeAbleToSelectExactly([context.battlefieldMarine]);
+            context.player1.clickPrompt('Pass');
+
+            expect(context.rioDurant).toBeInZone('groundArena', context.player1);
+            expect(context.battlefieldMarine).toBeInZone('groundArena', context.player2);
+            expect(context.player2).toBeActivePlayer();
+        });
+
+        it('Rio Durant: the owner of the returned unit, whichever opponent that is, may play it for free', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['rio-durant#becketts-right-hands'], resources: 20, hasInitiative: true },
+                player2: { groundArena: ['battlefield-marine'] },
+                player3: { spaceArena: ['alliance-xwing'] },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.rioDurant);
+            expect(context.player1).toBeAbleToSelectExactly([context.battlefieldMarine, context.allianceXwing]);
+            context.player1.clickCard(context.allianceXwing);
+
+            expect(context.allianceXwing).toBeInZone('hand', context.player3);
+            expect(context.player3).toHavePassAbilityPrompt('Play Alliance X-Wing for free. It gains Shielded for this phase');
+            context.player3.clickPrompt('Trigger');
+
+            expect(context.allianceXwing).toBeInZone('spaceArena', context.player3);
+            expect(context.allianceXwing).toHaveExactUpgradeNames(['shield']);
+            expect(context.player3.exhaustedResourceCount).toBe(0);
+            expect(context.player2).toBeActivePlayer();
+        });
     });
 });

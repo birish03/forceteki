@@ -260,9 +260,10 @@ export abstract class CardAbilityStep extends PlayerOrCardAbility {
         }
 
         const then = this.getConcreteThenIfYouDoProperties(this.properties.then, 'then', context);
-        const canBeTriggeredBy = this.getCanBeTriggeredBy(then, context);
+        // who may trigger the step is only worked out once it will happen: a step that won't happen may name a player
+        // that doesn't exist, e.g. the owner of a target that was never chosen (Twin Suns: Rio Durant passed)
         if (!then.thenCondition || then.thenCondition(context)) {
-            return this.buildSubAbilityStepContext(then, canBeTriggeredBy, context);
+            return this.buildSubAbilityStepContext(then, this.getCanBeTriggeredBy(then, context), context);
         }
 
         return null;
@@ -288,19 +289,17 @@ export abstract class CardAbilityStep extends PlayerOrCardAbility {
 
         if (this.properties.ifYouDo) {
             const concreteIfAbility = this.getConcreteThenIfYouDoProperties(this.properties.ifYouDo, 'ifYouDo', context);
-            const canBeTriggeredBy = this.getCanBeTriggeredBy(concreteIfAbility, context);
 
             if (conditionalEvent.isResolvedOrReplacementResolved && (!concreteIfAbility.ifYouDoCondition || concreteIfAbility.ifYouDoCondition(context))) {
-                return this.buildSubAbilityStepContext(concreteIfAbility, canBeTriggeredBy, context);
+                return this.buildSubAbilityStepContext(concreteIfAbility, this.getCanBeTriggeredBy(concreteIfAbility, context), context);
             }
         }
 
         if (this.properties.ifYouDoNot) {
             const concreteIfAbility = this.getConcreteIfYouDoNotProperties(this.properties.ifYouDoNot, context);
-            const canBeTriggeredBy = this.getCanBeTriggeredBy(concreteIfAbility, context);
 
             if (!conditionalEvent.isResolvedOrReplacementResolved) {
-                return this.buildSubAbilityStepContext(concreteIfAbility, canBeTriggeredBy, context);
+                return this.buildSubAbilityStepContext(concreteIfAbility, this.getCanBeTriggeredBy(concreteIfAbility, context), context);
             }
         }
 
