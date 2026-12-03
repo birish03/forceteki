@@ -39,4 +39,10 @@ describe('Self-hosted game node configuration', function () {
 
         expect(config.clientBaseUrl).toBe('https://play.example.com');
     });
+
+    it('has bots only when BOTS_ENABLED is true, self-hosted or not', function () {
+        expect(buildGameNodeConfigFromEnvironment(production).botsEnabled).toBeFalse();
+        expect(buildGameNodeConfigFromEnvironment({ ...production, SELF_HOSTED: 'true' }).botsEnabled).toBeFalse();
+        expect(buildGameNodeConfigFromEnvironment({ ...production, SELF_HOSTED: 'true', BOTS_ENABLED: 'true' }).botsEnabled).toBeTrue();
+    });
 });

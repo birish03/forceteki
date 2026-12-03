@@ -27,6 +27,7 @@ interface ICommandSpec {
 type CommandEntry = ICommandSpec | { coveredBy: string } | { held: string } | { waived: string };
 
 const lobbyCommands: Record<LobbyCommand, CommandEntry> = {
+    [LobbyCommand.AddBot]: { coveredBy: 'Bots' },
     [LobbyCommand.ConcedeBo3]: {
         does: 'concedes the set after its first game, as both players see it',
         runAsync: async (harness) => {
@@ -76,6 +77,7 @@ const lobbyCommands: Record<LobbyCommand, CommandEntry> = {
     [LobbyCommand.ReportScreenResolution]: {
         waived: 'nothing reaches a client: the answer to `requestScreenResolution` only writes a log line, which is the operations area\'s',
     },
+    [LobbyCommand.RemoveBot]: { coveredBy: 'Bots' },
     [LobbyCommand.RequestRematch]: {
         does: 'asks the opponent for a rematch after a game, as the opponent is shown it',
         runAsync: async (harness) => {

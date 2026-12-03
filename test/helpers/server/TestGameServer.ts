@@ -72,6 +72,7 @@ export function buildTestConfig(overrides: TestConfigOverrides = {}): IGameNodeC
         metricsLoggingEnabled: false,
         allowAnonymousNicknames: false,
         allowAnonymousCosmetics: false,
+        botsEnabled: false,
         ...overrides,
     };
 }

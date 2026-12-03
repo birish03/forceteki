@@ -460,6 +460,16 @@ export class TestClient {
         await this.sendLobbyMessageAsync(LobbyCommand.RequestRematch, mode);
     }
 
+    /** `addBot`: the owner fills an empty seat with a bot playing this strategy, on a server with bots (`LobbyBotSeats`). */
+    public async addBotAsync(strategy: string): Promise<void> {
+        await this.sendLobbyMessageAsync(LobbyCommand.AddBot, strategy);
+    }
+
+    /** `removeBot`: the owner takes the bot with this player id out of the lobby (`LobbyBotSeats`). */
+    public async removeBotAsync(botId: string): Promise<void> {
+        await this.sendLobbyMessageAsync(LobbyCommand.RemoveBot, botId);
+    }
+
     /** `rematch`: accepts the requested rematch (`EndGameOptions`, `LobbyConcededPopup`). */
     public async rematchAsync(): Promise<void> {
         await this.sendLobbyMessageAsync(LobbyCommand.Rematch);

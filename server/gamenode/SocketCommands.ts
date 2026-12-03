@@ -3,11 +3,13 @@
  * Every other method on `Lobby` is server-internal, and a command not listed here is refused ({@link CommandRejectionReason}).
  */
 export enum LobbyCommand {
+    AddBot = 'addBot',
     ConcedeBo3 = 'concedeBo3',
     MuteChat = 'muteChat',
     ProceedToNextBo3Game = 'proceedToNextBo3Game',
     Rematch = 'rematch',
     ReportScreenResolution = 'reportScreenResolution',
+    RemoveBot = 'removeBot',
     RequestRematch = 'requestRematch',
     RetransmitGameMessages = 'retransmitGameMessages',
     SendChatMessage = 'sendChatMessage',

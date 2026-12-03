@@ -69,6 +69,12 @@ export interface IGameNodeConfig {
      * a signed-in player's saved preferences choose them.
      */
     allowAnonymousCosmetics: boolean;
+
+    /**
+     * Track B (bots): whether the host of a private Twin Suns lobby may add bots to its empty seats, with the `addBot`
+     * lobby command. Off unless `BOTS_ENABLED=true`, so a server only has bots once they are wanted.
+     */
+    botsEnabled: boolean;
 }
 
 /**
@@ -81,6 +87,8 @@ export interface IGameNodeConfig {
  * - `SELF_HOSTED=true`: nobody signs in, so anonymous players choose a nickname, card back and table background, may chat
  *   and spectate, and there are no action timers, rematch cooldown or wait before a new lobby after leaving a game.
  * - `CLIENT_BASE_URL`: the address of the client, which lobby and spectate links point at (karabast.net otherwise).
+ *
+ * `BOTS_ENABLED=true` lets the host of a private Twin Suns lobby add bots (Track B, `long-term-project-docs/twin-suns-fork/TRACK-B-BOTS.md`).
  */
 export function buildGameNodeConfigFromEnvironment(env: NodeJS.ProcessEnv = process.env): IGameNodeConfig {
     const isDevelopment = env.ENVIRONMENT === 'development';
@@ -98,5 +106,6 @@ export function buildGameNodeConfigFromEnvironment(env: NodeJS.ProcessEnv = proc
         metricsLoggingEnabled: !isDevelopment || env.FORCE_ENABLE_STATS_LOGGING === 'true',
         allowAnonymousNicknames: isSelfHosted,
         allowAnonymousCosmetics: isSelfHosted,
+        botsEnabled: env.BOTS_ENABLED === 'true',
     };
 }

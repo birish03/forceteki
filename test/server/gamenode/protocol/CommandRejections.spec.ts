@@ -161,6 +161,14 @@ const refusedCommands: IRefusedCommand[] = [
         read: ({ guest }) => guest.lobbyState.settings,
     },
     {
+        sent: 'addBot on a server without bots',
+        command: LobbyCommand.AddBot,
+        reason: CommandRejectionReason.NotAllowed,
+        setUpAsync: privateLobbyAsync,
+        sendAsync: (sender) => sender.addBotAsync('rules'),
+        read: ({ guest }) => guest.lobbyState.users.map((user) => user.id),
+    },
+    {
         sent: 'updateSetting adding the Credit counter to a Premier lobby',
         command: LobbyCommand.UpdateSetting,
         reason: CommandRejectionReason.NotAllowed,
@@ -278,10 +286,12 @@ const refusedCommands: IRefusedCommand[] = [
 
 /** Every lobby command as a player's client sends it, so that one sent from a spectator would take effect if let through. */
 const sendLikeAPlayer: Record<LobbyCommand, (client: TestClient) => Promise<void>> = {
+    [LobbyCommand.AddBot]: (client) => client.addBotAsync('rules'),
     [LobbyCommand.ConcedeBo3]: (client) => client.concedeBo3Async(),
     [LobbyCommand.MuteChat]: (client) => client.muteChatAsync(),
     [LobbyCommand.ProceedToNextBo3Game]: (client) => client.proceedToNextBo3GameAsync(),
     [LobbyCommand.Rematch]: (client) => client.rematchAsync(),
+    [LobbyCommand.RemoveBot]: (client) => client.removeBotAsync('bot-1'),
     [LobbyCommand.ReportScreenResolution]: (client) => client.reportScreenResolutionAsync(1920, 1080),
     [LobbyCommand.RequestRematch]: (client) => client.requestRematchAsync(RematchMode.Regular),
     [LobbyCommand.RetransmitGameMessages]: (client) => client.retransmitGameMessagesAsync(0, 1),
