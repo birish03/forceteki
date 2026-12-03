@@ -27,7 +27,7 @@ export default class RevealIntentions extends EventCard {
 
     /** The players still in the game, starting with the player who has the initiative and going on in turn order */
     private playersInPlayerOrder(context: AbilityContext): Player[] {
-        return context.game.getPlayersInInitiativeOrder().filter((player) => !player.isEliminated);
+        return context.game.getRemainingPlayersInPlayerOrder();
     }
 
     /** `player` discards a card from the hand of `playerToTheRight` (the previous player in turn order; with two players, their opponent) */

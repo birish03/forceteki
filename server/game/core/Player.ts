@@ -585,6 +585,14 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
         return this.game.getPlayersInTurnOrder(this).filter((player) => this.isOpponentOf(player) && !player.isEliminated);
     }
 
+    /**
+     * Every opponent of this player in player order: from the player who has the initiative, then clockwise. The order
+     * in which "each opponent" makes a choice (CR 7.1.4a), e.g. Giant Gorax's "each opponent chooses one".
+     */
+    public get opponentsInPlayerOrder(): Player[] {
+        return this.game.getRemainingPlayersInPlayerOrder().filter((player) => this.isOpponentOf(player));
+    }
+
     /** Whether `player` is an opponent of this player: anyone on another team. A player is never their own opponent. */
     public isOpponentOf(player: Player): boolean {
         // only seated players have a team; a spectator is nobody's opponent

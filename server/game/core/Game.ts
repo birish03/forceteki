@@ -824,6 +824,15 @@ export class Game extends EventEmitter {
         return this.initiativePlayer ? this.getPlayersInTurnOrder(this.initiativePlayer) : this.getPlayers();
     }
 
+    /**
+     * The players still in the game in player order: starting with the player who has the initiative, then clockwise
+     * (CR 11.2.3). Cards that say "in player order" (Reveal Intentions, Lom Pyke) use it, and so do choices several
+     * players make one after another (CR 7.1.4a), such as "each opponent chooses".
+     */
+    public getRemainingPlayersInPlayerOrder(): Player[] {
+        return this.getPlayersInInitiativeOrder().filter((player) => !player.isEliminated);
+    }
+
     /** Every player in clockwise turn order, starting with `firstPlayer` (CR 11.2.3). */
     public getPlayersInTurnOrder(firstPlayer: Player): Player[] {
         const firstIndex = this.seatOrder.indexOf(firstPlayer);

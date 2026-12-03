@@ -17,8 +17,11 @@ export interface IPlayModalCardProperties<TContext extends AbilityContext = Abil
     /** If true, the player may select the same option more than once. Defaults to false. */
     canChooseSameOptionMoreThanOnce?: boolean;
 
-    /** The player who chooses the effects, relative to the ability's controller. Defaults to {@link RelativePlayer.Self}. */
-    choosingPlayer?: RelativePlayer;
+    /**
+     * The player who chooses the effects: relative to the ability's controller, or a given player (Twin Suns: "each
+     * opponent chooses", one choice per opponent). Defaults to {@link RelativePlayer.Self}.
+     */
+    choosingPlayer?: RelativePlayer | Player;
 
     /**
      * Limits how often each option can be chosen across resolutions of this ability, e.g. "Choose one that hasn't
@@ -173,6 +176,10 @@ export class ChooseModalEffectsSystem<TContext extends AbilityContext = AbilityC
     }
 
     private getChoosingPlayer(properties: IPlayModalCardProperties, context: TContext): Player {
+        if (typeof properties.choosingPlayer === 'object' && properties.choosingPlayer != null) {
+            return properties.choosingPlayer;
+        }
+
         return properties.choosingPlayer === RelativePlayer.Opponent
             ? context.getOpponent()
             : context.player;

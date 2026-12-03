@@ -16,6 +16,37 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-03 — Session 8, continued: cards where each opponent chooses
+
+While the bots branch is playtested, the user put these cards first: the ones the first playtest entry listed as still using one chosen opponent (CR 7.1.4a, `RULES.md`).
+
+### Engine
+- **Player order:** `Game.getRemainingPlayersInPlayerOrder()` starts from the player with the initiative, goes clockwise and skips eliminated players. `Player.opponentsInPlayerOrder` is the same list minus that player and their team. Reveal Intentions uses it now instead of its own copy.
+- **A given player chooses:** `chooseModalEffects` takes a `Player` as `choosingPlayer`, as `selectCard` already did, so a named opponent can make the choice.
+- **`optional` (`OptionalSystem`)** takes the `player` who decides. It is no longer offered when the effect would change nothing (an opponent with no exhausted resource isn't asked to ready one), as an optional ability already worked.
+- **A gotcha (Ziton Moj):** a `selectCard` whose props factory creates its inner effect on each call hits the ability's source, not the chosen card. The selection points one copy at the card and a different copy resolves. Create the inner effect once, outside the factory. No other card does this today (Maul passes his targets explicitly).
+
+### Cards (each with new 3-player specs; the 1v1 specs are unchanged and pass)
+- **Each opponent makes their own choice**, one after another in player order. The results happen together:
+  - Giant Gorax: each opponent picks 3 damage to something they control, or a discard plus a resource defeat.
+  - Emissary's Sheathipede and Wartime Profiteer: each opponent may ready a resource.
+- **The controller chooses once per opponent** (K-2SO, Cassian's Counterpart): 3 damage to that opponent's base, or that opponent discards. With more than one opponent the buttons name the player.
+- **Ziton Moj (Sowing Chaos):** the controller picks a unit for each player, their own first and then each opponent's in player order. The damage is dealt together, and a player with no units is skipped.
+- **Lom Pyke (Making a Withdrawal):** each opponent in player order may heal 5 from their base. Lom Pyke's controller then gives 2 Experience to a unit once for each player who healed. When there is more than one, the prompts are numbered "(1 of 2)".
+- **Theed Security:** its condition is "an opponent controls an upgrade", so it checks every opponent and no longer asks you to choose one first.
+- **Wartime Refugee and Mother Talzin (Stealing the Spirit)** say "an opponent", so choosing one was already right. Specs confirm the chosen opponent is the one affected, and the "NOT ACCURATE FOR TWIN SUNS" markers are gone (none are left in the codebase).
+
+### Checked
+- Lint on the changed files, validate-cards and validate-specs.
+- The full suite in parallel: 11,050 specs, 0 failures.
+- New 3-player specs: Giant Gorax (2), K-2SO (2), Emissary's Sheathipede (2), Wartime Profiteer (2), Lom Pyke (2), Ziton Moj (2), Theed Security (2), Wartime Refugee (1), Mother Talzin (1).
+
+### Next
+- Merge this into `ts/bots`, so the droplet's playtests get these cards, and the user redeploys.
+- Playtest reports. Then Phase 6, alternate arts, and merging the bots into main.
+
+---
+
 ## 2026-12-03 — Session 8, continued: house rules, more room for units, your own images
 
 The user asked for both items under the last entry's "Not built yet", plus layout changes from an annotated screenshot. Their rulings:
