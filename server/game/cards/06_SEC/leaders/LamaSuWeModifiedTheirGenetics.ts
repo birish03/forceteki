@@ -39,7 +39,10 @@ export default class LamaSuWeModifiedTheirGenetics extends LeaderUnitCard {
                     title: 'Deal 1 damage to that unit',
                     immediateEffect: abilityHelper.immediateEffects.damage({
                         amount: 1,
-                        target: ifYouDoContext.target.parentCard
+                        // the upgrade may have left play already, e.g. when its HP penalty defeated that unit.
+                        // TODO: if the unique rule defeats the upgrade while that unit stays, the unit should still
+                        // take the damage; that needs the unit it was attached to, which the engine doesn't keep
+                        target: ifYouDoContext.target.isInPlay() ? ifYouDoContext.target.parentCard : null
                     })
                 });
             },
