@@ -15,6 +15,114 @@ npm run bot-selfplay -- --games 12 --players 4
 
 ---
 
+## 2026-12-03 — B2: rules of thumb, measured
+
+**The strategy:** `server/game/bots/strategies/RulesOfThumbStrategy.ts`, with its weights in `BotEvaluation.ts`. `RandomStrategy` stays as the baseline.
+
+Strategies are chosen by name (`BotStrategyName`: `random`, `rules`) through `createBotStrategy`.
+
+**What it may see.** `BotBoardView.ts` holds everything the strategy is allowed to look at:
+- what is public: every board, base, discard pile and counter;
+- its own hand and resources;
+- cards a prompt shows it.
+
+It never sees an opponent's hand or the order of any deck; a spec checks this. It only ever picks one of the legal answers `BotChoices` lists. A damage or heal split it plans goes through `plannedDistributionChoice`, which checks that the split is legal and otherwise falls back to the random legal split.
+
+**Action window.** Each legal action is scored, in bands from best to worst:
+1. a trade: attacking a unit it defeats and survives;
+2. deploying the leader;
+3. playing the dearest card it can afford;
+4. attacking a base;
+5. other abilities;
+6. claiming a counter;
+7. passing.
+
+It never uses an ability that damages its own base (Satine Kryze's leader side).
+
+**Counters:**
+- Blast is worth more near the end, and a lot when it would finish a player on 1 HP.
+- Initiative: 2.5, or 1.5 if it already holds it.
+- Plan: 1.5.
+- Initiative and Plan are worth nothing once the game ends this phase.
+
+**Targets.** It reads the prompt text (`readEffect`) to tell whether the effect harms or helps. Harm goes on the enemy card that threatens most; help goes on its own best card. Players are chosen the same way, from buttons such as "You", "bot2" or "Opponent: bot3".
+
+**Twin Suns judgement** (`baseDamageWeight`, `eliminationValue`):
+- **Eliminating someone.** It is worth a lot when the 5 HP heal leaves the bot on top, or when the game is ending anyway. The bot avoids it when it would hand the win to someone well ahead.
+- **Behind:** base damage goes to the leader and to anyone at or above the bot's HP. A low player is left alone.
+- **Ahead:** it presses the lowest player, to bring the end closer while it is on top.
+- **Near the end with the lowest base:** enemy units that can attack count for more.
+
+**Resources.** It keeps cards it can play soon and resources the ones furthest out of reach.
+
+### Running a matchup
+
+```bash
+npm run bot-selfplay -- --games 200 --players 4 --seed b2-4p --strategies rules,random,random,random --parallel 4 --json out.json
+```
+
+- `--strategies` gives one strategy per seat, or a single name for every seat.
+- With a mixed lineup, each deal is played once per seat, with the lineup moved one seat each time. Every strategy plays every seat with the same decks.
+- `--no-rotate` turns that off.
+- The summary gives each strategy's win rate. A shared win counts as a share. The interval is a 95% normal approximation.
+- `--replay <seed> --strategies <lineup>` replays one game.
+
+### Results
+
+All runs below are on the committed code (`ts/bots` after the Rio Durant fix was merged in). Seats are rotated. 400 games, all ended, with no errors.
+
+| Lineup | Games | Rules bot wins a seat | Random bot wins a seat | Fair share | Avg rounds |
+|---|---|---|---|---|---|
+| 4 players: rules + 3 random (seed `b2-4p`) | 200 | **98.5%** (±1.7) | 0.5% (±0.6) | 25% | 6.7 |
+| 3 players: rules + 2 random (seed `b2-3p`) | 120 | **98.3%** (±2.3) | 0.8% (±1.2) | 33.3% | 6.2 |
+| 4 players: 2 rules + 2 random (seed `b2-half`) | 40 | 47.5% (±10.9) | 2.5% (±3.4) | 25% | 8.1 |
+| 4 players: 4 rules (seed `b2-mirror`) | 40 | seat 1 won 14.5, seat 2 won 11, seat 3 won 7, seat 4 won 7.5 | — | 10 each | 9.3 |
+
+**Reading these numbers:**
+- Against random bots, the rules bot wins nearly every game. Random is a weak baseline, so this shows mostly that the strategy is coherent: it presses bases, finishes a low player when that leaves it on top, and doesn't throw games.
+- The all-rules games are the better test bench from here.
+- In those games the first seat wins most often. This may be the initiative or the order of play; it is worth a look before B4 measures anything finer.
+
+**Tuning progression.** Each row is the rules bot's win rate in a 4-player game against 3 random bots, on the tuning seeds `tune1` and `tune2`:
+
+| Step | Win rate |
+|---|---|
+| First version (8 games) | 25% |
+| Stopped using Satine Kryze's self-damaging leader ability, and stopped toggling a search's display card forever | 51% |
+| Base damage aimed by the Twin Suns endgame: the leader, not the low player when behind | 59% and 62.5% |
+| Effect text read better: Weakness tokens, "in play", draw, "give Sentinel", "a friendly unit deals …", player buttons such as "You" or "Opponent: bot2" | 57.5% and 71% |
+| Attack targets judged by the attack logic | 100% and 96% |
+
+The engine never tells a player which unit is attacking while it chooses the target: `CardTargetResolver` drops `attackTargetingHighlightAttacker`. So until the last row, every attack target was picked by the generic card picker. The bot now uses the unit it chose itself.
+
+This is not a crash, so it is not fixed on this track. It also means the client's `isAttacker` highlight is missing during targeting. It is worth a main-track fix.
+
+### Findings
+
+These are fixed on `ts/bot-findings`, which is merged in here (https://github.com/birish03/forceteki/pull/2). Each has a 3–4 player spec in `MultiplayerBotFindings.spec.ts`.
+- **Vanguard Ace** and **Display Piece:** the two errors left open from B1 round 7.
+- **Rio Durant (Beckett's Right Hands):** passing its When Played crashed a game with several opponents.
+  - Cause: `CardAbilityStep` worked out who may trigger a "then" or "if you do" step before checking whether the step happens. It named "the opponent" for a returned unit that didn't exist.
+  - Fixed in the engine. It came up three times in the measurement runs.
+
+One bug was in the bot itself and is fixed here: it judged an attack for a unit still in hand (seed `b2-4p-30`).
+
+### Specs
+- `test/scenarios/Bots/RulesOfThumbStrategy.spec.ts`, 8 cases:
+  - plays the dearest card it can afford;
+  - takes a winning trade over a base attack;
+  - finishes a low player when the heal leaves it on top;
+  - leaves a low player alone when finishing them would hand someone else the win;
+  - uses a harmful event on the biggest enemy threat;
+  - splits divided damage to defeat what it can;
+  - won't use Satine Kryze's leader ability;
+  - sees no hidden cards.
+- `SelfPlay.spec.ts`: a new case checks that a mixed lineup gives each seat its strategy.
+
+**Next: B3.** Lobby integration: an "Add bot" button behind `BOTS_ENABLED`, playing the rules strategy.
+
+---
+
 ## 2026-12-02 — B1 continued: crash rounds until the games run clean
 
 The runner now plays each game in its own process with a time limit (`--game-timeout`, default 120 s). A game caught in an endless loop is reported as `hung` with its seed, rather than stalling the whole run.
