@@ -64,9 +64,13 @@ export class SetupPhase extends Phase {
         if (this.game.houseRules.extraBaseHp > 0) {
             rules.push(`every base has ${this.game.houseRules.extraBaseHp} extra HP`);
         }
-        if (this.game.claimCounterTypes.includes(ClaimCounterType.Credit)) {
+        const extraCounters = [
+            this.game.claimCounterTypes.includes(ClaimCounterType.Credit) ? 'Credit' : null,
             // eslint-disable-next-line forceteki/no-raw-token-text -- "Restore" refers to the house rules' Restore counter, not the Restore keyword
-            rules.push('the Credit and Restore counters can be claimed too');
+            this.game.claimCounterTypes.includes(ClaimCounterType.Restore) ? 'Restore' : null,
+        ].filter((counter) => counter !== null);
+        if (extraCounters.length > 0) {
+            rules.push(`the ${extraCounters.join(' and ')} ${extraCounters.length > 1 ? 'counters' : 'counter'} can be claimed too`);
         }
         if (rules.length > 0) {
             this.game.addAlert(AlertType.Notification, `House rules: ${rules.join('; ')}`);

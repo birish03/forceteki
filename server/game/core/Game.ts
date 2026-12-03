@@ -172,17 +172,21 @@ export class Game extends EventEmitter {
     /**
      * The counters a player may claim in this game's action phase, in the order they are offered: the Initiative in
      * every format, and in Twin Suns and Faux Suns also the Plan and Blast counters (CR 12.5), with the Credit and
-     * Restore counters if the house rules add them
+     * Restore counters if the house rules add them (each on its own)
      */
     public get claimCounterTypes(): ClaimCounterType[] {
         if (!formatUsesClaimCounters(this.format)) {
             return [ClaimCounterType.Initiative];
         }
 
-        const twinSunsCounters = [ClaimCounterType.Initiative, ClaimCounterType.Plan, ClaimCounterType.Blast];
-        return this.houseRules.creditAndRestoreCounters
-            ? [...twinSunsCounters, ClaimCounterType.Credit, ClaimCounterType.Restore]
-            : twinSunsCounters;
+        const counters = [ClaimCounterType.Initiative, ClaimCounterType.Plan, ClaimCounterType.Blast];
+        if (this.houseRules.creditCounter) {
+            counters.push(ClaimCounterType.Credit);
+        }
+        if (this.houseRules.restoreCounter) {
+            counters.push(ClaimCounterType.Restore);
+        }
+        return counters;
     }
 
     /** The player who claimed a counter this round, or null if nobody has */
@@ -2103,7 +2107,8 @@ export class Game extends EventEmitter {
     private getHouseRulesSummary(): IHouseRules | undefined {
         const houseRules: IHouseRules = {
             extraBaseHp: this.houseRules.extraBaseHp,
-            creditAndRestoreCounters: this.claimCounterTypes.includes(ClaimCounterType.Credit),
+            creditCounter: this.claimCounterTypes.includes(ClaimCounterType.Credit),
+            restoreCounter: this.claimCounterTypes.includes(ClaimCounterType.Restore),
         };
         return hasAnyHouseRule(houseRules) ? houseRules : undefined;
     }

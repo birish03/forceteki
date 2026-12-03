@@ -72,7 +72,7 @@ These are not part of the CR. Each is off unless the host turns it on, and a gam
 | House rule | What it does | Where |
 |---|---|---|
 | Extra base HP | The host picks an amount from 0 to 50, and every base's HP goes up by that amount. Works in any format. | `core/HouseRules.ts`, `BaseCard.getHp` |
-| Credit and Restore counters | Twin Suns and Faux Suns only. Two more counters to claim in the action phase. **Credit:** the claimer creates a Credit token. **Restore:** the claimer heals 1 damage from their base. They follow the Plan and Blast rules (12.5.3–12.5.5, 12.6.1a/b): claiming one is your action and you pass for the rest of the phase; each player claims one counter a round; they return to the centre at the start of regroup. With 5 counters every player claims one, so the last claim ends the phase, and 12.6.1c's "remaining player may pass" doesn't come up. | `ClaimCounterSystem`, `Game.claimCounterTypes` |
+| Credit and Restore counters | Twin Suns and Faux Suns only. Two more counters to claim in the action phase, each turned on separately. **Credit:** the claimer creates a Credit token. **Restore:** the claimer heals 1 damage from their base. They follow the Plan and Blast rules (12.5.3–12.5.5, 12.6.1a/b): claiming one is your action and you pass for the rest of the phase; each player claims one counter a round; they return to the centre at the start of regroup. With 4 or 5 counters every player claims one, so the last claim ends the phase, and 12.6.1c's "remaining player may pass" doesn't come up. | `ClaimCounterSystem`, `Game.claimCounterTypes` |
 
 ## Questions answered by CR v8.0
 These were open in our plan; the official text settles them.

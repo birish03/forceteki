@@ -191,7 +191,7 @@ Not rules work, so it can go alongside Phase 6, after the playtests settle what'
   - Twin Suns opponents' strips show their card back on the hand and deck counts, because the 4-player board has no face-down hand across the table as 1v1 has.
 - **Your own image — done 2026-12-03.** On a self-hosted server, a player can upload their own card back and background. The browser resizes the image and keeps it; it's never sent to the server, and only that player sees it. The others see the default card back. The user ruled out hosting uploads.
 
-**1b. House rules — done 2026-12-03** (user wishes from the first playtest). The host of a private lobby can add extra HP to every base, and in Twin Suns and Faux Suns the Credit and Restore counters. Rules in `RULES.md`, "House rules".
+**1b. House rules — done 2026-12-03** (user wishes from the first playtest). The host of a private lobby can add extra HP to every base, and in Twin Suns and Faux Suns the Credit and Restore counters (each on its own). Rules in `RULES.md`, "House rules".
 
 **2. Alt arts (Hyperspace, Showcase, Prestige, Serialized, …).** You play with your fancy versions, like at the table:
 - What exists today:

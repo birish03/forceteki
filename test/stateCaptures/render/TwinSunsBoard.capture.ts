@@ -98,7 +98,7 @@ describe('Render captures: Twin Suns board', function() {
         it('a three-player board with house rules: extra base HP, and the Credit and Restore counters', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',
-                houseRules: { extraBaseHp: 5, creditAndRestoreCounters: true },
+                houseRules: { extraBaseHp: 5, creditCounter: true, restoreCounter: true },
                 player1: {
                     groundArena: ['battlefield-marine'],
                     base: { card: 'kestro-city', damage: 3 },

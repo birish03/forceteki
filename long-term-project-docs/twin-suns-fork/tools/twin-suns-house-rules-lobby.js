@@ -3,7 +3,7 @@
 //
 //   node twin-suns-house-rules-lobby.js [outDir]
 //
-// Han creates a Twin Suns lobby with a test deck, gives every base 10 extra HP and adds the Credit and Restore counters.
+// Han creates a Twin Suns lobby with a test deck, gives every base 10 extra HP and adds the Credit counter (not Restore).
 // Leia joins through the invite link and loads a test deck. Screenshots of both views go to outDir (default: the cwd)
 // at 1440x1000, with the lobby's left panel scrolled down to its settings (the panel is capped at 45% of the window).
 const { chromium } = require('playwright');
@@ -63,9 +63,8 @@ const main = async () => {
     await extraHp.fill('10');
     await extraHp.press('Enter');
     // the box is ticked once the server's lobby state says so
-    const counters = host.getByLabel('Credit and Restore Counters');
-    await counters.click();
-    await host.waitForFunction(() => document.querySelector('input[type="checkbox"]:checked') !== null, null, { timeout: 10000 })
+    await host.getByLabel('Credit Counter').click();
+    await host.waitForFunction(() => document.querySelectorAll('input[type="checkbox"]:checked').length === 1, null, { timeout: 10000 })
         .catch(async (error) => {
             await shot(host, 'error-house-rules');
             throw error;

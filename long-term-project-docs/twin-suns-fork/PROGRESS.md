@@ -27,10 +27,10 @@ The user asked for both items under the last entry's "Not built yet", plus layou
 - **Where:** a new **House Rules** section in a private lobby's left panel, under Game Settings. The owner sets it until a player is ready, and everyone in the lobby sees it. The server refuses house rules for a public or quick lobby. At the start of setup the game's chat lists the rules in play.
   - That panel is capped at 45% of the window and its scrollbar is 2px wide (Karabast's layout), so you have to scroll the panel to reach both sections. If players miss them, give the panel more room.
 - **Extra Base HP** (0 to 50, any format): added to every base's HP (`BaseCard.getHp`). Each base shows a "+N HP" tag, because the card itself doesn't.
-- **Credit and Restore Counters** (Twin Suns and Faux Suns): two more counters beside Plan and Blast.
+- **Credit Counter** and **Restore Counter** (Twin Suns and Faux Suns): two more counters beside Plan and Blast, each turned on by its own box (the user's request the next morning).
   - Claiming Credit creates a Credit token for the claimer. Claiming Restore heals 1 damage from their base; it can be claimed with an undamaged base.
   - Everything else works as it does for Plan and Blast: claiming is your action and you pass for the rest of the phase; one counter per player per round; they return at the start of regroup; and nobody may pass while a counter they could take is left.
-  - So with 4 players and 5 counters, the fourth player claims one too, where without house rules they would just pass.
+  - So with 4 players and 4 or 5 counters, the fourth player claims one too, where without house rules they would just pass.
 - **Engine:**
   - `core/HouseRules.ts` defines the rules.
   - `Game.claimCounterTypes` lists the counters a game offers. One `counterClaimers` record replaces the separate Plan and Blast fields (`getCounterClaimer`, `setCounterClaimer`, `resetClaimedCounters`), and `ActionWindow` builds its Claim buttons from that list.

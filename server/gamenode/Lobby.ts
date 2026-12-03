@@ -406,7 +406,8 @@ export class Lobby {
                 requestUndo: this.undoMode === UndoMode.Request,
                 allowSpectators: this.allowSpectators,
                 extraBaseHp: this.houseRules.extraBaseHp,
-                creditAndRestoreCounters: this.houseRules.creditAndRestoreCounters,
+                creditCounter: this.houseRules.creditCounter,
+                restoreCounter: this.houseRules.restoreCounter,
             },
         };
     }
@@ -2695,13 +2696,18 @@ export class Lobby {
                 this.houseRules = { ...this.houseRules, extraBaseHp: settingValue };
                 this.gameChat.addAlert(AlertType.Warning, `{0} has set the extra HP of every base to ${settingValue}`, this.lobbyChatPlayer(user));
                 break;
-            case LobbySettingKeys.CreditAndRestoreCounters:
+            case LobbySettingKeys.CreditCounter:
+            case LobbySettingKeys.RestoreCounter: {
+                const counter = settingName === LobbySettingKeys.CreditCounter ? 'Credit' : 'Restore';
                 rejectCommandUnless(this.isPrivate, CommandRejectionReason.NotAllowed, 'house rules are only for a private lobby');
-                rejectCommandUnless(formatUsesClaimCounters(this.gameFormat), CommandRejectionReason.NotAllowed, 'the Credit and Restore counters are only for Twin Suns and Faux Suns');
+                rejectCommandUnless(formatUsesClaimCounters(this.gameFormat), CommandRejectionReason.NotAllowed, `the ${counter} counter is only for Twin Suns and Faux Suns`);
                 this.assertSettingType(settingName, settingValue, 'boolean');
-                this.houseRules = { ...this.houseRules, creditAndRestoreCounters: settingValue };
-                this.gameChat.addAlert(AlertType.Warning, `{0} has ${settingValue ? 'added' : 'removed'} the Credit and Restore counters`, this.lobbyChatPlayer(user));
+                this.houseRules = settingName === LobbySettingKeys.CreditCounter
+                    ? { ...this.houseRules, creditCounter: settingValue }
+                    : { ...this.houseRules, restoreCounter: settingValue };
+                this.gameChat.addAlert(AlertType.Warning, `{0} has ${settingValue ? 'added' : 'removed'} the ${counter} counter`, this.lobbyChatPlayer(user));
                 break;
+            }
             default:
                 throw new CommandRejectedError(CommandRejectionReason.InvalidArguments, 'not a lobby setting');
         }

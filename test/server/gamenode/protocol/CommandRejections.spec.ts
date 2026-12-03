@@ -161,11 +161,19 @@ const refusedCommands: IRefusedCommand[] = [
         read: ({ guest }) => guest.lobbyState.settings,
     },
     {
-        sent: 'updateSetting adding the Credit and Restore counters to a Premier lobby',
+        sent: 'updateSetting adding the Credit counter to a Premier lobby',
         command: LobbyCommand.UpdateSetting,
         reason: CommandRejectionReason.NotAllowed,
         setUpAsync: privateLobbyAsync,
-        sendAsync: (sender) => sender.updateSettingAsync(LobbySettingKeys.CreditAndRestoreCounters, true),
+        sendAsync: (sender) => sender.updateSettingAsync(LobbySettingKeys.CreditCounter, true),
+        read: ({ guest }) => guest.lobbyState.settings,
+    },
+    {
+        sent: 'updateSetting adding the Restore counter to a Premier lobby',
+        command: LobbyCommand.UpdateSetting,
+        reason: CommandRejectionReason.NotAllowed,
+        setUpAsync: privateLobbyAsync,
+        sendAsync: (sender) => sender.updateSettingAsync(LobbySettingKeys.RestoreCounter, true),
         read: ({ guest }) => guest.lobbyState.settings,
     },
     {

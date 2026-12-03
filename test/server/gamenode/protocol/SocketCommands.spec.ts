@@ -137,7 +137,8 @@ const lobbyCommands: Record<LobbyCommand, CommandEntry> = {
                 requestUndo: !requestUndo,
                 allowSpectators: !allowSpectators,
                 extraBaseHp: 10,
-                creditAndRestoreCounters: false,
+                creditCounter: false,
+                restoreCounter: false,
             });
         },
     },

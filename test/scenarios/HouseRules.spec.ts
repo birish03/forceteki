@@ -61,7 +61,7 @@ describe('House rules', function () {
             beforeEach(function () {
                 return contextRef.setupTestAsync({
                     phase: 'action',
-                    houseRules: { creditAndRestoreCounters: true },
+                    houseRules: { creditCounter: true, restoreCounter: true },
                     player1: { hasInitiative: true, base: { card: 'kestro-city', damage: 5 } },
                     player2: {},
                     player3: {},
@@ -130,10 +130,53 @@ describe('House rules', function () {
             });
         });
 
+        describe('only one of the two counters', function () {
+            it('the Credit counter alone, in a four-player game: every player claims a counter before the phase can end', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    houseRules: { creditCounter: true },
+                    player1: { hasInitiative: true },
+                    player2: {},
+                    player3: {},
+                    player4: {},
+                });
+                const { context } = contextRef;
+
+                expect(context.player1).toHaveExactPromptButtons(['Pass', 'Claim Initiative', 'Claim Plan', 'Claim Blast', 'Claim Credit']);
+                expect(context.getChatLogs(100).join('\n')).toContain('House rules: the Credit counter can be claimed too');
+
+                context.player1.clickPrompt('Claim Credit');
+                context.player2.clickPrompt('Claim Initiative');
+                context.player3.clickPrompt('Claim Blast');
+
+                // with four counters, the fourth player may not just pass, as they could with only Plan and Blast
+                expect(context.player4).toBeActivePlayer();
+                expect(context.player4).toHaveExactPromptButtons(['Pass', 'Claim Plan']);
+                expect(context.player4).toHaveDisabledPromptButton('Pass');
+            });
+
+            it('the Restore counter alone, in a three-player game', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    houseRules: { restoreCounter: true },
+                    player1: { hasInitiative: true, base: { card: 'kestro-city', damage: 2 } },
+                    player2: {},
+                    player3: {},
+                });
+                const { context } = contextRef;
+
+                expect(context.player1).toHaveExactPromptButtons(['Pass', 'Claim Initiative', 'Claim Plan', 'Claim Blast', 'Claim Restore']);
+                expect(context.getChatLogs(100).join('\n')).toContain('House rules: the Restore counter can be claimed too');
+
+                context.player1.clickPrompt('Claim Restore');
+                expect(context.p1Base.damage).toBe(1);
+            });
+        });
+
         it('the Credit and Restore counters are not offered in a two-player Premier game', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',
-                houseRules: { creditAndRestoreCounters: true },
+                houseRules: { creditCounter: true, restoreCounter: true },
                 player1: {},
                 player2: {},
             });
@@ -146,7 +189,7 @@ describe('House rules', function () {
             await contextRef.setupTestAsync({
                 phase: 'action',
                 format: 'fauxSuns',
-                houseRules: { creditAndRestoreCounters: true },
+                houseRules: { creditCounter: true, restoreCounter: true },
                 player1: {
                     leader: 'luke-skywalker#faithful-friend',
                     secondLeader: 'saw-gerrera#bring-down-the-empire',

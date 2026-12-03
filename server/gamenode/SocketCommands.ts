@@ -48,8 +48,11 @@ export enum LobbySettingKeys {
     /** House rule of a private lobby: a whole number of HP added to every base (see IHouseRules) */
     ExtraBaseHp = 'extraBaseHp',
 
-    /** House rule of a private Twin Suns or Faux Suns lobby: a boolean, whether the Credit and Restore counters are used */
-    CreditAndRestoreCounters = 'creditAndRestoreCounters',
+    /** House rule of a private Twin Suns or Faux Suns lobby: a boolean, whether the Credit counter is used */
+    CreditCounter = 'creditCounter',
+
+    /** House rule of a private Twin Suns or Faux Suns lobby: a boolean, whether the Restore counter is used */
+    RestoreCounter = 'restoreCounter',
 }
 
 /**

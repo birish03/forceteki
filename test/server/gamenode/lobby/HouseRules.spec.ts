@@ -28,7 +28,8 @@ describe('House rules', function () {
         it('are set by the owner of a private lobby, and everyone in it sees them', async function () {
             const { owner, guest } = await contextRef.harness.createLobbyWithGuestAsync({}, {}, { isPrivate: true });
             expect(guest.lobbyState.settings.extraBaseHp).toBe(0);
-            expect(guest.lobbyState.settings.creditAndRestoreCounters).toBeFalse();
+            expect(guest.lobbyState.settings.creditCounter).toBeFalse();
+            expect(guest.lobbyState.settings.restoreCounter).toBeFalse();
 
             await owner.updateSettingAsync(LobbySettingKeys.ExtraBaseHp, 10);
 
@@ -43,12 +44,12 @@ describe('House rules', function () {
             await startGameAsync(contextRef.harness, owner, [guest]);
 
             for (const client of [owner, guest]) {
-                expect(client.gameState.houseRules).toEqual({ extraBaseHp: 10, creditAndRestoreCounters: false });
+                expect(client.gameState.houseRules).toEqual({ extraBaseHp: 10, creditCounter: false, restoreCounter: false });
                 expect(client.gameChat.map((entry) => entry.text)).toContain('House rules: every base has 10 extra HP');
             }
         });
 
-        it('add the Credit and Restore counters to a Twin Suns game started in the lobby', async function () {
+        it('add the Credit and Restore counters, each on its own, to a Twin Suns game started in the lobby', async function () {
             const deck = () => contextRef.harness.decklists.validDecklist({ format: SwuGameFormat.TwinSuns, cardPool: CardPool.Unlimited });
             const owner = await contextRef.harness.openLobbyAsync({}, { config: twinSunsBestOfOne, deck: deck(), isPrivate: true });
             const guests = [contextRef.harness.createClient(), contextRef.harness.createClient()];
@@ -56,15 +57,17 @@ describe('House rules', function () {
                 await guest.connectAsync({ lobbyId: owner.lobbyId });
             }
 
-            await owner.updateSettingAsync(LobbySettingKeys.CreditAndRestoreCounters, true);
-            expect(guests[0].lobbyState.settings.creditAndRestoreCounters).toBeTrue();
+            await owner.updateSettingAsync(LobbySettingKeys.RestoreCounter, true);
+            expect(guests[0].lobbyState.settings.restoreCounter).toBeTrue();
+            expect(guests[0].lobbyState.settings.creditCounter).toBeFalse();
+            expect(guests[0].lobbyChat.map((entry) => entry.text)).toContain(`${owner.username} has added the Restore counter`);
 
             await startGameAsync(contextRef.harness, owner, guests, deck);
 
-            expect(owner.gameState.houseRules).toEqual({ extraBaseHp: 0, creditAndRestoreCounters: true });
+            expect(owner.gameState.houseRules).toEqual({ extraBaseHp: 0, creditCounter: false, restoreCounter: true });
             for (const player of Object.values<any>(owner.gameState.players)) {
-                expect(player.hasClaimedCredit).toBeFalse();
                 expect(player.hasClaimedRestore).toBeFalse();
+                expect(player.hasClaimedCredit).toBeUndefined();
             }
         });
 

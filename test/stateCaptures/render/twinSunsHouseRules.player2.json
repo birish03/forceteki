@@ -1235,7 +1235,8 @@
   "format": "twinSuns",
   "houseRules": {
     "extraBaseHp": 5,
-    "creditAndRestoreCounters": true
+    "creditCounter": true,
+    "restoreCounter": true
   },
   "winners": [],
   "undoEnabled": false,
