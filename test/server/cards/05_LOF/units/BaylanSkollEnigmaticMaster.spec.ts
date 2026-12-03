@@ -237,5 +237,27 @@ describe('Baylan Skoll, Enigmatic Master', function() {
             expect(context.player2).toBeActivePlayer();
             expect(context.player1.hasTheForce).toBe(false);
         });
+
+        it('Baylan Skoll, Enigmatic Master\'s ability uses the Force with no unit to return, in a Twin Suns game', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['baylan-skoll#enigmatic-master'],
+                    groundArena: ['atat-suppressor'],
+                    hasForceToken: true
+                },
+                player3: {},
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.baylanSkoll);
+            context.player1.clickPrompt('Trigger');
+
+            expect(context.player1.hasTheForce).toBeFalse();
+            expect(context.atatSuppressor).toBeInZone('groundArena');
+            expect(context.baylanSkoll).toBeInZone('groundArena');
+            expect(context.player2).toBeActivePlayer();
+        });
     });
 });

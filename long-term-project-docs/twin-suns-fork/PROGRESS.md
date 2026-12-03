@@ -48,7 +48,12 @@ While the bots branch is playtested, the user put these cards first: the ones th
   - Her leader action played Kill Switch on a damaged unit, and its -1 HP defeated that unit. When "deal 1 damage to that unit" resolved, the upgrade had no parent left.
   - Fixed: no damage when the upgrade is no longer in play; spec added. Replay the game with `npm run bot-selfplay -- --replay sweep-1203-rules4-112 --players 4 --strategies rules`.
   - Left as a TODO in the card: if the unique rule defeats the new copy while the unit stays, the unit should still take the damage. That needs the engine to remember the unit an upgrade was attached to.
-- **400 three-player games, random bot:** still running when this was written.
+- **Three-player games, random bot:** 151 games without an error, until a container restart stopped the run. A fresh run of 250 on `ts/bots`, with these cards merged in, found one problem (logged; the game went on):
+  - **A New Adventure** played with no unit to return: its "play it for free" step fell back to "the opponent", and with two opponents there isn't one. It now does nothing when no unit was returned.
+  - **Baylan Skoll (Enigmatic Master)** had the same gap when he used the Force with nothing to return; fixed the same way.
+- **100 three-player games, rules bot:** one error, in **AAT Incinerator**. Shields made it crash in 1v1 too: a damage event a Shield replaced has no last-known information.
+  - It now counts only damage that was dealt, so a friendly unit whose Shield took the hit doesn't count as damaged, and your base takes the 2. That is the card's wording: "if no friendly units were damaged by this ability".
+- Each fix has a spec that failed before it. Replays: `npm run bot-selfplay -- --replay <seed> --players <n> --strategies <random|rules>` with seeds `sweep-1203b-random3-171` and `sweep-1203b-rules3-48`.
 
 ### Next
 - Merge this into `ts/bots`, so the droplet's playtests get these cards, and the user redeploys.
