@@ -17,6 +17,8 @@ services:
         environment:
             PLAY_HOST: ${PLAY_HOST:?set PLAY_HOST in .env}
             API_HOST: ${API_HOST:?set API_HOST in .env}
+            # set by deploy.sh from the cosmetics catalogue: new images restart Caddy, which then mounts the current folder
+            COSMETICS_VERSION: ${COSMETICS_VERSION:-none}
         volumes:
             - ./Caddyfile:/etc/caddy/Caddyfile:ro
             # the card backs and backgrounds deploy.sh made from cosmetics/, served as https://PLAY_HOST/cosmetics/...

@@ -24,7 +24,9 @@ import { CosmeticsService } from '../utils/cosmetics/CosmeticsService';
 import type { ICosmeticsSelection } from '../utils/cosmetics/CosmeticsService';
 import type { IActiveCosmetics } from '../utils/cosmetics/CosmeticsInterfaces';
 import type { CardPool } from '../game/core/Constants';
-import { formatUsesElimination, getFormatPlayerCount } from '../game/core/GameFormats';
+import { formatUsesClaimCounters, formatUsesElimination, getFormatPlayerCount } from '../game/core/GameFormats';
+import type { IHouseRules } from '../game/core/HouseRules';
+import { hasAnyHouseRule, isValidExtraBaseHp, MaxExtraBaseHp, NoHouseRules } from '../game/core/HouseRules';
 import {
     AlertType,
     ChatObjectType,
@@ -189,6 +191,7 @@ export class Lobby {
     // configurable lobby properties
     private undoMode: UndoMode = UndoMode.Disabled;
     private allowSpectators = false;
+    private houseRules: Readonly<IHouseRules> = NoHouseRules;
 
     private game?: Game;
     public users: LobbyUserWrapper[] = [];
@@ -402,6 +405,9 @@ export class Lobby {
             settings: {
                 requestUndo: this.undoMode === UndoMode.Request,
                 allowSpectators: this.allowSpectators,
+                extraBaseHp: this.houseRules.extraBaseHp,
+                creditCounter: this.houseRules.creditCounter,
+                restoreCounter: this.houseRules.restoreCounter,
             },
         };
     }
@@ -1703,6 +1709,7 @@ export class Lobby {
             format: this.gameFormat,
             players,
             undoMode: this.undoMode,
+            houseRules: this.houseRules,
             cardDataGetter: this.cardDataGetter,
             legalCardTitles: this.deckValidator.getLegalCardTitles(this.gameFormat, this.cardPool),
             useActionTimer: this.useActionTimers,
@@ -2234,6 +2241,9 @@ export class Lobby {
         } else if (formatUsesElimination(this.game.format)) {
             // TSTODO: stats for Twin Suns games with 3-4 players
             this.game.statsUpdated = true;
+        } else if (hasAnyHouseRule(this.game.houseRules)) {
+            // a game played with house rules is not a standard game, so its result is not sent to the stats sites
+            this.game.statsUpdated = true;
         } else {
             this.game.statsUpdated = true;
             this.endGameUpdateStatsAsync(this.game, sequenceNumber).catch((error) => {
@@ -2680,6 +2690,24 @@ export class Lobby {
                 this.allowSpectators = settingValue;
                 this.gameChat.addAlert(AlertType.Warning, `{0} has ${settingValue ? 'enabled' : 'disabled'} spectation`, this.lobbyChatPlayer(user));
                 break;
+            case LobbySettingKeys.ExtraBaseHp:
+                rejectCommandUnless(this.isPrivate, CommandRejectionReason.NotAllowed, 'house rules are only for a private lobby');
+                rejectCommandUnless(isValidExtraBaseHp(settingValue), CommandRejectionReason.InvalidArguments, `the extra base HP is not a whole number from 0 to ${MaxExtraBaseHp}`);
+                this.houseRules = { ...this.houseRules, extraBaseHp: settingValue };
+                this.gameChat.addAlert(AlertType.Warning, `{0} has set the extra HP of every base to ${settingValue}`, this.lobbyChatPlayer(user));
+                break;
+            case LobbySettingKeys.CreditCounter:
+            case LobbySettingKeys.RestoreCounter: {
+                const counter = settingName === LobbySettingKeys.CreditCounter ? 'Credit' : 'Restore';
+                rejectCommandUnless(this.isPrivate, CommandRejectionReason.NotAllowed, 'house rules are only for a private lobby');
+                rejectCommandUnless(formatUsesClaimCounters(this.gameFormat), CommandRejectionReason.NotAllowed, `the ${counter} counter is only for Twin Suns and Faux Suns`);
+                this.assertSettingType(settingName, settingValue, 'boolean');
+                this.houseRules = settingName === LobbySettingKeys.CreditCounter
+                    ? { ...this.houseRules, creditCounter: settingValue }
+                    : { ...this.houseRules, restoreCounter: settingValue };
+                this.gameChat.addAlert(AlertType.Warning, `{0} has ${settingValue ? 'added' : 'removed'} the ${counter} counter`, this.lobbyChatPlayer(user));
+                break;
+            }
             default:
                 throw new CommandRejectedError(CommandRejectionReason.InvalidArguments, 'not a lobby setting');
         }

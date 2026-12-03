@@ -22,10 +22,9 @@ export default class IdenVersioInfernoSquadCommander extends LeaderUnitCard {
     protected override setupLeaderSideAbilities(registrar: ILeaderUnitLeaderSideAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addActionAbility({
             title: 'Heal 1 from base if an opponent\'s unit was defeated this phase',
-            chooseOpponent: true,
             cost: AbilityHelper.costs.exhaustSelf(),
             immediateEffect: AbilityHelper.immediateEffects.conditional({
-                condition: (context) => this.cardsDefeatedThisPhaseWatcher.someDefeatedUnitControlledByPlayer(context.getOpponent()),
+                condition: (context) => context.player.opponents.some((opponent) => this.cardsDefeatedThisPhaseWatcher.someDefeatedUnitControlledByPlayer(opponent)),
                 onTrue: AbilityHelper.immediateEffects.heal((context) => {
                     return { amount: 1, target: context.player.base };
                 }),

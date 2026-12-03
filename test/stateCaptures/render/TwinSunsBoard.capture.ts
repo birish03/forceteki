@@ -94,5 +94,34 @@ describe('Render captures: Twin Suns board', function() {
 
             captureState(context.game, 'twinSunsBoard3p', ['player1']);
         });
+
+        it('a three-player board with house rules: extra base HP, and the Credit and Restore counters', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                houseRules: { extraBaseHp: 5, creditCounter: true, restoreCounter: true },
+                player1: {
+                    groundArena: ['battlefield-marine'],
+                    base: { card: 'kestro-city', damage: 3 },
+                    hasInitiative: true,
+                },
+                player2: {
+                    hand: ['open-fire'],
+                    groundArena: ['wampa'],
+                    // more than the base's printed 30 HP, less than its 35
+                    base: { card: 'administrators-tower', damage: 31 },
+                },
+                player3: {
+                    spaceArena: ['alliance-xwing'],
+                    base: { card: 'jedha-city', damage: 2 },
+                },
+            });
+            const { context } = contextRef;
+
+            // the Credit counter gives player1 a Credit token and passes the turn; player2 must now claim a counter or act
+            context.player1.clickPrompt('Claim Credit');
+            expect(context.player2).toBeActivePlayer();
+
+            captureState(context.game, 'twinSunsHouseRules', ['player2']);
+        });
     });
 });

@@ -21,9 +21,8 @@ export default class HoldForQuestioning extends EventCard {
             },
             ifYouDo: (ifYouDoContext) => ({
                 title: 'Look at its controller\'s hand and discard a card from it that shares an aspect with that unit',
-                chooseOpponent: true,
                 immediateEffect: abilityHelper.immediateEffects.lookAtAndSelectCard((context) => ({
-                    target: context.getOpponent().hand,
+                    target: ifYouDoContext.target.controller.hand,
                     canChooseFewer: false,
                     immediateEffect: abilityHelper.immediateEffects.discardSpecificCard(),
                     cardCondition: (card) => card.hasSomeAspect(ifYouDoContext.target.aspects)

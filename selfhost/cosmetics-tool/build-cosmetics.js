@@ -6,7 +6,7 @@
  *
  * - <images folder> holds `cardbacks/` and `backgrounds/` (selfhost/cosmetics/, see its README). The file name is the
  *   title players see: `Black Sleeves.png` is "Black Sleeves". PNG, JPEG and WebP are read.
- * - <output folder> is emptied, then gets `images/<type>s/<name>.<hash>.webp`, which Caddy serves as `/cosmetics/...`,
+ * - <output folder> is emptied (but kept, as Caddy has its images folder mounted), then gets `images/<type>s/<name>.<hash>.webp`, which Caddy serves as `/cosmetics/...`,
  *   and `catalogue.json`, which the stack's database step loads (server/utils/cosmetics/CosmeticsCatalogue.ts).
  *
  * Each image is converted to WebP and made no larger than Karabast's own default of its kind; a smaller image keeps its
@@ -54,6 +54,15 @@ function titleOf(fileName) {
         .substring(0, 100);
 }
 
+/** Removes everything in a folder, apart from the named entries, and keeps the folder itself */
+function emptyFolder(folder, keep = []) {
+    for (const entry of fs.readdirSync(folder)) {
+        if (!keep.includes(entry)) {
+            fs.rmSync(path.join(folder, entry), { recursive: true, force: true });
+        }
+    }
+}
+
 async function buildKindAsync(kind, imagesRoot, outputRoot) {
     const sourceFolder = path.join(imagesRoot, kind.folder);
     const files = fs.existsSync(sourceFolder)
@@ -99,8 +108,12 @@ async function mainAsync() {
         throw new Error('Usage: node build-cosmetics.js <images folder> <output folder>');
     }
 
-    fs.rmSync(outputRoot, { recursive: true, force: true });
-    fs.mkdirSync(outputRoot, { recursive: true });
+    // Empty the output rather than delete it: the running Caddy serves the images folder from a bind mount, which a
+    // deleted and recreated folder would leave pointing at nothing until Caddy restarts
+    const imagesOutput = path.join(outputRoot, 'images');
+    fs.mkdirSync(imagesOutput, { recursive: true });
+    emptyFolder(outputRoot, ['images']);
+    emptyFolder(imagesOutput);
 
     const cosmetics = [];
     for (const kind of kinds) {

@@ -131,8 +131,15 @@ const lobbyCommands: Record<LobbyCommand, CommandEntry> = {
 
             await owner.updateSettingAsync(LobbySettingKeys.RequestUndo, !requestUndo);
             await owner.updateSettingAsync(LobbySettingKeys.AllowSpectators, !allowSpectators);
+            await owner.updateSettingAsync(LobbySettingKeys.ExtraBaseHp, 10);
 
-            expect(guest.lobbyState.settings).toEqual({ requestUndo: !requestUndo, allowSpectators: !allowSpectators });
+            expect(guest.lobbyState.settings).toEqual({
+                requestUndo: !requestUndo,
+                allowSpectators: !allowSpectators,
+                extraBaseHp: 10,
+                creditCounter: false,
+                restoreCounter: false,
+            });
         },
     },
 };

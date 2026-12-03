@@ -1,5 +1,4 @@
 import type { IGameObjectState } from './GameObject';
-import { formatUsesClaimCounters } from './GameFormats';
 import { GameObject } from './GameObject';
 import type { Deck } from '../../utils/deck/Deck.js';
 import type { IDeckListForLoading } from '../../utils/deck/DeckInterfaces';
@@ -12,6 +11,7 @@ import { CardType } from './Constants';
 import {
     AlertType,
     ChatObjectType,
+    ClaimCounterType,
     EffectName,
     PhaseName,
     PlayType,
@@ -325,6 +325,11 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
         return this.opponents.flatMap((opponent) => opponent.getArenaUnits(filter));
     }
 
+    /** "Each enemy base": every opponent's base (with several opponents, all of them; Twin Suns) */
+    public getEnemyBases() {
+        return this.opponents.map((opponent) => opponent.base);
+    }
+
     public hasSomeArenaCard(filter: IAllArenasForPlayerCardFilterProperties) {
         return this.game.allArenas.hasSomeCard({ ...filter, controller: this });
     }
@@ -607,12 +612,14 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
         return this.getSingleOpponent();
     }
 
-    public hasClaimedPlan() {
-        return formatUsesClaimCounters(this.game.format) && this.game.planCounterClaimedByPlayer === this;
+    /** Whether this player claimed a counter this round */
+    public hasClaimedCounter(counterType: ClaimCounterType): boolean {
+        return this.game.getCounterClaimer(counterType) === this;
     }
 
-    public hasClaimedBlast() {
-        return formatUsesClaimCounters(this.game.format) && this.game.blastCounterClaimedByPlayer === this;
+    /** For the client: whether this player claimed a counter this round, or undefined if the game has no such counter */
+    private getClaimedCounterSummary(counterType: ClaimCounterType): boolean | undefined {
+        return this.game.claimCounterTypes.includes(counterType) ? this.hasClaimedCounter(counterType) : undefined;
     }
 
     public assignIndirectDamageDealtToOpponents() {
@@ -1267,8 +1274,10 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
             },
             disconnected: this.disconnected,
             hasInitiative: this.hasInitiative(),
-            hasClaimedPlan: formatUsesClaimCounters(this.game.format) ? this.hasClaimedPlan() : undefined,
-            hasClaimedBlast: formatUsesClaimCounters(this.game.format) ? this.hasClaimedBlast() : undefined,
+            hasClaimedPlan: this.getClaimedCounterSummary(ClaimCounterType.Plan),
+            hasClaimedBlast: this.getClaimedCounterSummary(ClaimCounterType.Blast),
+            hasClaimedCredit: this.getClaimedCounterSummary(ClaimCounterType.Credit),
+            hasClaimedRestore: this.getClaimedCounterSummary(ClaimCounterType.Restore),
             availableResources: this.readyResourceCount,
             leaders: this.getAllDeckLeaders().map((l) => l.getSummary(activePlayer)),
             base: this.base?.getSummary(activePlayer),

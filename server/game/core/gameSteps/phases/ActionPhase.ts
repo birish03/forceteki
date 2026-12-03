@@ -1,5 +1,4 @@
 import { EffectName, PhaseName } from '../../Constants';
-import { formatUsesClaimCounters } from '../../GameFormats';
 import type { Game } from '../../Game';
 import { Phase, PhaseInitializeMode } from './Phase';
 import { SimpleStep } from '../SimpleStep';
@@ -95,13 +94,7 @@ export class ActionPhase extends Phase {
         for (const player of this.game.getPlayers()) {
             player.cleanupFromActionPhase();
         }
-        this.game.isInitiativeClaimed = false;
-        if (formatUsesClaimCounters(this.game.format)) {
-            this.game.isPlanCounterClaimed = false;
-            this.game.isBlastCounterClaimed = false;
-            this.game.planCounterClaimedByPlayer = null;
-            this.game.blastCounterClaimedByPlayer = null;
-        }
+        this.game.resetClaimedCounters();
         this.game.actionPhasePassStreak = null;
     }
 }

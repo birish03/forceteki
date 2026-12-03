@@ -16,6 +16,108 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-03 — Session 8, continued: house rules, more room for units, your own images
+
+The user asked for both items under the last entry's "Not built yet", plus layout changes from an annotated screenshot. Their rulings:
+- the host sets one amount, added to every base;
+- Credit and Restore work like Plan and Blast: claiming one is your action and ends your turns for the round, and nobody takes more than one;
+- an image a player uploads is seen by them alone, and a card back from the server's catalogue is seen by everyone.
+
+### House rules (engine, lobby, table)
+- **Where:** a new **House Rules** section in a private lobby's left panel, under Game Settings. The owner sets it until a player is ready, and everyone in the lobby sees it. The server refuses house rules for a public or quick lobby. At the start of setup the game's chat lists the rules in play.
+  - That panel is capped at 45% of the window and its scrollbar is 2px wide (Karabast's layout), so you have to scroll the panel to reach both sections. If players miss them, give the panel more room.
+- **Extra Base HP** (0 to 50, any format): added to every base's HP (`BaseCard.getHp`). Each base shows a "+N HP" tag, because the card itself doesn't.
+- **Credit Counter** and **Restore Counter** (Twin Suns and Faux Suns): two more counters beside Plan and Blast, each turned on by its own box (the user's request the next morning).
+  - Claiming Credit creates a Credit token for the claimer. Claiming Restore heals 1 damage from their base; it can be claimed with an undamaged base.
+  - Everything else works as it does for Plan and Blast: claiming is your action and you pass for the rest of the phase; one counter per player per round; they return at the start of regroup; and nobody may pass while a counter they could take is left.
+  - So with 4 players and 4 or 5 counters, the fourth player claims one too, where without house rules they would just pass.
+- **Engine:**
+  - `core/HouseRules.ts` defines the rules.
+  - `Game.claimCounterTypes` lists the counters a game offers. One `counterClaimers` record replaces the separate Plan and Blast fields (`getCounterClaimer`, `setCounterClaimer`, `resetClaimedCounters`), and `ActionWindow` builds its Claim buttons from that list.
+  - The game state gains an optional `houseRules` field, sent only when a rule is on, so no other captured state changed.
+  - A game with house rules isn't reported to the stats sites.
+- **Client:** `Lobby/_subcomponents/HouseRulesSettings/`. The Claim menu and the counter badges include Credit and Restore.
+
+### Layout: more room for units (client)
+- **Each player's details** now sit in the gap between their leaders and their base: name, counters, resources, hand, deck and discard (`TwinSunsBoard/SeatInfo.tsx`, which replaces `SeatStrip.tsx`). The text scales to the space (container queries). The card-back fan hides when the space is narrow.
+- **The middle band has no height of its own.** "Waiting for … / Choose an action" sits on the line between the halves and overlaps the bases a little. It is a bit smaller than on the 1v1 board.
+- **Unclaimed counters** moved to the tray's right column, above Pass and Claim (`UnclaimedCounters.tsx`). They stay on one line, and the "Unclaimed" label drops away when it doesn't fit.
+- Checked at 1440×1000 and 1280×720, with 3 and 4 players, on your turn and not (`GALLERY.md`).
+
+### Your own card back and background (client only)
+- **Upload:** on a self-hosted server, each grid in Preferences → Cosmetics gets a "Your Image" tile. The image is resized in the browser:
+  - a card back is cut to card shape at 400×560;
+  - a background is scaled to fit 1920×1080;
+  - it is saved as WebP (JPEG where the browser can't write WebP) at most about 1.1 MB, in `localStorage` (`localCosmetics`).
+- **Who sees it:** nothing is sent to the server. Choosing your own image resets your server choice to Default, so the rest of the table sees the default card back. Choosing from the catalogue again makes your choice visible to everyone, as before.
+- **Using it:** your own deck shows your image, and so does your table background. Replace and Remove sit under the tile. A change in one tab reaches the player's other tabs.
+- **Code:**
+  - `_utils/localCosmetics.ts` handles resizing, checks and storage;
+  - `CosmeticsContext` exposes `localImagesInUse` and the upload, choose and remove actions;
+  - `Preferences/_subComponents/OwnImageItem.tsx` is the new tile.
+- The user ruled out hosting uploads, so nothing on the server stores them.
+
+### Checked
+- **Engine:**
+  - lint, validate-cards and validate-specs;
+  - the full suite in parallel (11,027 specs, 0 failures);
+  - the undo suite, the non-game specs and `capture-states --check`;
+  - new: `test/scenarios/HouseRules.spec.ts` (10 specs), `test/server/gamenode/lobby/HouseRules.spec.ts` (4), new rejections in `CommandRejections.spec.ts`, and the `twinSunsHouseRules.player2` render capture.
+- **Client:**
+  - lint and the tests (92), with new ones for the house rules, the layout, the uploads (storage, resizing, the picker, the board) and the house-rules capture;
+  - the uploads end to end in Chromium: a card back kept as a 10 KB WebP of 400×560 from a 1200×800 PNG, and a background of 27 KB. The server choice was cleared, and the board drew both;
+  - the lobby against the engine (`tools/twin-suns-house-rules-lobby.js`): the host's changes reach a guest, whose settings are greyed out.
+
+### Next
+- The user merges and deploys. The engine changes are on birish03/forceteki#4; the client branch needs a new PR, since #2 merged.
+- Then: playtest reports, and the "each opponent chooses" cards from the previous entry.
+
+---
+
+## 2026-12-03 — Session 8, continued: fixes from the first playtest
+
+The user's friends played a few three-player games and sent a list. Ruling from the user: **"each enemy unit" means every opponent's units**, and **"a deck" lets you pick any player's deck, yourself included, in one question.**
+
+### Cards
+An earlier sweep (commit 7023277) had given about 60 cards `chooseOpponent`, so the player picked one opponent where the text reaches further. An audit against the card notes (`twin-suns/card-test-needs/`) fixed 71 cards:
+- **Each enemy unit / base** now hit every opponent, with no opponent asked for: Luke Skywalker (Answering the Call), Disruptive Burst, Hevy, Saw Gerrera, Zillo Beast, Fear and Dead Men, Thermal Detonator, Vanquish the Legion, Bo-Katan (Right Place), Death Field, Assassin Probe, Mace Windu's deploy, Lightmaker, Sandstorm, Prime Minister Almec, Watch This, Resolute, Slaver's Freighter, Clear the Field, Tempest Assault; the bases of Palpatine, Arihnda Pryce, 0-0-0, Arena Acklay, Coleman Trebor, K-2SO (Evacuate) and Sabine Wren (Galvanized).
+- **Every player** (Reckless Gunslinger, AT-AT Suppressor, HK-87, Qi'ra, Wolffe, Shifty Suspects, Guerilla Attack Pod) and **any opponent** for conditions and totals (Darth Sion, Iden Versio, Boba Fett, Krrsantan, A Fine Addition, Greef Karga, Ephant Mon, Trandoshan Hunters, Millennium Falcon).
+- **The defending player** (attack effects): Valiant Assault Ship, Rush Clovis, The Invisible Hand, Trench Run, Red Squadron Y-Wing, Sith Trooper, Tactical Heavy Bomber, Zuckuss, Cad Bane (whose rescue the defending player decides), Stolen Starpath Unit, TIE Bomber, Fallen Lightsaber, Ruthlessness. Moff Gideon, Adi Gallia and Whistling Birds use the player their event names; Hold for Questioning looks at the exhausted unit's controller's hand.
+- **"A deck" in one question** (`core/utils/PlayerChoices.ts`, "Your deck / player2's deck / player3's deck"): Reanimated Night Trooper, Thrawn (both sides), Hired Slicer, Sabine Wren (Liberator), Watchful, Vermillion.
+- **"Choose 2 players"** offers each pair ("You and player2", "player2 and player3", …): Chio Fain, Count Dooku (Offering Aid). With two players the only pair is picked without asking, so 1v1 is unchanged (a Select with a single choice no longer prompts).
+- **Each opponent:** Lothal Insurgent, Senatorial Corvette, Jedi in Hiding.
+- Engine: `Game.getRemainingPlayers()`, `Player.getEnemyBases()`; `playerChoosingOptional` can name a player; a look at an empty deck shows nothing.
+- **Still one chosen opponent, needs engine work:** the cards where *each opponent* makes their own choice: K-2SO (Cassian's Counterpart), Giant Gorax, Emissary's Sheathipede, Wartime Profiteer, Lom Pyke (Making a Withdrawal); and Wartime Refugee, Ziton Moj, Mother Talzin, which carry the same marker. The modal-choice system takes only a relative player, so it needs a "this opponent chooses" form first.
+
+### Table, lobby and server
+- **Invite link:** the lobby keeps Copy Invite Link (with "N seats are still open") until every seat is taken.
+- **Distribution buttons:** the -1 / +1 buttons under units were cut off by the Twin Suns arenas; arenas now keep room for them during a distribution (`GALLERY.md`).
+- **Three-player table:** your seat spans the bottom.
+- **No wait after leaving a game:** the "wait 20s" message came from the server refusing a new lobby for 60 seconds after the player's last action in an unfinished game (20 after dropping out of a matchmaking countdown). New config `enforceNewLobbyWait`, off when `SELF_HOSTED=true`: the new lobby takes the player out of the old one at once.
+
+### Checked
+Engine: lint, validate-cards, validate-specs, the full suite in parallel (11,007 specs, 0 failures), the undo suite, non-game specs, `capture-states --check`; the new 3-player spec `test/scenarios/TwinSuns/MultiplayerEnemiesAndPlayers.spec.ts` (11 specs). Client: lint, the tests (66), and screenshots through `/BoardPreview`.
+
+### Not built yet (the user said these could wait)
+- **House rules:** extra base HP for every base (e.g. +10), and two new tokens beside Plan and Blast, "Take a Credit" and "Restore 1". Each needs a lobby setting the host picks, carried into the game. The tokens also need rulings: claimed like Plan and Blast (once per round, ending your action)?
+- **Your own uploaded card back and background, kept in your browser** (only you see them): client-only; resize on upload, store in IndexedDB, offer as "Your upload" in the picker.
+
+### Next
+Ask the user which of those to build. The user still has to deploy (PR #4 holds the engine side, client branch restarted from `main`).
+
+---
+
+## 2026-12-03 — Session 8, continued: the first deploy didn't show the new card backs
+
+After merging and deploying, the user saw the Cosmetics tab but only the two "Default" choices. Two deploy bugs, both reproduced with the local stack and fixed in `selfhost/`:
+- **The deploy ran its old steps.** `deploy.sh` pulls a new copy of itself, but bash carries on reading the copy it started with, so the new "card backs and backgrounds" step was skipped and no catalogue was loaded. `deploy.sh` now runs the copy it just pulled (`exec` with `SKIP_PULL=true`).
+- **A second deploy would have broken the images.** The conversion tool deleted and recreated its output folder, but the running Caddy kept its bind mount of the deleted folder, so every image returned 404. The tool now empties the folder and keeps it, and Caddy restarts when the catalogue changes (`COSMETICS_VERSION`), which also repairs a server already in that state.
+- Checked from the user's exact state (one deploy without the step, fresh database): a single deploy with the fix loads all 9 choices and serves all 7 images. A later deploy with the same images, adding an image and removing it again all work too.
+
+**Next:** the user pulls and runs `./deploy.sh` once. Then as before: the two bot findings, and playtest reports.
+
+---
+
 ## 2026-12-03 — Session 8: Phase 6b.1, card backs and table backgrounds
 
 The user added four card backs and three backgrounds to `selfhost/cosmetics/`. Self-hosted players now choose theirs, and everyone at the table sees them. Screenshots: `GALLERY.md`.

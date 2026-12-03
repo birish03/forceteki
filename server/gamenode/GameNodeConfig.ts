@@ -38,6 +38,13 @@ export interface IGameNodeConfig {
     /** Whether the cooldown that stops two players immediately rematching is applied. */
     enforceRematchCooldown: boolean;
 
+    /**
+     * Whether a player who leaves a game still in progress must wait before creating or joining another lobby: 60 seconds
+     * from their last action in it, or 20 seconds after dropping out of a matchmaking countdown. Without the wait, the
+     * new lobby takes them out of the old one straight away.
+     */
+    enforceNewLobbyWait: boolean;
+
     /** Preference search windows; omitted policies use defaultMatchmakingPreferencePolicy. */
     matchmakingPreferencePolicy?: Readonly<IMatchmakingPreferencePolicy>;
 
@@ -72,7 +79,7 @@ export interface IGameNodeConfig {
  * Two variables are for a self-hosted server (a private server for a group of friends, see the Twin Suns fork's
  * long-term-project-docs/twin-suns-fork/HOSTING.md):
  * - `SELF_HOSTED=true`: nobody signs in, so anonymous players choose a nickname, card back and table background, may chat
- *   and spectate, and there are no action timers or rematch cooldown.
+ *   and spectate, and there are no action timers, rematch cooldown or wait before a new lobby after leaving a game.
  * - `CLIENT_BASE_URL`: the address of the client, which lobby and spectate links point at (karabast.net otherwise).
  */
 export function buildGameNodeConfigFromEnvironment(env: NodeJS.ProcessEnv = process.env): IGameNodeConfig {
@@ -84,6 +91,7 @@ export function buildGameNodeConfigFromEnvironment(env: NodeJS.ProcessEnv = proc
         allowAnonymousBestOfThree: isSelfHosted || (isDevelopment && env.FORCE_BLOCK_BO3_ANON_LOCAL !== 'true'),
         allowAnonymousChat: isSelfHosted || (isDevelopment && env.FORCE_ENABLE_ANON_CHAT === 'true'),
         enforceRematchCooldown: !isDevelopment && !isSelfHosted,
+        enforceNewLobbyWait: !isSelfHosted,
         matchmakingPreferencePolicy: { ...defaultMatchmakingPreferencePolicy },
         actionTimersEnabled: !isSelfHosted && (!isDevelopment || env.USE_LOCAL_ACTION_TIMER === 'true'),
         clientBaseUrl: env.CLIENT_BASE_URL || (isDevelopment ? 'http://localhost:3000' : 'https://karabast.net'),

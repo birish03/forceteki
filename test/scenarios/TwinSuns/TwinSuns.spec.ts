@@ -1,3 +1,5 @@
+import { ClaimCounterType } from '../../../server/game/core/Constants';
+
 describe('Twin Suns format', function () {
     integration(function (contextRef) {
         describe('token buttons in Twin Suns format', function () {
@@ -70,8 +72,8 @@ describe('Twin Suns format', function () {
                 // In normal play, sequential token-claiming causes the action phase to end when the
                 // third token is claimed. We set the tokens directly to test the button logic.
                 context.game.isInitiativeClaimed = true;
-                context.game.isPlanCounterClaimed = true;
-                context.game.isBlastCounterClaimed = true;
+                context.game.setCounterClaimer(ClaimCounterType.Plan, context.player1Object);
+                context.game.setCounterClaimer(ClaimCounterType.Blast, context.player2Object);
                 context.game.continue();
 
                 // All tokens claimed: only Pass remains, and it is not disabled

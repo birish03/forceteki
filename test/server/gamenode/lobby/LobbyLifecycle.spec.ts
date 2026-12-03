@@ -371,4 +371,31 @@ describe('Lobby lifecycle', function () {
             });
         });
     });
+
+    // a self-hosted server (GameNodeConfig, SELF_HOSTED) has no wait before a new lobby after leaving a game
+    describe('on a server without the wait for a new lobby', function () {
+        serverIntegration(function (contextRef) {
+            it('lets a player who was just active in their lobby go to another at once, leaving the old lobby to the other player', async function () {
+                const { harness } = contextRef;
+                const { owner, guest, lobbyId } = await harness.createLobbyWithGuestAsync();
+                const elsewhere = await harness.openLobbyAsync();
+
+                const joined = await owner.joinLobbyAsync(elsewhere.lobbyId);
+
+                expect(joined.status).toBe(200);
+                expect(guest.lobbyState.users.map((user: { id: string }) => user.id)).toEqual([guest.id]);
+                expect(guest.lobbyId).toBe(lobbyId);
+            });
+
+            it('lets a player leave a game still in progress and create a new lobby at once', async function () {
+                const { harness } = contextRef;
+                const { owner, lobbyId } = await harness.startLiveGameAsync();
+
+                const created = await harness.openLobbyAsync(owner);
+
+                expect(created.lobbyId).not.toBe(lobbyId);
+                expect(created.lobbyState.lobbyOwnerId).toBe(owner.id);
+            });
+        }, { config: { enforceNewLobbyWait: false } });
+    });
 });

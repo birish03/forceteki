@@ -29,7 +29,6 @@ export default class QiraIAloneSurvived extends LeaderUnitCard {
     protected override setupLeaderUnitSideAbilities(registrar: ILeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addTriggeredAbility({
             title: 'Heal all damage from each unit. Then, deal damage to each unit equal to half its remaining HP, rounded down',
-            chooseOpponent: true,
             when: {
                 onLeaderDeployed: (event, context) => {
                     return event.card === context.source;
@@ -37,12 +36,12 @@ export default class QiraIAloneSurvived extends LeaderUnitCard {
             },
             immediateEffect: AbilityHelper.immediateEffects.sequential([
                 AbilityHelper.immediateEffects.heal((context) => {
-                    const allUnits = context.player.getArenaUnits().concat(context.getOpponent().getArenaUnits());
+                    const allUnits = context.game.getArenaUnits();
                     const healAmount = (card) => card.damage;
                     return { amount: healAmount, target: allUnits };
                 }),
                 AbilityHelper.immediateEffects.damage((context) => {
-                    const allUnits = context.player.getArenaUnits().concat(context.getOpponent().getArenaUnits());
+                    const allUnits = context.game.getArenaUnits();
                     const damageAmount = (card) => Math.floor(card.getHp() / 2);
                     return { amount: damageAmount, target: allUnits };
                 })

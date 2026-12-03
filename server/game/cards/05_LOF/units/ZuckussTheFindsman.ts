@@ -14,16 +14,14 @@ export default class ZuckussTheFindsman extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addOnAttackAbility({
             title: 'Name a card, then discard the top card of the defending player\'s deck. If a card with that name is discarded, this unit gets +4/+0 for this attack.',
-            chooseOpponent: true,
             targetResolver: {
                 mode: TargetMode.DropdownList,
                 options: this.game.playableCardTitles,
-                condition: (context) => context.getOpponent().drawDeck.length > 0   // skip ability if opponent has no cards in deck
+                condition: (context) => context.source.activeAttack.getDefendingPlayer().drawDeck.length > 0   // skip ability if opponent has no cards in deck
             },
             then: (thenContext) => ({
                 title: 'Discard the top card of the defending player\'s deck, if a card with that name is discarded, this unit gets +4/+0 for this attack.',
-                chooseOpponent: true,
-                thenCondition: (context) => context.getOpponent().drawDeck.length > 0,   // skip ability if opponent has no cards in deck
+                thenCondition: (context) => context.source.activeAttack.getDefendingPlayer().drawDeck.length > 0,   // skip ability if opponent has no cards in deck
                 immediateEffect: AbilityHelper.immediateEffects.discardFromDeck((context) => ({
                     amount: 1,
                     target: context.source.activeAttack.getDefendingPlayer(),

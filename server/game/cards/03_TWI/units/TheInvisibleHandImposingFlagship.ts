@@ -20,7 +20,6 @@ export default class TheInvisibleHandImposingFlagship extends NonLeaderUnitCard 
 
         registrar.addOnAttackAbility({
             title: `Exhaust any number of friendly ${TextHelper.Trait.Separatist} units`,
-            chooseOpponent: true,
             optional: true,
             targetResolver: {
                 mode: TargetMode.Unlimited,
@@ -31,7 +30,7 @@ export default class TheInvisibleHandImposingFlagship extends NonLeaderUnitCard 
                         target: context.target
                     })),
                     AbilityHelper.immediateEffects.damage((context) => ({
-                        target: context.getOpponent().base,
+                        target: context.source.activeAttack.getDefendingPlayer().base,
                         amount: context.target.length,
                     }))
                 ])
