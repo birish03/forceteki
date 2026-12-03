@@ -106,7 +106,10 @@ openssl rand -base64 32
 Run that last command twice, for two different secrets. Then edit `forceteki/selfhost/.env` (for example with `nano`):
 - `PLAY_HOST` and `API_HOST`: the two hostnames;
 - `COOKIE_DOMAIN`: the parent domain with a leading dot, for example `.example.com`;
-- `NEXTAUTH_SECRET` and `INTRASERVICE_SECRET`: the two secrets.
+- `NEXTAUTH_SECRET` and `INTRASERVICE_SECRET`: the two secrets;
+- `BOTS_ENABLED` (optional, `false` unless set): `true` lets the host of a private Twin Suns lobby fill its empty seats
+  with bots (Track B, `TRACK-B-BOTS.md`). It needs code that has the bots: branch `ts/bots` until they are merged into
+  `main`.
 
 Caddy (in the stack) serves HTTPS and gets its own Let's Encrypt certificates, so the droplet must not run another web
 server on ports 80 and 443. If nginx or apache is installed (for example from a certbot tutorial), stop it first:

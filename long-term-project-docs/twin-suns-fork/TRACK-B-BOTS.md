@@ -15,6 +15,78 @@ npm run bot-selfplay -- --games 12 --players 4
 
 ---
 
+## 2026-12-03 — B3: bots in the lobby
+
+**Turning it on.** Off unless the server has `BOTS_ENABLED=true` (`GameNodeConfig.botsEnabled`). On the droplet: `BOTS_ENABLED=true` in `selfhost/.env`, then `./deploy.sh` (the compose file passes it to the engine, `false` by default).
+
+**Where bots may sit.** Only in a **private, best-of-one Twin Suns** lobby (`Lobby.botsAllowed`, sent to the client in the lobby state). The lobby's owner seats them before a game starts:
+- `addBot <strategy>` seats a bot in the next empty seat. Strategies are `rules` (shown as **Normal**) and `random` (**Easy**).
+- `removeBot <id>` takes one out again.
+- Anything else is refused (`commandRejected`): a bot from anyone but the owner, in another format or a public lobby, during a game, an unknown strategy, a full lobby, or `removeBot` for a person.
+
+**A bot's seat.** A lobby user with no socket (`LobbyUserWrapper.bot`), always ready. Each gets:
+- a droid's name, the first free of IG-88, 4-LOM, R5-D4, BT-1, K-2SO, AP-5, L3-37 and C1-10P, with "(bot)" after it. A bot joining or leaving says so in the lobby chat.
+- a legal Twin Suns deck from `TestDecklistBuilder`, random for each bot.
+
+The lobby state marks it `isBot: true` with its `botStrategy`.
+
+**How bots play: `LobbyBotDriver` (`server/game/bots/LobbyBots.ts`).**
+- After every game state the lobby sends, the driver schedules one move 800 ms later, on the server's scheduler. The first bot (in seat order) with something to answer makes one move, and the lobby sends everyone the new state, which schedules the next move.
+- So bots move one at a time, a moment apart, as if someone were clicking. Nothing runs while only people have prompts.
+- A bot that answers the same prompt 60 times without getting anywhere concedes, so a stuck bot can't hang a table. Self-play has never hit this; it is a safety net.
+- An error in a bot's move is logged and recorded like any game error; the driver stops for that move.
+
+**Lobby rules with bots.**
+- **Stats:** a game with a bot is never sent to the stats sites (and Twin Suns games aren't anyway).
+- **Leaving:** bots don't keep a lobby alive. When the last person leaves, the lobby, its game and its bots go.
+- **Owner:** if the owner leaves, the lobby passes to a person, never a bot.
+- **Rematch:** when the person asking is the only one at the table, the rematch starts at once.
+- **Settings:** the client no longer locks the lobby's settings because a bot is ready, only when another person is.
+- **Undo:** asking an opponent to approve an undo is a two-player feature, so it doesn't arise.
+
+**The client** (`forceteki-client`, branch `ts/bots`):
+- Every empty seat shows the owner an **Add bot** button with an **Easy / Normal** choice.
+- A bot's seat shows "Bot · Normal" (or Easy) under its name, and the owner gets a **Remove** button.
+- The "opponent found" sound plays only when a person joins.
+
+**One bot or several?** The group asked whether limiting a game to one bot would mean less work, fewer errors and less load. It wouldn't help much, so there is no limit:
+- Twin Suns needs at least 3 players, so one bot at most would rule out practising alone (one person and two or three bots).
+- A rules-of-thumb move takes milliseconds, and bots move one at a time, so three bots cost the server about what one does.
+- Several bots run the same code as one, and that code is what self-play tests in thousands of 4-bot games.
+
+B4's lookahead (1–2 s per decision on the droplet) is when a limit might be worth having; it would be one line in `Lobby.addBot`.
+
+**Rules-of-thumb bot: the house-rule counters.** It now values them too (`counterValue`):
+- **Credit:** like Plan (1.5).
+- **Restore:** nothing while its base is undamaged; 1, rising to 2 near the end, or 3.5 when its base is the lowest.
+
+**Findings fixed** (each with a 3-player spec):
+- **IG-11 (I Cannot Be Captured):** when captured, its damage hit only one opponent's ground units; it now hits every opponent of its controller's (`IG-11ICannotBeCaptured.spec.ts`).
+- **Scanning Officer:** with several opponents its "then" step crashed: it didn't know which opponent's Smuggle resources it was replacing. Found by self-play (seed `today-mirror-1`).
+  - Cause: a "then" or "if you do" step lost the opponent its ability had chosen.
+  - Fix: `CardAbilityStep.getSubAbilityStepContext` now passes it on whenever the same player resolves the step.
+- **Tear This Ship Apart:** the same fix keeps it from asking for an opponent a second time in its "if you do" step.
+
+These two (IG-11 and the chosen-opponent fix) are real game fixes, not bot code, and could go to `main` ahead of the bots.
+
+### Specs
+- `test/server/gamenode/lobby/Bots.spec.ts`, 13 cases, through the real server and socket on the virtual clock:
+  - seating bots (names, strategies, ready, decks, chat);
+  - taking one out, and its name being reused;
+  - a game: the 800 ms pacing to the millisecond, the bots' mulligans, resources and actions up to the person's turn;
+  - a rematch accepted at once;
+  - the lobby let go when the last person leaves;
+  - and 8 refusals.
+- `test/scenarios/Bots/LobbyBotDriver.spec.ts`, 3 cases: one move per scheduled task, no move while only a person has a prompt; disposing cancels the next move; a stuck bot concedes.
+- `RulesOfThumbStrategy.spec.ts`, 2 more cases: claims Restore when its base is the lowest near the end; leaves it while its base is undamaged.
+- `MultiplayerBotFindings.spec.ts`: Scanning Officer and Tear This Ship Apart with several opponents.
+- Protocol specs: `addBot` and `removeBot` in the command list and the rejection table; `SelfHostedConfig.spec.ts` checks `BOTS_ENABLED`.
+- Client: `test/lobby/botSeats.test.tsx`, 5 cases.
+
+**Next: B4.** Lookahead, or a live game with the group first, to hear how the bots feel to play against.
+
+---
+
 ## 2026-12-03 — B2: rules of thumb, measured
 
 **The strategy:** `server/game/bots/strategies/RulesOfThumbStrategy.ts`, with its weights in `BotEvaluation.ts`. `RandomStrategy` stays as the baseline.
@@ -119,7 +191,7 @@ One bug was in the bot itself and is fixed here: it judged an attack for a unit 
   - sees no hidden cards.
 - `SelfPlay.spec.ts`: a new case checks that a mixed lineup gives each seat its strategy.
 
-**Next: B3.** Lobby integration: an "Add bot" button behind `BOTS_ENABLED`, playing the rules strategy.
+**Next: B3.** Lobby integration: an "Add bot" button behind `BOTS_ENABLED`, playing the rules strategy. (Done; see above.)
 
 ---
 

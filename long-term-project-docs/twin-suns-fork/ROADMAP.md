@@ -297,7 +297,7 @@ Bots fill empty seats and give solo practice. Neither we nor Karabast have any y
   - pick targets by value;
   - Twin Suns judgement: finish a low player (heal 5, the game's end begins), avoid having the lowest base near the end, go after whoever is winning.
   Roughly Petranaki's level or a little better.
-- **B3. In the lobby.**
+- **B3. In the lobby.** Done 2026-12-03 (`TRACK-B-BOTS.md`).
   - "Add bot" fills a seat, with a difficulty choice. Bots show by a bot name in chat and on the table.
   - A game with bots is never sent to stats.
   - About 1 session.
