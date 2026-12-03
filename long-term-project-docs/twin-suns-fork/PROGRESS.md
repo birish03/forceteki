@@ -16,6 +16,64 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-03 — Session 8, continued: house rules, more room for units, your own images
+
+The user asked for both items under the last entry's "Not built yet", plus layout changes from an annotated screenshot. Their rulings:
+- the host sets one amount, added to every base;
+- Credit and Restore work like Plan and Blast: claiming one is your action and ends your turns for the round, and nobody takes more than one;
+- an image a player uploads is seen by them alone, and a card back from the server's catalogue is seen by everyone.
+
+### House rules (engine, lobby, table)
+- **Where:** a new **House Rules** section in a private lobby's left panel, under Game Settings. The owner sets it until a player is ready, and everyone in the lobby sees it. The server refuses house rules for a public or quick lobby. At the start of setup the game's chat lists the rules in play.
+  - That panel is capped at 45% of the window and its scrollbar is 2px wide (Karabast's layout), so you have to scroll the panel to reach both sections. If players miss them, give the panel more room.
+- **Extra Base HP** (0 to 50, any format): added to every base's HP (`BaseCard.getHp`). Each base shows a "+N HP" tag, because the card itself doesn't.
+- **Credit and Restore Counters** (Twin Suns and Faux Suns): two more counters beside Plan and Blast.
+  - Claiming Credit creates a Credit token for the claimer. Claiming Restore heals 1 damage from their base; it can be claimed with an undamaged base.
+  - Everything else works as it does for Plan and Blast: claiming is your action and you pass for the rest of the phase; one counter per player per round; they return at the start of regroup; and nobody may pass while a counter they could take is left.
+  - So with 4 players and 5 counters, the fourth player claims one too, where without house rules they would just pass.
+- **Engine:**
+  - `core/HouseRules.ts` defines the rules.
+  - `Game.claimCounterTypes` lists the counters a game offers. One `counterClaimers` record replaces the separate Plan and Blast fields (`getCounterClaimer`, `setCounterClaimer`, `resetClaimedCounters`), and `ActionWindow` builds its Claim buttons from that list.
+  - The game state gains an optional `houseRules` field, sent only when a rule is on, so no other captured state changed.
+  - A game with house rules isn't reported to the stats sites.
+- **Client:** `Lobby/_subcomponents/HouseRulesSettings/`. The Claim menu and the counter badges include Credit and Restore.
+
+### Layout: more room for units (client)
+- **Each player's details** now sit in the gap between their leaders and their base: name, counters, resources, hand, deck and discard (`TwinSunsBoard/SeatInfo.tsx`, which replaces `SeatStrip.tsx`). The text scales to the space (container queries). The card-back fan hides when the space is narrow.
+- **The middle band has no height of its own.** "Waiting for … / Choose an action" sits on the line between the halves and overlaps the bases a little. It is a bit smaller than on the 1v1 board.
+- **Unclaimed counters** moved to the tray's right column, above Pass and Claim (`UnclaimedCounters.tsx`). They stay on one line, and the "Unclaimed" label drops away when it doesn't fit.
+- Checked at 1440×1000 and 1280×720, with 3 and 4 players, on your turn and not (`GALLERY.md`).
+
+### Your own card back and background (client only)
+- **Upload:** on a self-hosted server, each grid in Preferences → Cosmetics gets a "Your Image" tile. The image is resized in the browser:
+  - a card back is cut to card shape at 400×560;
+  - a background is scaled to fit 1920×1080;
+  - it is saved as WebP (JPEG where the browser can't write WebP) at most about 1.1 MB, in `localStorage` (`localCosmetics`).
+- **Who sees it:** nothing is sent to the server. Choosing your own image resets your server choice to Default, so the rest of the table sees the default card back. Choosing from the catalogue again makes your choice visible to everyone, as before.
+- **Using it:** your own deck shows your image, and so does your table background. Replace and Remove sit under the tile. A change in one tab reaches the player's other tabs.
+- **Code:**
+  - `_utils/localCosmetics.ts` handles resizing, checks and storage;
+  - `CosmeticsContext` exposes `localImagesInUse` and the upload, choose and remove actions;
+  - `Preferences/_subComponents/OwnImageItem.tsx` is the new tile.
+- The user ruled out hosting uploads, so nothing on the server stores them.
+
+### Checked
+- **Engine:**
+  - lint, validate-cards and validate-specs;
+  - the full suite in parallel (11,027 specs, 0 failures);
+  - the undo suite, the non-game specs and `capture-states --check`;
+  - new: `test/scenarios/HouseRules.spec.ts` (10 specs), `test/server/gamenode/lobby/HouseRules.spec.ts` (4), new rejections in `CommandRejections.spec.ts`, and the `twinSunsHouseRules.player2` render capture.
+- **Client:**
+  - lint and the tests (92), with new ones for the house rules, the layout, the uploads (storage, resizing, the picker, the board) and the house-rules capture;
+  - the uploads end to end in Chromium: a card back kept as a 10 KB WebP of 400×560 from a 1200×800 PNG, and a background of 27 KB. The server choice was cleared, and the board drew both;
+  - the lobby against the engine (`tools/twin-suns-house-rules-lobby.js`): the host's changes reach a guest, whose settings are greyed out.
+
+### Next
+- The user merges and deploys. The engine changes are on birish03/forceteki#4; the client branch needs a new PR, since #2 merged.
+- Then: playtest reports, and the "each opponent chooses" cards from the previous entry.
+
+---
+
 ## 2026-12-03 — Session 8, continued: fixes from the first playtest
 
 The user's friends played a few three-player games and sent a list. Ruling from the user: **"each enemy unit" means every opponent's units**, and **"a deck" lets you pick any player's deck, yourself included, in one question.**

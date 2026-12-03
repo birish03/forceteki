@@ -9,6 +9,41 @@ Phases 1–4 are engine and server work: they have no new visuals, and their pro
 
 ---
 
+## 2026-12-03 — House rules, and more room for units
+
+Folder: [`screenshots/2026-12-03-layout-house-rules/`](screenshots/2026-12-03-layout-house-rules/)
+
+The user's annotated screenshot asked for each player's details to move into the empty space between their leaders and base, and for the middle of the table to shrink. Sources:
+- **Boards:** `tools/twin-suns-layout-preview.js`, which draws the captured `twinSunsBoard`, `twinSunsBoard3p` and new `twinSunsHouseRules` states through `/BoardPreview`.
+- **Lobby:** `tools/twin-suns-house-rules-lobby.js`, run against the engine and the self-hosted client.
+
+| | |
+|---|---|
+| ![Before](screenshots/2026-12-03-layout-house-rules/01-four-players-before.jpg) | **1. Before.** Each seat had a strip along its outer edge with the name, counters, resources, hand, deck and discard. A band across the middle held the prompt and the unclaimed counters. |
+| ![After](screenshots/2026-12-03-layout-house-rules/02-four-players-after.jpg) | **2. After.** Each player's details sit between their leaders and their base. The strips and the middle band are gone, so the arenas are taller. The prompt sits on the line between the halves, over the edges of the bases. The unclaimed counters moved to the bottom right, in your tray. |
+| ![Three players](screenshots/2026-12-03-layout-house-rules/03-three-players-after.jpg) | **3. Three players,** with your seat across the bottom. |
+| ![Lobby](screenshots/2026-12-03-layout-house-rules/04-house-rules-lobby.jpg) | **4. House Rules in a lobby.** They sit under Game Settings in the left panel; scroll the panel down to reach them. Han, the host, gives every base 10 extra HP and adds the Credit and Restore counters, and the chat tells everyone. The other players see the settings greyed out. |
+| ![Your turn](screenshots/2026-12-03-layout-house-rules/05-house-rules-your-turn.jpg) | **5. A game with house rules, on your turn.** Every base is tagged "+5 HP". player1 claimed the Credit counter and has 1 Credit. Plan, Blast and Restore wait above your Pass and Claim buttons; Pass is greyed out while there's a counter you can claim. |
+| ![Smaller window](screenshots/2026-12-03-layout-house-rules/06-four-players-1280x720.jpg) | **6. A 1280×720 window,** four players. |
+| ![Smaller window, house rules](screenshots/2026-12-03-layout-house-rules/07-house-rules-1280x720.jpg) | **7. 1280×720 with house rules.** When the tray is narrow, the "Unclaimed" label drops away and the counters stay. |
+
+---
+
+## 2026-12-03 — Your own card back and background
+
+Folder: [`screenshots/2026-12-03-own-images/`](screenshots/2026-12-03-own-images/)
+
+Chromium against the client in self-hosted mode, with a stand-in catalogue of two card backs. The uploads are made-up images: a 1200×800 "MINE" and a 2400×1350 "MY TABLE".
+
+| | |
+|---|---|
+| ![Upload tile](screenshots/2026-12-03-own-images/01-upload-tile.jpg) | **1. Preferences → Cosmetics on a self-hosted server.** Next to the catalogue's card backs is a "Your Image" tile for uploading your own. The note says who sees what. |
+| ![Own card back](screenshots/2026-12-03-own-images/02-own-card-back.jpg) | **2. After the upload,** your image is chosen, cut to the shape of a card. Replace and Remove sit under it. |
+| ![Own background](screenshots/2026-12-03-own-images/03-own-background.jpg) | **3. The table background works the same way.** It is kept whole, scaled down to fit. |
+| ![At the table](screenshots/2026-12-03-own-images/04-board-with-own-images.jpg) | **4. At the table,** your deck (bottom left) is in your own sleeve, over your own background. The other players see your deck in the default card back, over their own backgrounds. |
+
+---
+
 ## 2026-12-03 — Playtest fixes: the three-player table and the distribution buttons
 
 Folder: [`screenshots/2026-12-03-playtest-fixes/`](screenshots/2026-12-03-playtest-fixes/)

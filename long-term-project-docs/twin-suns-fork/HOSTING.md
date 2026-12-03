@@ -187,7 +187,9 @@ The friend flow, the nickname and the home page were checked end to end with fou
 - **Updates:** `./deploy.sh` (a few minutes; most of it is installing the client's packages and building it).
 - **Costs:** the droplet about $24 a month, plus the domain. DigitalOcean bills a droplet even while powered off. To pause
   spending between playtest seasons, take a snapshot and destroy it (snapshots cost cents).
-- **New card backs or backgrounds:** add the images to `selfhost/cosmetics/` on GitHub, then `./deploy.sh`.
+- **New card backs or backgrounds:** add the images to `selfhost/cosmetics/` on GitHub, then `./deploy.sh`. These are the
+  shared ones everyone at the table sees. A player can also upload their own in Preferences → Cosmetics; it stays in their
+  browser, only they see it, and nothing is stored on the server.
 - **Backups:** nothing on the server needs backing up. Players' nicknames, decks and cosmetics choices live in their own browsers, and the code is
   on GitHub. Rebuilding the droplet from scratch is just the deploy steps again.
 - **Security:** keep the droplet patched (enable unattended-upgrades), SSH keys only, and only 80/443/22 open. Don't advertise
