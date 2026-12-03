@@ -67,6 +67,39 @@ describe('Rules-of-thumb bot', function () {
             expect(context.p3Base.damage).toBe(5);
         });
 
+        it('claims the Restore counter (a house rule) when its own base is the lowest near the end', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                houseRules: { creditCounter: true, restoreCounter: true },
+                player1: { base: { card: 'administrators-tower', damage: 25 }, resources: 0, hasInitiative: true },
+                player2: { groundArena: ['wampa'] },
+                player3: {},
+            });
+            const { context } = contextRef;
+
+            playTurn(botFor(context.player1.player.id));
+
+            expect(context.getChatLogs(3).join('\n')).toContain('player1 claims the Restore counter and passes');
+            expect(context.p1Base.damage).toBe(24);
+        });
+
+        it('leaves the Restore counter while its own base is undamaged', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                houseRules: { creditCounter: true, restoreCounter: true },
+                player1: { resources: 0, hasInitiative: true },
+                player2: {},
+                player3: {},
+            });
+            const { context } = contextRef;
+
+            playTurn(botFor(context.player1.player.id));
+
+            const log = context.getChatLogs(3).join('\n');
+            expect(log).toContain('player1 claims the');
+            expect(log).not.toContain('player1 claims the Restore counter');
+        });
+
         it('leaves a low player alone when finishing them would hand the win to someone well ahead, and goes after the leader', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',

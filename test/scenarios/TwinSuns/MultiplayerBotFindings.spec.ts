@@ -429,5 +429,47 @@ describe('Twin Suns: what the bots found', function () {
             expect(context.player3.exhaustedResourceCount).toBe(0);
             expect(context.player2).toBeActivePlayer();
         });
+
+        it('Scanning Officer: the chosen opponent\'s Smuggle resources are replaced from that opponent\'s deck', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['scanning-officer'], hasInitiative: true },
+                player2: { resources: ['pyke-sentinel', 'collections-starhopper', 'reckless-gunslinger'], deck: ['wampa', 'atst'] },
+                player3: { resources: ['cartel-spacer', 'alliance-xwing', 'battlefield-marine'] },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.scanningOfficer);
+            context.player1.clickPrompt('player2');
+            context.player1.clickDone();
+
+            expect(context.collectionsStarhopper).toBeInZone('discard', context.player2);
+            expect(context.recklessGunslinger).toBeInZone('discard', context.player2);
+            expect(context.wampa).toBeInZone('resource', context.player2);
+            expect(context.atst).toBeInZone('resource', context.player2);
+            expect(context.player2.resources.length).toBe(3);
+            expect(context.player3.resources.length).toBe(3);
+            expect(context.player2).toBeActivePlayer();
+        });
+
+        it('Tear This Ship Apart: the chosen opponent resources the top card of their own deck, without being chosen again', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['tear-this-ship-apart'], leader: 'jabba-the-hutt#crime-boss', base: 'echo-base', hasInitiative: true },
+                player2: { deck: ['awing'], resources: ['wampa'] },
+                player3: { deck: ['yoda#old-master'], resources: ['battlefield-marine', 'atst'] },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.tearThisShipApart);
+            context.player1.clickPrompt('player3');
+            context.player1.clickCardInDisplayCardPrompt(context.battlefieldMarine);
+
+            expect(context.battlefieldMarine).toBeInZone('groundArena', context.player1);
+            expect(context.yoda).toBeInZone('resource', context.player3);
+            expect(context.player3.resources.length).toBe(2);
+            expect(context.player2.resources.length).toBe(1);
+            expect(context.player2).toBeActivePlayer();
+        });
     });
 });

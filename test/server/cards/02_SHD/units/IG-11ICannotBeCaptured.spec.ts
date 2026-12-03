@@ -113,5 +113,34 @@ describe('IG-11, I Cannot Be Captured', function() {
             expect(context.lomPyke).toHaveExactUpgradeNames([]);
             expect(context.lomPyke.damage).toBe(0);
         });
+
+        it('IG-11\'s on capture should deal 3 damage to the ground units of every opponent of his controller in a Twin Suns game', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['arrest'],
+                    groundArena: ['battlefield-marine'],
+                    spaceArena: ['cartel-spacer']
+                },
+                player2: {
+                    groundArena: ['ig11#i-cannot-be-captured', 'wampa']
+                },
+                player3: {
+                    groundArena: ['atst', 'pyke-sentinel']
+                }
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.arrest);
+            context.player1.clickCard(context.ig11);
+
+            expect(context.ig11).toBeInZone('discard');
+            expect(context.battlefieldMarine).toBeInZone('discard');
+            expect(context.cartelSpacer.damage).toBe(0);
+            expect(context.atst.damage).toBe(3);
+            expect(context.pykeSentinel).toBeInZone('discard');
+            expect(context.wampa.damage).toBe(0);
+        });
     });
 });

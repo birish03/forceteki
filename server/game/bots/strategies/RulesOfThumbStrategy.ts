@@ -246,7 +246,9 @@ export class RulesOfThumbStrategy implements IBotStrategy {
     /**
      * What taking a counter is worth (Twin Suns, CR 12.5.2): Blast is 1 damage to every opponent's base, so worth more
      * with more opponents and near the end (and it can eliminate someone); the initiative is acting first next round;
-     * the plan improves the hand. Once the game ends this phase, only Blast still matters.
+     * the plan improves the hand. Two more are house rules (RULES.md): a Credit token, which pays 1 of a later cost, and
+     * Restore, which heals 1 damage from the bot's own base. Once the game ends this phase, only Blast and Restore still
+     * matter, since base HP decides the winner.
      */
     private counterValue(arg: string, view: BotBoardView): number {
         const opponents = view.opponents;
@@ -264,7 +266,15 @@ export class RulesOfThumbStrategy implements IBotStrategy {
                 }
                 return view.me.hasInitiative() ? 1.5 : 2.5;
             case 'claimPlan':
+            case 'claimCredit':
                 return view.gameEndsThisPhase ? 0 : 1.5;
+            case 'claimRestore': {
+                if (view.me.base.damage === 0) {
+                    return 0;
+                }
+                // most when its base is the lowest near the end: 1 HP may keep it in the game, or decide who wins
+                return view.nearEnd ? (view.amLowest ? 3.5 : 2) : 1;
+            }
             default:
                 return 0;
         }
