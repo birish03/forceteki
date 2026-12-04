@@ -48,7 +48,7 @@ The map keeps one art per family (per variant type for promos), so that is right
 - Only for the test here: the container needed this session's proxy (`--network host`, `HTTPS_PROXY`, `NODE_USE_ENV_PROXY=1` and the proxy's CA). The droplet has direct internet access, so `deploy.sh` has none of that.
 
 ### Next
-- **The user:** merge the step 2 PR, then redeploy. The first deploy downloads about 3,900 images (a few minutes) and uses about 860 MB; later deploys fetch only new arts. Check `https://<play host>/card-art/v1/standard/<an art id>.webp` loads (ids are in `selfhost/card-art-build/catalogue.json`).
+- **The user:** merge the step 2 PR (birish03/forceteki#7), then redeploy. The first deploy downloads about 3,900 images (a few minutes) and uses about 860 MB; later deploys fetch only new arts. Check `https://<play host>/card-art/v1/standard/<an art id>.webp` loads (ids are in `selfhost/card-art-build/catalogue.json`).
 - **Step 3, choosing the art:** the engine reads the catalogue and picks each card's art when a deck is loaded. A player setting: Standard / Best available / Random alt. Best available: leaders take Showcase; other cards take Prestige, then Hyperspace, then Standard. Random alt: any art, Weekly Play and other promos included, or Standard. A deck that names a variant printing (swudb) keeps it.
 - **Step 4:** the art goes into the game state, the client builds the image link from `catalogue.imageRoot`, and the captures are regenerated.
 
