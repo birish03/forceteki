@@ -16,6 +16,30 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-04 — Session 9: the bots merged into `main`
+
+The group played several games with one or two bots on the droplet (deployed from `ts/bots`). The bots played well, and the user liked that each bot's deck is random. That was the roadmap's condition for merging Track B, so it is merged into `main` in both repos, through pull requests from `claude/elegant-hopper-x6do81`.
+
+- **Engine:** `ts/bots` already held all of `main`, so the merge has no conflicts. Besides the bots (B1–B3, `TRACK-B-BOTS.md`), this brings to `main` what was only on `ts/bots` and `claude/lucid-ramanujan-orro41`: the cards where each opponent chooses and the four crash fixes from the bot sweep (Lama Su, A New Adventure, Baylan Skoll, AAT Incinerator). See the entry below.
+- **Client:** `ts/bots` (Add bot and Remove on empty seats, "Bot · Normal" under a bot's name) merged with no conflicts.
+- **Deploy:** on the droplet, set `BRANCH=main` in `selfhost/.env` (it is `ts/bots` now), keep `BOTS_ENABLED=true`, and run `./deploy.sh`. The code still keeps bots off unless that switch is on. After the merge the `ts/bots` branches are no longer needed.
+- **Alt-art images (decided today):** hosted on the droplet and served by Caddy, rather than in DigitalOcean Spaces (`ROADMAP.md`, Phase 6b.2). The user is checking the droplet's free disk.
+
+### Checked
+- **Engine:**
+  - eslint, validate-cards, validate-specs and `capture-states --check` pass;
+  - the full suite in parallel: 11,092 specs, 0 failures;
+  - the undo suite in parallel: 9,525 specs, 0 failures;
+  - the non-game specs: 1,369, 0 failures.
+- **Self-play:** 40 four-player games with the rules bot in every seat, and 30 three-player games of one rules bot against two random bots (seeds `merge-1204-rules4` and `merge-1204-mixed3`). Every game ended, with no errors. The rules bot won all 30 of its games against the random bots.
+- **Client:** lint (warnings only, all from before), the tests (99, against this branch's captured states) and `next build` pass.
+
+### Next
+- **The user:** merge the engine PR, then the client PR; switch the droplet to `main` and redeploy; check the droplet's free disk.
+- **Phase 6b.2, alt arts.** First merge upstream Karabast `main` (last merged 2026-12-01), since alt arts touch the card download and the game state. This session's GitHub access covered only the two forks, so the next session has to add upstream as a read-only repository first. Then step 1: a variant-map script of our own, kept apart from `fetchdata.js`. Count the variants and measure the images' total size against the droplet's free disk.
+
+---
+
 ## 2026-12-03 — Session 8, continued: cards where each opponent chooses
 
 While the bots branch is playtested, the user put these cards first: the ones the first playtest entry listed as still using one chosen opponent (CR 7.1.4a, `RULES.md`).
