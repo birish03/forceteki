@@ -74,6 +74,24 @@ These are not part of the CR. Each is off unless the host turns it on, and a gam
 | Extra base HP | The host picks an amount from 0 to 50, and every base's HP goes up by that amount. Works in any format. | `core/HouseRules.ts`, `BaseCard.getHp` |
 | Credit and Restore counters | Twin Suns and Faux Suns only. Two more counters to claim in the action phase, each turned on separately. **Credit:** the claimer creates a Credit token. **Restore:** the claimer heals 1 damage from their base. They follow the Plan and Blast rules (12.5.3–12.5.5, 12.6.1a/b): claiming one is your action and you pass for the rest of the phase; each player claims one counter a round; they return to the centre at the start of regroup. With 4 or 5 counters every player claims one, so the last claim ends the phase, and 12.6.1c's "remaining player may pass" doesn't come up. | `ClaimCounterSystem`, `Game.claimCounterTypes` |
 
+## 2v2 Twin Suns (house format, decided by the user 2026-12-04)
+Not part of the CR, and not Always Two (Doubles), the official 2v2 format, which comes later (roadmap 8b). Twin Suns rules (§11, §12) apply unless a row here says otherwise. Specs: `test/scenarios/TwinSuns/Teams/`.
+
+| ID | Rule | Status |
+|---|---|---|
+| T1 | **Decks and players:** four players with ordinary Twin Suns decks (two leaders each), in two teams of two. | todo |
+| T2 | **Teams and seats:** the host of a private Twin Suns lobby turns on Teams and assigns each player or bot to Team 1 or 2. Teammates sit across, so turns go clockwise and alternate teams (A, B, A, B; CR 11.2.3). | todo |
+| T3 | **Opponents:** a player's opponents and enemies are the other team's two players, never the teammate. "An opponent", "each opponent", "enemy" and the defending player only ever mean them. Units attack only enemy units and enemy bases (6.3.1). | todo |
+| T4 | **Friendly means the team:** the teammate's units, upgrades, resources, leaders and base are friendly. An effect, condition or cost that says "friendly" can use them (upstream ruling R24). Example: "give an Experience token to any number of friendly units" may pick the teammate's units. | todo |
+| T5 | **Only your own:** you attack only with units you control (Mon Mothma's "attack with any number of friendly units" uses only yours; so do Ambush and "attack with a unit"). You play only your own cards, pay only with your own resources, deploy only your own leaders (and so use Plot only then), and use only your own cards' action abilities. Exploit defeats only your own units, and Coordinate counts only your own. A teammate's resources can be chosen by "friendly resource" effects but never spent (R46). | todo |
+| T6 | **"You", "your", "you control"** mean the player alone: "your base", "your hand", "a unit you control", "if you control …", "you played …" never include the teammate. | todo |
+| T7 | **Sentinel** protects only its controller's units and base, as in Twin Suns (11.4.4). A teammate's Sentinel doesn't stop an attack on you. | todo |
+| T8 | **Bounty** is collected by an enemy of the unit's controller. If its controller or their teammate defeats or captures it, the defeating player chooses which enemy collects it (R41). | todo |
+| T9 | **Elimination** works as in Twin Suns (11.3), and the eliminator heals 5 (12.6.2). Afterwards the eliminated player's teammate plays on alone. | todo |
+| T10 | **Winning:** after the first elimination, the game ends at the end of that phase (12.7.1, 12.7.2). The team with the most base HP left, both bases added up and an eliminated player's base counting 0, wins; tied teams share the victory. If one team has no players left, the game ends at once and the other team wins. A win or loss from a card effect applies to the whole team (R50). | todo |
+| T11 | **Teammates see each other's hands.** The enemies still see neither hand. | todo |
+| T12 | **Team chat:** the two teammates have a chat only they see, beside the table chat. | todo |
+
 ## Questions answered by CR v8.0
 These were open in our plan; the official text settles them.
 - **Passing:** see 12.5.3 and 12.6.1a–c.
