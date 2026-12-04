@@ -1,9 +1,11 @@
 # Track B — Bots: progress log
 
-The bots' own log, kept on branch `ts/bots` apart from `PROGRESS.md`, so the two tracks don't conflict when `main` is
-merged in. The plan is in `ROADMAP.md`, "Track B — Bots". Newest entry first.
+The bots' own log, apart from `PROGRESS.md`. The plan is in `ROADMAP.md`, "Track B — Bots". Newest entry first.
 
-**Working on this branch:** merge `main` in at the start of each session (`git merge origin/main`). Then:
+The bots were built on branch `ts/bots` and merged into `main` on 2026-12-04, so they ship with every deploy (still off
+unless the server sets `BOTS_ENABLED=true`). Further bot work (B4) branches from `main` like any other work.
+
+**Running self-play:**
 
 ```bash
 npm run build
@@ -12,6 +14,16 @@ npm run build
 ```bash
 npm run bot-selfplay -- --games 12 --players 4
 ```
+
+---
+
+## 2026-12-04 — Merged into `main`
+
+The group played a few games with one or two bots each on the droplet (deployed from `ts/bots`) and found them good to
+play against. Since that was the roadmap's condition, `ts/bots` was merged into `main` in both repos (details and checks
+in `PROGRESS.md`). `ts/bots` is no longer needed; the droplet deploys `main` again.
+
+**Next:** B4 (lookahead) is optional now and waits until the group asks for stronger bots.
 
 ---
 
