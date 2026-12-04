@@ -16,6 +16,52 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-04 — Session 9, continued: alt arts, steps 3 and 4 (choosing the art, and showing it)
+
+The user merged step 2 (#7) and chose to deploy once steps 3 and 4 were both done, since step 3 alone shows nothing. Both are in this one pair of PRs, so one deploy brings the alt arts to the table.
+
+### Step 3: choosing the art (engine)
+- **`server/utils/cardArt/CardArtCatalogue.ts`** reads `catalogue.json`, which the deploy writes, once when the server starts (`CARD_ART_CATALOGUE`). No file, or an unreadable one, means standard art everywhere: it logs, and never stops the server. It keeps only well-formed arts: the image root must be a plain path on the site, and an art id letters, digits, `_` and `-`, since the client builds links from both.
+- **The choice:**
+  - **Best available** is the default, and bots get it too. It takes the first of Showcase, Prestige, Hyperspace that a card has. Showcase is only ever a leader's art and Prestige never is, so that one order gives the user's rules: leaders get Showcase, other cards Prestige and then Hyperspace. Promos (Weekly Play and the rest) are never picked, so the 8 leaders with only promo arts stay Standard.
+  - **Random alt** picks uniformly among all of the card's arts and its standard art, for each copy on its own. So three Battlefield Marines can show three different arts.
+  - **Standard.**
+- **When:** each card's art is picked once, in `Player.prepareDecksAsync`, and each token's in `Game.generateToken`. So a card never changes art mid-game. A change of choice applies from the player's next game.
+- `card.art` is a plain field, not snapshot state. It is cosmetic, never read by the rules, and set before the game's first snapshot or as a token is made, so undo can't change it. Undo mode runs the new scenario specs too.
+- **The choice's path:** on a self-hosted server nobody signs in, so the choice travels the same way as the card back. It is kept in the browser (`cosmetics.cardArt`), sent with the player's identity and with `setCosmetics`, and checked by `AnonymousUser.normalizeCosmeticsSelection`. The Lobby passes it into the game settings.
+- **swudb variants (the roadmap's "use the deck's variant"):** moot. A swudb deck export gives only each card's id and count, and its set codes are the standard printings, so a deck never names a variant.
+
+### Step 4: showing it (engine → client)
+- **Engine:** each visible card sends `art: { root, id }` in `getState`, in the short summaries, in displayed prompt cards (searches and reveals), in ongoing-effect sources and as `clientUIProperties.lastPlayedCardArt`. A hidden card sends no art, as it sends no `setId`.
+- **Client:**
+  - `s3CardImageURL` links an art to `<root>/<format>/<id><side>.webp` on the play site, with the same side suffixes as Karabast's images (`-base` for a leader side, `-base2` for a double-sided leader's other side). The card-art tool names its images to match.
+  - A clone shows the standard image of the card it copies. The art is English only, so it is shown whatever the image language.
+  - The cards in chat, popups, the ongoing-effects panel, the opponent's last played card and the leader flip preview carry it too.
+- **The setting:** Preferences → Cosmetics → **Card Art** (self-hosted only): Best available, Random alt, Standard, each with a line saying what it does.
+  - Found while testing: the browser's preference loader copies only the cosmetics fields it knows, so it would have dropped `cardArt` on every reload. Fixed, with a test that fails without the fix.
+- **Captures:** the render board's player1 chose Best available on the real art ids (`test/helpers/CardArtFixtures.ts`), and player2 Standard. The client's render tests check each of player1's units and base link to their alternate art, and player2's to the standard images.
+- **Deploy:** `docker-compose.yml` mounts `card-art-build/` into the engine read-only, with `CARD_ART_CATALOGUE=/card-art/catalogue.json`. `deploy.sh` sets `CARD_ART_VERSION` from the catalogue, so a changed catalogue restarts the engine, as the cosmetics catalogue does. `HOSTING.md` says so.
+
+### Checked
+- **Engine:**
+  - eslint, validate-cards, validate-specs and `capture-states --check` all pass.
+  - test-parallel: 11,166 specs, 0 failures.
+  - test-parallel-undo: 9,536 specs, 0 failures.
+  - test-nongame: 1,432 specs, 0 failures.
+  - New specs: the catalogue (12), the card art scenario (7, also in undo mode), and a self-hosted server end to end (5: each player's choice as both see it, the default, a change in the lobby, a change mid-game, and a server with no catalogue).
+- **Client:** `npm run lint` (no new warnings), `npm run build` (self-hosted), and `npm run test:run`: 112 tests, against this branch's captures (`npm run states -- --local`). The new tests are render tests on the board captures, a unit test of the links (leader sides, a token, a clone, another language) and the browser choice surviving a reload.
+- **In a real game** (`tools/twin-suns-card-art.js`, screenshots in `GALLERY.md`):
+  - The engine ran with step 2's catalogue (it logged arts for 2,448 cards) and bots. The self-hosted client served step 2's images.
+  - Leia chose Standard and Han kept the default. They played a Twin Suns game with two bots through the setup until the bots had played.
+  - Han's view had 15 alternate-art images and Leia's 11, none broken. Each player's cards were in their owner's art in both views.
+  - Bots get Best available too.
+
+### Next
+- **The user:** merge both PRs (engine and client), then deploy once. The engine restarts with the catalogue. Everyone starts on Best available, and the setting is under Preferences → Cosmetics → Card Art.
+- Possible follow-ups, none needed now: a choice per card (e.g. a favourite art); images in other languages (the official image server has some); our own copy of the standard images (Phase 7).
+
+---
+
 ## 2026-12-04 — Session 9, continued: alt arts, step 2 (the images on the droplet)
 
 The user merged #6 (with step 1) and client #5, and confirmed the promo question: every organised-play promo other than Weekly Play (prize walls, judge promos, tournament prizes, event packs) is treated like Weekly Play, so only Random alt picks it, never Best available. That is in the roadmap's step 3.
