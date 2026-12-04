@@ -58,6 +58,7 @@ import { checkServerRoleUserPrivileges } from '../utils/authUtils';
 import { CosmeticAlreadyExistsError, CosmeticsService } from '../utils/cosmetics/CosmeticsService';
 import { RegisteredCosmeticType } from '../utils/cosmetics/CosmeticsInterfaces';
 import type { ICosmeticEntity } from '../utils/cosmetics/CosmeticsInterfaces';
+import { CardArtCatalogue } from '../utils/cardArt/CardArtCatalogue';
 import type { IActiveModActionCacheEntry,
     IModerationAction,
     IReportingDisabledState,
@@ -421,6 +422,9 @@ export class GameServer {
     private readonly userFactory: UserFactory;
     public readonly deckService: DeckService = new DeckService();
     public readonly cosmeticsService?: CosmeticsService;
+
+    /** The alternate card arts this server has images of, read once at startup (none unless the config names a catalogue) */
+    public readonly cardArtCatalogue: CardArtCatalogue;
     public readonly swuStatsHandler: SwuStatsHandler;
     public readonly swuBaseHandler: SwuBaseHandler;
     public readonly swuDbDeckFetcher: SwuDbDeckFetcher;
@@ -495,6 +499,7 @@ export class GameServer {
         this.serverSettingsCache = serverSettingsCache;
         this.featureFlagsCache = featureFlagsCache;
         this.cosmeticsService = cosmeticsService;
+        this.cardArtCatalogue = CardArtCatalogue.loadFile(config.cardArtCataloguePath);
         this.modActionService = modActionCache;
         this.userFactory = userFactory ?? new UserFactory();
         this.userFactory.allowAnonymousNicknames = config.allowAnonymousNicknames;

@@ -84,9 +84,7 @@ export class DisplayCardsForSelectionPrompt extends DisplayCardPrompt<IDisplayCa
 
     protected override getDisplayCards(): IDisplayCard[] {
         return this.displayCards.map(({ card, selectionState }) => ({
-            cardUuid: card.uuid,
-            setId: card.setId,
-            internalName: card.internalName,
+            ...this.displayCardIdentity(card),
             selectionState,
             displayText: this.displayTextByCardUuid?.get(card.uuid),
             selectionOrder: selectionState === DisplayCardSelectionState.Selected && this.showSelectionOrder

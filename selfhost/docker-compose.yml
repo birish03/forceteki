@@ -80,6 +80,13 @@ services:
             SWUBASE_CLIENT_SECRET: disabled
             # set by deploy.sh from the cosmetics catalogue: a new catalogue restarts the engine, which reads it at startup
             COSMETICS_VERSION: ${COSMETICS_VERSION:-none}
+            # the alternate card arts deploy.sh made with card-art-tool/, which the engine picks each card's art from
+            # (server/utils/cardArt/CardArtCatalogue.ts); with no catalogue every card shows its standard art
+            CARD_ART_CATALOGUE: /card-art/catalogue.json
+            # set by deploy.sh from that catalogue: a new one restarts the engine, which reads it at startup
+            CARD_ART_VERSION: ${CARD_ART_VERSION:-none}
+        volumes:
+            - ./card-art-build:/card-art:ro
         depends_on:
             dynamodb-init:
                 condition: service_completed_successfully

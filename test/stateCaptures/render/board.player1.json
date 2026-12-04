@@ -13,6 +13,10 @@
               "set": "SOR",
               "number": 172
             },
+            "art": {
+              "root": "/card-art/v1",
+              "id": "4717353445"
+            },
             "controllerId": "111",
             "ownerId": "111",
             "aspects": [
@@ -34,6 +38,10 @@
             "setId": {
               "set": "SOR",
               "number": 126
+            },
+            "art": {
+              "root": "/card-art/v1",
+              "id": "4044247541"
             },
             "controllerId": "111",
             "ownerId": "111",
@@ -198,6 +206,10 @@
               "set": "SOR",
               "number": 164
             },
+            "art": {
+              "root": "/card-art/v1",
+              "id": "0635185029"
+            },
             "controllerId": "111",
             "ownerId": "111",
             "aspects": [
@@ -225,6 +237,10 @@
             "setId": {
               "set": "SOR"
             },
+            "art": {
+              "root": "/card-art/v1",
+              "id": "9570161491"
+            },
             "controllerId": "111",
             "ownerId": "111",
             "aspects": [],
@@ -243,6 +259,10 @@
             "id": "8752877738",
             "setId": {
               "set": "SOR"
+            },
+            "art": {
+              "root": "/card-art/v1",
+              "id": "7622451789"
             },
             "controllerId": "111",
             "ownerId": "111",
@@ -263,6 +283,10 @@
             "setId": {
               "set": "SOR",
               "number": 95
+            },
+            "art": {
+              "root": "/card-art/v1",
+              "id": "8872086850"
             },
             "controllerId": "111",
             "ownerId": "111",
@@ -291,6 +315,10 @@
             "setId": {
               "set": "SOR",
               "number": 9
+            },
+            "art": {
+              "root": "/card-art/v1",
+              "id": "6481531634"
             },
             "controllerId": "111",
             "ownerId": "111",
@@ -323,6 +351,10 @@
             "setId": {
               "set": "SOR",
               "number": 225
+            },
+            "art": {
+              "root": "/card-art/v1",
+              "id": "9510651427"
             },
             "controllerId": "111",
             "ownerId": "111",
@@ -360,6 +392,10 @@
             "set": "SOR",
             "number": 9
           },
+          "art": {
+            "root": "/card-art/v1",
+            "id": "6481531634"
+          },
           "controllerId": "111",
           "ownerId": "111",
           "aspects": [
@@ -390,6 +426,10 @@
         "setId": {
           "set": "SHD",
           "number": 22
+        },
+        "art": {
+          "root": "/card-art/v1",
+          "id": "3795981604"
         },
         "controllerId": "111",
         "ownerId": "111",

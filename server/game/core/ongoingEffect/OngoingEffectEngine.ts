@@ -325,6 +325,7 @@ export class OngoingEffectEngine extends GameObjectBase {
                 source: {
                     type: source.type,
                     setId: source.setId,
+                    art: source.art,
                     controllerId: source.controller?.id ?? source.owner?.id,
                     sourceZone: source.zoneName,
                     sourceTitle: source.title,

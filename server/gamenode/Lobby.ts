@@ -24,6 +24,7 @@ import type { GameServer } from './GameServer';
 import { CosmeticsService } from '../utils/cosmetics/CosmeticsService';
 import type { ICosmeticsSelection } from '../utils/cosmetics/CosmeticsService';
 import type { IActiveCosmetics } from '../utils/cosmetics/CosmeticsInterfaces';
+import { DefaultCardArtChoice } from '../utils/cardArt/CardArtCatalogue';
 import type { CardPool } from '../game/core/Constants';
 import { formatUsesClaimCounters, formatUsesElimination, getFormatPlayerCount } from '../game/core/GameFormats';
 import type { IHouseRules } from '../game/core/HouseRules';
@@ -1785,9 +1786,10 @@ export class Lobby {
 
     private buildGameSettings(): GameConfiguration {
         const players: IUser[] = this.users.map((user) => {
-            // a bot has no account: no preferences, and the default card back
+            // a bot has no account: no preferences, and the default card back and card art
             const preferences = user.socket?.user.getPreferences();
-            const resolvedCosmetics = this.resolveCosmetics(user.socket?.user.getCosmeticsSelection());
+            const cosmeticsSelection = user.socket?.user.getCosmeticsSelection();
+            const resolvedCosmetics = this.resolveCosmetics(cosmeticsSelection);
 
             return getUserWithDefaultsSet({
                 id: user.id,
@@ -1801,6 +1803,7 @@ export class Lobby {
                     }
                 },
                 cosmetics: resolvedCosmetics,
+                cardArt: cosmeticsSelection?.cardArt ?? DefaultCardArtChoice,
             });
         });
 
@@ -1811,6 +1814,7 @@ export class Lobby {
             players,
             undoMode: this.undoMode,
             houseRules: this.houseRules,
+            cardArtCatalogue: this.server.cardArtCatalogue,
             cardDataGetter: this.cardDataGetter,
             legalCardTitles: this.deckValidator.getLegalCardTitles(this.gameFormat, this.cardPool),
             useActionTimer: this.useActionTimers,
@@ -2847,8 +2851,9 @@ export class Lobby {
     /**
      * Changes an anonymous player's card back and background on a server that allows them to choose (a self-hosted
      * server: the choice is kept in their browser, and also comes with their identity when they connect). In a game it
-     * shows at once, to everyone at the table; otherwise it is used for the next game. A signed-in player saves theirs
-     * in their preferences instead.
+     * shows at once, to everyone at the table; otherwise it is used for the next game. The card art choice (which comes
+     * with the same selection) is always for the next game, since a card's art is picked when its deck is loaded. A
+     * signed-in player saves theirs in their preferences instead.
      */
     private setCosmetics(socket: Socket, ...args: any[]): void {
         rejectCommandUnless(

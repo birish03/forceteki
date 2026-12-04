@@ -1,3 +1,4 @@
+import type { Card } from '../../card/Card';
 import type { Game } from '../../Game';
 import type { OngoingEffectSourceBase } from '../../ongoingEffect/OngoingEffectSource';
 import { OngoingEffectSource } from '../../ongoingEffect/OngoingEffectSource';
@@ -53,6 +54,11 @@ export abstract class DisplayCardPrompt<TProperties extends IDisplayCardPromptPr
     protected abstract activePromptDisplayCardInternal(): Partial<IPlayerPromptStateProperties>;
     protected abstract defaultProperties(): Partial<TProperties>;
     protected abstract getDisplayCards(): IDisplayCard[];
+
+    /** Which card a displayed card is, and how it looks: the part of {@link IDisplayCard} every prompt sends alike */
+    protected displayCardIdentity(card: Card): Pick<IDisplayCard, 'cardUuid' | 'setId' | 'internalName' | 'art'> {
+        return { cardUuid: card.uuid, setId: card.setId, internalName: card.internalName, art: card.art };
+    }
 
     protected getDefaultWaitingPromptTitle(source: OngoingEffectSourceBase) {
         return `Waiting for opponent to use ${source.name}`;

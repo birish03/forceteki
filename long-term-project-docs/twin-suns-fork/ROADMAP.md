@@ -205,7 +205,8 @@ Not rules work, so it can go alongside Phase 6, after the playtests settle what'
      - **Hosted on the droplet, served by Caddy** (user decision, 2026-12-04), as the card backs are, rather than in DigitalOcean Spaces. The droplet has 50 GB; the converted images take about 190 MB, plus about 650 MB if the downloaded originals are kept so a size change needs no new download.
      - **Done 2026-12-04:** `selfhost/card-art-tool/build-card-art.js` (with `card-art-layout.js`, spec `test/server/scripts/CardArtLayout.spec.ts`), run by `deploy.sh`; Caddy serves `/card-art/v1/`. Karabast's names and sizes, so the client builds links the same way. 3,903 images from 3,546 arts: 227 MB, plus 634 MB of originals. Details are in `PROGRESS.md`.
      - **Source:** the official image server, with the links the card API gives (`cdn.starwarsunlimited.com`, already allowed in the environment). Karabast takes English images from swudb.com, which has sharper scans, but swudb numbers promo sets its own way. The official images are at least 300×419, about the 400 px Karabast's large images use.
-  3. **Choosing art.** A player setting: Standard, Best available or Random alt. The art is picked once, when the deck loads, so a card doesn't change art mid-game. If a swudb deck already names a variant printing, we use that one. Decided by the user (2026-12-02):
+  3. **Choosing art.** A player setting: Standard, Best available or Random alt. The art is picked once, when the deck loads, so a card doesn't change art mid-game. ~~If a swudb deck already names a variant printing, we use that one.~~ Moot: a swudb deck names only standard printings (its export gives each card's id and count, and its set codes are the standard ones). Decided by the user (2026-12-02):
+     - **Done 2026-12-04:** `server/utils/cardArt/CardArtCatalogue.ts`; each card's art is picked in `Player.prepareDecksAsync`, each token's in `Game.generateToken`. Default Best available, bots included. Details are in `PROGRESS.md`.
      - **No foils:** a foil looks the same as its non-foil art on screen.
      - **Leaders:** the Showcase art, which is in practice a leader's only alt art; otherwise Standard.
      - **Other cards, Best available:** Prestige > Hyperspace > Standard. It always takes Prestige when a card has one.
@@ -213,9 +214,10 @@ Not rules work, so it can go alongside Phase 6, after the playtests settle what'
      - **Other organised-play promos** (prize walls, event packs, judge promos, tournament prizes; about 500 arts) are treated like Weekly Play: only Random picks them (user, 2026-12-04).
      - The card data (2026-12-04): 178 leaders have an alt art, and 170 of them have both a Hyperspace and a Showcase art. So Best available finds a Showcase for nearly every leader, and Random may also pick a leader's Hyperspace art.
   4. **Engine → client.** Each card gets an art field in the game state. It's purely cosmetic and never read by the rules. The client builds image links from it, falling back to the standard art. Everyone sees the owner's art, as at a real table. This changes `getState`, so the captured states are regenerated.
+     - **Done 2026-12-04:** `art: { root, id }` on each visible card, in displayed prompts, ongoing-effect sources and the last played card; the client's `s3CardImageURL` links to `<root>/<format>/<id><side>.webp`. The setting is in Preferences → Cosmetics on a self-hosted server. The render board captures player1 in Best available.
 - Notes:
   - the variant images are FFG's art, fine for a private group but not for public distribution;
-  - check how swudb deck exports name variant printings;
+  - ~~check how swudb deck exports name variant printings~~ they don't (checked 2026-12-04);
   - the card API and its image server are separate hosts: `admin.starwarsunlimited.com` (data) and `cdn.starwarsunlimited.com` (images).
 - Size: a few sessions, mostly the image pipeline and hosting.
 

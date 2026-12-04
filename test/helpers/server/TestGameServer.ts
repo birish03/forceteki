@@ -74,6 +74,7 @@ export function buildTestConfig(overrides: TestConfigOverrides = {}): IGameNodeC
         allowAnonymousNicknames: false,
         allowAnonymousCosmetics: false,
         botsEnabled: false,
+        cardArtCataloguePath: undefined,
         ...overrides,
     };
 }

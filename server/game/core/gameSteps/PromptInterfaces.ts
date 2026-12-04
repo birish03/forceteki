@@ -6,6 +6,7 @@ import type { BaseCardSelector } from '../cardSelector/BaseCardSelector';
 import type { GameSystem } from '../gameSystem/GameSystem';
 import type { OngoingEffectSourceBase } from '../ongoingEffect/OngoingEffectSource';
 import type { Player } from '../Player';
+import type { ICardArt } from '../../../utils/cardArt/CardArtCatalogue';
 
 export enum DisplayCardSelectionState {
     Selectable = 'selectable',
@@ -59,6 +60,7 @@ export interface ITriggerWindowSourceCard {
     uuid: string;
     name: string;
     setId?: Partial<ISetId>;
+    art?: ICardArt;
     type: string;
     printedType?: string;
 }
@@ -169,6 +171,9 @@ export interface IDisplayCard {
     cardUuid: string;
     setId: ISetId;
     internalName: string;
+
+    /** The card's alternate art, when it has one (see {@link Card.art}) */
+    art?: ICardArt;
     selectionState: DisplayCardSelectionState;
     displayText?: string;
     selectionOrder?: number;

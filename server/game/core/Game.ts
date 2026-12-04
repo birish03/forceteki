@@ -126,6 +126,7 @@ import type { IGameObjectRegistrar } from './snapshot/GameStateManager';
 import type { GameObjectId } from './GameObjectUtils';
 import { AnimationRecorder } from './animation/AnimationRecorder';
 import { buildAnimationDescriptors } from './animation/AnimationLibrary';
+import { CardArtCatalogue, CardArtChoice } from '../../utils/cardArt/CardArtCatalogue';
 
 export class Game extends EventEmitter {
     private _debug: { pipeline: boolean };
@@ -469,6 +470,13 @@ export class Game extends EventEmitter {
 
     /** The house rules the lobby's host added to this game (see {@link IHouseRules}) */
     public houseRules: Readonly<IHouseRules>;
+
+    /**
+     * The alternate card arts the server has images of, and the dice for a player who chose Random. Purely cosmetic: the
+     * rules never read a card's art. The harness sets these directly to test the choice.
+     */
+    public cardArtCatalogue: CardArtCatalogue;
+    public cardArtRandom: () => number = Math.random;
     public currentlyResolving: ICurrentlyResolving;
     public state: IGameState;
     public tokenFactories: Record<string, (player: Player, additionalProperties?: any) => ITokenCard> | null;
@@ -544,6 +552,7 @@ export class Game extends EventEmitter {
         this.manualMode = false;
         this.format = details.format ?? SwuGameFormat.Premier;
         this.houseRules = details.houseRules ?? NoHouseRules;
+        this.cardArtCatalogue = details.cardArtCatalogue ?? CardArtCatalogue.Empty;
 
         this.initializeCurrentlyResolving();
 
@@ -1982,8 +1991,17 @@ export class Game extends EventEmitter {
         player.decklist.allCards.push(token.getObjectId());
         player.outsideTheGameZone.addCard(token);
         token.initializeZone(player.outsideTheGameZone);
+        this.chooseCardArt(token, player);
 
         return token;
+    }
+
+    /**
+     * Picks the art a new card shows, for the player whose deck it is or who made the token: once, so the card keeps it all
+     * game. Undo leaves it be, as it does the rest of a card's printed data.
+     */
+    public chooseCardArt(card: Card, player: Player): void {
+        card.art = this.cardArtCatalogue.pickArt(card.id, player.user.cardArt ?? CardArtChoice.Standard, this.cardArtRandom);
     }
 
     /**

@@ -9,6 +9,21 @@ Phases 1–4 are engine and server work: they have no new visuals, and their pro
 
 ---
 
+## 2026-12-04 — Alt arts: each player's cards in the art they chose
+
+Folder: [`screenshots/2026-12-04-card-art/`](screenshots/2026-12-04-card-art/)
+
+Phase 6b.2, steps 3 and 4, against the engine with the alternate art catalogue and bots and the self-hosted client, serving the images made in step 2. Source: `tools/twin-suns-card-art.js`. Details are in `PROGRESS.md`.
+
+| | |
+|---|---|
+| ![The Card Art setting](screenshots/2026-12-04-card-art/01-card-art-setting.jpg) | **1. Preferences → Cosmetics → Card Art,** under the card sleeves and backgrounds. Leia picks Standard. Best available is the default, so Han, who never opens it, gets that, as do the bots. |
+| ![Han's view](screenshots/2026-12-04-card-art/02-han-best-available.jpg) | **2. The table as Han sees it,** after the bots' first turns, in a Twin Suns game with two bots. Han's hand is in Hyperspace art, and his leaders and the bots' leaders are in their Showcase art. Leia's leaders, top left, are standard. 15 card images on the board are alternate arts, none of them broken. |
+| ![Leia's view](screenshots/2026-12-04-card-art/03-leia-standard.jpg) | **3. The same moment as Leia sees it.** Her own hand and leaders are standard. Han's cards (right) and the bots' are still in their owners' art, because everyone sees the owner's choice, as at a real table. |
+| ![The same leaders in two arts](screenshots/2026-12-04-card-art/04-same-leaders-two-arts.jpg) | **4. A close-up of the leader row in Leia's view.** Both test decks happened to have The Armorer and Fennec Shand: Leia's (bottom left) in the standard art, Han's (bottom right) in Showcase. |
+
+---
+
 ## 2026-12-03 — Track B, B3: bots in the lobby
 
 Folder: [`screenshots/2026-12-03-bots/`](screenshots/2026-12-03-bots/)

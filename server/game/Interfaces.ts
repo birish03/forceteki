@@ -32,6 +32,7 @@ import type { Lobby, MatchmakingType } from '../gamenode/Lobby';
 import type { DamageSourceType } from './IDamageOrDefeatSource';
 import type { IInPlayCard } from './core/card/baseClasses/InPlayCard';
 import type { IOngoingAllCardsForPlayerEffectProps, OngoingAllCardsForPlayerEffect } from './core/ongoingEffect/OngoingAllCardsForPlayerEffect';
+import type { ICardArt } from '../utils/cardArt/CardArtCatalogue';
 
 // allow block comments without spaces so we can have compact jsdoc descriptions in this file
 /* eslint @stylistic/lines-around-comment: off */
@@ -457,6 +458,9 @@ export type IKeywordPropertiesWithGainCondition<TSource extends IUpgradeCard> = 
 
 export interface IClientUIProperties {
     lastPlayedCard?: ISetId;
+
+    /** The last played card's alternate art, when it has one */
+    lastPlayedCardArt?: ICardArt;
 }
 
 export interface ISetId {
@@ -763,6 +767,9 @@ export interface ICardAttributes {
 /* Ongoing effects */
 export interface IOngoingEffectSourceSummary {
     setId: { set: string; number: number };
+
+    /** The source card's alternate art, when it has one */
+    art?: ICardArt;
     type?: string;
     controllerId: string;
     sourceZone?: string;
