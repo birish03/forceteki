@@ -1,6 +1,7 @@
 const { Contract } = require('../../server/game/core/utils/Contract');
 const { SwuGameFormat } = require('../../server/game/core/Constants.js');
 const { NoHouseRules } = require('../../server/game/core/HouseRules.js');
+const { CardArtCatalogue } = require('../../server/utils/cardArt/CardArtCatalogue');
 const Util = require('./Util.js');
 const DeckBuilder = require('./DeckBuilder.js');
 const GameFlowWrapper = require('./GameFlowWrapper.js');
@@ -163,6 +164,18 @@ class GameStateBuilder {
             if (options[key].hasOwnProperty('autoSingleTarget')) {
                 players[index].player.user.settings.optionSettings.autoSingleTarget = !!options[key].autoSingleTarget;
             }
+        });
+
+        // alternate card arts (purely cosmetic): the game's catalogue and dice, and each player's choice, all before the
+        // cards are made, as each card's art is picked then
+        if (options.cardArtCatalogue) {
+            context.game.cardArtCatalogue = CardArtCatalogue.fromJson(options.cardArtCatalogue);
+        }
+        if (options.cardArtRandom) {
+            context.game.cardArtRandom = options.cardArtRandom;
+        }
+        playerKeys.forEach((key, index) => {
+            players[index].player.user.cardArt = options[key].cardArt;
         });
 
         // pass decklists to players. they are initialized into real card objects in the startGame() call
@@ -343,7 +356,8 @@ class GameStateBuilder {
             'resource',
             'hasForceToken',
             'credits',
-            'autoSingleTarget'
+            'autoSingleTarget',
+            'cardArt'
         ];
         // list of approved property names for setup phase
         const setupPhase = [
@@ -353,7 +367,8 @@ class GameStateBuilder {
             'base',
             'hand',
             'hasInitiative',
-            'autoSingleTarget'
+            'autoSingleTarget',
+            'cardArt'
         ];
 
         // Check for unknown properties
@@ -378,7 +393,9 @@ class GameStateBuilder {
             'testUndo',
             'enableConfirmationToUndo',
             'format',
-            'houseRules'
+            'houseRules',
+            'cardArtCatalogue',
+            'cardArtRandom'
         ];
 
         // Check for unknown properties

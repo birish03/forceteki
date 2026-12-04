@@ -1,5 +1,6 @@
 import type { PhaseName } from './game/core/Constants';
 import type { ICosmeticEntity } from './utils/cosmetics/CosmeticsInterfaces';
+import type { CardArtChoice } from './utils/cardArt/CardArtCatalogue';
 
 const defaultWindows = {
     setup: true,
@@ -27,6 +28,9 @@ export interface IUser {
         cardback: ICosmeticEntity;
         background: ICosmeticEntity;
     }>;
+
+    /** Which art this player's cards show, when the server has alternate arts; the standard art when omitted */
+    cardArt?: CardArtChoice;
 }
 
 export function getUserWithDefaultsSet(user?: Partial<IUser> & Pick<IUser, 'username' | 'id'>): IUser | undefined {

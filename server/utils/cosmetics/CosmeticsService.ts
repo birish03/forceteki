@@ -4,10 +4,14 @@ import type { IScheduler } from '../IScheduler';
 import { type IActiveCosmetics, type ICosmeticEntity, RegisteredCosmeticType } from './CosmeticsInterfaces';
 import { CosmeticsCache } from './CosmeticsCache';
 import { randomUUID } from 'crypto';
+import type { CardArtChoice } from '../cardArt/CardArtCatalogue';
 
 export interface ICosmeticsSelection {
     cardback?: string;
     background?: string;
+
+    /** Which art the player's cards show, on a server with alternate arts (the default when omitted) */
+    cardArt?: CardArtChoice;
 }
 
 /** A cosmetic could not be created because one with the same id already exists. */

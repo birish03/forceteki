@@ -290,6 +290,7 @@ export abstract class PlayCardAction extends PlayerAction {
     private logPlayCardEvent(context: any): void {
         if (context.playType === PlayType.PlayFromHand) {
             context.game.clientUIProperties.lastPlayedCard = context.source.cardData.setId;
+            context.game.clientUIProperties.lastPlayedCardArt = context.source.art;
         }
     }
 }

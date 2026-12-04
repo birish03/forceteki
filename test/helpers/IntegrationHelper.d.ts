@@ -127,6 +127,9 @@ interface PlayerInfo {
 type SwuSetupPlayerOptions = import('../../server/game/Interfaces').IPlayerSerializedState & {
     // Per-player override of the game-level autoSingleTarget setting.
     autoSingleTarget?: boolean;
+
+    /** Which art this player's cards show, with `cardArtCatalogue`; the standard art when omitted */
+    cardArt?: import('../../server/utils/cardArt/CardArtCatalogue').CardArtChoice | string;
 };
 
 interface SwuSetupTestOptions extends Omit<ISerializedGameState, 'player1' | 'player2'> {
@@ -147,6 +150,12 @@ interface SwuSetupTestOptions extends Omit<ISerializedGameState, 'player1' | 'pl
 
     /** House rules a lobby's host may add (extra base HP, the Credit and Restore counters); none by default */
     houseRules?: Partial<import('../../server/game/core/HouseRules').IHouseRules>;
+
+    /** The alternate card arts the game has, as the deploy's catalogue file has them (see `CardArtCatalogue.fromJson`); none by default */
+    cardArtCatalogue?: unknown;
+
+    /** The dice for a player who chose Random art: a number in [0, 1) each time; `Math.random` by default */
+    cardArtRandom?: () => number;
 
     [field: string]: any;
 }

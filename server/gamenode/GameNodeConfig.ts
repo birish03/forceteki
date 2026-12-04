@@ -75,6 +75,12 @@ export interface IGameNodeConfig {
      * lobby command. Off unless `BOTS_ENABLED=true`, so a server only has bots once they are wanted.
      */
     botsEnabled: boolean;
+
+    /**
+     * Where the catalogue of alternate card arts is (the Twin Suns fork's alt arts: `selfhost/deploy.sh` writes it and the
+     * engine container has it mounted). Unset, or no file there, and every card shows its standard art.
+     */
+    cardArtCataloguePath: string | undefined;
 }
 
 /**
@@ -89,6 +95,7 @@ export interface IGameNodeConfig {
  * - `CLIENT_BASE_URL`: the address of the client, which lobby and spectate links point at (karabast.net otherwise).
  *
  * `BOTS_ENABLED=true` lets the host of a private Twin Suns lobby add bots (Track B, `long-term-project-docs/twin-suns-fork/TRACK-B-BOTS.md`).
+ * `CARD_ART_CATALOGUE` is the path of the alternate card art catalogue (roadmap Phase 6b.2), for a server that has the arts.
  */
 export function buildGameNodeConfigFromEnvironment(env: NodeJS.ProcessEnv = process.env): IGameNodeConfig {
     const isDevelopment = env.ENVIRONMENT === 'development';
@@ -107,5 +114,6 @@ export function buildGameNodeConfigFromEnvironment(env: NodeJS.ProcessEnv = proc
         allowAnonymousNicknames: isSelfHosted,
         allowAnonymousCosmetics: isSelfHosted,
         botsEnabled: env.BOTS_ENABLED === 'true',
+        cardArtCataloguePath: env.CARD_ART_CATALOGUE || undefined,
     };
 }

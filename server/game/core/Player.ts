@@ -824,6 +824,10 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
 
         this.deckZone.initializeDeck(preparedDecklist.deckCards.map((x) => this.game.getFromId(x)));
 
+        for (const cardId of preparedDecklist.allCards) {
+            this.game.chooseCardArt(this.game.getFromId(cardId), this);
+        }
+
         // set up playable zones now that all relevant zones are created
         // STATE: This _is_ OK for now, as the gameObject references are still kept, but ideally these would also be changed to Refs in the future.
         /** @type {PlayableZone[]} */

@@ -12,6 +12,7 @@ import type { UndoMode } from './snapshot/SnapshotManager';
 import type { IScheduler } from '../../utils/IScheduler';
 import type { IHouseRules } from './HouseRules';
 import { isValidExtraBaseHp } from './HouseRules';
+import type { CardArtCatalogue } from '../../utils/cardArt/CardArtCatalogue';
 import { Contract } from './utils/Contract';
 
 export interface GameConfiguration {
@@ -43,6 +44,9 @@ export interface GameConfiguration {
 
     /** The house rules the lobby's host added; none when omitted */
     houseRules?: IHouseRules;
+
+    /** The alternate card arts the server has images of (purely cosmetic); none when omitted, so every card shows its standard art */
+    cardArtCatalogue?: CardArtCatalogue;
 }
 
 export interface ICurrentlyResolving {

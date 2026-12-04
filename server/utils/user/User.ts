@@ -1,6 +1,7 @@
 import { userOrLobbyNameContainsProfanity } from '../profanityFilter/ProfanityFilter';
 import type { IModerationAction, IUserDataEntity, IUserPreferences } from '../../services/DynamoDBInterfaces';
 import type { ICosmeticsSelection } from '../cosmetics/CosmeticsService';
+import { CardArtCatalogue } from '../cardArt/CardArtCatalogue';
 
 /**
  * Abstract base User class
@@ -203,9 +204,10 @@ export class AnonymousUser extends User {
     public static readonly MaxCosmeticIdLength = 128;
 
     /**
-     * A card back and background choice as an anonymous player may send it (on a server that allows it): the ids that
-     * are strings of a sensible length, and nothing else. Whether an id is in the catalogue is checked when the choice is
-     * resolved, which falls back to the default. Returns null for anything that isn't an object.
+     * A card back, background and card art choice as an anonymous player may send it (on a server that allows it): the
+     * ids that are strings of a sensible length, a card art choice that is one, and nothing else. Whether an id is in the
+     * catalogue is checked when the choice is resolved, which falls back to the default. Returns null for anything that
+     * isn't an object.
      */
     public static normalizeCosmeticsSelection(selection: unknown): ICosmeticsSelection | null {
         if (selection == null || typeof selection !== 'object' || Array.isArray(selection)) {
@@ -216,10 +218,12 @@ export class AnonymousUser extends User {
             (typeof value === 'string' && value.length > 0 && value.length <= AnonymousUser.MaxCosmeticIdLength ? value : undefined);
         const cardback = idOrUndefined(Reflect.get(selection, 'cardback'));
         const background = idOrUndefined(Reflect.get(selection, 'background'));
+        const cardArt = CardArtCatalogue.parseChoice(Reflect.get(selection, 'cardArt'));
 
         return {
             ...(cardback ? { cardback } : {}),
             ...(background ? { background } : {}),
+            ...(cardArt ? { cardArt } : {}),
         };
     }
 
@@ -279,7 +283,7 @@ export class AnonymousUser extends User {
         return this.cosmeticsSelection;
     }
 
-    /** Sets the anonymous player's card back and background choice (see {@link normalizeCosmeticsSelection}) */
+    /** Sets the anonymous player's card back, background and card art choice (see {@link normalizeCosmeticsSelection}) */
     public setCosmeticsSelection(selection: ICosmeticsSelection | undefined): void {
         this.cosmeticsSelection = selection;
     }

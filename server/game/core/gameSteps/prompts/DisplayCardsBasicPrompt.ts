@@ -58,9 +58,7 @@ export class DisplayCardsBasicPrompt extends DisplayCardPrompt<IDisplayCardsBasi
 
     protected override getDisplayCards(): IDisplayCard[] {
         return this.displayCards.map((card) => ({
-            cardUuid: card.uuid,
-            setId: card.setId,
-            internalName: card.internalName,
+            ...this.displayCardIdentity(card),
             selectionState: DisplayCardSelectionState.ViewOnly,
             displayText: this.displayTextByCardUuid?.get(card.uuid),
         }));

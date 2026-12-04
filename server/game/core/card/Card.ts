@@ -55,6 +55,7 @@ import { registerStateBase, stateRefArray, stateRef, statePrimitive } from '../G
 import type { ZoneAbstract } from '../zone/ZoneAbstract';
 import type Advantage from '../../cards/08_ASH/tokens/Advantage';
 import type Weakness from '../../cards/09_HMW/tokens/Weakness';
+import type { ICardArt } from '../../../utils/cardArt/CardArtCatalogue';
 
 // required for mixins to be based on this class
 export type CardConstructor = new (...args: any[]) => Card;
@@ -366,6 +367,12 @@ export class Card extends OngoingEffectSourceBase implements IGameStatisticsTrac
     }
 
     protected readonly cardData: ICardDataJson;
+
+    /**
+     * The alternate art this card shows, if any: picked once by {@link Game.chooseCardArt} and then never changed. Purely
+     * cosmetic, so it isn't game state: the rules never read it and undo leaves it be.
+     */
+    public art?: ICardArt;
 
     // *********************************************** CONSTRUCTOR ***********************************************
     public constructor(
@@ -1459,6 +1466,7 @@ export class Card extends OngoingEffectSourceBase implements IGameStatisticsTrac
             const state = {
                 id: this.cardData.id,
                 setId: this.setId,
+                art: this.art,
                 controllerId: this.controller.id,
                 ownerId: this.owner.id,
                 aspects: this.aspects,
@@ -1493,6 +1501,7 @@ export class Card extends OngoingEffectSourceBase implements IGameStatisticsTrac
             ...super.getShortSummary(),
             controllerId: this.controller.id,
             setId: this.setId,
+            art: this.art,
             type: ChatObjectType.Card,
             printedType: this.printedType
         };

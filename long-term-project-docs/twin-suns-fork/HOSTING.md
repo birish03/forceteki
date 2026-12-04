@@ -132,7 +132,8 @@ forceteki/selfhost/deploy.sh
 4. fetches the alternate card art (Hyperspace, Showcase, Prestige, promos) from the official image server and converts
    it, also in a Node container (`selfhost/card-art-tool/`). The first deploy fetches all of it, about 3,900 images in a
    few minutes; later deploys fetch only new printings. It keeps about 1 GB in `selfhost/card-art-build/`: the
-   converted images and the downloaded originals. A failure here only warns: the server keeps the art it has;
+   converted images and the downloaded originals, and `catalogue.json`, the list of arts the engine picks from. A failure
+   here only warns: the server keeps the art it has;
 5. builds the engine image, then the client image, one at a time so they don't compete for memory. Neither build
    type-checks: the engine uses `npm run build-transpile`, which emits exactly the JavaScript a full `tsc` does (checked
    file by file) in seconds and with little memory, and the client skips Next's type check. The code is type-checked in
@@ -144,7 +145,10 @@ forceteki/selfhost/deploy.sh
 On first start the engine's table is created, and Caddy obtains the HTTPS certificates. DNS must already point at the droplet.
 On every start the database step loads the list of card backs and backgrounds, and Caddy serves their images from the play
 site under `/cosmetics/`. A deploy that changes that list also restarts the engine, which would otherwise keep the old list
-for up to an hour, and Caddy. Caddy also serves the alternate card art from the play site under `/card-art/`.
+for up to an hour, and Caddy. Caddy also serves the alternate card art from the play site under `/card-art/`. The engine
+reads the catalogue of arts at startup (`CARD_ART_CATALOGUE`, mounted read-only from `selfhost/card-art-build/`), so a
+deploy that changes it restarts the engine too. Each player picks Best available, Random alt or Standard in Preferences →
+Cosmetics → Card Art (kept in their browser, Best available until they choose); it applies from their next game.
 
 `deploy.sh` updates itself when it pulls, then carries on with the new copy, so a deploy always runs the steps of the code
 it deploys.

@@ -3,7 +3,8 @@
 #   1. pulls both repos (the branch in .env)
 #   2. downloads current card data, which the engine image is built with
 #   3. converts the card backs and backgrounds in cosmetics/ into what the server serves (cosmetics/README.md)
-#   4. builds the images and restarts the stack
+#   4. downloads any alternate card art the server lacks, and writes the catalogue of arts the engine picks from
+#   5. builds the images and restarts the stack
 # Restarting ends any game in progress, so deploy between sessions.
 set -euo pipefail
 
@@ -93,6 +94,13 @@ if ! docker run --rm -v "$engine":/app -w /app/selfhost/card-art-tool "node:${no
         && node build-card-art.js ../card-art-build/variant-map.json ../card-art-build"; then
     echo "Could not update the alternate card art; the server keeps the art it already has." >&2
 fi
+# A new catalogue restarts the engine, which reads it at startup; an unchanged one leaves it running
+if [ -f "$here/card-art-build/catalogue.json" ]; then
+    CARD_ART_VERSION="$(sha256sum "$here/card-art-build/catalogue.json" | cut -c1-16)"
+else
+    CARD_ART_VERSION=none
+fi
+export CARD_ART_VERSION
 
 # One image at a time: both builds at once can run a small droplet out of memory
 echo "== Building images"
