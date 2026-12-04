@@ -200,8 +200,10 @@ Not rules work, so it can go alongside Phase 6, after the playtests settle what'
   - so Karabast's image bucket only has the original printings.
 - Plan:
   1. **Variant map.** A script of our own (kept apart from `fetchdata.js`, for cheap upstream merges) writes, for each original card, its variants: the variant type, set, number and art link.
+     - **Done 2026-12-04:** `selfhost/card-art-tool/build-variant-map.js`, spec `test/server/scripts/CardArtVariantMap.spec.ts`. Findings are in `PROGRESS.md`. In short: 3,546 alt arts (plus 357 back sides) for 2,448 cards; about 190 MB once converted.
   2. **Our own card-image storage, for the alt arts only.** The standard art stays on Karabast's public `karabast-data` bucket, which is what we use today; mirroring that too remains a Phase 7 item. This brings Phase 7's "own card-image storage" forward. Run the image pipeline over the variants: full card plus the cropped in-play image, in our sizes. Full-art variants may need their own crop for the in-play view.
-     - **Hosted on the droplet, served by Caddy** (user decision, 2026-12-04), as the card backs are, rather than in DigitalOcean Spaces. The user is checking the droplet's free disk; measure the images' total size once the variant map exists.
+     - **Hosted on the droplet, served by Caddy** (user decision, 2026-12-04), as the card backs are, rather than in DigitalOcean Spaces. The droplet has 50 GB; the converted images take about 190 MB, plus about 650 MB if the downloaded originals are kept so a size change needs no new download.
+     - **Source:** the official image server, with the links the card API gives (`cdn.starwarsunlimited.com`, already allowed in the environment). Karabast takes English images from swudb.com, which has sharper scans, but swudb numbers promo sets its own way. The official images are at least 300×419, about the 400 px Karabast's large images use.
   3. **Choosing art.** A player setting: Standard, Best available or Random alt. The art is picked once, when the deck loads, so a card doesn't change art mid-game. If a swudb deck already names a variant printing, we use that one. Decided by the user (2026-12-02):
      - **No foils:** a foil looks the same as its non-foil art on screen.
      - **Leaders:** the Showcase art, which is in practice a leader's only alt art; otherwise Standard.
@@ -210,7 +212,8 @@ Not rules work, so it can go alongside Phase 6, after the playtests settle what'
   4. **Engine → client.** Each card gets an art field in the game state. It's purely cosmetic and never read by the rules. The client builds image links from it, falling back to the standard art. Everyone sees the owner's art, as at a real table. This changes `getState`, so the captured states are regenerated.
 - Notes:
   - the variant images are FFG's art, fine for a private group but not for public distribution;
-  - check how swudb deck exports name variant printings.
+  - check how swudb deck exports name variant printings;
+  - the card API and its image server are separate hosts: `admin.starwarsunlimited.com` (data) and `cdn.starwarsunlimited.com` (images).
 - Size: a few sessions, mostly the image pipeline and hosting.
 
 ### Phase 7a — Private playtest server (brought forward 2026-12-02) — code done 2026-12-02; waiting on the user's droplet

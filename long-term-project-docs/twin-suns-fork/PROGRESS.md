@@ -16,6 +16,52 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-04 — Session 9, continued: upstream merged; alt arts, step 1 (the variant map)
+
+The user merged the bot PRs (#5 and client #4) and redeployed from `main`. The droplet has 50 GB of disk.
+
+### Upstream Karabast
+Merged upstream `main` into both forks: birish03/forceteki#6 and birish03/forceteki-client#5. Upstream's repositories are public, so the session's git proxy reads them without adding them to the session. Add them as a remote, `git remote add upstream https://github.com/SWU-Karabast/<repo>.git`. The clones are shallow, so fetch with `--depth=400` on both sides to find the merge base.
+- Engine: 5 commits.
+  - Spectating limits: 15 games joined in 10 minutes, 18 hours a day.
+  - Spectators get a trimmed lobby state.
+  - Feature-flag admin routes, a timer test, and a Restore 0 fix.
+- Two conflicts, both kept from both sides:
+  - `Lobby.ts`: a field each.
+  - `GameFlowWrapper.js`: both added constructor parameters. Ours come first, then upstream's `liveGameOptions`, and `GameStateBuilder` passes `[], undefined` before it.
+- Client: 1 commit (the spectate page), no conflicts.
+- Checked:
+  - engine `tsc`, lint and the validators;
+  - the full suite (11,126 specs) and the undo suite (9,529), 0 failures;
+  - the non-game specs (1,399) and `capture-states --check`;
+  - client lint, tests (103) and build.
+
+### Alt arts, step 1: the variant map (`selfhost/card-art-tool/build-variant-map.js`)
+`node build-variant-map.js <out.json> [--cards test/json/_cardMap.json] [--from <saved API pages>]`. It reads the official card API (109 pages of 100) and writes, for each engine card id, its alternate arts: family, variant type, set, number, front and back art links, and whether the art is landscape. The spec is `test/server/scripts/CardArtVariantMap.spec.ts` (8 cases).
+
+What the card data looks like:
+- **10,808 printings, 7,531 of them variants.**
+  - A variant points at its card through `variantOf` (Hyperspace, Showcase, Prestige, foils).
+  - A promo set's card (P25, P26, …) points at the card it reprints through `reprintOf`.
+  - Some variants point at a promo reprint, so the tool follows the chain back.
+- **Foils have the same art** as their non-foil, so a foil is kept only when it is the art's only printing (most Weekly Play promos).
+- **The three Prestige printings** (Standard, Foil and Serialized) share one art in different frames (silver, gold, and gold with "000/250"), so the tool keeps the Standard Prestige (checked by eye on Logray, Bright Tree Shaman).
+- **Organised-play promos** come in about 50 variant types: Weekly Play, prize walls, event packs, judge promos, and Champion / Finalist / Top 4 / Top 8 for each tier. Promos with no variant type are "Promo".
+- **Reprints as new cards:** some cards and tokens were printed again in a later set as a new card with its own id: Shield and Experience in every set, Mos Eisley, Theed Palace, Pounce and others. The engine knows each by its first printing. The tool files these arts under the engine's card of the same title and subtitle, so the Shield token gets 7 Hyperspace arts.
+- **Image links:** some links have two slashes after the host. That is part of the address, and the image server refuses the link with one slash (403). Keep links exactly as the API gives them.
+
+The numbers (2026-12-04):
+- 2,448 cards have an alt art. There are 3,546 arts: 2,453 Hyperspace, 170 Showcase, 259 Prestige, 156 Weekly Play and 508 other promos. 357 of them have a back side (leaders).
+- A sample of 40 official images: 172 KB as PNG on average. As WebP at 400 px (Karabast's large size, quality 90), 38 KB for the full card and 10 KB for the in-play crop.
+- So all ~3,900 images take about 190 MB. Keeping the downloaded originals too adds about 650 MB.
+
+### Next
+- **The user:** merge #6 and client #5. Step 1's commit waits on the branch until then, so the merge PRs stay separate.
+- **Step 2, the images:** a deploy step in `selfhost/card-art-tool/` (Node and `sharp`, as the card backs use) runs `build-variant-map.js` after `get-cards`. It then downloads each art the droplet doesn't have yet, converts it to the full card and the in-play crop (`standard` and `truncated`, as Karabast names them), and writes a catalogue of the arts it has. Caddy serves the images, under `/card-art/`. Settle the crop for landscape and full-art cards, and for leaders' two sides, against Karabast's `images-scripts/process_cards.py`.
+- **For the user to confirm:** OP promos other than Weekly Play (prize walls, judge promos, tournament prizes; 508 arts) are treated like Weekly Play: only Random alt picks them, never Best available.
+
+---
+
 ## 2026-12-04 — Session 9: the bots merged into `main`
 
 The group played several games with one or two bots on the droplet (deployed from `ts/bots`). The bots played well, and the user liked that each bot's deck is random. That was the roadmap's condition for merging Track B, so it is merged into `main` in both repos, through pull requests from `claude/elegant-hopper-x6do81`: birish03/forceteki#5 and birish03/forceteki-client#4.
