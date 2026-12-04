@@ -20,8 +20,11 @@ class GameFlowWrapper {
      * @param {ReadonlySet<string>} [legalCardTitles] restricts "name a card" options; all titles when omitted
      * @param {PlayerInfo[]} [extraPlayerInfos] players 3 and 4, for games with more than two players
      * @param {string} [format] the game's format, needed when it is created with more than two players
+     * @param {{ useActionTimer?: boolean, scheduler?: import('../../server/utils/IScheduler').IScheduler, pushUpdate?: () => void }} [liveGameOptions]
+     *   for a game played over the server (a scripted game): action timers, the scheduler they run on, and how the game
+     *   pushes a change to the players. Omitted, the game is untimed, on a scheduler that never fires, and pushes nothing.
      */
-    constructor(cardDataGetter, router, player1Info, player2Info, undoMode = UndoMode.Free, legalCardTitles = undefined, extraPlayerInfos = [], format = undefined) {
+    constructor(cardDataGetter, router, player1Info, player2Info, undoMode = UndoMode.Free, legalCardTitles = undefined, extraPlayerInfos = [], format = undefined, liveGameOptions = undefined) {
         const allPlayerInfos = [player1Info, player2Info, ...extraPlayerInfos];
 
         /** @type {import('../../server/game/core/GameInterfaces.js').GameConfiguration} */
@@ -34,8 +37,9 @@ class GameFlowWrapper {
             format,
             cardDataGetter,
             legalCardTitles,
-            pushUpdate: () => true,
-            scheduler: new NoopScheduler(),
+            pushUpdate: liveGameOptions?.pushUpdate ?? (() => true),
+            scheduler: liveGameOptions?.scheduler ?? new NoopScheduler(),
+            useActionTimer: liveGameOptions?.useActionTimer ?? false,
             undoMode
         };
 
