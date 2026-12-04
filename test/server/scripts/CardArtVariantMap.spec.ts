@@ -94,6 +94,21 @@ describe('Card art variant map', function() {
         ]);
     });
 
+    it('keeps the first printing of an art that was printed again, whatever order the API lists them in', function() {
+        const printings = [
+            wampa,
+            printing({ apiId: 2, uid: '1001', set: 'SOR', number: 300, types: ['Hyperspace'], variantOf: 1 }),
+            printing({ apiId: 3, uid: '1002', set: 'P25', number: 123, types: ['SQ Prize Wall'], reprintOf: 1 }),
+            printing({ apiId: 8, uid: '1008', set: 'IC27', number: 205, reprintOf: 1 }),
+            printing({ apiId: 9, uid: '1009', set: 'IC27', number: 370, types: ['Hyperspace'], variantOf: 8 }),
+            printing({ apiId: 10, uid: '1010', set: 'P26', number: 41, types: ['SQ Prize Wall'], reprintOf: 1 }),
+        ];
+
+        for (const listed of [printings, [...printings].reverse()]) {
+            expect(buildVariantMap(listed).map.cards['1000'].arts.map((art) => art.id)).toEqual(['1001', '1002']);
+        }
+    });
+
     it('follows a variant of a promo reprint back to the card, and keeps a leader\'s back side and landscape art', function() {
         const luke = printing({ apiId: 1, uid: '3000', set: 'SOR', number: 5, title: 'Luke Skywalker', subtitle: 'Faithful Friend', back: true, horizontal: true });
         const { map } = buildVariantMap([
