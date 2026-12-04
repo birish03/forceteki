@@ -27,6 +27,13 @@ import type { CardPool } from '../game/core/Constants';
 import { formatUsesClaimCounters, formatUsesElimination, getFormatPlayerCount } from '../game/core/GameFormats';
 import type { IHouseRules } from '../game/core/HouseRules';
 import { hasAnyHouseRule, isValidExtraBaseHp, MaxExtraBaseHp, NoHouseRules } from '../game/core/HouseRules';
+// Track B (bots)
+import { LobbyBotDriver, nextBotName } from '../game/bots/LobbyBots';
+import type { ILobbyBotSeat } from '../game/bots/LobbyBots';
+import { isBotStrategyName } from '../game/bots/strategies/BotStrategies';
+import type { BotStrategyName } from '../game/bots/strategies/BotStrategyName';
+import { Randomness } from '../game/core/Randomness';
+import { buildTestDecklist } from '../utils/deck/TestDecklistBuilder';
 import {
     AlertType,
     ChatObjectType,
@@ -136,6 +143,9 @@ export interface LobbyUserWrapper extends LobbySpectatorWrapper {
     importDeckValidationErrors?: IDeckValidationFailures;
     reportedBugs: number;
     matchmakingSearchContext?: IMatchmakingSearchContext;
+
+    /** Track B: set for a seat a bot plays (it has no socket, and is always ready); see {@link Lobby.addBot} */
+    bot?: { strategy: BotStrategyName };
 }
 
 export enum MatchmakingType {
@@ -215,6 +225,9 @@ export class Lobby {
     private bo3LobbyLoadedAt?: Date;
     private spectatorSummaryCooldownTask?: IScheduledTask;
     private spectatorSummaryPushPending = false;
+
+    /** Track B: plays the bot seats of the current game, if it has any */
+    private botDriver?: LobbyBotDriver;
 
     public constructor(
         lobbyName: string,
@@ -402,6 +415,7 @@ export class Lobby {
                 ? this.bo3NextGameConfirmedBy?.has(user.id) ?? false
                 : undefined,
             sideboardTimeoutStatus: this.bo3LobbyReadyTimer?.timeRemainingStatus,
+            botsAllowed: this.botsAllowed,
             settings: {
                 requestUndo: this.undoMode === UndoMode.Request,
                 allowSpectators: this.allowSpectators,
@@ -508,7 +522,8 @@ export class Lobby {
             state: user.state,
             ready: user.ready,
             authenticated: authenticatedStatus,
-            chatDisabled: this.isUserChatDisabled(user)
+            chatDisabled: this.isUserChatDisabled(user),
+            ...(user.bot ? { isBot: true, botStrategy: user.bot.strategy } : {}),
         };
 
         const extendedData = fullData ? {
@@ -912,6 +927,12 @@ export class Lobby {
             } else {
                 this.gameChat.addAlert(AlertType.Notification, alertMessage, this.lobbyChatPlayer(user));
             }
+
+            // Track B: bots accept a rematch at once, so a player alone with bots isn't left waiting for an answer
+            if (this.humanUsers.length === 1) {
+                this.rematch();
+                return;
+            }
         }
         this.sendLobbyState();
     }
@@ -954,9 +975,9 @@ export class Lobby {
                 Contract.fail(`Unknown rematch mode: ${mode}`);
         }
 
-        // Clear the 'ready' state for all users.
+        // Clear the 'ready' state for all users (a bot is always ready).
         this.users.forEach((user) => {
-            user.ready = false;
+            user.ready = !!user.bot;
         });
         this.sendLobbyState();
     }
@@ -1309,7 +1330,7 @@ export class Lobby {
     }
 
     public hasConnectedPlayer(): boolean {
-        return this.users.some((u) => u.state === 'connected');
+        return this.humanUsers.some((u) => u.state === 'connected');
     }
 
     public removeUser(id: string): void {
@@ -1335,7 +1356,7 @@ export class Lobby {
         this.tryRecordExpiringMatchmakingEntry(id);
 
         if (this.lobbyOwnerId === id) {
-            const newOwner = this.users.find((u) => u.id !== id);
+            const newOwner = this.users.find((u) => u.id !== id && !u.bot);
             this.lobbyOwnerId = newOwner?.id;
         }
         this.users = this.users.filter((u) => u.id !== id);
@@ -1375,13 +1396,20 @@ export class Lobby {
     }
 
 
+    /** Whether no one is left in the lobby: bots don't count, so a lobby whose last person leaves is cleaned up */
     public isEmpty(): boolean {
-        return this.users.length === 0;
+        return this.humanUsers.length === 0;
     }
 
-    /** Whether the user has lost their connection to this lobby (e.g. closed the tab) while no other player is in it */
+    /** Whether the user has lost their connection to this lobby (e.g. closed the tab) while no other person is in it */
     public isAbandonedBy(userId: string): boolean {
-        return this.users.length === 1 && this.users[0].id === userId && this.users[0].state === 'disconnected';
+        const humans = this.humanUsers;
+        return humans.length === 1 && humans[0].id === userId && humans[0].state === 'disconnected';
+    }
+
+    /** The players who are people rather than bots */
+    private get humanUsers(): LobbyUserWrapper[] {
+        return this.users.filter((user) => !user.bot);
     }
 
     /**
@@ -1408,6 +1436,9 @@ export class Lobby {
     private replaceGame(game: Game | null): void {
         if (this.game && this.game !== game) {
             this.game.dispose();
+            // Track B: the old game's bots stop with it
+            this.botDriver?.dispose();
+            this.botDriver = undefined;
         }
         this.game = game;
     }
@@ -1509,8 +1540,8 @@ export class Lobby {
                 }
             }
 
-            // Give each user the standard disconnect handler (longer timeout than during matchmaking)
-            this.users.forEach((user) => {
+            // Give each user the standard disconnect handler (longer timeout than during matchmaking); a bot has no socket
+            this.humanUsers.forEach((user) => {
                 this.server.registerDisconnect(user.socket, user.id);
             });
 
@@ -1522,9 +1553,12 @@ export class Lobby {
             this.users.forEach((user) => {
                 Contract.assertNotNullLike(user.deck, `User ${user.id} doesn't have a deck assigned at game start for lobby ${this.id}`);
                 game.selectDeck(user.id, user.deck);
-                game.attachLobbyUser(user.id, user.socket.user);
+                if (!user.bot) {
+                    game.attachLobbyUser(user.id, user.socket.user);
+                }
             });
             await game.initialiseAsync();
+            this.startBots(game);
             this.sendLobbyState(true);
             this.sendGameState(game);
         } catch (error) {
@@ -1685,8 +1719,9 @@ export class Lobby {
 
     private buildGameSettings(): GameConfiguration {
         const players: IUser[] = this.users.map((user) => {
-            const preferences = user.socket.user.getPreferences();
-            const resolvedCosmetics = this.resolveCosmetics(user.socket.user.getCosmeticsSelection());
+            // a bot has no account: no preferences, and the default card back
+            const preferences = user.socket?.user.getPreferences();
+            const resolvedCosmetics = this.resolveCosmetics(user.socket?.user.getCosmeticsSelection());
 
             return getUserWithDefaultsSet({
                 id: user.id,
@@ -2238,6 +2273,9 @@ export class Lobby {
     private updateEndGameStatsIfNeeded(sequenceNumber?: number): void {
         if (this.game.statsUpdated) {
             this.sendRepeatedEndGameUpdateStatsMessages();
+        } else if (this.users.some((user) => user.bot)) {
+            // Track B: a game with a bot in it is never sent to the stats sites
+            this.game.statsUpdated = true;
         } else if (formatUsesElimination(this.game.format)) {
             // TSTODO: stats for Twin Suns games with 3-4 players
             this.game.statsUpdated = true;
@@ -2616,6 +2654,11 @@ export class Lobby {
                 spectator.socket.send('gamestate', this.buildSpectatorGameState(game, spectator.id, spectatorSummary));
             }
         }
+
+        // Track B: every new state may give a bot something to answer
+        if (game === this.game) {
+            this.botDriver?.onStateChanged();
+        }
     }
 
     /**
@@ -2745,6 +2788,85 @@ export class Lobby {
         return this.server.cosmeticsService
             ? this.server.cosmeticsService.resolveActiveCosmetics(selection)
             : CosmeticsService.resolveDefaultCosmetics(selection);
+    }
+
+    /** Track B: whether bots may sit in this lobby: a private Twin Suns lobby, on a server with bots enabled */
+    private get botsAllowed(): boolean {
+        return this.config.botsEnabled && this.isPrivate && formatUsesElimination(this.gameFormat) && this.gamesToWinMode === GamesToWinMode.BestOfOne;
+    }
+
+    /**
+     * Track B: the host fills an empty seat with a bot playing the strategy named, between games. The bot plays a random
+     * legal deck for the lobby's format and card pool, is always ready, and goes by a droid's name with "(bot)" after it.
+     */
+    private addBot(socket: Socket, ...args: unknown[]): void {
+        rejectCommandUnless(this.config.botsEnabled, CommandRejectionReason.NotAllowed, 'bots are not enabled on this server');
+        rejectCommandUnless(
+            args.length === 1 && typeof args[0] === 'string' && isBotStrategyName(args[0]),
+            CommandRejectionReason.InvalidArguments,
+            'not a bot strategy'
+        );
+        const strategy = args[0] as BotStrategyName;
+        const owner = this.getUser(socket.user.getId());
+        rejectCommandUnless(owner.id === this.lobbyOwnerId, CommandRejectionReason.NotAllowed, 'only the lobby\'s owner may add a bot');
+        rejectCommandUnless(this.botsAllowed, CommandRejectionReason.NotAllowed, 'bots are only for a private Twin Suns lobby');
+        rejectCommandUnless(!this.game, CommandRejectionReason.NotAllowed, 'bots are added between games');
+        rejectCommandUnless(!this.isFilled(), CommandRejectionReason.NotAllowed, 'the lobby has no empty seat');
+
+        const username = nextBotName(this.users.map((user) => user.username));
+        const validation: IDeckValidationProperties = { format: this.gameFormat, cardPool: this.cardPool };
+        const deck = new Deck(buildTestDecklist(this.deckValidator, {
+            ...validation,
+            name: `${username}'s deck`,
+            author: 'Karabast bot',
+            randomness: new Randomness(uuid()),
+        }), this.cardDataGetter);
+        const bot: LobbyUserWrapper = {
+            id: `bot-${uuid()}`,
+            username,
+            state: 'connected',
+            ready: true,
+            socket: null,
+            deck,
+            deckValidationErrors: this.deckValidator.validateInternalDeck(deck.getDecklist(), validation),
+            reportedBugs: 0,
+            bot: { strategy },
+        };
+        this.users.push(bot);
+        logger.info(`Lobby: added bot ${username} (${strategy}), id: ${bot.id} (${this.users.length} user(s))`, { lobbyId: this.id, userId: owner.id });
+        this.gameChat.addMessage('{0} has joined the lobby', this.lobbyChatPlayer(bot));
+    }
+
+    /** Track B: the host takes a bot out of the lobby, between games */
+    private removeBot(socket: Socket, ...args: unknown[]): void {
+        rejectCommandUnless(args.length === 1 && typeof args[0] === 'string', CommandRejectionReason.InvalidArguments, 'not a player id');
+        const owner = this.getUser(socket.user.getId());
+        rejectCommandUnless(owner.id === this.lobbyOwnerId, CommandRejectionReason.NotAllowed, 'only the lobby\'s owner may remove a bot');
+        const bot = this.users.find((user) => user.id === args[0] && user.bot);
+        rejectCommandUnless(bot != null, CommandRejectionReason.InvalidArguments, 'no bot in this lobby has that id');
+        rejectCommandUnless(!this.game, CommandRejectionReason.NotAllowed, 'bots are removed between games');
+
+        this.users = this.users.filter((user) => user !== bot);
+        logger.info(`Lobby: removed bot ${bot.username}, id: ${bot.id} (${this.users.length} user(s))`, { lobbyId: this.id, userId: owner.id });
+        this.gameChat.addMessage('{0} has left the lobby', this.lobbyChatPlayer(bot));
+    }
+
+    /** Track B: has the game's bots play their seats, if it has any */
+    private startBots(game: Game): void {
+        const seats: ILobbyBotSeat[] = this.users
+            .filter((user) => user.bot)
+            .map((user) => ({ playerId: user.id, strategy: user.bot.strategy }));
+        if (seats.length === 0) {
+            return;
+        }
+
+        this.botDriver = new LobbyBotDriver(game, seats, this.scheduler, {
+            afterMove: () => this.sendGameState(game),
+            onError: (error) => {
+                logger.error('Lobby: error during a bot move', { error: { message: error.message, stack: error.stack }, lobbyId: this.id });
+                game.recordError(error);
+            },
+        }, { errorMetadata: { lobbyId: this.id } });
     }
 
     private assertSettingType(settingName: string, settingValue: any, expectedType: string): void {

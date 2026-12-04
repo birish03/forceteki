@@ -16,6 +16,75 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-04 — Session 9: the bots merged into `main`
+
+The group played several games with one or two bots on the droplet (deployed from `ts/bots`). The bots played well, and the user liked that each bot's deck is random. That was the roadmap's condition for merging Track B, so it is merged into `main` in both repos, through pull requests from `claude/elegant-hopper-x6do81`: birish03/forceteki#5 and birish03/forceteki-client#4.
+
+- **Engine:** `ts/bots` already held all of `main`, so the merge has no conflicts. Besides the bots (B1–B3, `TRACK-B-BOTS.md`), this brings to `main` what was only on `ts/bots` and `claude/lucid-ramanujan-orro41`: the cards where each opponent chooses and the four crash fixes from the bot sweep (Lama Su, A New Adventure, Baylan Skoll, AAT Incinerator). See the entry below.
+- **Client:** `ts/bots` (Add bot and Remove on empty seats, "Bot · Normal" under a bot's name) merged with no conflicts.
+- **Deploy:** on the droplet, set `BRANCH=main` in `selfhost/.env` (it is `ts/bots` now), keep `BOTS_ENABLED=true`, and run `./deploy.sh`. The code still keeps bots off unless that switch is on. After the merge the `ts/bots` branches are no longer needed.
+- **Alt-art images (decided today):** hosted on the droplet and served by Caddy, rather than in DigitalOcean Spaces (`ROADMAP.md`, Phase 6b.2). The user is checking the droplet's free disk.
+
+### Checked
+- **Engine:**
+  - eslint, validate-cards, validate-specs and `capture-states --check` pass;
+  - the full suite in parallel: 11,092 specs, 0 failures;
+  - the undo suite in parallel: 9,525 specs, 0 failures;
+  - the non-game specs: 1,369, 0 failures.
+- **Self-play:** 40 four-player games with the rules bot in every seat, and 30 three-player games of one rules bot against two random bots (seeds `merge-1204-rules4` and `merge-1204-mixed3`). Every game ended, with no errors. The rules bot won all 30 of its games against the random bots.
+- **Client:** lint (warnings only, all from before), the tests (99, against this branch's captured states) and `next build` pass.
+
+### Next
+- **The user:** merge the engine PR, then the client PR; switch the droplet to `main` and redeploy; check the droplet's free disk.
+- **Phase 6b.2, alt arts.** First merge upstream Karabast `main` (last merged 2026-12-01), since alt arts touch the card download and the game state. This session's GitHub access covered only the two forks, so the next session has to add upstream as a read-only repository first. Then step 1: a variant-map script of our own, kept apart from `fetchdata.js`. Count the variants and measure the images' total size against the droplet's free disk.
+
+---
+
+## 2026-12-03 — Session 8, continued: cards where each opponent chooses
+
+While the bots branch is playtested, the user put these cards first: the ones the first playtest entry listed as still using one chosen opponent (CR 7.1.4a, `RULES.md`).
+
+### Engine
+- **Player order:** `Game.getRemainingPlayersInPlayerOrder()` starts from the player with the initiative, goes clockwise and skips eliminated players. `Player.opponentsInPlayerOrder` is the same list minus that player and their team. Reveal Intentions uses it now instead of its own copy.
+- **A given player chooses:** `chooseModalEffects` takes a `Player` as `choosingPlayer`, as `selectCard` already did, so a named opponent can make the choice.
+- **`optional` (`OptionalSystem`)** takes the `player` who decides. It is no longer offered when the effect would change nothing (an opponent with no exhausted resource isn't asked to ready one), as an optional ability already worked.
+- **A gotcha (Ziton Moj):** a `selectCard` whose props factory creates its inner effect on each call hits the ability's source, not the chosen card. The selection points one copy at the card and a different copy resolves. Create the inner effect once, outside the factory. No other card does this today (Maul passes his targets explicitly).
+
+### Cards (each with new 3-player specs; the 1v1 specs are unchanged and pass)
+- **Each opponent makes their own choice**, one after another in player order. The results happen together:
+  - Giant Gorax: each opponent picks 3 damage to something they control, or a discard plus a resource defeat.
+  - Emissary's Sheathipede and Wartime Profiteer: each opponent may ready a resource.
+- **The controller chooses once per opponent** (K-2SO, Cassian's Counterpart): 3 damage to that opponent's base, or that opponent discards. With more than one opponent the buttons name the player.
+- **Ziton Moj (Sowing Chaos):** the controller picks a unit for each player, their own first and then each opponent's in player order. The damage is dealt together, and a player with no units is skipped.
+- **Lom Pyke (Making a Withdrawal):** each opponent in player order may heal 5 from their base. Lom Pyke's controller then gives 2 Experience to a unit once for each player who healed. When there is more than one, the prompts are numbered "(1 of 2)".
+- **Theed Security:** its condition is "an opponent controls an upgrade", so it checks every opponent and no longer asks you to choose one first.
+- **Wartime Refugee and Mother Talzin (Stealing the Spirit)** say "an opponent", so choosing one was already right. Specs confirm the chosen opponent is the one affected, and the "NOT ACCURATE FOR TWIN SUNS" markers are gone (none are left in the codebase).
+
+### Checked
+- Lint on the changed files, validate-cards and validate-specs.
+- The full suite in parallel: 11,050 specs, 0 failures.
+- The undo suite: 9,499 specs. Its one failure was the new Lama Su spec below, compiled during the run before its fix; it passes in undo mode now.
+- The non-game specs (1,354), `capture-states --check` and eslint on the whole repo.
+- New 3-player specs: Giant Gorax (2), K-2SO (2), Emissary's Sheathipede (2), Wartime Profiteer (2), Lom Pyke (2), Ziton Moj (2), Theed Security (2), Wartime Refugee (1), Mother Talzin (1).
+
+### Bot crash sweep (`ts/bots`, run in the background)
+- **400 four-player games, rules bot:** all ended. One error: Lama Su (We Modified Their Genetics) crashed in game `sweep-1203-rules4-112`.
+  - Her leader action played Kill Switch on a damaged unit, and its -1 HP defeated that unit. When "deal 1 damage to that unit" resolved, the upgrade had no parent left.
+  - Fixed: no damage when the upgrade is no longer in play; spec added. Replay the game with `npm run bot-selfplay -- --replay sweep-1203-rules4-112 --players 4 --strategies rules`.
+  - Left as a TODO in the card: if the unique rule defeats the new copy while the unit stays, the unit should still take the damage. That needs the engine to remember the unit an upgrade was attached to.
+- **Three-player games, random bot:** 151 games without an error, until a container restart stopped the run. A fresh run of 250 on `ts/bots`, with these cards merged in, found one problem (logged; the game went on):
+  - **A New Adventure** played with no unit to return: its "play it for free" step fell back to "the opponent", and with two opponents there isn't one. It now does nothing when no unit was returned.
+  - **Baylan Skoll (Enigmatic Master)** had the same gap when he used the Force with nothing to return; fixed the same way.
+- **100 three-player games, rules bot:** one error, in **AAT Incinerator**. Shields made it crash in 1v1 too: a damage event a Shield replaced has no last-known information.
+  - It now counts only damage that was dealt, so a friendly unit whose Shield took the hit doesn't count as damaged, and your base takes the 2. That is the card's wording: "if no friendly units were damaged by this ability".
+- Each fix has a spec that failed before it. Replays: `npm run bot-selfplay -- --replay <seed> --players <n> --strategies <random|rules>` with seeds `sweep-1203b-random3-171` and `sweep-1203b-rules3-48`.
+
+### Next
+- Merge this into `ts/bots`, so the droplet's playtests get these cards, and the user redeploys.
+- Playtest reports. Then Phase 6, alternate arts, and merging the bots into main.
+
+---
+
 ## 2026-12-03 — Session 8, continued: house rules, more room for units, your own images
 
 The user asked for both items under the last entry's "Not built yet", plus layout changes from an annotated screenshot. Their rulings:

@@ -161,5 +161,46 @@ describe('Mother Talzin, Stealing the Spirit', function() {
             expect(context.player1).toBeActivePlayer();
             expect(context.p2Base.damage).toBe(3);
         });
+
+        it('Mother Talzin\'s ability looks at the hand of the opponent its controller chooses, in a Twin Suns game', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    groundArena: ['mother-talzin#stealing-the-spirit'],
+                    leader: 'chewbacca#walking-carpet'
+                },
+                player2: {
+                    hand: ['atst', 'mastery'],
+                    deck: ['yoda#old-master'],
+                },
+                player3: {
+                    hand: ['rivals-fall', 'wampa'],
+                    deck: ['awing'],
+                    hasInitiative: true,
+                },
+            });
+
+            const { context } = contextRef;
+
+            // player3 has the initiative, so player1 takes the next action
+            context.player3.clickCard(context.rivalsFall);
+            context.player3.clickCard(context.motherTalzin);
+
+            expect(context.player1).toHaveExactPromptButtons(['player2', 'player3']);
+            context.player1.clickPrompt('player2');
+
+            expect(context.player1).toHaveExactSelectableDisplayPromptCards([context.atst, context.mastery]);
+            context.player1.clickCardInDisplayCardPrompt(context.atst);
+
+            expect(context.atst).toBeInZone('discard', context.player2);
+            expect(context.yoda).toBeInZone('hand', context.player2);
+            expect(context.wampa).toBeInZone('hand', context.player3);
+            expect(context.awing).toBeInZone('deck', context.player3);
+
+            expect(context.player1).toBeActivePlayer();
+            expect(context.atst).toHaveAvailableActionWhenClickedBy(context.player1);
+            expect(context.atst).toBeInZone('groundArena', context.player1);
+            expect(context.player1.exhaustedResourceCount).toBe(6);
+        });
     });
 });

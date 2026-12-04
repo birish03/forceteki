@@ -1,0 +1,194 @@
+// Plays whole games between bots (roadmap Track B), with random legal decks and no server or browsers, and reports
+// every game that crashed, got stuck or never ended, and how each strategy did. Runs the built server (npm run build first).
+//
+//   node scripts/bot-selfplay.js [--games 20] [--players 4] [--seed base] [--max-answers 4000] [--json out.json]
+//                                [--game-timeout 120] [--parallel 1] [--strategies random] [--no-rotate]
+//                                [--replay <seed>]
+//
+// Each game's seed is `<seed>-<n>`; the same seed and strategies replay the same game exactly (decks, shuffles and the
+// bots' choices). Each game runs in its own process, so a game caught in an endless loop is stopped after
+// --game-timeout seconds and reported as `hung` rather than stalling the run. --parallel plays that many at once.
+//
+// --strategies gives each seat's strategy in seat order, e.g. `rules,random,random,random` (one name for every seat).
+// With different strategies, each deal is played once per seat with the lineup rotated one seat each time, so every
+// strategy plays every seat with the same decks: game n is deal ceil(n / players). --no-rotate keeps the lineup as given.
+// The summary gives each strategy's win rate (a shared win counts as a share) against a fair share of 1 / players.
+const fs = require('fs');
+const path = require('path');
+const { spawn } = require('child_process');
+
+const args = process.argv.slice(2);
+const option = (name, fallback) => {
+    const index = args.indexOf(`--${name}`);
+    return index >= 0 ? args[index + 1] : fallback;
+};
+
+const games = Number(option('games', 20));
+const playerCount = Number(option('players', 4));
+const baseSeed = option('seed', `run${Date.now()}`);
+const maxAnswers = Number(option('max-answers', 4000));
+const jsonOut = option('json', null);
+const onlySeed = option('replay', null);
+const gameTimeoutSeconds = Number(option('game-timeout', 120));
+const parallel = Math.max(1, Number(option('parallel', 1)));
+const rotate = !args.includes('--no-rotate');
+// internal: play one game in this process and print its result as JSON (how each game's own process is run)
+const playOneSeed = option('play-one', null);
+
+const buildRoot = path.join(__dirname, '../build/server');
+const { runSelfPlayGameAsync } = require(path.join(buildRoot, 'game/bots/SelfPlay'));
+const { isBotStrategyName } = require(path.join(buildRoot, 'game/bots/strategies/BotStrategies'));
+const { LocalFolderCardDataGetter } = require(path.join(buildRoot, 'utils/cardData/LocalFolderCardDataGetter'));
+const { DeckValidator } = require(path.join(buildRoot, 'utils/deck/DeckValidator'));
+
+// the engine logs every handled error; the report below already lists them
+process.env.ENVIRONMENT = process.env.ENVIRONMENT ?? 'development';
+
+/** Each seat's strategy, in seat order */
+function parseLineup() {
+    const names = String(option('strategies', 'random')).split(',')
+        .map((name) => name.trim())
+        .filter((name) => name);
+    for (const name of names) {
+        if (!isBotStrategyName(name)) {
+            throw new Error(`Unknown strategy '${name}'`);
+        }
+    }
+    if (names.length === 1) {
+        return Array(playerCount).fill(names[0]);
+    }
+    if (names.length !== playerCount) {
+        throw new Error(`--strategies names ${names.length} strategies for ${playerCount} players`);
+    }
+    return names;
+}
+
+/** The lineup moved `by` seats: the strategy in seat 1 goes to seat 1 + by */
+function rotated(lineup, by) {
+    return lineup.map((_, seat) => lineup[(seat - by + lineup.length * 2) % lineup.length]);
+}
+
+/** Plays one game in a process of its own, which is stopped if it runs past the time limit */
+function playInOwnProcessAsync(seed, lineup) {
+    return new Promise((resolve) => {
+        const child = spawn(process.execPath, [__filename, '--play-one', seed, '--players', String(playerCount), '--max-answers', String(maxAnswers), '--strategies', lineup.join(',')]);
+        let stdout = '';
+        let stderr = '';
+        let hung = false;
+        child.stdout.on('data', (data) => {
+            stdout += data;
+        });
+        child.stderr.on('data', (data) => {
+            stderr = (stderr + data).slice(-20000);
+        });
+        const timer = setTimeout(() => {
+            hung = true;
+            child.kill('SIGKILL');
+        }, gameTimeoutSeconds * 1000);
+        child.on('close', () => {
+            clearTimeout(timer);
+            const line = stdout.split('\n').find((output) => output.startsWith('RESULT '));
+            if (line) {
+                resolve(JSON.parse(line.slice('RESULT '.length)));
+                return;
+            }
+            resolve({
+                seed,
+                outcome: hung ? 'hung' : 'crashed',
+                answers: 0,
+                rounds: 0,
+                winners: [],
+                strategies: lineup,
+                decks: [],
+                errors: [{ message: hung ? `no result after ${gameTimeoutSeconds}s: an endless loop?` : `the game's process failed: ${stderr.split('\n').filter((l) => l.trim())
+                    .slice(-3)
+                    .join(' / ')}`, answerIndex: 0, recentAnswers: [] }],
+            });
+        });
+    });
+}
+
+/** Each strategy's seats, wins (a shared win counts as a share) and win rate, over the games that ended */
+function summariseStrategies(results) {
+    const byStrategy = new Map();
+    for (const result of results.filter((game) => game.outcome === 'ended')) {
+        result.strategies.forEach((strategy, seat) => {
+            const entry = byStrategy.get(strategy) ?? { strategy, seats: 0, wins: 0 };
+            entry.seats++;
+            if (result.winners.includes(`bot${seat + 1}`)) {
+                entry.wins += 1 / result.winners.length;
+            }
+            byStrategy.set(strategy, entry);
+        });
+    }
+    return [...byStrategy.values()].map((entry) => {
+        const rate = entry.wins / entry.seats;
+        // a 95% interval (normal approximation) for how often this strategy wins a seat
+        const margin = 1.96 * Math.sqrt((rate * (1 - rate)) / entry.seats);
+        return { ...entry, rate, margin };
+    });
+}
+
+(async () => {
+    const lineup = parseLineup();
+
+    if (playOneSeed) {
+        const cardDataGetter = await LocalFolderCardDataGetter.createAsync(path.join(__dirname, '../test/json'), false);
+        const deckValidator = await DeckValidator.createAsync(cardDataGetter);
+        const result = await runSelfPlayGameAsync({ cardDataGetter, deckValidator, seed: playOneSeed, playerCount, maxAnswers, strategies: lineup });
+        process.stdout.write(`RESULT ${JSON.stringify(result)}\n`);
+        return;
+    }
+
+    const mixed = new Set(lineup).size > 1;
+    const plan = onlySeed
+        ? [{ seed: onlySeed, lineup }]
+        : Array.from({ length: games }, (_, index) => (mixed && rotate
+            ? { seed: `${baseSeed}-${Math.floor(index / playerCount) + 1}`, lineup: rotated(lineup, index % playerCount) }
+            : { seed: `${baseSeed}-${index + 1}`, lineup }));
+
+    const results = new Array(plan.length);
+    const started = Date.now();
+    let next = 0;
+    const worker = async () => {
+        while (next < plan.length) {
+            const index = next++;
+            const { seed, lineup: seats } = plan[index];
+            const gameStarted = Date.now();
+            const result = await playInOwnProcessAsync(seed, seats);
+            results[index] = result;
+            const winners = result.winners.length ? ` winners: ${result.winners.join(', ')}` : '';
+            const lineupText = mixed ? ` [${seats.join(',')}]` : '';
+            console.log(`${seed}${lineupText}: ${result.outcome} after ${result.answers} answers, round ${result.rounds}${winners}, ${result.errors.length} error(s), ${((Date.now() - gameStarted) / 1000).toFixed(1)}s`);
+            for (const error of result.errors) {
+                console.log(`    ${error.severity ?? 'error'}: ${error.message.split('\n')[0]}`);
+            }
+        }
+    };
+    await Promise.all(Array.from({ length: Math.min(parallel, plan.length) }, () => worker()));
+
+    const byOutcome = {};
+    for (const result of results) {
+        byOutcome[result.outcome] = (byOutcome[result.outcome] ?? 0) + 1;
+    }
+    const withErrors = results.filter((result) => result.errors.length > 0).length;
+    const ended = results.filter((result) => result.outcome === 'ended');
+    const averageRounds = ended.length ? (ended.reduce((total, result) => total + result.rounds, 0) / ended.length).toFixed(1) : '-';
+    console.log(`\n${results.length} games in ${((Date.now() - started) / 1000).toFixed(0)}s: ${JSON.stringify(byOutcome)}, ${withErrors} with errors, ${averageRounds} rounds on average`);
+
+    const strategies = summariseStrategies(results);
+    if (mixed && strategies.length > 0) {
+        console.log(`Win rates over the ${ended.length} games that ended (a fair share is ${(100 / playerCount).toFixed(1)}%):`);
+        for (const entry of strategies) {
+            console.log(`    ${entry.strategy}: ${entry.wins.toFixed(1)} wins in ${entry.seats} seats = ${(entry.rate * 100).toFixed(1)}% (±${(entry.margin * 100).toFixed(1)})`);
+        }
+    }
+
+    if (jsonOut) {
+        fs.writeFileSync(jsonOut, JSON.stringify({ lineup, playerCount, baseSeed, rotate, strategies, results }, null, 2));
+        console.log(`details: ${jsonOut}`);
+    }
+})().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+});

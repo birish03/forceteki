@@ -83,7 +83,7 @@ The deploy files are in `selfhost/` in the engine repo:
 - `.env.example`
 - `deploy.sh`
 
-Deploy from `main` (the default in `.env.example`). A server set up before the merge has `BRANCH=claude/jolly-edison-2jsz8g` in its `.env`: change it to `main`.
+Deploy from `main` (the default in `.env.example`). A server set up before the merge has `BRANCH=claude/jolly-edison-2jsz8g` in its `.env`, and one that played the bots before they were merged has `BRANCH=ts/bots`: change either to `main`.
 
 On the droplet, logged in over SSH, put both repos side by side in your home folder:
 
@@ -106,7 +106,9 @@ openssl rand -base64 32
 Run that last command twice, for two different secrets. Then edit `forceteki/selfhost/.env` (for example with `nano`):
 - `PLAY_HOST` and `API_HOST`: the two hostnames;
 - `COOKIE_DOMAIN`: the parent domain with a leading dot, for example `.example.com`;
-- `NEXTAUTH_SECRET` and `INTRASERVICE_SECRET`: the two secrets.
+- `NEXTAUTH_SECRET` and `INTRASERVICE_SECRET`: the two secrets;
+- `BOTS_ENABLED` (optional, `false` unless set): `true` lets the host of a private Twin Suns lobby fill its empty seats
+  with bots (Track B, `TRACK-B-BOTS.md`).
 
 Caddy (in the stack) serves HTTPS and gets its own Let's Encrypt certificates, so the droplet must not run another web
 server on ports 80 and 443. If nginx or apache is installed (for example from a certbot tutorial), stop it first:

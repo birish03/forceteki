@@ -200,7 +200,8 @@ Not rules work, so it can go alongside Phase 6, after the playtests settle what'
   - so Karabast's image bucket only has the original printings.
 - Plan:
   1. **Variant map.** A script of our own (kept apart from `fetchdata.js`, for cheap upstream merges) writes, for each original card, its variants: the variant type, set, number and art link.
-  2. **Our own card-image storage, for the alt arts only.** The standard art stays on Karabast's public `karabast-data` bucket, which is what we use today; mirroring that too remains a Phase 7 item. This brings Phase 7's "own card-image storage" forward. Run the image pipeline over the variants: full card plus the cropped in-play image, in our sizes. Host the images on the droplet (Caddy) or in DigitalOcean Spaces (about $5 a month). Full-art variants may need their own crop for the in-play view.
+  2. **Our own card-image storage, for the alt arts only.** The standard art stays on Karabast's public `karabast-data` bucket, which is what we use today; mirroring that too remains a Phase 7 item. This brings Phase 7's "own card-image storage" forward. Run the image pipeline over the variants: full card plus the cropped in-play image, in our sizes. Full-art variants may need their own crop for the in-play view.
+     - **Hosted on the droplet, served by Caddy** (user decision, 2026-12-04), as the card backs are, rather than in DigitalOcean Spaces. The user is checking the droplet's free disk; measure the images' total size once the variant map exists.
   3. **Choosing art.** A player setting: Standard, Best available or Random alt. The art is picked once, when the deck loads, so a card doesn't change art mid-game. If a swudb deck already names a variant printing, we use that one. Decided by the user (2026-12-02):
      - **No foils:** a foil looks the same as its non-foil art on screen.
      - **Leaders:** the Showcase art, which is in practice a leader's only alt art; otherwise Standard.
@@ -272,7 +273,7 @@ Only if more people than the friend group use it:
 - Bots: moved to their own track, see **Track B — Bots** below.
 - A dev "hot-seat" mode where one browser controls all seats.
 
-## Track B — Bots (added 2026-12-02; built in parallel, merged after the playtests)
+## Track B — Bots (added 2026-12-02; built in parallel, merged into `main` 2026-12-04)
 Bots fill empty seats and give solo practice. Neither we nor Karabast have any yet. They are built **alongside** the main phases, on their own branch, and merged into `main` once the playtests with friends are done. The user's decision: start early while there's time, ship later.
 
 **How a bot plays.** A seat with no browser, driven inside the engine. It reads the same prompt a player gets (which cards are selectable, which buttons) and answers with the same commands a client sends. So it can only make legal moves, and it needs no rules of its own.
@@ -297,7 +298,7 @@ Bots fill empty seats and give solo practice. Neither we nor Karabast have any y
   - pick targets by value;
   - Twin Suns judgement: finish a low player (heal 5, the game's end begins), avoid having the lowest base near the end, go after whoever is winning.
   Roughly Petranaki's level or a little better.
-- **B3. In the lobby.**
+- **B3. In the lobby.** Done 2026-12-03 (`TRACK-B-BOTS.md`).
   - "Add bot" fills a seat, with a difficulty choice. Bots show by a bot name in chat and on the table.
   - A game with bots is never sent to stats.
   - About 1 session.
@@ -308,10 +309,10 @@ Bots fill empty seats and give solo practice. Neither we nor Karabast have any y
 
 **Limits to expect.** Weak at long plans and table politics. Unusual cards (control swaps, rotations, Vermillion) are played poorly unless given hints.
 
-**Merging into `main`.** After the friend playtests, when the main track is quiet:
+**Merging into `main`.** Done 2026-12-04, after the group's games against bots on the droplet (`PROGRESS.md`). After the friend playtests, when the main track is quiet:
 1. merge `main` into `ts/bots` one last time;
 2. run the full suites, the bot self-play run, and a live game with a bot;
-3. then merge to `main`, with `BOTS_ENABLED` off until the group wants it.
+3. then merge to `main`. The code keeps `BOTS_ENABLED` off by default; the group's droplet turns it on in its `.env`.
 
 ## Critical files (Karabast fork)
 - **Engine:**

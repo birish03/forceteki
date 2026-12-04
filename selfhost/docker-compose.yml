@@ -54,6 +54,8 @@ services:
             ENVIRONMENT: production
             NODE_ENV: production
             SELF_HOSTED: "true"
+            # "true" in .env lets the host of a private Twin Suns lobby fill its empty seats with bots
+            BOTS_ENABLED: ${BOTS_ENABLED:-false}
             CLIENT_BASE_URL: https://${PLAY_HOST}
             ADDITIONAL_CORS_ORIGINS: https://${PLAY_HOST}
             NEXTAUTH_SECRET: ${NEXTAUTH_SECRET}

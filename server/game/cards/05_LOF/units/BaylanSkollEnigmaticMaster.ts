@@ -28,6 +28,8 @@ export default class BaylanSkollEnigmaticMaster extends NonLeaderUnitCard {
                 then: (thenContext) => ({
                     title: `Play ${thenContext.target?.title} for free`,
                     optional: true,
+                    // with no unit to return, there is no one to play it (Twin Suns: no single "opponent" to fall back on)
+                    thenCondition: () => thenContext.target != null,
                     canBeTriggeredBy: EnumHelpers.asRelativePlayer(thenContext.player, thenContext.target?.controller),
                     resolvingPlayer: thenContext.target?.controller,
                     immediateEffect: AbilityHelper.immediateEffects.playCardFromHand({

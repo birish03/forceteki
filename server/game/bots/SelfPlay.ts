@@ -1,0 +1,229 @@
+import seedrandom from 'seedrandom';
+import { Game } from '../core/Game';
+import type { GameConfiguration } from '../core/GameInterfaces';
+import { CardPool, GameErrorSeverity, SwuGameFormat } from '../core/Constants';
+import { Randomness } from '../core/Randomness';
+import { getUserWithDefaultsSet } from '../../Settings';
+import { NoopScheduler } from '../../utils/NoopScheduler';
+import type { CardDataGetter } from '../../utils/cardData/CardDataGetter';
+import { Deck } from '../../utils/deck/Deck';
+import type { DeckValidator } from '../../utils/deck/DeckValidator';
+import type { ISwuDbFormatDecklist } from '../../utils/deck/DeckInterfaces';
+import { buildTestDecklist } from '../../utils/deck/TestDecklistBuilder';
+import type { IBotChoice } from './BotChoices';
+import { BotPlayer } from './BotPlayer';
+import { createBotStrategy } from './strategies/BotStrategies';
+import { BotStrategyName } from './strategies/BotStrategyName';
+import type { IBotStrategy } from './strategies/IBotStrategy';
+
+export interface ISelfPlayOptions {
+    cardDataGetter: CardDataGetter;
+    deckValidator: DeckValidator;
+
+    /** Makes the game (decks, shuffles, the bots' choices) repeatable: the same seed plays the same game */
+    seed: string;
+
+    /** Default 4 */
+    playerCount?: number;
+
+    /** Default Twin Suns */
+    format?: SwuGameFormat;
+
+    /** Default Unlimited */
+    cardPool?: CardPool;
+
+    /** The game stops (as `stalled`) after this many bot answers. Default 4000. */
+    maxAnswers?: number;
+
+    /**
+     * The strategy for each seat, in seat order (player1 first): a strategy's name, for a new one in that seat, or a
+     * strategy to use as it is (don't give one strategy object to two seats: a strategy may remember its own game).
+     * Fewer than the seats repeat from the start. Default random for every seat.
+     */
+    strategies?: (BotStrategyName | IBotStrategy)[];
+
+    /** Also build every player's game state after each answer, as the server does before sending it. Default true. */
+    checkGameState?: boolean;
+}
+
+/** Something that went wrong in a self-play game, with what is needed to replay it */
+export interface ISelfPlayError {
+    message: string;
+    stack?: string;
+    severity?: string;
+
+    /** How many answers had been given when it happened, and the latest ones (newest last) */
+    answerIndex: number;
+    recentAnswers: string[];
+}
+
+export enum SelfPlayOutcome {
+
+    /** The game ended normally */
+    Ended = 'ended',
+
+    /** The answer limit was reached before the game ended */
+    Stalled = 'stalled',
+
+    /** Nobody had anything to answer, but the game hadn't ended */
+    Stuck = 'stuck',
+
+    /** The game reported an error that halts it, or threw */
+    Crashed = 'crashed',
+}
+
+export interface ISelfPlayResult {
+    seed: string;
+    outcome: SelfPlayOutcome;
+    answers: number;
+    rounds: number;
+    winners: readonly string[];
+
+    /** The strategy in each seat, in seat order (`bot1` first) */
+    strategies: BotStrategyName[];
+
+    /** Each player's leaders and base, e.g. `player1: Han Solo + Leia Organa / Echo Base` */
+    decks: string[];
+    errors: ISelfPlayError[];
+}
+
+const RECENT_ANSWERS_KEPT = 15;
+
+/**
+ * Plays one whole game between bots, with random legal decks, without a server or browsers (roadmap Track B, B1). The
+ * bots answer prompts exactly as browsers would, so every crash it finds is one a real game could hit. Errors are
+ * collected rather than thrown, so one run can play many games.
+ */
+export async function runSelfPlayGameAsync(options: ISelfPlayOptions): Promise<ISelfPlayResult> {
+    const playerCount = options.playerCount ?? 4;
+    const format = options.format ?? SwuGameFormat.TwinSuns;
+    const cardPool = options.cardPool ?? CardPool.Unlimited;
+    const maxAnswers = options.maxAnswers ?? 4000;
+    const checkGameState = options.checkGameState ?? true;
+    const random = seedrandom(`${options.seed}:bots`);
+
+    const errors: ISelfPlayError[] = [];
+    const recentAnswers: string[] = [];
+    let answers = 0;
+    let halted = false;
+    const recordError = (error: Error, severity?: string) => {
+        errors.push({ message: error?.message ?? String(error), stack: error?.stack, severity, answerIndex: answers, recentAnswers: [...recentAnswers] });
+    };
+
+    const playerIds = Array.from({ length: playerCount }, (_, index) => `bot${index + 1}`);
+    const seatStrategies = options.strategies ?? [BotStrategyName.Random];
+    const strategies = playerIds.map((_, index) => {
+        const strategy = seatStrategies[index % seatStrategies.length];
+        return typeof strategy === 'string' ? createBotStrategy(strategy) : strategy;
+    });
+    const strategyNames = strategies.map((strategy) => strategy.name);
+    const decklists = playerIds.map((playerId) => buildTestDecklist(options.deckValidator, {
+        format,
+        cardPool,
+        name: `${playerId}'s random deck`,
+        randomness: new Randomness(`${options.seed}:${playerId}:deck`),
+    }));
+
+    const router = {
+        id: `selfplay-${options.seed}`,
+        handleError: (_game: Game, error: Error, severity: GameErrorSeverity) => {
+            recordError(error, severity);
+            if (severity === GameErrorSeverity.SevereHaltGame) {
+                halted = true;
+            }
+        },
+        handleSerializationFailure: (_game: Game, error: Error) => recordError(error, 'serialization'),
+        handleGameEnd: () => undefined,
+        handleUndoGameEnd: () => undefined,
+    };
+
+    const configuration: GameConfiguration = {
+        id: router.id,
+        owner: playerIds[0],
+        players: playerIds.map((id) => getUserWithDefaultsSet({ id, username: id, settings: { optionSettings: { autoSingleTarget: false } } })),
+        format,
+        cardDataGetter: options.cardDataGetter,
+        pushUpdate: () => undefined,
+        scheduler: new NoopScheduler(),
+    };
+
+    let game: Game;
+    try {
+        // the router only needs what the game calls on it, so it is a plain object rather than a Lobby
+        game = new Game(configuration, { router: router as never });
+        game.setRandomSeed(`${options.seed}:game`);
+        playerIds.forEach((playerId, index) => game.selectDeck(playerId, new Deck(decklists[index], options.cardDataGetter)));
+        await game.initialiseAsync();
+    } catch (error) {
+        recordError(error);
+        return { seed: options.seed, outcome: SelfPlayOutcome.Crashed, answers, rounds: 0, winners: [], strategies: strategyNames, decks: describeDecks(playerIds, decklists), errors };
+    }
+
+    const bots = playerIds.map((playerId, index) => new BotPlayer(game, playerId, strategies[index], random));
+
+    let outcome = SelfPlayOutcome.Stalled;
+    let nextBot = 0;
+    while (answers < maxAnswers) {
+        if (game.isEnded) {
+            outcome = SelfPlayOutcome.Ended;
+            break;
+        }
+        if (halted) {
+            outcome = SelfPlayOutcome.Crashed;
+            break;
+        }
+
+        // whoever has something to answer, taking turns when several do (setup choices are made by everyone at once)
+        let decision: { bot: BotPlayer; choice: IBotChoice } | null = null;
+        for (let offset = 0; offset < bots.length && !decision; offset++) {
+            const bot = bots[(nextBot + offset) % bots.length];
+            const choice = bot.decide();
+            if (choice) {
+                decision = { bot, choice };
+                nextBot = (bots.indexOf(bot) + 1) % bots.length;
+            }
+        }
+        if (!decision) {
+            outcome = SelfPlayOutcome.Stuck;
+            break;
+        }
+
+        recentAnswers.push(`${decision.bot.playerId} [${game.currentPhase ?? '-'} r${game.roundNumber}] ${decision.choice.kind}: ${decision.choice.label}`);
+        if (recentAnswers.length > RECENT_ANSWERS_KEPT) {
+            recentAnswers.shift();
+        }
+        answers++;
+
+        try {
+            decision.bot.sendCommand(decision.choice.command);
+            if (checkGameState) {
+                for (const playerId of playerIds) {
+                    game.getState(playerId);
+                }
+            }
+        } catch (error) {
+            recordError(error, 'thrown');
+            outcome = SelfPlayOutcome.Crashed;
+            break;
+        }
+    }
+
+    return {
+        seed: options.seed,
+        outcome,
+        answers,
+        rounds: game.roundNumber,
+        winners: game.winnerNames,
+        strategies: strategyNames,
+        decks: describeDecks(playerIds, decklists),
+        errors,
+    };
+}
+
+function describeDecks(playerIds: string[], decklists: ISwuDbFormatDecklist[]): string[] {
+    return playerIds.map((playerId, index) => {
+        const deck = decklists[index];
+        const leaders = [deck.leader?.id, deck.secondleader?.id].filter((id) => !!id).join(' + ');
+        return `${playerId}: ${leaders} / ${deck.base?.id}`;
+    });
+}

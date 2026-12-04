@@ -1,7 +1,6 @@
 import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
-import { RelativePlayer } from '../../../core/Constants';
 
 export default class EmissarysSheathipede extends NonLeaderUnitCard {
     protected override getImplementationId() {
@@ -12,16 +11,18 @@ export default class EmissarysSheathipede extends NonLeaderUnitCard {
     }
 
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, abilityHelper: IAbilityHelper) {
-        // THIS IMPLEMENTATION IS NOT ACCURATE FOR TWIN SUNS
         registrar.addWhenDefeatedAbility({
-            title: 'Ready a resource',
-            chooseOpponent: true,
-            optional: true,
-            playerChoosingOptional: RelativePlayer.Opponent,
-            immediateEffect: abilityHelper.immediateEffects.readyResources((context) => ({
-                target: context.getOpponent(),
-                amount: 1
-            }))
+            title: 'Each opponent may ready a resource',
+            // Twin Suns: each opponent decides for themselves, one after another, and the resources ready together (CR 7.1.4a)
+            immediateEffect: abilityHelper.immediateEffects.simultaneous((context) =>
+                context.player.opponentsInPlayerOrder.map((opponent) =>
+                    abilityHelper.immediateEffects.optional({
+                        title: 'Ready a resource',
+                        player: opponent,
+                        innerSystem: abilityHelper.immediateEffects.readyResources({ target: opponent, amount: 1 })
+                    })
+                )
+            )
         });
     }
 }

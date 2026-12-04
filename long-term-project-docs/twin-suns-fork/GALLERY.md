@@ -9,6 +9,20 @@ Phases 1–4 are engine and server work: they have no new visuals, and their pro
 
 ---
 
+## 2026-12-03 — Track B, B3: bots in the lobby
+
+Folder: [`screenshots/2026-12-03-bots/`](screenshots/2026-12-03-bots/)
+
+On branch `ts/bots` in both repos, with `BOTS_ENABLED=true` on the engine. Source: `tools/twin-suns-bots-lobby.js`, run against the engine and the self-hosted client. Details are in `TRACK-B-BOTS.md`.
+
+| | |
+|---|---|
+| ![Bots in the lobby](screenshots/2026-12-03-bots/01-bots-in-the-lobby.jpg) | **1. Bots in a private Twin Suns lobby,** with the Players panel scrolled down. Han, the host, has seated IG-88 on Normal and 4-LOM on Easy. Each shows "Bot · Normal" or "Bot · Easy" under its name, with a Remove button that only the host sees. The empty fourth seat offers the Easy / Normal choice and Add bot. The chat says when a bot joins. Bots are always ready, so their names are green. |
+| ![Mulligan](screenshots/2026-12-03-bots/02-bots-mulligan-and-resources.jpg) | **2. The game starts.** The bots answer their own prompts a moment apart: the chat shows them choosing whether to mulligan, while Han chooses two cards to resource. |
+| ![First turns](screenshots/2026-12-03-bots/03-bots-first-turns.jpg) | **3. The first turns.** Once Han has resourced, the bots resource too. IG-88 plays Tibidee Mate, 4-LOM claims the initiative and passes, and it's Han's turn. |
+
+---
+
 ## 2026-12-03 — House rules, and more room for units
 
 Folder: [`screenshots/2026-12-03-layout-house-rules/`](screenshots/2026-12-03-layout-house-rules/)

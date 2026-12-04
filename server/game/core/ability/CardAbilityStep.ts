@@ -243,15 +243,20 @@ export abstract class CardAbilityStep extends PlayerOrCardAbility {
 
     /** "Sub-ability-steps" are subsequent steps after the initial ability effect, such as "then" or "if you do" */
     public getSubAbilityStepContext(context: AbilityContext, resolvedAbilityEvents: GameEvent[] = []) {
+        let subContext: AbilityContext | null = null;
         if (this.properties.then) {
-            return this.buildThenSubAbilityStepContext(context);
+            subContext = this.buildThenSubAbilityStepContext(context);
+        } else if (this.properties.ifYouDo || this.properties.ifYouDoNot) {
+            subContext = this.buildIfYouDoOrIfYouDoNotSubAbilityStepContext(context, resolvedAbilityEvents);
         }
 
-        if (this.properties.ifYouDo || this.properties.ifYouDoNot) {
-            return this.buildIfYouDoOrIfYouDoNotSubAbilityStepContext(context, resolvedAbilityEvents);
+        // Twin Suns: "that opponent" in a then / if you do step is the opponent its ability chose (Scanning Officer, Tear
+        // This Ship Apart), as long as the same player resolves the step
+        if (subContext && context.chosenOpponent && subContext.player === context.player) {
+            subContext.chosenOpponent = context.chosenOpponent;
         }
 
-        return null;
+        return subContext;
     }
 
     private buildThenSubAbilityStepContext(context: AbilityContext) {
