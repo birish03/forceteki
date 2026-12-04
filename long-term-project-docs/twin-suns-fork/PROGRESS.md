@@ -18,7 +18,7 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ## 2026-12-04 — Session 9: the bots merged into `main`
 
-The group played several games with one or two bots on the droplet (deployed from `ts/bots`). The bots played well, and the user liked that each bot's deck is random. That was the roadmap's condition for merging Track B, so it is merged into `main` in both repos, through pull requests from `claude/elegant-hopper-x6do81`.
+The group played several games with one or two bots on the droplet (deployed from `ts/bots`). The bots played well, and the user liked that each bot's deck is random. That was the roadmap's condition for merging Track B, so it is merged into `main` in both repos, through pull requests from `claude/elegant-hopper-x6do81`: birish03/forceteki#5 and birish03/forceteki-client#4.
 
 - **Engine:** `ts/bots` already held all of `main`, so the merge has no conflicts. Besides the bots (B1–B3, `TRACK-B-BOTS.md`), this brings to `main` what was only on `ts/bots` and `claude/lucid-ramanujan-orro41`: the cards where each opponent chooses and the four crash fixes from the bot sweep (Lama Su, A New Adventure, Baylan Skoll, AAT Incinerator). See the entry below.
 - **Client:** `ts/bots` (Add bot and Remove on empty seats, "Bot · Normal" under a bot's name) merged with no conflicts.
