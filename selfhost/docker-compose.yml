@@ -23,6 +23,8 @@ services:
             - ./Caddyfile:/etc/caddy/Caddyfile:ro
             # the card backs and backgrounds deploy.sh made from cosmetics/, served as https://PLAY_HOST/cosmetics/...
             - ./cosmetics-build/images:/srv/cosmetics:ro
+            # the alternate card art deploy.sh made with card-art-tool/, served as https://PLAY_HOST/card-art/...
+            - ./card-art-build/images:/srv/card-art:ro
             - caddy-data:/data
             - caddy-config:/config
         depends_on:

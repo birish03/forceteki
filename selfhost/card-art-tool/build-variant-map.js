@@ -52,6 +52,7 @@ const ArtFamily = Object.freeze({
  * @property {string} front the front art's link
  * @property {string | null} back the back art's link (leaders, and other two-sided cards), or null
  * @property {boolean} horizontal whether the front art is landscape (leaders, bases)
+ * @property {boolean} backHorizontal whether the back art is landscape too (a leader with two landscape sides)
  *
  * @typedef {Object} IVariantCard
  * @property {string} title
@@ -101,6 +102,17 @@ function preferenceOf(card) {
 }
 
 /**
+ * Orders the printings of one art, the one to keep first: the preferred printing, then the first printed. An art is
+ * often printed again with the same picture (a Hyperspace art in a later set's reprint, a prize-wall promo in the next
+ * season). The API doesn't promise an order (saved pages read by file name come in another), so without the second
+ * rule a deploy could keep a different printing and download its images again. The API numbers a printing when it is
+ * added, so the lowest id is the first printing.
+ */
+function comparePrintings(a, b) {
+    return preferenceOf(a) - preferenceOf(b) || a.id - b.id;
+}
+
+/**
  * An art's link, exactly as the API gives it. Some links have two slashes after the host: that is part of the image's
  * address on the image server, which refuses the link with one slash.
  */
@@ -117,7 +129,8 @@ async function fetchPageAsync(page) {
     const url = `${apiUrl}?pagination[page]=${page}&pagination[pageSize]=${pageSize}`;
     for (let attempt = 1; ; attempt++) {
         try {
-            const response = await fetch(url);
+            // a stalled request is given up and tried again, so a deploy never waits on it for good
+            const response = await fetch(url, { signal: AbortSignal.timeout(60_000) });
             if (!response.ok) {
                 throw new Error(`HTTP ${response.status}`);
             }
@@ -228,7 +241,7 @@ function buildVariantMap(cards, engineCards = undefined) {
     for (const [engineId, { originals, groups }] of byEngineId) {
         const arts = [];
         for (const printings of groups.values()) {
-            const chosen = [...printings].sort((a, b) => preferenceOf(a) - preferenceOf(b))[0];
+            const chosen = [...printings].sort(comparePrintings)[0];
             const front = artLink(chosen.attributes.artFront);
             if (!front) {
                 continue;
@@ -243,6 +256,7 @@ function buildVariantMap(cards, engineCards = undefined) {
                 front,
                 back: artLink(chosen.attributes.artBack),
                 horizontal: chosen.attributes.artFrontHorizontal === true,
+                backHorizontal: chosen.attributes.artBackHorizontal === true,
             });
         }
         if (arts.length === 0) {
@@ -251,7 +265,8 @@ function buildVariantMap(cards, engineCards = undefined) {
         arts.sort((a, b) => familyOrder.indexOf(a.family) - familyOrder.indexOf(b.family) ||
           a.set.localeCompare(b.set) || a.number - b.number || a.id.localeCompare(b.id));
         // the printing the engine knows the card by, where it is one of them
-        const original = [...originals].find((printing) => engineIdOf(printing) === engineId) ?? [...originals][0];
+        const original = [...originals].find((printing) => engineIdOf(printing) === engineId) ??
+          [...originals].sort((a, b) => a.id - b.id)[0];
         mapCards[engineId] = {
             title: original.attributes.title,
             subtitle: original.attributes.subtitle || null,

@@ -16,6 +16,44 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-04 — Session 9, continued: alt arts, step 2 (the images on the droplet)
+
+The user merged #6 (with step 1) and client #5, and confirmed the promo question: every organised-play promo other than Weekly Play (prize walls, judge promos, tournament prizes, event packs) is treated like Weekly Play, so only Random alt picks it, never Best available. That is in the roadmap's step 3.
+
+### What step 2 adds (`selfhost/card-art-tool/`)
+- **`build-card-art.js <variant map> <output folder> [--limit <cards>] [--concurrency <downloads>]`.** It downloads each art the folder doesn't have yet from the official image server and makes Karabast's two formats. It then removes what the map no longer names, and writes `catalogue.json`: each card's arts that have every image, with family and variant type, and `imageRoot`, where the images are served.
+  - Output: `originals/` (the downloads, kept so the images can be made again without downloading), `images/v1/{standard,truncated}/<file>.webp` (what Caddy serves) and `catalogue.json`.
+  - A failed download is listed and tried again at the next deploy; it never fails the run. Files are written under a temporary name and then moved, so an interrupted run leaves nothing half-written.
+- **`card-art-layout.js`:** the rules, with no dependencies, so a spec checks them (`test/server/scripts/CardArtLayout.spec.ts`, 6 cases).
+  - Names, as Karabast's own images with the art's id (its `cardUid`) in place of the card number, so the client builds a link the same way: `<id>` for a card with one side; `<id>-base` (landscape leader side, the art's front) and `<id>` (unit side, the back) for a leader; `<id>-base` and `<id>-base2` for a leader with two landscape sides.
+  - Sizes, from Karabast's `images-scripts/process_cards.py`: `standard` is the whole card with its longer side at 400 px, lightly sharpened, WebP quality 90; `truncated` is for upright images only, the top 255 px and bottom 32 px of the standard image joined, longer side 180 px. Landscape images (bases, leader sides) get no truncated image, as Karabast's don't.
+  - `imageVersion` (`v1`) is in the path; bump it when the images are made differently, and the tool removes the old folder.
+- **The deploy** (`selfhost/deploy.sh`, new step 4) runs both tools in a `node:<version>-slim` container after `get-cards`, into `selfhost/card-art-build/` (gitignored). If the step fails, the deploy only warns and the server keeps the art it has. Caddy serves `card-art-build/images` at `https://<play host>/card-art/`, cached for a year (the version in the path changes when the images do). `HOSTING.md` describes it.
+- `build-variant-map.js` changes (below): a page request gives up after 60 s and is tried again, and of an art's printings it keeps the first one printed. Its spec has 10 cases now (curly quotes in names, and the first printing).
+
+### Found: the same art printed more than once
+Many arts were printed again with the same picture, and only the frame changes (the set code and number, a foil sheen, a silver or gold frame). Checked by eye on 9 pairs.
+- Hyperspace arts reprinted in a later set: 104 Hyperspace arts have a second printing, 75 of them in IC27 (a 2026 reprint collection), the rest in later main sets (e.g. Wampa, SOR 427 and LOF 428).
+- Promos of one variant type printed again: 47 promo arts. Prize walls and event packs in both P25 and P26, and 21 SEC "Promo" cards listed twice with the same number (silver and gold frames).
+
+The map keeps one art per family (per variant type for promos), so that is right. But it kept whichever printing came first in its input. The live API lists printings by record id, but my test folder had been seeded from a map built from saved API pages, which the tool reads in file-name order (page-1, page-10, page-100, …). So 89 cards had another printing there, and the Docker run downloaded and swapped their images. The API doesn't promise an order, so the map no longer depends on one: it keeps the preferred printing (non-foil, then not serialized), then the first printed. The API numbers a printing when it is added, so the lowest record id is the first printing, the one a live fetch already picked. The whole card list, forward, reversed and shuffled, now gives the same map.
+
+### Checked
+- **Full run, here:** 3,903 images from 3,546 arts, 0 failures. The catalogue lists all 3,546 arts, for 2,448 cards. Images 227 MB, originals 634 MB; about 860 MB in all of the droplet's 50 GB.
+- **Against Karabast's images,** by eye and by size, for a unit, a base and a leader's two sides: the same crop and sizes (287×400 and 180×180 for a unit, 400×286 for a leader side).
+- **The deploy step in Docker,** with the exact command from `deploy.sh` on a folder where I had removed some images and an original and added stale files. It read the live API (2 min 30 s, the same 3,546 arts), fetched the missing original again, remade the missing images, and removed the stale files and the old `v0` folder. The catalogue listed all 3,546 arts. It also showed the printing-order problem above.
+- **Caddy,** the real `Caddyfile` in `caddy:2.10.2` on a test host name: an image comes back as `image/webp` with `Cache-Control: public, max-age=31536000, immutable`; a missing one is a 404.
+- The first Docker run of the step hung for over 10 minutes reading the card API: `fetch` has no timeout of its own, and one request stalled. Each page request now gives up after 60 s and is tried again.
+- The second Docker run is how the printing order showed up: it downloaded 90 images and removed 268 files, where about 3 and 2 were expected. With the fix, two more runs in a row each downloaded nothing, made nothing and removed nothing, with all 3,546 arts in the catalogue.
+- Only for the test here: the container needed this session's proxy (`--network host`, `HTTPS_PROXY`, `NODE_USE_ENV_PROXY=1` and the proxy's CA). The droplet has direct internet access, so `deploy.sh` has none of that.
+
+### Next
+- **The user:** merge the step 2 PR (birish03/forceteki#7), then redeploy. The first deploy downloads about 3,900 images (a few minutes) and uses about 860 MB; later deploys fetch only new arts. Check `https://<play host>/card-art/v1/standard/<an art id>.webp` loads (ids are in `selfhost/card-art-build/catalogue.json`).
+- **Step 3, choosing the art:** the engine reads the catalogue and picks each card's art when a deck is loaded. A player setting: Standard / Best available / Random alt. Best available: leaders take Showcase; other cards take Prestige, then Hyperspace, then Standard. Random alt: any art, Weekly Play and other promos included, or Standard. A deck that names a variant printing (swudb) keeps it.
+- **Step 4:** the art goes into the game state, the client builds the image link from `catalogue.imageRoot`, and the captures are regenerated.
+
+---
+
 ## 2026-12-04 — Session 9, continued: upstream merged; alt arts, step 1 (the variant map)
 
 The user merged the bot PRs (#5 and client #4) and redeployed from `main`. The droplet has 50 GB of disk.

@@ -14,6 +14,7 @@ describe('Card art variant map', function() {
         reprintOf?: number;
         back?: boolean;
         horizontal?: boolean;
+        backHorizontal?: boolean;
     }
 
     /** One printing as the card API returns it, with only the fields the map reads */
@@ -32,6 +33,7 @@ describe('Card art variant map', function() {
             artFront: { data: { attributes: { url: `https://cdn.starwarsunlimited.com//${options.uid}.png` } } },
             artBack: { data: options.back ? { attributes: { url: `https://cdn.starwarsunlimited.com//${options.uid}-back.png` } } : null },
             artFrontHorizontal: options.horizontal ?? false,
+            artBackHorizontal: options.backHorizontal ?? null,
         },
     });
 
@@ -59,6 +61,7 @@ describe('Card art variant map', function() {
                 front: 'https://cdn.starwarsunlimited.com//1002.png',
                 back: null,
                 horizontal: false,
+                backHorizontal: false,
             }],
         });
     });
@@ -91,6 +94,21 @@ describe('Card art variant map', function() {
         ]);
     });
 
+    it('keeps the first printing of an art that was printed again, whatever order the API lists them in', function() {
+        const printings = [
+            wampa,
+            printing({ apiId: 2, uid: '1001', set: 'SOR', number: 300, types: ['Hyperspace'], variantOf: 1 }),
+            printing({ apiId: 3, uid: '1002', set: 'P25', number: 123, types: ['SQ Prize Wall'], reprintOf: 1 }),
+            printing({ apiId: 8, uid: '1008', set: 'IC27', number: 205, reprintOf: 1 }),
+            printing({ apiId: 9, uid: '1009', set: 'IC27', number: 370, types: ['Hyperspace'], variantOf: 8 }),
+            printing({ apiId: 10, uid: '1010', set: 'P26', number: 41, types: ['SQ Prize Wall'], reprintOf: 1 }),
+        ];
+
+        for (const listed of [printings, [...printings].reverse()]) {
+            expect(buildVariantMap(listed).map.cards['1000'].arts.map((art) => art.id)).toEqual(['1001', '1002']);
+        }
+    });
+
     it('follows a variant of a promo reprint back to the card, and keeps a leader\'s back side and landscape art', function() {
         const luke = printing({ apiId: 1, uid: '3000', set: 'SOR', number: 5, title: 'Luke Skywalker', subtitle: 'Faithful Friend', back: true, horizontal: true });
         const { map } = buildVariantMap([
@@ -104,7 +122,17 @@ describe('Card art variant map', function() {
             family: ArtFamily.Showcase,
             back: 'https://cdn.starwarsunlimited.com//3001-back.png',
             horizontal: true,
+            backHorizontal: false,
         })]);
+    });
+
+    it('records a leader whose two sides are both landscape', function() {
+        const { map } = buildVariantMap([
+            printing({ apiId: 1, uid: '7000', set: 'TWI', number: 17, back: true, horizontal: true, backHorizontal: true }),
+            printing({ apiId: 2, uid: '7001', set: 'TWI', number: 280, types: ['Hyperspace'], variantOf: 1, back: true, horizontal: true, backHorizontal: true }),
+        ]);
+
+        expect(map.cards['7000'].arts).toEqual([jasmine.objectContaining({ id: '7001', horizontal: true, backHorizontal: true })]);
     });
 
     it('leaves out a card that has only its own art', function() {

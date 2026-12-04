@@ -1,0 +1,10 @@
+{
+    "name": "twin-suns-card-art-tool",
+    "private": true,
+    "description": "Builds the alternate card art a self-hosted server serves: the variant map, the images and the engine's catalogue (run by selfhost/deploy.sh)",
+    "license": "MIT",
+    "type": "commonjs",
+    "dependencies": {
+        "sharp": "0.35.6"
+    }
+}
