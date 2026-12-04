@@ -14,6 +14,7 @@ describe('Card art variant map', function() {
         reprintOf?: number;
         back?: boolean;
         horizontal?: boolean;
+        backHorizontal?: boolean;
     }
 
     /** One printing as the card API returns it, with only the fields the map reads */
@@ -32,6 +33,7 @@ describe('Card art variant map', function() {
             artFront: { data: { attributes: { url: `https://cdn.starwarsunlimited.com//${options.uid}.png` } } },
             artBack: { data: options.back ? { attributes: { url: `https://cdn.starwarsunlimited.com//${options.uid}-back.png` } } : null },
             artFrontHorizontal: options.horizontal ?? false,
+            artBackHorizontal: options.backHorizontal ?? null,
         },
     });
 
@@ -59,6 +61,7 @@ describe('Card art variant map', function() {
                 front: 'https://cdn.starwarsunlimited.com//1002.png',
                 back: null,
                 horizontal: false,
+                backHorizontal: false,
             }],
         });
     });
@@ -104,7 +107,17 @@ describe('Card art variant map', function() {
             family: ArtFamily.Showcase,
             back: 'https://cdn.starwarsunlimited.com//3001-back.png',
             horizontal: true,
+            backHorizontal: false,
         })]);
+    });
+
+    it('records a leader whose two sides are both landscape', function() {
+        const { map } = buildVariantMap([
+            printing({ apiId: 1, uid: '7000', set: 'TWI', number: 17, back: true, horizontal: true, backHorizontal: true }),
+            printing({ apiId: 2, uid: '7001', set: 'TWI', number: 280, types: ['Hyperspace'], variantOf: 1, back: true, horizontal: true, backHorizontal: true }),
+        ]);
+
+        expect(map.cards['7000'].arts).toEqual([jasmine.objectContaining({ id: '7001', horizontal: true, backHorizontal: true })]);
     });
 
     it('leaves out a card that has only its own art', function() {

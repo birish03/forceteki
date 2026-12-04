@@ -52,6 +52,7 @@ const ArtFamily = Object.freeze({
  * @property {string} front the front art's link
  * @property {string | null} back the back art's link (leaders, and other two-sided cards), or null
  * @property {boolean} horizontal whether the front art is landscape (leaders, bases)
+ * @property {boolean} backHorizontal whether the back art is landscape too (a leader with two landscape sides)
  *
  * @typedef {Object} IVariantCard
  * @property {string} title
@@ -243,6 +244,7 @@ function buildVariantMap(cards, engineCards = undefined) {
                 front,
                 back: artLink(chosen.attributes.artBack),
                 horizontal: chosen.attributes.artFrontHorizontal === true,
+                backHorizontal: chosen.attributes.artBackHorizontal === true,
             });
         }
         if (arts.length === 0) {

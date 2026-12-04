@@ -33,3 +33,6 @@ docs/superpowers/
 
 # Self-hosted server: what selfhost/deploy.sh makes from selfhost/cosmetics/
 selfhost/cosmetics-build/
+
+# Self-hosted server: the alternate card art selfhost/deploy.sh downloads and converts
+selfhost/card-art-build/

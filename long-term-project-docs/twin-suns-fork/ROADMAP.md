@@ -209,6 +209,8 @@ Not rules work, so it can go alongside Phase 6, after the playtests settle what'
      - **Leaders:** the Showcase art, which is in practice a leader's only alt art; otherwise Standard.
      - **Other cards, Best available:** Prestige > Hyperspace > Standard. It always takes Prestige when a card has one.
      - **Random alt:** picks at random among the card's alt arts, Weekly Play (OP promo) art included, and may also pick Standard. Weekly Play art is only used by Random, never by Best available.
+     - **Other organised-play promos** (prize walls, event packs, judge promos, tournament prizes; about 500 arts) are treated like Weekly Play: only Random picks them (user, 2026-12-04).
+     - The card data (2026-12-04): 178 leaders have an alt art, and 170 of them have both a Hyperspace and a Showcase art. So Best available finds a Showcase for nearly every leader, and Random may also pick a leader's Hyperspace art.
   4. **Engine → client.** Each card gets an art field in the game state. It's purely cosmetic and never read by the rules. The client builds image links from it, falling back to the standard art. Everyone sees the owner's art, as at a real table. This changes `getState`, so the captured states are regenerated.
 - Notes:
   - the variant images are FFG's art, fine for a private group but not for public distribution;

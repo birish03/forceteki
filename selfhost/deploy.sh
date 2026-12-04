@@ -81,6 +81,19 @@ docker run --rm -v "$engine":/app -w /app/selfhost/cosmetics-tool "node:${node_v
 COSMETICS_VERSION="$(sha256sum "$here/cosmetics-build/catalogue.json" | cut -c1-16)"
 export COSMETICS_VERSION
 
+# The alternate card art: a map of each card's other printings from the card API, then the images Caddy serves and the
+# catalogue the engine reads, also in a Node container. Only arts the server doesn't have yet are downloaded (the first
+# deploy fetches them all: about 3,900 images, a few minutes). Art is cosmetic, so a failure here doesn't stop the
+# deploy: the server keeps the art it already has, and the next deploy tries again.
+echo "== Preparing alternate card art"
+mkdir -p "$here/card-art-build/images"
+if ! docker run --rm -v "$engine":/app -w /app/selfhost/card-art-tool "node:${node_version}-slim" \
+    sh -c "npm ci --ignore-scripts --no-audit --no-fund >/dev/null \
+        && node build-variant-map.js ../card-art-build/variant-map.json --cards ../../test/json/_cardMap.json \
+        && node build-card-art.js ../card-art-build/variant-map.json ../card-art-build"; then
+    echo "Could not update the alternate card art; the server keeps the art it already has." >&2
+fi
+
 # One image at a time: both builds at once can run a small droplet out of memory
 echo "== Building images"
 docker compose --project-directory "$here" build engine
