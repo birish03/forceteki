@@ -16,6 +16,45 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-05 — Session 10: 2v2 Twin Suns, engine steps 1 to 3
+
+The user put the rest of Phase 6 on the back burner and moved to Phase 8, starting with a 2v2 Twin Suns mode. It is unofficial and not Always Two (Doubles), which comes later: four players with ordinary Twin Suns decks, two leaders each, in two teams of two. The user decided the rules (`RULES.md`, "2v2 Twin Suns", T1–T12): Twin Suns timing with the team's combined base HP deciding, Sentinel protecting only its controller, teammates seeing each other's hands, a team chat, and the host picking the teams. The plan is ROADMAP 8a, in five steps.
+
+### Step 1: teams (engine)
+- A team game is a 4-player Twin Suns game with `teams` in its configuration (`GameConfiguration.teams`, two lists of player ids). `GameTeams.teamIdsBySeat` checks it: Twin Suns only, two teams of two, every player seated, and teammates never next to each other (the last seat counts as next to the first). So teammates sit across and turns alternate teams: A, B, A, B.
+- Each player's `teamId` comes from their team. `isOpponentOf` was already by team, so a teammate is never an opponent: "each opponent", "an enemy unit", attack targets and the Blast counter all mean the other team only.
+- `Player.teammates`, `isTeammateOf`, `isFriendlyTo`; `Game.isTeamGame`, `getTeams`, and `teams` in the game state (left out without teams, so other states are unchanged).
+- The initiative prompt at setup now offers every other player by name, not just "Opponent".
+- The test harness takes `teams: true` (player1 and player3 against player2 and player4).
+
+### Step 2: friendly means the team (engine)
+- `Player.isFriendlyCard(card)`: the player's own cards, and the teammate's cards **in play** (arenas, base zone, resources). The teammate's hand, deck and discard pile are never friendly: "your hand" is never theirs (T6).
+- Card selection (`BaseCardSelector`) and constant effects (`OngoingCardEffect`) use it, so "friendly" targets and "other friendly units get +1/+1" include the teammate's units. "Any card" selection now includes the teammate's cards too, which it skipped before.
+- Your own only (T5):
+  - attacks: `AttackStepsSystem` lets a unit attack only enemy cards, and `InitiateAttackAction` already refused another player's attacker. So Mon Mothma's "attack with any number of friendly units" offers only yours;
+  - Exploit defeats only your own units (upstream ruling R15);
+  - Coordinate and Plot already counted only yours.
+- A Pilot can be played on, or moved to, the teammate's Vehicle, and its player keeps the upgrade (R36).
+- Fixed: "each player discards" (Smoke and Cinders) found no cards in the teammate's hand, because the discard prompt took any player who wasn't you for an opponent.
+- Cards that check "friendly" through the player's own helpers (`context.player.getArenaUnits()`, as Crucible does) still mean only yours. They are step 4, the card sweep.
+
+### Step 3: the end of the game, and the teammate's hand (engine)
+- After the first elimination the game ends at the end of the phase, as in Twin Suns. Each team's base HP is added up, an eliminated player's counting 0, and the team with the most wins, both its players, the eliminated one too. Tied teams share the victory. If a whole team has been eliminated, the game ends at once.
+- A card's win or loss is the whole team's (R50): Final Showdown loses for both teammates, and Confidence in Victory wins for both. A teammate's units in the arena also stop Confidence in Victory ("the only player who controls units").
+- Each player's game state shows them their teammate's hand. The enemies and spectators still see neither.
+- Team chat moved to step 5: it is a game command, and its spec needs a team game started from the lobby.
+
+### Checked
+- eslint, validate-cards, validate-specs and `capture-states --check` all pass. The captures are unchanged: a game without teams sends what it did.
+- test-parallel: 11,191 specs, 0 failures. test-parallel-undo: 9,557 specs, 0 failures. test-nongame: 1,436 specs, 0 failures.
+- New specs in `test/scenarios/TwinSuns/Teams/` (also in undo mode): `Teams.spec` (7: opponents and teammates, turn order, attack targets, the Blast counter, Sentinel, the state's teams, a game without teams), `Friendly.spec` (7: In The Shadows, General Dodonna, Mon Mothma, Exploit, a Pilot on the teammate's Vehicle, the teammate's discard pile, Smoke and Cinders), `TeamEnd.spec` (7: the team-HP win with an eliminated player's team winning, a tie, a whole team eliminated, Final Showdown, Confidence in Victory twice, the teammate's hand). `test/server/utils/GameTeams.spec` (4) checks the seating.
+
+### Next
+- **Step 4, the card sweep:** the ~380 "you control" and ~490 "friendly" cards, set by set, with tests. Upstream's `card-notes.json` (`a2` notes) and `rulings.md` are the checklist, for the parts that apply here. Known: cards that check "friendly" with `context.player.getArenaUnits()` (Crucible), "attach to a friendly unit" upgrades (Legal Authority), and the few that turn a player into Self or Opponent with `EnumHelpers.asRelativePlayer` (Survivors' Gauntlet).
+- **Step 5:** the lobby's Teams switch and team picker, bots on teams, team chat, and the client: the board showing who is your teammate, their hand, a team chat panel and a team victory screen.
+
+---
+
 ## 2026-12-04 — Session 9, continued: alt arts, steps 3 and 4 (choosing the art, and showing it)
 
 The user merged step 2 (#7) and chose to deploy once steps 3 and 4 were both done, since step 3 alone shows nothing. Both are in this one pair of PRs, so one deploy brings the alt arts to the table.

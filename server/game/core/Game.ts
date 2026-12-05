@@ -1133,7 +1133,7 @@ export class Game extends EventEmitter {
 
         this.state.gameEndsAtEndOfPhase = true;
 
-        if (this.getRemainingPlayers().length < 2) {
+        if (this.hasOneTeamLeft()) {
             this.endTwinSunsGame();
         } else {
             this.addMessage('The game will end at the end of this phase');
@@ -1225,17 +1225,22 @@ export class Game extends EventEmitter {
         }
     }
 
-    /** The remaining player(s) with the most HP left on their bases win; tied players share the victory (CR 12.7.1, 12.7.3) */
+    /**
+     * The team(s) with the most HP left on their bases win, and tied teams share the victory (CR 12.7.1, 12.7.3). Without
+     * teams each remaining player is a team of one. In 2v2 Twin Suns both teammates' bases are added up, an eliminated
+     * player's counting 0, and the winning team's players all win, an eliminated one too (RULES.md T10).
+     */
     private endTwinSunsGame(): void {
-        const remainingPlayers = this.getRemainingPlayers();
-        if (remainingPlayers.length === 0) {
+        if (this.getRemainingPlayers().length === 0) {
             // every remaining player was eliminated at the same time
             this.endGame(this.getPlayers(), GameEndReason.GameRules);
             return;
         }
 
-        const mostHp = Math.max(...remainingPlayers.map((player) => player.base.remainingHp));
-        this.endGame(remainingPlayers.filter((player) => player.base.remainingHp === mostHp), GameEndReason.GameRules);
+        const teamsInGame = this.getTeams().filter((team) => team.some((player) => !player.isEliminated));
+        const hpLeft = (team: Player[]) => team.reduce((sum, player) => sum + (player.isEliminated ? 0 : player.base.remainingHp), 0);
+        const mostHp = Math.max(...teamsInGame.map(hpLeft));
+        this.endGame(teamsInGame.filter((team) => hpLeft(team) === mostHp).flat(), GameEndReason.GameRules);
     }
 
     /**
@@ -1261,7 +1266,11 @@ export class Game extends EventEmitter {
          * TODO from the preference popup
          */
         const winners = Helpers.asArray(winnerPlayers);
-        if (winners.length > 1) {
+        if (this.isTeamGame && winners.length > 1 && winners.every((winner) => winner.isTeammateOf(winners[0]) || winner === winners[0])) {
+            // one team won (2v2 Twin Suns, RULES.md T10)
+            winners.forEach((w) => this.state.winnerNames.push(w.name));
+            this.addMessage('{0} win the game as a team', winners);
+        } else if (winners.length > 1) {
             winners.forEach((w) => this.state.winnerNames.push(w.name));
             if (formatUsesElimination(this.format)) {
                 this.addMessage('{0} share the victory', winners);
@@ -1270,7 +1279,7 @@ export class Game extends EventEmitter {
             }
         } else {
             this.state.winnerNames.push(winners[0].name);
-            this.addMessage('{0} has won the game', winnerPlayers as any);
+            this.addMessage('{0} has won the game', winners[0]);
         }
         this.finishedAt = new Date();
         this._router.handleGameEnd(this);
@@ -1367,9 +1376,18 @@ export class Game extends EventEmitter {
 
         this.eliminatePlayer(player);
         this.state.gameEndsAtEndOfPhase = true;
-        if (this.getPlayers().filter((remaining) => !remaining.isEliminated).length < 2) {
+        if (this.hasOneTeamLeft()) {
             this.endTwinSunsGame();
         }
+    }
+
+    /**
+     * Whether the players still in the game are all on one team, or none are left: the game then ends at once (CR 12.7.1).
+     * Without teams every player is a team of one, so this is fewer than two players left; in 2v2 Twin Suns it is when a
+     * whole team has been eliminated (RULES.md T10).
+     */
+    private hasOneTeamLeft(): boolean {
+        return new Set(this.getRemainingPlayers().map((player) => player.teamId)).size < 2;
     }
 
     public selectDeck(playerId: string, deck: Deck): void {

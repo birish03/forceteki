@@ -16,6 +16,11 @@ export class LoseGameSystem<TContext extends AbilityContext = AbilityContext> ex
 
     public eventHandler(event: any): void {
         const player = event.player as Player;
+        // 2v2 Twin Suns: the whole team loses, so the other team wins at once (RULES.md T10, upstream ruling R50)
+        if (player.game.isTeamGame) {
+            player.game.endGame(player.game.getPlayers().filter((other) => player.isOpponentOf(other)), event.endGameReason);
+            return;
+        }
         // Twin Suns: the player is eliminated and the others play on (CR 11.3)
         if (formatUsesElimination(player.game.format)) {
             player.game.eliminatePlayerLeavingGame(player);

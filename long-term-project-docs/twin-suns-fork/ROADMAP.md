@@ -294,11 +294,11 @@ Four players with ordinary Twin Suns decks (two leaders each) in two teams of tw
 - **Teammates see each other's hands,** and have a team-only chat.
 
 The work, in order:
-1. **Engine, teams:** teams in the game configuration; seats alternate teams; `Player.teammates`, `isFriendlyTo`; the test harness seats 4 players in two teams.
-2. **Engine, friendly means the team:** card selection and conditions that mean "friendly" include the teammate's cards. Attacks, playing, paying, deploying, Exploit and Coordinate stay your own. Scenario specs under `test/scenarios/TwinSuns/Teams/`.
-3. **Engine, the end and what each player sees:** the team-HP win, a team's shared victory, the teammate's hand in each game state, and team chat.
+1. **Engine, teams** (done 2026-12-04): teams in the game configuration; seats alternate teams; `Player.teammates`, `isFriendlyTo`; the test harness seats 4 players in two teams.
+2. **Engine, friendly means the team** (done 2026-12-05): card selection and conditions that mean "friendly" include the teammate's cards. Attacks, playing, paying, deploying, Exploit and Coordinate stay your own. Scenario specs under `test/scenarios/TwinSuns/Teams/`.
+3. **Engine, the end and what each player sees** (done 2026-12-05): the team-HP win, a team's shared victory, a card's win or loss for the whole team, and the teammate's hand in each game state. Team chat moved to step 5, since it needs the lobby.
 4. **Card sweep:** the ~380 cards saying "you control" (your own only) and the ~490 saying "friendly" (the team), checked set by set with tests. Upstream's per-card Always Two notes (`card-notes.json`, `a2`) are the checklist, for the parts that apply here.
-5. **Server and client:** the Teams switch and team picker in the lobby, bots on teams, the board showing who is your teammate, the teammate's hand, team chat and a team victory screen. Then captures, screenshots and a playtest.
+5. **Server and client:** the Teams switch and team picker in the lobby, bots on teams, team chat (a game command, and each player's team messages in their state), the board showing who is your teammate, the teammate's hand, the team chat panel and a team victory screen. Then captures, screenshots and a playtest.
 - Size: several sessions, mostly the card sweep.
 
 ## Track B — Bots (added 2026-12-02; built in parallel, merged into `main` 2026-12-04)
