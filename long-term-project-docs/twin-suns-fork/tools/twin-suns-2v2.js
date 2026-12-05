@@ -64,8 +64,9 @@ const main = async () => {
     await han.getByRole('button', { name: 'Create Game With Test Deck' }).click();
     await han.waitForURL('**/lobby*');
     await han.locator('button', { hasText: 'Copy Invite Link' }).waitFor({ timeout: 60000 });
-    await han.getByLabel('2v2 Teams').check();
-    await han.waitForTimeout(800);
+    // the box shows the lobby's setting, so it is ticked once the server has turned teams on
+    await han.getByLabel('2v2 Teams').click();
+    await han.getByText('Han has turned on 2v2 teams').waitFor();
     await han.locator('button', { hasText: 'Copy Invite Link' }).click();
     const inviteLink = await han.evaluate(() => navigator.clipboard.readText());
 
