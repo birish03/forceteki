@@ -75,7 +75,7 @@ global.integration = function (definitions, enableUndo = false) {
                 username: `player${playerNumber}`,
                 settings: { optionSettings: { autoSingleTarget: false } }
             });
-            const buildGameFlowWrapper = (extraPlayerCount = 0, format = undefined) => new GameFlowWrapper(
+            const buildGameFlowWrapper = (extraPlayerCount = 0, format = undefined, teams = undefined) => new GameFlowWrapper(
                 gameStateBuilder.cardDataGetter,
                 gameRouter,
                 testPlayerInfo(1),
@@ -83,7 +83,9 @@ global.integration = function (definitions, enableUndo = false) {
                 enableUndo ? UndoMode.Full : UndoMode.Disabled,
                 undefined,
                 Array.from({ length: extraPlayerCount }, (_, index) => testPlayerInfo(index + 3)),
-                format
+                format,
+                undefined,
+                teams
             );
 
             // replaced by a game with more seats if the test sets up player3 / player4
@@ -146,10 +148,12 @@ global.integration = function (definitions, enableUndo = false) {
                 // On the first pass we (re)take the start-of-test snapshot after each setup, so a test that overrides a
                 // beforeEach board with its own setupTestAsync in the body snapshots the final board it actually runs against.
                 if (!newContext.isUndoTest || !newContext.undoReplayInProgress) {
-                    // a game with more than two players is created with all its seats, so rebuild it for this test
-                    const extraPlayerCount = options?.player4 ? 2 : (options?.player3 ? 1 : 0);
+                    // a game with more than two players is created with all its seats, so rebuild it for this test. With
+                    // `teams` (2v2 Twin Suns) player1 and player3 play player2 and player4: teammates sit across.
+                    const extraPlayerCount = options?.player4 || options?.teams ? 2 : (options?.player3 ? 1 : 0);
                     if (extraPlayerCount > 0) {
-                        gameFlowWrapper = buildGameFlowWrapper(extraPlayerCount, options.format ?? SwuGameFormat.TwinSuns);
+                        const teams = options.teams ? [[testPlayerInfo(1).id, testPlayerInfo(3).id], [testPlayerInfo(2).id, testPlayerInfo(4).id]] : undefined;
+                        gameFlowWrapper = buildGameFlowWrapper(extraPlayerCount, options.format ?? SwuGameFormat.TwinSuns, teams);
                         gameStateBuilder.attachTestInfoToObj(this, gameFlowWrapper, 'player1', 'player2');
                         gameStateBuilder.attachTestInfoToObj(newContext, gameFlowWrapper, 'player1', 'player2');
                     }

@@ -1447,8 +1447,10 @@ export class Card extends OngoingEffectSourceBase implements IGameStatisticsTrac
     public getSummary(activePlayer: Player, overrideHidden: boolean = false): any {
         const isActivePlayer = activePlayer === this.controller;
         const selectionState = activePlayer.getCardSelectionState(this);
+        // in 2v2 Twin Suns teammates see each other's hands, though nothing else the opponents can't see (RULES.md T11)
+        const seesHandAsTeammate = this.zoneName === ZoneName.Hand && this.controller.isTeammateOf(activePlayer);
         const shouldBeHidden = this.zone.hiddenForPlayers === WildcardRelativePlayer.Any ||
-          (!isActivePlayer && this.zone.hiddenForPlayers === RelativePlayer.Opponent);
+          (!isActivePlayer && !seesHandAsTeammate && this.zone.hiddenForPlayers === RelativePlayer.Opponent);
         const aspectPenaltyAspects = this.zoneName === ZoneName.Hand && isActivePlayer
             ? activePlayer.getPenaltyAspects(this.aspects)
             : [];

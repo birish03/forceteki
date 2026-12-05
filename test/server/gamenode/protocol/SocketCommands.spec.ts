@@ -102,6 +102,7 @@ const lobbyCommands: Record<LobbyCommand, CommandEntry> = {
             expect(owner.lobbyState.users).toContain(jasmine.objectContaining({ id: guest.id, ready: true }));
         },
     },
+    [LobbyCommand.SetTeam]: { coveredBy: 'TeamLobbies' },
     [LobbyCommand.StartGameAsync]: { coveredBy: 'ServerTestHarness (startLiveGameAsync fails unless the game starts)' },
     [LobbyCommand.SubmitReport]: { coveredBy: 'LobbyReports' },
     [LobbyCommand.TypingState]: { coveredBy: 'ChatPermissions' },
@@ -136,6 +137,7 @@ const lobbyCommands: Record<LobbyCommand, CommandEntry> = {
             await owner.updateSettingAsync(LobbySettingKeys.ExtraBaseHp, 10);
 
             expect(guest.lobbyState.settings).toEqual({
+                teams: false,
                 requestUndo: !requestUndo,
                 allowSpectators: !allowSpectators,
                 extraBaseHp: 10,
@@ -184,6 +186,7 @@ const gameCommands: Record<GameCommand, CommandEntry> = {
     [GameCommand.StatefulPromptResults]: {
         coveredBy: 'the engine\'s card specs: their harness calls `Game.statefulPromptResults` with the arguments `Lobby` passes it, which reach no other code',
     },
+    [GameCommand.TeamChat]: { coveredBy: 'TeamLobbies' },
     [GameCommand.ToggleOptionSetting]: { held: 'V-40' },
 };
 

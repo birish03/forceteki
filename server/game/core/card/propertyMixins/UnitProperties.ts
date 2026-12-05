@@ -1074,7 +1074,8 @@ export function WithUnitProperties<TBaseClass extends InPlayCardConstructor>(Bas
                 return false;
             }
             if (context.playType === PlayType.Piloting && this.hasSomeKeyword(KeywordName.Piloting)) {
-                return targetCard.canAttachPilot(this) && targetCard.controller === controller;
+                // a friendly Vehicle, so in 2v2 Twin Suns the teammate's too (RULES.md T4, upstream ruling R36)
+                return targetCard.canAttachPilot(this) && controller.isFriendlyCard(targetCard);
             }
             if (this.hasSomeTrait(Trait.Pilot) && this.isAttached()) {
                 // A pilot upgrade being moved by an ability (e.g. Survivors' Gauntlet) retains the
@@ -1101,7 +1102,7 @@ export function WithUnitProperties<TBaseClass extends InPlayCardConstructor>(Bas
                 return false;
             }
 
-            if (pilot.isAttached() && pilot.hasSomeKeyword(KeywordName.Piloting) && pilot.controller !== this.controller) {
+            if (pilot.isAttached() && pilot.hasSomeKeyword(KeywordName.Piloting) && !pilot.controller.isFriendlyCard(this)) {
                 return false;
             }
 

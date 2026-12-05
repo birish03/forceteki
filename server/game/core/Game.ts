@@ -1,5 +1,6 @@
 import { EventEmitter } from 'events';
 import { formatUsesClaimCounters, formatUsesElimination, getFormatPlayerCount } from './GameFormats';
+import { teamIdsBySeat } from './GameTeams';
 
 import type { IScheduler } from '../../utils/IScheduler';
 import { ByoyomiTimer } from './actionTimer/ByoyomiTimer';
@@ -418,8 +419,14 @@ export class Game extends EventEmitter {
 
     /** Every player, in seat order. Fixed when the game is created; turns go clockwise in this order (CR 11.2.3). */
     private readonly seatOrder: readonly Player[];
+
+    /** Whether this is a 2v2 Twin Suns game, with two teams of two (RULES.md "2v2 Twin Suns"); otherwise each player is a team of one */
+    public readonly isTeamGame: boolean;
     public chatMessageOffsets: Map<string, number>;
     public gameChat: GameChat;
+
+    /** 2v2 Twin Suns: each team's own chat, by team id (see {@link teamChat}) */
+    private readonly teamChats = new Map<number, GameChat>();
     public readonly animations: AnimationRecorder;
     public pipeline: GamePipeline;
     public id: string;
@@ -594,7 +601,9 @@ export class Game extends EventEmitter {
         );
 
         // The seat order is the order the players were given in, fixed for the whole game. Turns go clockwise, which is
-        // this order (CR 11.2.3). Each player is a team of one until a team format (Always Two) exists.
+        // this order (CR 11.2.3). Each player is a team of one, except in 2v2 Twin Suns, where teammates sit across.
+        const teamIds = teamIdsBySeat(details.players.map((player) => player.id), this.format, details.teams);
+        this.isTeamGame = !!details.teams;
         const seatOrder: Player[] = [];
         details.players.forEach((player, seatIndex) => {
             const newPlayer = new Player(
@@ -602,7 +611,7 @@ export class Game extends EventEmitter {
                 player,
                 this,
                 details.useActionTimer ?? false,
-                seatIndex
+                teamIds[seatIndex]
             );
             this.playersById[player.id] = newPlayer;
             seatOrder.push(newPlayer);
@@ -785,6 +794,15 @@ export class Game extends EventEmitter {
      */
     public getPlayers(): Player[] {
         return [...this.seatOrder];
+    }
+
+    /** Each team's players, in seat order, by team id. Outside 2v2 Twin Suns, each player is a team of one. */
+    public getTeams(): Player[][] {
+        const teams: Player[][] = [];
+        for (const player of this.seatOrder) {
+            (teams[player.teamId] ??= []).push(player);
+        }
+        return teams;
     }
 
     /** The players still in the game: every player but the eliminated ones, who can't be affected by abilities (CR 11.3.2) */
@@ -1118,7 +1136,7 @@ export class Game extends EventEmitter {
 
         this.state.gameEndsAtEndOfPhase = true;
 
-        if (this.getRemainingPlayers().length < 2) {
+        if (this.hasOneTeamLeft()) {
             this.endTwinSunsGame();
         } else {
             this.addMessage('The game will end at the end of this phase');
@@ -1210,17 +1228,22 @@ export class Game extends EventEmitter {
         }
     }
 
-    /** The remaining player(s) with the most HP left on their bases win; tied players share the victory (CR 12.7.1, 12.7.3) */
+    /**
+     * The team(s) with the most HP left on their bases win, and tied teams share the victory (CR 12.7.1, 12.7.3). Without
+     * teams each remaining player is a team of one. In 2v2 Twin Suns both teammates' bases are added up, an eliminated
+     * player's counting 0, and the winning team's players all win, an eliminated one too (RULES.md T10).
+     */
     private endTwinSunsGame(): void {
-        const remainingPlayers = this.getRemainingPlayers();
-        if (remainingPlayers.length === 0) {
+        if (this.getRemainingPlayers().length === 0) {
             // every remaining player was eliminated at the same time
             this.endGame(this.getPlayers(), GameEndReason.GameRules);
             return;
         }
 
-        const mostHp = Math.max(...remainingPlayers.map((player) => player.base.remainingHp));
-        this.endGame(remainingPlayers.filter((player) => player.base.remainingHp === mostHp), GameEndReason.GameRules);
+        const teamsInGame = this.getTeams().filter((team) => team.some((player) => !player.isEliminated));
+        const hpLeft = (team: Player[]) => team.reduce((sum, player) => sum + (player.isEliminated ? 0 : player.base.remainingHp), 0);
+        const mostHp = Math.max(...teamsInGame.map(hpLeft));
+        this.endGame(teamsInGame.filter((team) => hpLeft(team) === mostHp).flat(), GameEndReason.GameRules);
     }
 
     /**
@@ -1246,7 +1269,11 @@ export class Game extends EventEmitter {
          * TODO from the preference popup
          */
         const winners = Helpers.asArray(winnerPlayers);
-        if (winners.length > 1) {
+        if (this.isTeamGame && winners.length > 1 && winners.every((winner) => winner.isTeammateOf(winners[0]) || winner === winners[0])) {
+            // one team won (2v2 Twin Suns, RULES.md T10)
+            winners.forEach((w) => this.state.winnerNames.push(w.name));
+            this.addMessage('{0} win the game as a team', winners);
+        } else if (winners.length > 1) {
             winners.forEach((w) => this.state.winnerNames.push(w.name));
             if (formatUsesElimination(this.format)) {
                 this.addMessage('{0} share the victory', winners);
@@ -1255,7 +1282,7 @@ export class Game extends EventEmitter {
             }
         } else {
             this.state.winnerNames.push(winners[0].name);
-            this.addMessage('{0} has won the game', winnerPlayers as any);
+            this.addMessage('{0} has won the game', winners[0]);
         }
         this.finishedAt = new Date();
         this._router.handleGameEnd(this);
@@ -1317,6 +1344,30 @@ export class Game extends EventEmitter {
     }
 
     /**
+     * 2v2 Twin Suns: a message to the player's team chat, which only they and their teammate see (RULES.md T12). Like the
+     * table chat, it is not game state, so undo leaves it as it is.
+     */
+    public teamChat(playerId: string, message: string): void {
+        const player = this.getPlayerById(playerId);
+
+        if (!player || !this.isTeamGame) {
+            return;
+        }
+
+        this.teamChatOf(player).addChatMessage(player, message);
+    }
+
+    /** 2v2 Twin Suns: the chat of the player's team, created with its first message */
+    private teamChatOf(player: Player): GameChat {
+        let chat = this.teamChats.get(player.teamId);
+        if (!chat) {
+            chat = new GameChat(() => undefined);
+            this.teamChats.set(player.teamId, chat);
+        }
+        return chat;
+    }
+
+    /**
      * This is called by the client when a player clicks 'Concede'
      */
     public concede(playerId: string): void {
@@ -1352,9 +1403,18 @@ export class Game extends EventEmitter {
 
         this.eliminatePlayer(player);
         this.state.gameEndsAtEndOfPhase = true;
-        if (this.getPlayers().filter((remaining) => !remaining.isEliminated).length < 2) {
+        if (this.hasOneTeamLeft()) {
             this.endTwinSunsGame();
         }
+    }
+
+    /**
+     * Whether the players still in the game are all on one team, or none are left: the game then ends at once (CR 12.7.1).
+     * Without teams every player is a team of one, so this is fewer than two players left; in 2v2 Twin Suns it is when a
+     * whole team has been eliminated (RULES.md T10).
+     */
+    private hasOneTeamLeft(): boolean {
+        return new Set(this.getRemainingPlayers().map((player) => player.teamId)).size < 2;
     }
 
     public selectDeck(playerId: string, deck: Deck): void {
@@ -2100,6 +2160,10 @@ export class Game extends EventEmitter {
                     players: playerState,
                     // with more than two players the client lays out opponents by seat (clockwise turn order); a 1v1 state is unchanged
                     seatOrder: this.getPlayers().length > 2 ? this.getPlayers().map((player) => player.id) : undefined,
+                    // in 2v2 Twin Suns, each team's player ids; omitted in a game without teams, so its state is unchanged
+                    teams: this.isTeamGame ? this.getTeams().map((team) => team.map((player) => player.id)) : undefined,
+                    // in 2v2 Twin Suns, the messages of the player's team chat, which only the team sees
+                    teamChat: this.isTeamGame && this.isPlayer(activePlayer) ? this.teamChatOf(activePlayer).messages : undefined,
                     phase: this.currentPhase,
                     newMessages: newMessages,
                     messageOffset: lastMessageOffset,

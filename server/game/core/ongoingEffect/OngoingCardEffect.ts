@@ -83,8 +83,9 @@ export class OngoingCardEffect extends OngoingEffect<Card> {
         }
 
         return (
-            (this.targetController !== RelativePlayer.Self || target.controller === this.source.controller) &&
-            (this.targetController !== RelativePlayer.Opponent || target.controller !== this.source.controller) &&
+            // friendly cards include a teammate's in play, and a teammate's are never enemy cards (RULES.md T3, T4)
+            (this.targetController !== RelativePlayer.Self || this.source.controller.isFriendlyCard(target)) &&
+            (this.targetController !== RelativePlayer.Opponent || this.source.controller.isOpponentOf(target.controller)) &&
             EnumHelpers.cardZoneMatches(target.zoneName, this.targetZoneFilter) &&
             EnumHelpers.cardTypeMatches(target.type, this.targetCardTypeFilter) &&
             this.matchTarget(target, this.context)

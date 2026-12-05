@@ -70,6 +70,49 @@ describe('Render captures: Twin Suns board', function() {
             captureState(context.game, 'twinSunsBoard', ['player1', 'player2', 'spectator']);
         });
 
+        it('a 2v2 board: player1 and player3 against player2 and player4, each seeing their teammate\'s hand', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                teams: true,
+                player1: {
+                    hand: ['open-fire', 'resupply'],
+                    groundArena: ['battlefield-marine'],
+                    spaceArena: ['tieln-fighter'],
+                    leader: 'darth-vader#dark-lord-of-the-sith',
+                    secondLeader: 'grand-moff-tarkin#oversector-governor',
+                    base: { card: 'kestro-city', damage: 5 },
+                    resources: 3,
+                    hasInitiative: true,
+                },
+                player2: {
+                    hand: ['takedown'],
+                    groundArena: ['wampa'],
+                    base: { card: 'administrators-tower', damage: 6 },
+                    resources: 3,
+                },
+                player3: {
+                    hand: ['vanquish', 'pyke-sentinel'],
+                    groundArena: [{ card: 'frontier-atrt', upgrades: ['shield'] }],
+                    base: { card: 'jedha-city', damage: 2 },
+                    resources: 3,
+                },
+                player4: {
+                    hand: ['superlaser-blast'],
+                    spaceArena: ['alliance-xwing'],
+                    base: { card: 'echo-base', damage: 9 },
+                    resources: 3,
+                },
+            });
+            const { context } = contextRef;
+
+            // player1 attacks player2's base, which passes the turn to player2
+            context.player1.clickCard(context.battlefieldMarine);
+            context.player1.clickCard(context.p2Base);
+            expect(context.player2).toBeActivePlayer();
+
+            captureState(context.game, 'twinSunsTeams', ['player1', 'player3', 'spectator']);
+        });
+
         it('a three-player board in the action phase', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',

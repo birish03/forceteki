@@ -185,6 +185,30 @@ const refusedCommands: IRefusedCommand[] = [
         read: ({ guest }) => guest.lobbyState.settings,
     },
     {
+        sent: 'updateSetting turning on 2v2 teams in a Premier lobby',
+        command: LobbyCommand.UpdateSetting,
+        reason: CommandRejectionReason.NotAllowed,
+        setUpAsync: privateLobbyAsync,
+        sendAsync: (sender) => sender.updateSettingAsync(LobbySettingKeys.Teams, true),
+        read: ({ guest }) => guest.lobbyState.settings,
+    },
+    {
+        sent: 'setTeam naming a team other than 1 or 2',
+        command: LobbyCommand.SetTeam,
+        reason: CommandRejectionReason.InvalidArguments,
+        setUpAsync: privateLobbyAsync,
+        sendAsync: (sender) => sender.setTeamAsync(sender.id, 3),
+        read: ({ guest }) => guest.lobbyState.users.map((user) => user.team),
+    },
+    {
+        sent: 'setTeam in a lobby without teams',
+        command: LobbyCommand.SetTeam,
+        reason: CommandRejectionReason.NotAllowed,
+        setUpAsync: privateLobbyAsync,
+        sendAsync: (sender) => sender.setTeamAsync(sender.id, 2),
+        read: ({ guest }) => guest.lobbyState.users.map((user) => user.team),
+    },
+    {
         sent: 'updateSetting turning spectators off in a public lobby',
         command: LobbyCommand.UpdateSetting,
         reason: CommandRejectionReason.NotAllowed,
@@ -282,6 +306,14 @@ const refusedCommands: IRefusedCommand[] = [
         sendAsync: (sender) => sender.sendGameMessageAsync(GameCommand.Chat, { text: 'hello' }),
         read: ({ owner, guest }) => guest.gameChatFrom(owner),
     },
+    {
+        sent: 'teamChat with something other than a string',
+        command: GameCommand.TeamChat,
+        reason: CommandRejectionReason.InvalidArguments,
+        setUpAsync: runningGameAsync,
+        sendAsync: (sender) => sender.sendGameMessageAsync(GameCommand.TeamChat, { text: 'hello' }),
+        read: ({ guest }) => guest.gameState.teamChat,
+    },
 ];
 
 /** Every lobby command as a player's client sends it, so that one sent from a spectator would take effect if let through. */
@@ -298,6 +330,7 @@ const sendLikeAPlayer: Record<LobbyCommand, (client: TestClient) => Promise<void
     [LobbyCommand.SendChatMessage]: (client) => client.sendChatMessageAsync('hello'),
     [LobbyCommand.SetCosmetics]: (client) => client.setCosmeticsAsync({ cardback: 'cardback-black-sleeves' }),
     [LobbyCommand.SetReadyStatus]: (client) => client.setReadyStatusAsync(true),
+    [LobbyCommand.SetTeam]: (client) => client.setTeamAsync(client.id, 2),
     [LobbyCommand.StartGameAsync]: (client) => client.startGameAsync(),
     [LobbyCommand.SubmitReport]: (client) => client.submitBugReportAsync('a bug'),
     [LobbyCommand.TypingState]: (client) => client.typingStateAsync(true),

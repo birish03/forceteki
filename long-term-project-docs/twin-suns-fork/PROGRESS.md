@@ -16,6 +16,55 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-05 — Session 10: 2v2 Twin Suns, steps 1 to 3 and 5 (playable from the lobby)
+
+The user put the rest of Phase 6 on the back burner and moved to Phase 8, starting with a 2v2 Twin Suns mode. It is unofficial and not Always Two (Doubles), which comes later: four players with ordinary Twin Suns decks, two leaders each, in two teams of two. The user decided the rules (`RULES.md`, "2v2 Twin Suns", T1–T12): Twin Suns timing with the team's combined base HP deciding, Sentinel protecting only its controller, teammates seeing each other's hands, a team chat, and the host picking the teams. The plan is ROADMAP 8a, in five steps.
+
+### Step 1: teams (engine)
+- A team game is a 4-player Twin Suns game with `teams` in its configuration (`GameConfiguration.teams`, two lists of player ids). `GameTeams.teamIdsBySeat` checks it: Twin Suns only, two teams of two, every player seated, and teammates never next to each other (the last seat counts as next to the first). So teammates sit across and turns alternate teams: A, B, A, B.
+- Each player's `teamId` comes from their team. `isOpponentOf` was already by team, so a teammate is never an opponent: "each opponent", "an enemy unit", attack targets and the Blast counter all mean the other team only.
+- `Player.teammates`, `isTeammateOf`, `isFriendlyTo`; `Game.isTeamGame`, `getTeams`, and `teams` in the game state (left out without teams, so other states are unchanged).
+- The initiative prompt at setup now offers every other player by name, not just "Opponent".
+- The test harness takes `teams: true` (player1 and player3 against player2 and player4).
+
+### Step 2: friendly means the team (engine)
+- `Player.isFriendlyCard(card)`: the player's own cards, and the teammate's cards **in play** (arenas, base zone, resources). The teammate's hand, deck and discard pile are never friendly: "your hand" is never theirs (T6).
+- Card selection (`BaseCardSelector`) and constant effects (`OngoingCardEffect`) use it, so "friendly" targets and "other friendly units get +1/+1" include the teammate's units. "Any card" selection now includes the teammate's cards too, which it skipped before.
+- Your own only (T5):
+  - attacks: `AttackStepsSystem` lets a unit attack only enemy cards, and `InitiateAttackAction` already refused another player's attacker. So Mon Mothma's "attack with any number of friendly units" offers only yours;
+  - Exploit defeats only your own units (upstream ruling R15);
+  - Coordinate and Plot already counted only yours.
+- A Pilot can be played on, or moved to, the teammate's Vehicle, and its player keeps the upgrade (R36).
+- Fixed: "each player discards" (Smoke and Cinders) found no cards in the teammate's hand, because the discard prompt took any player who wasn't you for an opponent.
+- Cards that check "friendly" through the player's own helpers (`context.player.getArenaUnits()`, as Crucible does) still mean only yours. They are step 4, the card sweep.
+
+### Step 3: the end of the game, and the teammate's hand (engine)
+- After the first elimination the game ends at the end of the phase, as in Twin Suns. Each team's base HP is added up, an eliminated player's counting 0, and the team with the most wins, both its players, the eliminated one too. Tied teams share the victory. If a whole team has been eliminated, the game ends at once.
+- A card's win or loss is the whole team's (R50): Final Showdown loses for both teammates, and Confidence in Victory wins for both. A teammate's units in the arena also stop Confidence in Victory ("the only player who controls units").
+- Each player's game state shows them their teammate's hand. The enemies and spectators still see neither.
+- Team chat moved to step 5: it is a game command, and its spec needs a team game started from the lobby.
+
+### Step 5: the lobby and the client (done before step 4, so 2v2 can be played sooner)
+- **Lobby (server):** the owner of a private, best-of-one Twin Suns lobby gets a "2v2 Teams" setting (`teams`; the lobby state's `teamsAllowed` says where it is offered). With it on, every player and bot is on Team 1 or Team 2 (`team` on each user): a newcomer joins the team with fewer players, Team 1 on a tie, and the owner moves anyone with `setTeam`. The game starts only with two teams of two (otherwise an alert says so), and seats them alternating teams, Team 1's first player first (`server/gamenode/LobbyTeams.ts`).
+- **Team chat (server):** the `teamChat` game command, and each player's team's messages in their state (`teamChat`). The other team and spectators get none. The captures leave it out, like the table chat.
+- **Client, lobby:** the "2v2 Teams" checkbox in the house rules, a Team 1 / Team 2 picker under each player's name (only the owner can change it), and the start waits for two teams of two.
+- **Client, table:** the teammate's seat is in your colour with a teammate marker (an icon, "Teammate" on hover), and their hand count is a button that opens their hand. A spectator sees each seat's team number instead, and no hand. The chat drawer has a Table / Team switch. A team's win shows "Team victory: A and B".
+- **Bots on teams** work as they are: they read `opponents`, which is the other team. Their judgement still weighs each base on its own rather than the team's total; a later bot change.
+- New capture `twinSunsTeams` (player1, player3, spectator): a 2v2 board after player1's attack, both teammates holding cards.
+- **In a real game** (`tools/twin-suns-2v2.js`, screenshots in `GALLERY.md`): Han and Leia against two bots, through the lobby and the setup to the first turn. The first run showed a teammate's seat and chat in the enemy red, and the teammate's hand button pushed out of their seat by three badges. Now the teammate's side, seat frame, log name and chat are in your blue (`sideColorOf`), and the teammate and team markers are small icons.
+
+### Checked
+- eslint, validate-cards, validate-specs and `capture-states --check` all pass. The captures are unchanged: a game without teams sends what it did.
+- test-parallel: 11,191 specs, 0 failures. test-parallel-undo: 9,557 specs, 0 failures. test-nongame: 1,436 specs, 0 failures.
+- After step 5: eslint, validate-cards, validate-specs and `capture-states --check` pass. test-parallel: 11,202 specs, 0 failures. test-parallel-undo: 9,557 specs, 0 failures. test-nongame: 1,447 specs, 0 failures. `TeamLobbies.spec` (7) is new, with four new rows in `CommandRejections.spec`. The client: lint, build and 128 tests pass, 16 of them new (`TwinSunsTeams.player1/player3/spectator`, `test/lobby/teams.test.tsx`, `test/utils/teams.test.ts`).
+- New specs in `test/scenarios/TwinSuns/Teams/` (also in undo mode): `Teams.spec` (7: opponents and teammates, turn order, attack targets, the Blast counter, Sentinel, the state's teams, a game without teams), `Friendly.spec` (7: In The Shadows, General Dodonna, Mon Mothma, Exploit, a Pilot on the teammate's Vehicle, the teammate's discard pile, Smoke and Cinders), `TeamEnd.spec` (7: the team-HP win with an eliminated player's team winning, a tie, a whole team eliminated, Final Showdown, Confidence in Victory twice, the teammate's hand). `test/server/utils/GameTeams.spec` (4) checks the seating.
+
+### Next
+- **Step 4, the card sweep:** the ~380 "you control" and ~490 "friendly" cards, set by set, with tests. Upstream's `card-notes.json` (`a2` notes) and `rulings.md` are the checklist, for the parts that apply here. Known: cards that check "friendly" with `context.player.getArenaUnits()` (Crucible), "attach to a friendly unit" upgrades (Legal Authority), and the few that turn a player into Self or Opponent with `EnumHelpers.asRelativePlayer` (Survivors' Gauntlet).
+- **Playtest** a 2v2 game with friends or bots; then the bots' team judgement (the team's total base HP).
+
+---
+
 ## 2026-12-04 — Session 9, continued: alt arts, steps 3 and 4 (choosing the art, and showing it)
 
 The user merged step 2 (#7) and chose to deploy once steps 3 and 4 were both done, since step 3 alone shows nothing. Both are in this one pair of PRs, so one deploy brings the alt arts to the table.
