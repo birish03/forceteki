@@ -137,7 +137,8 @@ export abstract class BaseCardSelector<TContext extends AbilityContext> {
 
         if (this.zoneFilter.includes(WildcardZoneName.Any)) {
             if (controller === RelativePlayer.Self) {
-                return context.game.allCards.filter((card) => card.controller === context.player);
+                // "friendly" cards: the player's own, and in 2v2 Twin Suns their teammate's in play (RULES.md T4)
+                return context.game.allCards.filter((card) => context.player.isFriendlyCard(card));
             } else if (controller === RelativePlayer.Opponent) {
                 // "enemy" cards: those controlled by any opponent (CR 11.4.2)
                 return context.game.allCards.filter((card) => context.player.isOpponentOf(card.controller));
@@ -145,18 +146,25 @@ export abstract class BaseCardSelector<TContext extends AbilityContext> {
             return context.game.allCards;
         }
 
-        let possibleCards: Card[] = [];
+        // the players whose zones hold the cards: the player and their teammates for friendly cards (the teammates' only
+        // in play, RULES.md T4), their opponents for enemy cards, and everyone for any card
+        const players: Player[] = [];
         if (controller !== RelativePlayer.Opponent) {
-            possibleCards = this.zoneFilter.reduce(
-                (array, zoneFilter) => array.concat(this.getCardsForPlayerZones(zoneFilter, context.player, context.game)), possibleCards
-            );
+            players.push(context.player, ...context.player.teammates.filter((teammate) => !teammate.isEliminated));
         }
         if (controller !== RelativePlayer.Self) {
-            for (const opponent of context.player.opponents) {
-                possibleCards = this.zoneFilter.reduce(
-                    (array, zoneFilter) => array.concat(this.getCardsForPlayerZones(zoneFilter, opponent, context.game)), possibleCards
-                );
+            players.push(...context.player.opponents);
+        }
+
+        let possibleCards: Card[] = [];
+        for (const player of players) {
+            let playerCards = this.zoneFilter.reduce(
+                (array, zoneFilter) => array.concat(this.getCardsForPlayerZones(zoneFilter, player, context.game)), [] as Card[]
+            );
+            if (controller === RelativePlayer.Self && player !== context.player) {
+                playerCards = playerCards.filter((card) => context.player.isFriendlyCard(card));
             }
+            possibleCards = possibleCards.concat(playerCards);
         }
 
         possibleCards = this.filterCaptureZones(possibleCards, context);
@@ -231,7 +239,7 @@ export abstract class BaseCardSelector<TContext extends AbilityContext> {
         if (this.checkTarget && !card.canBeTargeted(context, selectedCards)) {
             return false;
         }
-        if (controllerProp === RelativePlayer.Self && card.controller !== context.player) {
+        if (controllerProp === RelativePlayer.Self && !context.player.isFriendlyCard(card)) {
             return false;
         }
         if (controllerProp === RelativePlayer.Opponent && !context.player.isOpponentOf(card.controller)) {

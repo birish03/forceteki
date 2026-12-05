@@ -613,6 +613,11 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
         return player !== this && typeof player?.teamId === 'number' && player.teamId === this.teamId;
     }
 
+    /** This player and their teammates, eliminated or not, in seat order: in a game without teams, the player alone */
+    public get team(): Player[] {
+        return this.game.getPlayers().filter((player) => player === this || this.isTeammateOf(player));
+    }
+
     /**
      * Whether `player`'s cards are friendly to this player: this player's own, and in 2v2 Twin Suns their teammate's
      * (RULES.md T4). Outside a team game only the player themselves.
@@ -620,6 +625,23 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
     public isFriendlyTo(player: Player): boolean {
         return player === this || this.isTeammateOf(player);
     }
+
+    /**
+     * Whether a card is friendly to this player: one they control, or in 2v2 Twin Suns one their teammate controls in
+     * play, meaning in an arena, in their base zone (base and leaders) or among their resources (RULES.md T4). A
+     * teammate's hand, deck and discard pile stay theirs alone, since "your hand" is never the teammate's (T6).
+     */
+    public isFriendlyCard(card: Card): boolean {
+        return card.controller === this || (this.isTeammateOf(card.controller) && Player.zonesSharedWithTeammate.has(card.zoneName));
+    }
+
+    /** The zones whose cards are friendly to the controller's teammate too (RULES.md T4) */
+    private static readonly zonesSharedWithTeammate: ReadonlySet<ZoneName> = new Set([
+        ZoneName.GroundArena,
+        ZoneName.SpaceArena,
+        ZoneName.Base,
+        ZoneName.Resource,
+    ]);
 
     /**
      * The only opponent of this player. Fails loudly in a game where the player has more than one opponent: such code

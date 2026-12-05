@@ -86,6 +86,32 @@ describe('2v2 Twin Suns teams', function () {
             });
         });
 
+        it('lets an enemy\'s Sentinel protect only that enemy, not their teammate (T7, CR 11.4.4)', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                teams: true,
+                player1: {
+                    groundArena: ['battlefield-marine'],
+                    hasInitiative: true,
+                },
+                player2: {
+                    groundArena: ['wampa'],
+                },
+                player4: {
+                    groundArena: ['pyke-sentinel'],
+                },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.battlefieldMarine);
+
+            expect(context.player1).toBeAbleToSelectExactly([context.wampa, context.p2Base, context.pykeSentinel]);
+            context.player1.clickCard(context.p2Base);
+
+            expect(context.p2Base.damage).toBe(3);
+            expect(context.player2).toBeActivePlayer();
+        });
+
         it('leaves a game without teams as it was: every other player an opponent, and no teams in its state', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',
