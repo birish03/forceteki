@@ -23,8 +23,9 @@ class GameFlowWrapper {
      * @param {{ useActionTimer?: boolean, scheduler?: import('../../server/utils/IScheduler').IScheduler, pushUpdate?: () => void }} [liveGameOptions]
      *   for a game played over the server (a scripted game): action timers, the scheduler they run on, and how the game
      *   pushes a change to the players. Omitted, the game is untimed, on a scheduler that never fires, and pushes nothing.
+     * @param {string[][]} [teams] for 2v2 Twin Suns, each team's player ids; omitted, every player is a team of one
      */
-    constructor(cardDataGetter, router, player1Info, player2Info, undoMode = UndoMode.Free, legalCardTitles = undefined, extraPlayerInfos = [], format = undefined, liveGameOptions = undefined) {
+    constructor(cardDataGetter, router, player1Info, player2Info, undoMode = UndoMode.Free, legalCardTitles = undefined, extraPlayerInfos = [], format = undefined, liveGameOptions = undefined, teams = undefined) {
         const allPlayerInfos = [player1Info, player2Info, ...extraPlayerInfos];
 
         /** @type {import('../../server/game/core/GameInterfaces.js').GameConfiguration} */
@@ -40,7 +41,8 @@ class GameFlowWrapper {
             pushUpdate: liveGameOptions?.pushUpdate ?? (() => true),
             scheduler: liveGameOptions?.scheduler ?? new NoopScheduler(),
             useActionTimer: liveGameOptions?.useActionTimer ?? false,
-            undoMode
+            undoMode,
+            teams
         };
 
         this.game = new Game(details, { router });

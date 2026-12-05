@@ -1,5 +1,6 @@
 import { EventEmitter } from 'events';
 import { formatUsesClaimCounters, formatUsesElimination, getFormatPlayerCount } from './GameFormats';
+import { teamIdsBySeat } from './GameTeams';
 
 import type { IScheduler } from '../../utils/IScheduler';
 import { ByoyomiTimer } from './actionTimer/ByoyomiTimer';
@@ -418,6 +419,9 @@ export class Game extends EventEmitter {
 
     /** Every player, in seat order. Fixed when the game is created; turns go clockwise in this order (CR 11.2.3). */
     private readonly seatOrder: readonly Player[];
+
+    /** Whether this is a 2v2 Twin Suns game, with two teams of two (RULES.md "2v2 Twin Suns"); otherwise each player is a team of one */
+    public readonly isTeamGame: boolean;
     public chatMessageOffsets: Map<string, number>;
     public gameChat: GameChat;
     public readonly animations: AnimationRecorder;
@@ -594,7 +598,9 @@ export class Game extends EventEmitter {
         );
 
         // The seat order is the order the players were given in, fixed for the whole game. Turns go clockwise, which is
-        // this order (CR 11.2.3). Each player is a team of one until a team format (Always Two) exists.
+        // this order (CR 11.2.3). Each player is a team of one, except in 2v2 Twin Suns, where teammates sit across.
+        const teamIds = teamIdsBySeat(details.players.map((player) => player.id), this.format, details.teams);
+        this.isTeamGame = !!details.teams;
         const seatOrder: Player[] = [];
         details.players.forEach((player, seatIndex) => {
             const newPlayer = new Player(
@@ -602,7 +608,7 @@ export class Game extends EventEmitter {
                 player,
                 this,
                 details.useActionTimer ?? false,
-                seatIndex
+                teamIds[seatIndex]
             );
             this.playersById[player.id] = newPlayer;
             seatOrder.push(newPlayer);
@@ -785,6 +791,15 @@ export class Game extends EventEmitter {
      */
     public getPlayers(): Player[] {
         return [...this.seatOrder];
+    }
+
+    /** Each team's players, in seat order, by team id. Outside 2v2 Twin Suns, each player is a team of one. */
+    public getTeams(): Player[][] {
+        const teams: Player[][] = [];
+        for (const player of this.seatOrder) {
+            (teams[player.teamId] ??= []).push(player);
+        }
+        return teams;
     }
 
     /** The players still in the game: every player but the eliminated ones, who can't be affected by abilities (CR 11.3.2) */
@@ -2100,6 +2115,8 @@ export class Game extends EventEmitter {
                     players: playerState,
                     // with more than two players the client lays out opponents by seat (clockwise turn order); a 1v1 state is unchanged
                     seatOrder: this.getPlayers().length > 2 ? this.getPlayers().map((player) => player.id) : undefined,
+                    // in 2v2 Twin Suns, each team's player ids; omitted in a game without teams, so its state is unchanged
+                    teams: this.isTeamGame ? this.getTeams().map((team) => team.map((player) => player.id)) : undefined,
                     phase: this.currentPhase,
                     newMessages: newMessages,
                     messageOffset: lastMessageOffset,

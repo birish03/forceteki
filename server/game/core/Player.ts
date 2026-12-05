@@ -97,8 +97,9 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
     private _promptState: PlayerPromptState;
 
     /**
-     * Team this player belongs to, fixed when the game is created. Outside a team format (Always Two) every player is
-     * a team of one, so every other player is an opponent. Opponents, teammates and friendliness derive from this.
+     * Team this player belongs to, fixed when the game is created. Outside a team format (2v2 Twin Suns, later Always Two)
+     * every player is a team of one, so every other player is an opponent. Opponents, teammates and friendliness derive
+     * from this.
      */
     public readonly teamId: number;
     private playableZones: PlayableZone[];
@@ -597,6 +598,27 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
     public isOpponentOf(player: Player): boolean {
         // only seated players have a team; a spectator is nobody's opponent
         return player !== this && typeof player?.teamId === 'number' && player.teamId !== this.teamId;
+    }
+
+    /**
+     * This player's teammates: the other players on their team, eliminated or not. Only 2v2 Twin Suns has any (RULES.md
+     * "2v2 Twin Suns"); in every other game a player has none.
+     */
+    public get teammates(): Player[] {
+        return this.game.getPlayers().filter((player) => this.isTeammateOf(player));
+    }
+
+    /** Whether `player` is on this player's team. A player is not their own teammate. */
+    public isTeammateOf(player: Player): boolean {
+        return player !== this && typeof player?.teamId === 'number' && player.teamId === this.teamId;
+    }
+
+    /**
+     * Whether `player`'s cards are friendly to this player: this player's own, and in 2v2 Twin Suns their teammate's
+     * (RULES.md T4). Outside a team game only the player themselves.
+     */
+    public isFriendlyTo(player: Player): boolean {
+        return player === this || this.isTeammateOf(player);
     }
 
     /**

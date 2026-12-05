@@ -395,7 +395,8 @@ class GameStateBuilder {
             'format',
             'houseRules',
             'cardArtCatalogue',
-            'cardArtRandom'
+            'cardArtRandom',
+            'teams'
         ];
 
         // Check for unknown properties
