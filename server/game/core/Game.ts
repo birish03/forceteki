@@ -424,6 +424,9 @@ export class Game extends EventEmitter {
     public readonly isTeamGame: boolean;
     public chatMessageOffsets: Map<string, number>;
     public gameChat: GameChat;
+
+    /** 2v2 Twin Suns: each team's own chat, by team id (see {@link teamChat}) */
+    private readonly teamChats = new Map<number, GameChat>();
     public readonly animations: AnimationRecorder;
     public pipeline: GamePipeline;
     public id: string;
@@ -1341,6 +1344,30 @@ export class Game extends EventEmitter {
     }
 
     /**
+     * 2v2 Twin Suns: a message to the player's team chat, which only they and their teammate see (RULES.md T12). Like the
+     * table chat, it is not game state, so undo leaves it as it is.
+     */
+    public teamChat(playerId: string, message: string): void {
+        const player = this.getPlayerById(playerId);
+
+        if (!player || !this.isTeamGame) {
+            return;
+        }
+
+        this.teamChatOf(player).addChatMessage(player, message);
+    }
+
+    /** 2v2 Twin Suns: the chat of the player's team, created with its first message */
+    private teamChatOf(player: Player): GameChat {
+        let chat = this.teamChats.get(player.teamId);
+        if (!chat) {
+            chat = new GameChat(() => undefined);
+            this.teamChats.set(player.teamId, chat);
+        }
+        return chat;
+    }
+
+    /**
      * This is called by the client when a player clicks 'Concede'
      */
     public concede(playerId: string): void {
@@ -2135,6 +2162,8 @@ export class Game extends EventEmitter {
                     seatOrder: this.getPlayers().length > 2 ? this.getPlayers().map((player) => player.id) : undefined,
                     // in 2v2 Twin Suns, each team's player ids; omitted in a game without teams, so its state is unchanged
                     teams: this.isTeamGame ? this.getTeams().map((team) => team.map((player) => player.id)) : undefined,
+                    // in 2v2 Twin Suns, the messages of the player's team chat, which only the team sees
+                    teamChat: this.isTeamGame && this.isPlayer(activePlayer) ? this.teamChatOf(activePlayer).messages : undefined,
                     phase: this.currentPhase,
                     newMessages: newMessages,
                     messageOffset: lastMessageOffset,

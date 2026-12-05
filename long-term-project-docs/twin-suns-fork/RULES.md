@@ -79,8 +79,8 @@ Not part of the CR, and not Always Two (Doubles), the official 2v2 format, which
 
 | ID | Rule | Status |
 |---|---|---|
-| T1 | **Decks and players:** four players with ordinary Twin Suns decks (two leaders each), in two teams of two. | todo |
-| T2 | **Teams and seats:** the host of a private Twin Suns lobby turns on Teams and assigns each player or bot to Team 1 or 2. Teammates sit across, so turns go clockwise and alternate teams (A, B, A, B; CR 11.2.3). | engine done (`Teams.spec`, `GameTeams.spec`); lobby todo |
+| T1 | **Decks and players:** four players with ordinary Twin Suns decks (two leaders each), in two teams of two. | done (`TeamLobbies.spec`: a game starts only with two full teams) |
+| T2 | **Teams and seats:** the host of a private Twin Suns lobby turns on Teams and assigns each player or bot to Team 1 or 2. Teammates sit across, so turns go clockwise and alternate teams (A, B, A, B; CR 11.2.3). | done (`Teams.spec`, `GameTeams.spec`, `TeamLobbies.spec`; client `test/lobby/teams.test.tsx`, `TwinSunsTeams.*.test.tsx`) |
 | T3 | **Opponents:** a player's opponents and enemies are the other team's two players, never the teammate. "An opponent", "each opponent", "enemy" and the defending player only ever mean them. Units attack only enemy units and enemy bases (6.3.1). | done (`Teams.spec`) |
 | T4 | **Friendly means the team:** the teammate's units, upgrades, resources, leaders and base are friendly. An effect, condition or cost that says "friendly" can use them (upstream ruling R24). Example: "give an Experience token to any number of friendly units" may pick the teammate's units. A Pilot can be played on the teammate's Vehicle; the player keeps the upgrade (R36). Only cards in play are shared: the teammate's hand, deck and discard pile stay theirs (T6). | engine done (`Friendly.spec`); cards that count friendly units through "your" helpers are in the card sweep |
 | T5 | **Only your own:** you attack only with units you control (Mon Mothma's "attack with any number of friendly units" uses only yours; so do Ambush and "attack with a unit"). You play only your own cards, pay only with your own resources, deploy only your own leaders (and so use Plot only then), and use only your own cards' action abilities. Exploit defeats only your own units, and Coordinate counts only your own. A teammate's resources can be chosen by "friendly resource" effects but never spent (R46). | done (`Friendly.spec`; Coordinate and Plot already counted only your own) |
@@ -89,8 +89,8 @@ Not part of the CR, and not Always Two (Doubles), the official 2v2 format, which
 | T8 | **Bounty** is collected by an enemy of the unit's controller. If its controller or their teammate defeats or captures it, the defeating player chooses which enemy collects it (R41). | todo |
 | T9 | **Elimination** works as in Twin Suns (11.3), and the eliminator heals 5 (12.6.2). Afterwards the eliminated player's teammate plays on alone. | done (`TeamEnd.spec`) |
 | T10 | **Winning:** after the first elimination, the game ends at the end of that phase (12.7.1, 12.7.2). The team with the most base HP left, both bases added up and an eliminated player's base counting 0, wins; tied teams share the victory. If one team has no players left, the game ends at once and the other team wins. A win or loss from a card effect applies to the whole team (R50): Final Showdown loses for both, Confidence in Victory wins for both, and a teammate's units also stop Confidence in Victory. | done (`TeamEnd.spec`) |
-| T11 | **Teammates see each other's hands.** The enemies still see neither hand. | engine done (`TeamEnd.spec`); client todo |
-| T12 | **Team chat:** the two teammates have a chat only they see, beside the table chat. | todo |
+| T11 | **Teammates see each other's hands.** The enemies still see neither hand. The table marks the teammate and opens their hand from their seat; a spectator sees each player's team and no hand. | done (`TeamEnd.spec`, capture `twinSunsTeams`; client `TwinSunsTeams.*.test.tsx`) |
+| T12 | **Team chat:** the two teammates have a chat only they see, beside the table chat (a Table/Team switch in the chat drawer). | done (`TeamLobbies.spec`; client `TwinSunsTeams.player3.test.tsx`) |
 
 ## Questions answered by CR v8.0
 These were open in our plan; the official text settles them.

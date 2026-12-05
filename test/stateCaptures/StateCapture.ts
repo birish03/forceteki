@@ -30,13 +30,14 @@ const Participants = {
 
 export type Participant = keyof typeof Participants;
 
-type RecordedCommand = Exclude<GameCommand, GameCommand.Chat>;
+type RecordedCommand = Exclude<GameCommand, GameCommand.Chat | GameCommand.TeamChat>;
 
 /**
- * The commands `Lobby` accepts on the `game` socket event (`GameCommand`), apart from chat. A chain records every one
- * of them, so no move between steps goes unrecorded.
+ * The commands `Lobby` accepts on the `game` socket event (`GameCommand`), apart from chat (the table's and a team's).
+ * A chain records every one of them, so no move between steps goes unrecorded.
  */
-const RecordedCommands = Object.values(GameCommand).filter((command): command is RecordedCommand => command !== GameCommand.Chat);
+const RecordedCommands = Object.values(GameCommand)
+    .filter((command): command is RecordedCommand => command !== GameCommand.Chat && command !== GameCommand.TeamChat);
 
 /** A message as the client sends it: `socket.emit('game', command, ...args)`. */
 type GameMessage = [RecordedCommand, ...unknown[]];
@@ -66,8 +67,8 @@ const GameObjectIdPattern = /\b(?:Card|Player|Zone|GameObject|StateWatcherRegist
  */
 const MissedGameObjectIdPattern = /\b[A-Z][a-z]\w*_\d+\b/g;
 
-/** Fields left out because they change between runs without the board changing, or are chat. */
-const DroppedKeys = new Set(['newMessages', 'messageOffset', 'totalMessages']);
+/** Fields left out because they change between runs without the board changing, or are chat (the table's, and in 2v2 Twin Suns a team's). */
+const DroppedKeys = new Set(['newMessages', 'messageOffset', 'totalMessages', 'teamChat']);
 
 interface ISetId {
     set: string;

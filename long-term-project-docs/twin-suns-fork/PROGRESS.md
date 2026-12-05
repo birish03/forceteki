@@ -16,7 +16,7 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
-## 2026-12-05 — Session 10: 2v2 Twin Suns, engine steps 1 to 3
+## 2026-12-05 — Session 10: 2v2 Twin Suns, steps 1 to 3 and 5 (playable from the lobby)
 
 The user put the rest of Phase 6 on the back burner and moved to Phase 8, starting with a 2v2 Twin Suns mode. It is unofficial and not Always Two (Doubles), which comes later: four players with ordinary Twin Suns decks, two leaders each, in two teams of two. The user decided the rules (`RULES.md`, "2v2 Twin Suns", T1–T12): Twin Suns timing with the team's combined base HP deciding, Sentinel protecting only its controller, teammates seeing each other's hands, a team chat, and the host picking the teams. The plan is ROADMAP 8a, in five steps.
 
@@ -44,6 +44,14 @@ The user put the rest of Phase 6 on the back burner and moved to Phase 8, starti
 - Each player's game state shows them their teammate's hand. The enemies and spectators still see neither.
 - Team chat moved to step 5: it is a game command, and its spec needs a team game started from the lobby.
 
+### Step 5: the lobby and the client (done before step 4, so 2v2 can be played sooner)
+- **Lobby (server):** the owner of a private, best-of-one Twin Suns lobby gets a "2v2 Teams" setting (`teams`; the lobby state's `teamsAllowed` says where it is offered). With it on, every player and bot is on Team 1 or Team 2 (`team` on each user): a newcomer joins the team with fewer players, Team 1 on a tie, and the owner moves anyone with `setTeam`. The game starts only with two teams of two (otherwise an alert says so), and seats them alternating teams, Team 1's first player first (`server/gamenode/LobbyTeams.ts`).
+- **Team chat (server):** the `teamChat` game command, and each player's team's messages in their state (`teamChat`). The other team and spectators get none. The captures leave it out, like the table chat.
+- **Client, lobby:** the "2v2 Teams" checkbox in the house rules, a Team 1 / Team 2 picker under each player's name (only the owner can change it), and the start waits for two teams of two.
+- **Client, table:** the teammate's seat is in your colour with a "Teammate" badge, and their hand count is a button that opens their hand. A spectator sees "Team 1" or "Team 2" on each seat instead, and no hand. The chat drawer has a Table / Team switch. A team's win shows "Team victory: A and B".
+- **Bots on teams** work as they are: they read `opponents`, which is the other team. Their judgement still weighs each base on its own rather than the team's total; a later bot change.
+- New capture `twinSunsTeams` (player1, player3, spectator): a 2v2 board after player1's attack, both teammates holding cards.
+
 ### Checked
 - eslint, validate-cards, validate-specs and `capture-states --check` all pass. The captures are unchanged: a game without teams sends what it did.
 - test-parallel: 11,191 specs, 0 failures. test-parallel-undo: 9,557 specs, 0 failures. test-nongame: 1,436 specs, 0 failures.
@@ -51,7 +59,7 @@ The user put the rest of Phase 6 on the back burner and moved to Phase 8, starti
 
 ### Next
 - **Step 4, the card sweep:** the ~380 "you control" and ~490 "friendly" cards, set by set, with tests. Upstream's `card-notes.json` (`a2` notes) and `rulings.md` are the checklist, for the parts that apply here. Known: cards that check "friendly" with `context.player.getArenaUnits()` (Crucible), "attach to a friendly unit" upgrades (Legal Authority), and the few that turn a player into Self or Opponent with `EnumHelpers.asRelativePlayer` (Survivors' Gauntlet).
-- **Step 5:** the lobby's Teams switch and team picker, bots on teams, team chat, and the client: the board showing who is your teammate, their hand, a team chat panel and a team victory screen.
+- **Playtest** a 2v2 game with friends or bots; then the bots' team judgement (the team's total base HP).
 
 ---
 

@@ -277,7 +277,7 @@ Only if more people than the friend group use it:
 - Reports and moderation.
 
 ### Phase 8 — Extras
-- **8a. 2v2 Twin Suns: next, started 2026-12-04 (user).** The plan is below.
+- **8a. 2v2 Twin Suns: started 2026-12-04 (user); playable from the lobby 2026-12-05, card sweep next.** The plan is below.
 - 8b. Always Two (Doubles), the official 2v2 format: later. It plays differently: shared team turns and initiative, and bases that aren't eliminated. Upstream's research in `long-term-project-docs/twin-suns/` (rulings R1–R57, `card-notes.json`) is written for it.
 - 3-player polish (layout and balance edge cases).
 - Bots: moved to their own track, see **Track B — Bots** below.
@@ -298,7 +298,7 @@ The work, in order:
 2. **Engine, friendly means the team** (done 2026-12-05): card selection and conditions that mean "friendly" include the teammate's cards. Attacks, playing, paying, deploying, Exploit and Coordinate stay your own. Scenario specs under `test/scenarios/TwinSuns/Teams/`.
 3. **Engine, the end and what each player sees** (done 2026-12-05): the team-HP win, a team's shared victory, a card's win or loss for the whole team, and the teammate's hand in each game state. Team chat moved to step 5, since it needs the lobby.
 4. **Card sweep:** the ~380 cards saying "you control" (your own only) and the ~490 saying "friendly" (the team), checked set by set with tests. Upstream's per-card Always Two notes (`card-notes.json`, `a2`) are the checklist, for the parts that apply here.
-5. **Server and client:** the Teams switch and team picker in the lobby, bots on teams, team chat (a game command, and each player's team messages in their state), the board showing who is your teammate, the teammate's hand, the team chat panel and a team victory screen. Then captures, screenshots and a playtest.
+5. **Server and client** (done 2026-12-05, before step 4, so 2v2 can be played sooner): the Teams switch and team picker in the lobby, bots on teams, team chat (a game command, and each player's team messages in their state), the board showing who is your teammate, the teammate's hand, the team chat panel and a team victory screen. Then captures, screenshots and a playtest.
 - Size: several sessions, mostly the card sweep.
 
 ## Track B — Bots (added 2026-12-02; built in parallel, merged into `main` 2026-12-04)

@@ -1,0 +1,778 @@
+{
+  "playerUpdate": "Anonymous",
+  "id": 12345,
+  "manualMode": false,
+  "owner": "player1",
+  "players": {
+    "player-1": {
+      "cardPiles": {
+        "hand": [
+          {
+            "controllerId": "player-1",
+            "ownerId": "player-1",
+            "zone": "hand"
+          },
+          {
+            "controllerId": "player-1",
+            "ownerId": "player-1",
+            "zone": "hand"
+          }
+        ],
+        "outsideTheGame": [
+          {
+            "id": "4571900905",
+            "setId": {
+              "set": "LOF"
+            },
+            "controllerId": "player-1",
+            "ownerId": "player-1",
+            "aspects": [],
+            "zone": "outsideTheGame",
+            "name": "The Force",
+            "type": "tokenCard",
+            "uuid": "Card-the-force-1",
+            "printedType": "tokenCard",
+            "isBlanked": false
+          }
+        ],
+        "capturedZone": [],
+        "resources": [
+          {
+            "controllerId": "player-1",
+            "ownerId": "player-1",
+            "zone": "resource",
+            "exhausted": false
+          },
+          {
+            "controllerId": "player-1",
+            "ownerId": "player-1",
+            "zone": "resource",
+            "exhausted": false
+          },
+          {
+            "controllerId": "player-1",
+            "ownerId": "player-1",
+            "zone": "resource",
+            "exhausted": false
+          }
+        ],
+        "groundArena": [
+          {
+            "id": "4317911650",
+            "setId": {
+              "set": "SOR",
+              "number": 95
+            },
+            "controllerId": "player-1",
+            "ownerId": "player-1",
+            "aspects": [
+              "command",
+              "heroism"
+            ],
+            "zone": "groundArena",
+            "name": "Battlefield Marine",
+            "power": 3,
+            "hp": 3,
+            "type": "basicUnit",
+            "uuid": "Card-battlefield-marine-1",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "exhausted": true,
+            "damage": 0,
+            "sentinel": false,
+            "cannotBeAttacked": false,
+            "isAttacker": false,
+            "isDefender": false
+          }
+        ],
+        "spaceArena": [
+          {
+            "id": "5562575456",
+            "setId": {
+              "set": "SOR",
+              "number": 225
+            },
+            "controllerId": "player-1",
+            "ownerId": "player-1",
+            "aspects": [
+              "villainy"
+            ],
+            "zone": "spaceArena",
+            "name": "TIE/ln Fighter",
+            "power": 2,
+            "hp": 1,
+            "type": "basicUnit",
+            "uuid": "Card-tieln-fighter-1",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "exhausted": false,
+            "damage": 0,
+            "sentinel": false,
+            "cannotBeAttacked": false,
+            "isAttacker": false,
+            "isDefender": false
+          }
+        ],
+        "discard": [],
+        "credits": []
+      },
+      "disconnected": false,
+      "hasInitiative": true,
+      "hasClaimedPlan": false,
+      "hasClaimedBlast": false,
+      "availableResources": 3,
+      "leaders": [
+        {
+          "id": "6088773439",
+          "setId": {
+            "set": "SOR",
+            "number": 10
+          },
+          "controllerId": "player-1",
+          "ownerId": "player-1",
+          "aspects": [
+            "aggression",
+            "villainy"
+          ],
+          "zone": "base",
+          "name": "Darth Vader",
+          "power": 5,
+          "hp": 8,
+          "type": "leader",
+          "uuid": "Card-darth-vader#dark-lord-of-the-sith-1",
+          "printedType": "leader",
+          "isBlanked": false,
+          "exhausted": false,
+          "epicDeployActionSpent": false
+        },
+        {
+          "id": "2912358777",
+          "setId": {
+            "set": "SOR",
+            "number": 7
+          },
+          "controllerId": "player-1",
+          "ownerId": "player-1",
+          "aspects": [
+            "villainy",
+            "command"
+          ],
+          "zone": "base",
+          "name": "Grand Moff Tarkin",
+          "power": 2,
+          "hp": 7,
+          "type": "leader",
+          "uuid": "Card-grand-moff-tarkin#oversector-governor-1",
+          "printedType": "leader",
+          "isBlanked": false,
+          "exhausted": false,
+          "epicDeployActionSpent": false
+        }
+      ],
+      "base": {
+        "id": "0461841375",
+        "setId": {
+          "set": "SOR",
+          "number": 27
+        },
+        "controllerId": "player-1",
+        "ownerId": "player-1",
+        "aspects": [
+          "aggression"
+        ],
+        "zone": "base",
+        "name": "Kestro City",
+        "hp": 30,
+        "type": "base",
+        "uuid": "Card-kestro-city-1",
+        "printedType": "base",
+        "isBlanked": false,
+        "damage": 5,
+        "epicActionSpent": false,
+        "isDefender": false,
+        "upgrades": []
+      },
+      "id": "player-1",
+      "left": false,
+      "name": "Player 1",
+      "phase": "action",
+      "promptedActionWindows": {
+        "setup": true,
+        "action": true,
+        "regroup": true
+      },
+      "user": {
+        "id": "player-1",
+        "username": "Player 1"
+      },
+      "promptState": {},
+      "isActionPhaseActivePlayer": false,
+      "aspects": [
+        "aggression",
+        "villainy",
+        "villainy",
+        "command",
+        "aggression"
+      ],
+      "forceToken": {
+        "active": false
+      },
+      "credits": [],
+      "mainTimeRemainingSeconds": 120,
+      "timeRemainingStatus": "NoAlert",
+      "timerIsRunning": false,
+      "numCardsInDeck": 8
+    },
+    "player-2": {
+      "cardPiles": {
+        "hand": [
+          {
+            "controllerId": "player-2",
+            "ownerId": "player-2",
+            "zone": "hand"
+          }
+        ],
+        "outsideTheGame": [
+          {
+            "id": "4571900905",
+            "setId": {
+              "set": "LOF"
+            },
+            "controllerId": "player-2",
+            "ownerId": "player-2",
+            "aspects": [],
+            "zone": "outsideTheGame",
+            "name": "The Force",
+            "type": "tokenCard",
+            "uuid": "Card-the-force-2",
+            "printedType": "tokenCard",
+            "isBlanked": false
+          }
+        ],
+        "capturedZone": [],
+        "resources": [
+          {
+            "controllerId": "player-2",
+            "ownerId": "player-2",
+            "zone": "resource",
+            "exhausted": false
+          },
+          {
+            "controllerId": "player-2",
+            "ownerId": "player-2",
+            "zone": "resource",
+            "exhausted": false
+          },
+          {
+            "controllerId": "player-2",
+            "ownerId": "player-2",
+            "zone": "resource",
+            "exhausted": false
+          }
+        ],
+        "groundArena": [
+          {
+            "id": "6577517407",
+            "setId": {
+              "set": "SOR",
+              "number": 164
+            },
+            "controllerId": "player-2",
+            "ownerId": "player-2",
+            "aspects": [
+              "aggression"
+            ],
+            "zone": "groundArena",
+            "name": "Wampa",
+            "power": 4,
+            "hp": 5,
+            "type": "basicUnit",
+            "uuid": "Card-wampa-1",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "exhausted": false,
+            "damage": 0,
+            "sentinel": false,
+            "cannotBeAttacked": false,
+            "isAttacker": false,
+            "isDefender": false
+          }
+        ],
+        "spaceArena": [],
+        "discard": [],
+        "credits": []
+      },
+      "disconnected": false,
+      "hasInitiative": false,
+      "hasClaimedPlan": false,
+      "hasClaimedBlast": false,
+      "availableResources": 3,
+      "leaders": [
+        {
+          "id": "2579145458",
+          "setId": {
+            "set": "SOR",
+            "number": 5
+          },
+          "controllerId": "player-2",
+          "ownerId": "player-2",
+          "aspects": [
+            "vigilance",
+            "heroism"
+          ],
+          "zone": "base",
+          "name": "Luke Skywalker",
+          "power": 4,
+          "hp": 7,
+          "type": "leader",
+          "uuid": "Card-luke-skywalker#faithful-friend-1",
+          "printedType": "leader",
+          "isBlanked": false,
+          "exhausted": false,
+          "epicDeployActionSpent": false
+        }
+      ],
+      "base": {
+        "id": "8129465864",
+        "setId": {
+          "set": "SOR",
+          "number": 29
+        },
+        "controllerId": "player-2",
+        "ownerId": "player-2",
+        "aspects": [
+          "cunning"
+        ],
+        "zone": "base",
+        "name": "Administrator's Tower",
+        "hp": 30,
+        "type": "base",
+        "uuid": "Card-administrators-tower-1",
+        "printedType": "base",
+        "isBlanked": false,
+        "damage": 9,
+        "epicActionSpent": false,
+        "isDefender": false,
+        "upgrades": []
+      },
+      "id": "player-2",
+      "left": false,
+      "name": "Player 2",
+      "phase": "action",
+      "promptedActionWindows": {
+        "setup": true,
+        "action": true,
+        "regroup": true
+      },
+      "user": {
+        "id": "player-2",
+        "username": "Player 2"
+      },
+      "promptState": {},
+      "isActionPhaseActivePlayer": true,
+      "aspects": [
+        "vigilance",
+        "heroism",
+        "cunning"
+      ],
+      "forceToken": {
+        "active": false
+      },
+      "credits": [],
+      "mainTimeRemainingSeconds": 120,
+      "timeRemainingStatus": "NoAlert",
+      "timerIsRunning": false,
+      "numCardsInDeck": 8
+    },
+    "player-3": {
+      "cardPiles": {
+        "hand": [
+          {
+            "controllerId": "player-3",
+            "ownerId": "player-3",
+            "zone": "hand"
+          },
+          {
+            "controllerId": "player-3",
+            "ownerId": "player-3",
+            "zone": "hand"
+          }
+        ],
+        "outsideTheGame": [
+          {
+            "id": "4571900905",
+            "setId": {
+              "set": "LOF"
+            },
+            "controllerId": "player-3",
+            "ownerId": "player-3",
+            "aspects": [],
+            "zone": "outsideTheGame",
+            "name": "The Force",
+            "type": "tokenCard",
+            "uuid": "Card-the-force-3",
+            "printedType": "tokenCard",
+            "isBlanked": false
+          }
+        ],
+        "capturedZone": [],
+        "resources": [
+          {
+            "controllerId": "player-3",
+            "ownerId": "player-3",
+            "zone": "resource",
+            "exhausted": false
+          },
+          {
+            "controllerId": "player-3",
+            "ownerId": "player-3",
+            "zone": "resource",
+            "exhausted": false
+          },
+          {
+            "controllerId": "player-3",
+            "ownerId": "player-3",
+            "zone": "resource",
+            "exhausted": false
+          }
+        ],
+        "groundArena": [
+          {
+            "id": "4685993945",
+            "setId": {
+              "set": "SOR",
+              "number": 249
+            },
+            "controllerId": "player-3",
+            "ownerId": "player-3",
+            "aspects": [],
+            "zone": "groundArena",
+            "name": "Frontier AT-RT",
+            "power": 3,
+            "hp": 5,
+            "type": "basicUnit",
+            "uuid": "Card-frontier-atrt-1",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "exhausted": false,
+            "damage": 0,
+            "sentinel": false,
+            "cannotBeAttacked": false,
+            "isAttacker": false,
+            "isDefender": false
+          },
+          {
+            "id": "8752877738",
+            "setId": {
+              "set": "SOR"
+            },
+            "controllerId": "player-3",
+            "ownerId": "player-3",
+            "aspects": [],
+            "zone": "groundArena",
+            "name": "Shield",
+            "power": 0,
+            "hp": 0,
+            "type": "tokenUpgrade",
+            "uuid": "Card-shield-1",
+            "printedType": "tokenUpgrade",
+            "isBlanked": false,
+            "parentCardId": "Card-frontier-atrt-1"
+          }
+        ],
+        "spaceArena": [],
+        "discard": [],
+        "credits": []
+      },
+      "disconnected": false,
+      "hasInitiative": false,
+      "hasClaimedPlan": false,
+      "hasClaimedBlast": false,
+      "availableResources": 3,
+      "leaders": [
+        {
+          "id": "2048866729",
+          "setId": {
+            "set": "SOR",
+            "number": 2
+          },
+          "controllerId": "player-3",
+          "ownerId": "player-3",
+          "aspects": [
+            "vigilance",
+            "villainy"
+          ],
+          "zone": "base",
+          "name": "Iden Versio",
+          "power": 4,
+          "hp": 4,
+          "type": "leader",
+          "uuid": "Card-iden-versio#inferno-squad-commander-1",
+          "printedType": "leader",
+          "isBlanked": false,
+          "exhausted": false,
+          "epicDeployActionSpent": false
+        }
+      ],
+      "base": {
+        "id": "2569134232",
+        "setId": {
+          "set": "SOR",
+          "number": 28
+        },
+        "controllerId": "player-3",
+        "ownerId": "player-3",
+        "aspects": [
+          "cunning"
+        ],
+        "zone": "base",
+        "name": "Jedha City",
+        "hp": 25,
+        "type": "base",
+        "uuid": "Card-jedha-city-1",
+        "printedType": "base",
+        "isBlanked": false,
+        "damage": 2,
+        "epicActionSpent": false,
+        "isDefender": false,
+        "upgrades": []
+      },
+      "id": "player-3",
+      "left": false,
+      "name": "Player 3",
+      "phase": "action",
+      "promptedActionWindows": {
+        "setup": true,
+        "action": true,
+        "regroup": true
+      },
+      "user": {
+        "id": "player-3",
+        "username": "Player 3"
+      },
+      "promptState": {},
+      "isActionPhaseActivePlayer": false,
+      "aspects": [
+        "vigilance",
+        "villainy",
+        "cunning"
+      ],
+      "forceToken": {
+        "active": false
+      },
+      "credits": [],
+      "mainTimeRemainingSeconds": 120,
+      "timeRemainingStatus": "NoAlert",
+      "timerIsRunning": false,
+      "numCardsInDeck": 8
+    },
+    "player-4": {
+      "cardPiles": {
+        "hand": [
+          {
+            "controllerId": "player-4",
+            "ownerId": "player-4",
+            "zone": "hand"
+          }
+        ],
+        "outsideTheGame": [
+          {
+            "id": "4571900905",
+            "setId": {
+              "set": "LOF"
+            },
+            "controllerId": "player-4",
+            "ownerId": "player-4",
+            "aspects": [],
+            "zone": "outsideTheGame",
+            "name": "The Force",
+            "type": "tokenCard",
+            "uuid": "Card-the-force-4",
+            "printedType": "tokenCard",
+            "isBlanked": false
+          }
+        ],
+        "capturedZone": [],
+        "resources": [
+          {
+            "controllerId": "player-4",
+            "ownerId": "player-4",
+            "zone": "resource",
+            "exhausted": false
+          },
+          {
+            "controllerId": "player-4",
+            "ownerId": "player-4",
+            "zone": "resource",
+            "exhausted": false
+          },
+          {
+            "controllerId": "player-4",
+            "ownerId": "player-4",
+            "zone": "resource",
+            "exhausted": false
+          }
+        ],
+        "groundArena": [],
+        "spaceArena": [
+          {
+            "id": "0494601180",
+            "setId": {
+              "set": "SOR",
+              "number": 237
+            },
+            "controllerId": "player-4",
+            "ownerId": "player-4",
+            "aspects": [
+              "heroism"
+            ],
+            "zone": "spaceArena",
+            "name": "Alliance X-Wing",
+            "power": 2,
+            "hp": 3,
+            "type": "basicUnit",
+            "uuid": "Card-alliance-xwing-1",
+            "printedType": "basicUnit",
+            "isBlanked": false,
+            "exhausted": false,
+            "damage": 0,
+            "sentinel": false,
+            "cannotBeAttacked": false,
+            "isAttacker": false,
+            "isDefender": false
+          }
+        ],
+        "discard": [],
+        "credits": []
+      },
+      "disconnected": false,
+      "hasInitiative": false,
+      "hasClaimedPlan": false,
+      "hasClaimedBlast": false,
+      "availableResources": 3,
+      "leaders": [
+        {
+          "id": "4841169874",
+          "setId": {
+            "set": "SOR",
+            "number": 14
+          },
+          "controllerId": "player-4",
+          "ownerId": "player-4",
+          "aspects": [
+            "aggression",
+            "heroism"
+          ],
+          "zone": "base",
+          "name": "Sabine Wren",
+          "power": 2,
+          "hp": 5,
+          "type": "leader",
+          "uuid": "Card-sabine-wren#galvanized-revolutionary-1",
+          "printedType": "leader",
+          "isBlanked": false,
+          "exhausted": false,
+          "epicDeployActionSpent": false
+        }
+      ],
+      "base": {
+        "id": "2055904747",
+        "setId": {
+          "set": "SOR",
+          "number": 24
+        },
+        "controllerId": "player-4",
+        "ownerId": "player-4",
+        "aspects": [
+          "command"
+        ],
+        "zone": "base",
+        "name": "Echo Base",
+        "hp": 30,
+        "type": "base",
+        "uuid": "Card-echo-base-1",
+        "printedType": "base",
+        "isBlanked": false,
+        "damage": 9,
+        "epicActionSpent": false,
+        "isDefender": false,
+        "upgrades": []
+      },
+      "id": "player-4",
+      "left": false,
+      "name": "Player 4",
+      "phase": "action",
+      "promptedActionWindows": {
+        "setup": true,
+        "action": true,
+        "regroup": true
+      },
+      "user": {
+        "id": "player-4",
+        "username": "Player 4"
+      },
+      "promptState": {},
+      "isActionPhaseActivePlayer": false,
+      "aspects": [
+        "aggression",
+        "heroism",
+        "command"
+      ],
+      "forceToken": {
+        "active": false
+      },
+      "credits": [],
+      "mainTimeRemainingSeconds": 120,
+      "timeRemainingStatus": "NoAlert",
+      "timerIsRunning": false,
+      "numCardsInDeck": 8
+    }
+  },
+  "seatOrder": [
+    "player-1",
+    "player-2",
+    "player-3",
+    "player-4"
+  ],
+  "teams": [
+    [
+      "player-1",
+      "player-3"
+    ],
+    [
+      "player-2",
+      "player-4"
+    ]
+  ],
+  "phase": "action",
+  "initiativeClaimed": false,
+  "clientUIProperties": {},
+  "spectators": [],
+  "started": true,
+  "format": "twinSuns",
+  "winners": [],
+  "undoEnabled": false,
+  "ongoingEffects": [
+    {
+      "sourceCardUuid": "Card-frontier-atrt-1",
+      "source": {
+        "type": "basicUnit",
+        "setId": {
+          "set": "SOR",
+          "number": 249
+        },
+        "controllerId": "player-3",
+        "sourceZone": "groundArena",
+        "sourceTitle": "Frontier AT-RT",
+        "effectDescription": "Gain Ambush while you control another Vehicle unit"
+      },
+      "hiddenFromOpponent": false,
+      "targets": []
+    }
+  ],
+  "newAnimations": [],
+  "animationOffset": 1,
+  "totalAnimations": 1,
+  "animationEpoch": 0,
+  "animationsTruncated": false
+}
