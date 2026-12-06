@@ -263,7 +263,7 @@
         "printedType": "base",
         "isBlanked": false,
         "selectable": false,
-        "damage": 5,
+        "damage": 0,
         "epicActionSpent": false,
         "isDefender": false,
         "upgrades": []
@@ -441,13 +441,14 @@
         "printedType": "base",
         "isBlanked": false,
         "selectable": false,
-        "damage": 9,
+        "damage": 30,
         "epicActionSpent": false,
         "isDefender": false,
         "upgrades": []
       },
       "id": "222",
       "left": false,
+      "baseDefeated": true,
       "name": "player2",
       "phase": "action",
       "promptedActionWindows": {
