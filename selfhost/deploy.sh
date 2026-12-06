@@ -23,11 +23,18 @@ if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>
     echo "Docker (with its compose plugin) isn't installed. Install it with:  curl -fsSL https://get.docker.com | sh" >&2
     exit 1
 fi
-if ! docker compose --project-directory "$here" ps --status running 2>/dev/null | grep -q caddy; then
+# On a redeploy this stack's own Caddy already has the ports. Each command's output is read whole before it is searched:
+# under pipefail, `command | grep -q` fails when grep stops reading before the command has finished writing, which made
+# a running Caddy look stopped and its own ports look taken.
+running_services="$(docker compose --project-directory "$here" ps --status running 2>/dev/null || true)"
+if ! grep -q caddy <<<"$running_services" && command -v ss >/dev/null 2>&1; then
     for port in 80 443; do
-        if command -v ss >/dev/null 2>&1 && ss -ltnH "sport = :$port" | grep -q .; then
-            echo "Port $port is already in use (another web server such as nginx or apache?). Caddy in this stack serves" >&2
-            echo "HTTPS itself and needs ports 80 and 443: stop the other server first (see HOSTING.md, 'Deploying')." >&2
+        listeners="$(ss -ltnpH "sport = :$port" 2>/dev/null || true)"
+        if [ -n "$listeners" ]; then
+            holder="$(grep -o -m 1 'users:(("[^"]*"' <<<"$listeners" | cut -d '"' -f 2 || true)"
+            echo "Port $port is already in use${holder:+ by $holder}. Caddy in this stack serves HTTPS itself and needs ports" >&2
+            echo "80 and 443: stop whatever holds them first (see HOSTING.md, 'Deploying'). To see what it is:" >&2
+            echo "    ss -ltnp 'sport = :$port'    and, for docker-proxy (a container),    docker ps" >&2
             exit 1
         fi
     done
