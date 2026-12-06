@@ -64,6 +64,12 @@ The user asked for the card sweep (Crucible named as important), bots on teams (
 - Self-play in 2v2: 172 games, all ended; the one error found is fixed (above).
 - The client: lint, build and 130 tests pass, 2 of them new (the "Base defeated" badge and the greyed base, for player1 and a spectator).
 
+### After the merge: a deploy fix
+- The first deploy after merging (#9, #7) stopped with "Port 80 is already in use", though the port was the stack's own
+  Caddy. `deploy.sh` piped `docker compose ps` into `grep -q caddy` under `set -o pipefail`. When grep stopped reading at
+  the Caddy row before compose had finished writing, compose died of SIGPIPE, so the pipeline failed and a running
+  Caddy looked stopped. The check now reads each command's output whole, and the error names what holds the port.
+
 ### Next
 - **Playtest:** the group of three with one bot (Normal) in a private 2v2 lobby, with `BOTS_ENABLED=true` on the droplet.
   Watch for cards that treat the teammate wrongly, and for how the bot plays as a partner.
