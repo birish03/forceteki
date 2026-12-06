@@ -24,7 +24,7 @@ export default class LocalSupport extends UpgradeCard {
 
                 return {
                     title: revealedCard ? `Draw ${revealedCard.title}` : 'Draw the revealed card',
-                    ifYouDoCondition: () => revealedCard != null && ifYouDoContext.player.isTraitInPlay([...revealedCard.traits]),
+                    ifYouDoCondition: () => revealedCard != null && ifYouDoContext.player.hasSomeFriendlyArenaUnit({ trait: [...revealedCard.traits] }),
                     immediateEffect: AbilityHelper.immediateEffects.drawSpecificCard({
                         target: revealedCard
                     })

@@ -23,7 +23,7 @@ export default class SanHillChairmanOfTheBankingClan extends NonLeaderUnitCard {
             title: 'For each friendly unit that was defeated this phase, ready a friendly resource.',
             immediateEffect: AbilityHelper.immediateEffects.readyResources((context) => ({
                 target: context.player,
-                amount: this.cardsDefeatedThisPhaseWatcher.getDefeatedUnitsControlledByPlayer(context.player).length
+                amount: this.cardsDefeatedThisPhaseWatcher.getDefeatedFriendlyUnits(context.player).length
             }))
         });
     }

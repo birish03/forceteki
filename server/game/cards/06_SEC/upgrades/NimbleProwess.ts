@@ -12,7 +12,7 @@ export default class NimbleProwess extends UpgradeCard {
     }
 
     public override setupCardAbilities(registrar: IUpgradeAbilityRegistrar, AbilityHelper: IAbilityHelper) {
-        registrar.setAttachCondition((context) => context.attachTarget.controller === context.controllingPlayer);
+        registrar.setAttachCondition((context) => context.controllingPlayer.isFriendlyCard(context.attachTarget));
 
         registrar.addWhenPlayedAbility({
             title: 'Exhaust a unit in attached unit\'s arena',

@@ -19,7 +19,7 @@ export default class NoOneEverKnew extends EventCard {
             targetResolver: {
                 mode: TargetMode.ExactlyVariable,
                 cardTypeFilter: WildcardCardType.Unit,
-                numCardsFunc: (context) => Math.min(context.player.getArenaUnits({ trait: Trait.Official }).length, context.getOpponent().getArenaUnits().length),
+                numCardsFunc: (context) => Math.min(context.player.getFriendlyArenaUnits({ trait: Trait.Official }).length, context.getOpponent().getArenaUnits().length),
                 controller: RelativePlayer.Opponent,
                 immediateEffect: abilityHelper.immediateEffects.exhaust()
             },

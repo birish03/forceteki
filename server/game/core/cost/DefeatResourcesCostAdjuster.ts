@@ -63,8 +63,9 @@ export class DefeatResourcesCostAdjuster extends TargetedCostAdjuster {
                 // even when defeating resources is required to pay the cost
                 targetMustChangeGameState: GameStateChangeRequired.MustFullyResolve,
 
-                // the card being played can't pay for itself this way (e.g. if it is being played from the resource zone)
-                targetCondition: (card, context) => card !== context.source,
+                // the card being played can't pay for itself this way (e.g. if it is being played from the resource zone),
+                // and only resources the player controls: never a 2v2 teammate's, though they are friendly (RULES.md T5)
+                targetCondition: (card, context) => card !== context.source && card.controller === context.player,
 
                 // if the resources must be ready, can't defeat more than the number of ready resources
                 maxTargetCount: readyResourcesOnly

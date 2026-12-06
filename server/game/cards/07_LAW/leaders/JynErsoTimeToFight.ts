@@ -55,7 +55,7 @@ export default class JynErsoTimeToFight extends LeaderUnitCard {
     private friendlyRebelUnitWasDefeatedThisPhase(context: AbilityContext): boolean {
         return this.cardsDefeatedThisPhaseWatcher
             .someUnitDefeatedThisPhase((entry) =>
-                entry.controlledBy === context.player &&
+                context.player.isFriendlyTo(entry.controlledBy) &&
                 entry.lastKnownInformation.traits.has(Trait.Rebel)
             );
     }

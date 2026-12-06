@@ -17,7 +17,7 @@ export default class RoseTicoDedicatedToTheCause extends NonLeaderUnitCard {
             optional: true,
             targetResolver: {
                 cardTypeFilter: WildcardCardType.Upgrade,
-                cardCondition: (card, context) => card.isShield() && card.parentCard.controller === context.player,
+                cardCondition: (card, context) => card.isShield() && context.player.isFriendlyCard(card.parentCard),
                 immediateEffect: AbilityHelper.immediateEffects.defeat(),
             },
             ifYouDo: (ifYouDoContext) => ({

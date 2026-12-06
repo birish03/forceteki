@@ -14,7 +14,7 @@ export default class KinoLoyYouAnswerToMe extends NonLeaderUnitCard {
         registrar.addConstantAbility({
             title: 'Gets +1/+0 for each other exhausted friendly unit',
             ongoingEffect: abilityHelper.ongoingEffects.modifyStats((target, context) => ({
-                power: context.player.getArenaUnits({
+                power: context.player.getFriendlyArenaUnits({
                     condition: (card) => card.isUnit() && card.exhausted,
                     otherThan: context.source
                 }).length,

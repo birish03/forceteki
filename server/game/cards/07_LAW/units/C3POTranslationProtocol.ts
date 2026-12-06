@@ -19,7 +19,7 @@ export default class C3POTranslationProtocol extends NonLeaderUnitCard {
                     card !== context.source &&
                     card.isNonLeaderUnit() &&
                     card.hasSomeTrait(
-                        context.player.getLeaderCards()
+                        context.player.getFriendlyLeaderCards()
                             .flatMap((leader) => Array.from(leader.traits))
                     ),
                 immediateEffect: abilityHelper.immediateEffects.giveExperience()

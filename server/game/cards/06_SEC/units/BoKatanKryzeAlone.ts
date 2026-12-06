@@ -20,7 +20,7 @@ export default class BoKatanKryzeAlone extends NonLeaderUnitCard {
             title: 'Give an Experience token to a friendly unit',
             when: {
                 // only enemy units
-                onCardDefeated: (event, context) => EnumHelpers.isUnit(event.lastKnownInformation.type) && event.lastKnownInformation.controller !== context.player
+                onCardDefeated: (event, context) => EnumHelpers.isUnit(event.lastKnownInformation.type) && context.player.isOpponentOf(event.lastKnownInformation.controller)
             },
             targetResolver: {
                 controller: RelativePlayer.Self,

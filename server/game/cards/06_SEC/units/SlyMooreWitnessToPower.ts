@@ -23,7 +23,7 @@ export default class SlyMooreWitnessToPower extends NonLeaderUnitCard {
                     type: AbilityType.Constant,
                     targetController: WildcardRelativePlayer.Any,
                     matchTarget: (card, matchContext) =>
-                        card.controller !== context.player &&
+                        context.player.isOpponentOf(card.controller) &&
                         card.isUnit() &&
                         card.isInPlay() &&
                         card.isAttacking() &&

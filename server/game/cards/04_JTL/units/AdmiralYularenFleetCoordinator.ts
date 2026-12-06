@@ -49,7 +49,7 @@ export default class AdmiralYularenFleetCoordinator extends NonLeaderUnitCard {
                 title: `Friendly ${TextHelper.Trait.Vehicle} units gains ${TextHelper.keyword(choice)}`,
                 targetController: WildcardRelativePlayer.Any,
                 targetCardTypeFilter: WildcardCardType.Unit,
-                matchTarget: (card) => card.hasSomeTrait(Trait.Vehicle) && card.controller === playedByPlayer,
+                matchTarget: (card) => card.hasSomeTrait(Trait.Vehicle) && playedByPlayer.isFriendlyCard(card),
                 ongoingEffect: AbilityHelper.ongoingEffects.gainKeyword(choice),
             })
         });

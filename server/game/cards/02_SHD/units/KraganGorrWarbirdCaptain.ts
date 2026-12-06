@@ -18,7 +18,7 @@ export default class KraganGorrWarbirdCaptain extends NonLeaderUnitCard {
             },
             targetResolver: {
                 cardCondition: (card, context) =>
-                    card.controller === context.player &&
+                    context.player.isFriendlyCard(card) &&
                     card.zoneName === context.event.attackerLastKnownInformation.arena,
                 immediateEffect: AbilityHelper.immediateEffects.giveShield()
             }

@@ -20,7 +20,7 @@ export default class SabeQueensShadow extends LeaderUnitCard {
             when: {
                 onDamageDealt: (event, context) =>
                     // TODO: refactor damage enum types to account for the fact that overwhelm is combat damage
-                    event.damageSource?.attack?.attacker.controller === context.player &&
+                    context.player.isFriendlyTo(event.damageSource?.attack?.attacker.controller) &&
                     ((event.type === DamageType.Combat && event.damageSource.attack.getAllTargets().some((target) => target.isBase())) || event.type === DamageType.Overwhelm)
             },
             optional: true,

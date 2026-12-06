@@ -21,7 +21,7 @@ export default class MalakiliKeeperOfTheMenagerie extends NonLeaderUnitCard {
             matchTarget: (card, context) =>
                 card.canBeInPlay() && card.hasSomeTrait(Trait.Creature) &&
                 (
-                    (card.isInPlay() && card.controller === context.player) ||
+                    (card.isInPlay() && context.player.isFriendlyCard(card)) ||
                     (!card.isInPlay() && card.owner === context.player)
                 ),
             ongoingEffect: AbilityHelper.ongoingEffects.gainTrait(Trait.Underworld),

@@ -48,7 +48,7 @@ export default class JangoFettConcealingTheConspiracy extends LeaderUnitCard {
 
     private isEnemyUnitDamagedByFriendlyUnit(event, context): boolean {
         // If an enemy unit received the damage
-        if (event.card.isUnit() && event.card.controller !== context.player) {
+        if (event.card.isUnit() && context.player.isOpponentOf(event.card.controller)) {
             switch (event.damageSource.type) {
                 case DamageSourceType.Ability:
                     // TODO: event.damageSource.controller will eventually be non-optional
@@ -56,12 +56,12 @@ export default class JangoFettConcealingTheConspiracy extends LeaderUnitCard {
                     // If the damage was dealt by a friendly unit via an ability
                     // the source may be no card at all (e.g. the Blast counter's damage)
                     return event.damageSource.card?.isCard() && event.damageSource.card.isUnit() &&
-                      controller === context.player;
+                      context.player.isFriendlyTo(controller);
 
                 case DamageSourceType.Attack:
                     // If the damage was dealt by a friendly unit via combat
                     return event.damageSource.damageDealtBy.some((card) => card.isUnit()) &&
-                      event.damageSource.damageDealtBy.some((unit) => unit.controller === context.player);
+                      event.damageSource.damageDealtBy.some((unit) => context.player.isFriendlyTo(unit.controller));
             }
         }
 

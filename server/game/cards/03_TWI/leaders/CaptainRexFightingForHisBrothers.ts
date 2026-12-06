@@ -25,9 +25,9 @@ export default class CaptainRexFightingForHisBrothers extends LeaderUnitCard {
             title: 'If a friendly unit attacked this phase, create a Clone Trooper token.',
             cost: [AbilityHelper.costs.abilityActivationResourceCost(2), AbilityHelper.costs.exhaustSelf()],
             immediateEffect: AbilityHelper.immediateEffects.conditional({
-                condition: (context) => this.attacksThisPhaseWatcher.someUnitAttackedControlledByPlayer({
-                    controller: context.player
-                }),
+                condition: (context) => context.player.team.some((player) => this.attacksThisPhaseWatcher.someUnitAttackedControlledByPlayer({
+                    controller: player
+                })),
                 onTrue: AbilityHelper.immediateEffects.createCloneTrooper(),
             })
         });

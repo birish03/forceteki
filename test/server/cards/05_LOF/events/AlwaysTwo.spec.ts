@@ -1,7 +1,7 @@
 describe('Always Two', function () {
     integration(function (contextRef) {
         const prompt = 'Choose 2 friendly unique Sith units. Give 2 Shield tokens and 2 Experience tokens to each chosen unit.';
-        const warnPrompt = 'You do not have enough *unique* Sith units to target. All units you control will be defeated. Proceed?';
+        const warnPrompt = 'You do not have enough *unique* Sith units to target. All friendly units will be defeated. Proceed?';
 
         it('selects two friendly unique Sith units and gives them 2 Shield and 2 Experience tokens, then defeats all other friendly units', async function () {
             await contextRef.setupTestAsync({

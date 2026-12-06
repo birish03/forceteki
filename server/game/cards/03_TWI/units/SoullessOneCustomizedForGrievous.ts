@@ -18,7 +18,7 @@ export default class SoullessOneCustomizedForGrievous extends NonLeaderUnitCard 
             optional: true,
             targetResolver: {
                 cardCondition: (card, context) =>
-                    card.controller === context.player &&
+                    context.player.isFriendlyCard(card) &&
                     ((card.hasSomeTrait(Trait.Droid) && card.isUnit()) || card.title === 'General Grievous'),
                 immediateEffect: AbilityHelper.immediateEffects.exhaust(),
             },

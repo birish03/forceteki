@@ -23,7 +23,7 @@ export default class DisposableB1 extends NonLeaderUnitCard {
             title: 'If another friendly unit entered play this phase, draw a card',
             immediateEffect: AbilityHelper.immediateEffects.conditional({
                 condition: (context) => this.cardsEnteredPlayThisPhaseWatcher.someCardEnteredPlay((entry) =>
-                    entry.playedBy === context.player && entry.card !== context.source
+                    context.player.isFriendlyTo(entry.playedBy) && entry.card !== context.source
                 ),
                 onTrue: AbilityHelper.immediateEffects.draw()
             })

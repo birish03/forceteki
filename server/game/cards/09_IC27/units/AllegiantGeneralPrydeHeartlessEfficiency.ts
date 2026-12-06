@@ -22,7 +22,7 @@ export default class AllegiantGeneralPrydeHeartlessEfficiency extends NonLeaderU
 
     private buildGiveExperienceToStrongestFriendlyUnitEffect(abilityHelper: IAbilityHelper): GameSystem<TriggeredAbilityContext<this>> {
         return abilityHelper.immediateEffects.conditional((context) => {
-            const friendlyUnits = context.player.getArenaUnits();
+            const friendlyUnits = context.player.getFriendlyArenaUnits();
             const maxPower = friendlyUnits.map((x) => x.getPower()).reduce((p, c) => (p > c ? p : c), 0);
 
             return {

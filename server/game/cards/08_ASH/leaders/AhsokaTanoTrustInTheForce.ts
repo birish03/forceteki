@@ -19,9 +19,9 @@ export default class AhsokaTanoTrustInTheForce extends LeaderUnitCard {
             title: 'Choose a unit with less power than a friendly unit. It gets +2/+0 for this phase',
             cost: [abilityHelper.costs.exhaustSelf()],
             targetResolver: {
-                activePromptTitle: (context) => `Give a unit with less than ${Math.max(...context.player.getArenaUnits().map((x) => x.getPower()))} power +2/+0 for this phase`,
+                activePromptTitle: (context) => `Give a unit with less than ${Math.max(...context.player.getFriendlyArenaUnits().map((x) => x.getPower()))} power +2/+0 for this phase`,
                 cardTypeFilter: WildcardCardType.Unit,
-                cardCondition: (card, context) => card.isUnit() && card.getPower() < Math.max(...context.player.getArenaUnits().map((x) => x.getPower())),
+                cardCondition: (card, context) => card.isUnit() && card.getPower() < Math.max(...context.player.getFriendlyArenaUnits().map((x) => x.getPower())),
                 immediateEffect: abilityHelper.immediateEffects.forThisPhaseCardEffect({
                     effect: abilityHelper.ongoingEffects.modifyStats({ power: 2, hp: 0 })
                 })

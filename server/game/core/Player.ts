@@ -343,6 +343,34 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
         return this.opponents.map((opponent) => opponent.base);
     }
 
+    /**
+     * "Friendly units": the units this player controls and, in 2v2 Twin Suns, those their teammates control (RULES.md
+     * T4). Outside a team game the same as {@link getArenaUnits}. "Units you control" stays {@link getArenaUnits}.
+     */
+    public getFriendlyArenaUnits(filter: IAllArenasForPlayerSpecificTypeCardFilterProperties = {}) {
+        return this.team.flatMap((player) => player.getArenaUnits(filter));
+    }
+
+    /** Whether there is a friendly unit matching the filter: see {@link getFriendlyArenaUnits} */
+    public hasSomeFriendlyArenaUnit(filter: IAllArenasForPlayerSpecificTypeCardFilterProperties = {}) {
+        return this.team.some((player) => player.hasSomeArenaUnit(filter));
+    }
+
+    /** "Friendly" cards in the arenas (units and upgrades): this player's and their teammates' (RULES.md T4) */
+    public getFriendlyArenaCards(filter: IAllArenasForPlayerCardFilterProperties = {}) {
+        return this.team.flatMap((player) => player.getArenaCards(filter));
+    }
+
+    /** "Friendly" cards in play, in the arenas and base zones: this player's and their teammates' (RULES.md T4) */
+    public getFriendlyInPlayCards(filter: IInPlayZoneCardFilterProperties = {}) {
+        return this.team.flatMap((player) => player.getInPlayCards(filter));
+    }
+
+    /** "Friendly leaders": this player's and their teammates' (RULES.md T4) */
+    public getFriendlyLeaderCards(filter: Omit<IInPlayZoneCardFilterProperties, 'type'> = {}) {
+        return this.team.flatMap((player) => player.getLeaderCards(filter));
+    }
+
     public hasSomeArenaCard(filter: IAllArenasForPlayerCardFilterProperties) {
         return this.game.allArenas.hasSomeCard({ ...filter, controller: this });
     }
@@ -596,6 +624,14 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
     public get opponents(): Player[] {
         // eliminated players can't be affected by abilities (CR 11.3.2), so they are no longer anyone's opponents
         return this.game.getPlayersInTurnOrder(this).filter((player) => this.isOpponentOf(player) && !player.isEliminated);
+    }
+
+    /**
+     * "Each player", from this player's point of view: this player, then every other player still in the game in turn
+     * order, teammates included (in 2v2 Twin Suns `[this, ...this.opponents]` would leave the teammate out).
+     */
+    public get playersInTurnOrder(): Player[] {
+        return this.game.getPlayersInTurnOrder(this).filter((player) => player === this || !player.isEliminated);
     }
 
     /**

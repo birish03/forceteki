@@ -25,7 +25,7 @@ export default class BobaFettCollectingTheBounty extends LeaderUnitCard {
             title: 'Exhaust Boba Fett to ready a resource',
             when: {
                 onCardLeavesPlay: (event, context) =>
-                    EnumHelpers.isUnit(event.lastKnownInformation.type) && event.lastKnownInformation.controller !== context.player
+                    EnumHelpers.isUnit(event.lastKnownInformation.type) && context.player.isOpponentOf(event.lastKnownInformation.controller)
             },
             optional: true,
             immediateEffect: AbilityHelper.immediateEffects.exhaust(),

@@ -56,7 +56,7 @@ export default class ChancellorPalpatinePlayingBothSides extends DoubleSidedLead
 
     private friendlyHeroismCardDefeatedThisPhase(context): boolean {
         return this.cardsDefeatedThisPhaseWatcher.someUnitDefeatedThisPhase((entry) =>
-            entry.controlledBy === context.player &&
+            context.player.isFriendlyTo(entry.controlledBy) &&
             entry.card.hasSomeAspect(Aspect.Heroism));
     }
 

@@ -15,7 +15,7 @@ export default class CommanderGreeOfThe41stEliteCorps extends NonLeaderUnitCard 
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addConstantAbility({
             title: `While there are 3 or more ${TextHelper.Command} icons among friendly units and upgrades, this unit gains ${TextHelper.Raid(4)}`,
-            condition: (context) => context.player.getInPlayCards({
+            condition: (context) => context.player.getFriendlyInPlayCards({
                 type: [WildcardCardType.Unit, WildcardCardType.Upgrade]
             })
                 .flatMap((x) => x.aspects)

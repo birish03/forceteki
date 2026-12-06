@@ -20,7 +20,7 @@ export default class FinnThisIsARescue extends LeaderUnitCard {
                 cardCondition: (card, context) =>
                     card.isUpgrade() &&
                     card.parentCard.isUnit() &&
-                    card.controller === context.player,
+                    context.player.isFriendlyCard(card),
                 immediateEffect: AbilityHelper.immediateEffects.defeat(),
             },
             ifYouDo: (ifYouDoContext) => ({
@@ -41,7 +41,7 @@ export default class FinnThisIsARescue extends LeaderUnitCard {
                 cardCondition: (card, context) =>
                     card.isUpgrade() &&
                     card.parentCard.isUnit() &&
-                    card.controller === context.player,
+                    context.player.isFriendlyCard(card),
                 immediateEffect: AbilityHelper.immediateEffects.defeat(),
             },
             ifYouDo: (ifYouDoContext) => ({

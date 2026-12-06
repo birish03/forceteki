@@ -22,7 +22,7 @@ export default class MoffGideonColdCalling extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, abilityHelper: IAbilityHelper) {
         registrar.addDecreaseCostAbility({
             title: `If a friendly unit was defeated this phase, this unit costs ${TextHelper.resource(2)} less to play.`,
-            condition: (c) => this.cardsDefeatedThisPhaseWatcher.someDefeatedUnitControlledByPlayer(c.player),
+            condition: (c) => this.cardsDefeatedThisPhaseWatcher.someDefeatedFriendlyUnit(c.player),
             amount: 2
         });
     }

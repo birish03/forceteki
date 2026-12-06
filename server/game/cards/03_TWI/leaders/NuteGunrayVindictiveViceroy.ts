@@ -23,7 +23,7 @@ export default class NuteGunrayVindictiveViceroy extends LeaderUnitCard {
             title: 'Create a Battle Droid token.',
             cost: AbilityHelper.costs.exhaustSelf(),
             immediateEffect: AbilityHelper.immediateEffects.conditional({
-                condition: (context) => this.cardsDefeatedThisPhaseWatcher.getDefeatedUnitsControlledByPlayer(context.player).length >= 2,
+                condition: (context) => this.cardsDefeatedThisPhaseWatcher.getDefeatedFriendlyUnits(context.player).length >= 2,
                 onTrue: AbilityHelper.immediateEffects.createBattleDroid(),
             })
         });

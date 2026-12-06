@@ -18,7 +18,7 @@ export default class RancorKeeper extends NonLeaderUnitCard {
                 onDamageDealt: (event, context) =>
                     !event.willDefeat &&
                     event.card.isUnit() &&
-                    event.card.controller === context.player
+                    context.player.isFriendlyCard(event.card)
             },
             limit: abilityHelper.limit.perRound(1),
             targetResolver: {

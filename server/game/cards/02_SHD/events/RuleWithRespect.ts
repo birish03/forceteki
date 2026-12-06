@@ -31,8 +31,8 @@ export default class RuleWithRespect extends EventCard {
                     target: this.attacksThisPhaseWatcher.getAttackersInPlay((attack) =>
                         attack.targets.some((target) => target.isBase()) &&
                         attack.defendingPlayer === context.player &&
-                        attack.attackingPlayer !== context.player &&
-                        attack.attacker.controller !== context.player)
+                        context.player.isOpponentOf(attack.attackingPlayer) &&
+                        context.player.isOpponentOf(attack.attacker.controller))
                 }))
             }
         });

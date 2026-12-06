@@ -19,7 +19,7 @@ export default class JocastaNuTheGiftOfKnowledge extends NonLeaderUnitCard {
                 upgrade: {
                     activePromptTitle: 'Choose a friendly upgrade to move',
                     controller: RelativePlayer.Self,
-                    cardCondition: (card, context) => card.isUpgrade() && card.controller === context.player && card.parentCard.controller === context.player,
+                    cardCondition: (card, context) => card.isUpgrade() && context.player.isFriendlyCard(card) && context.player.isFriendlyCard(card.parentCard),
                 },
                 unit: {
                     dependsOn: 'upgrade',

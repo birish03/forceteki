@@ -29,7 +29,7 @@ export default class LetsTalk extends EventCard {
         registrar.addDecreaseCostAbility({
             title: `If a friendly unit left play this phase, this event costs ${TextHelper.resource(3)} less to play`,
             amount: 3,
-            condition: (context) => this.cardsLeftPlayThisPhaseWatcher.someUnitLeftPlay({ controller: context.player })
+            condition: (context) => this.cardsLeftPlayThisPhaseWatcher.someFriendlyUnitLeftPlay(context.player)
         });
 
         registrar.setEventAbility({
@@ -64,11 +64,11 @@ export default class LetsTalk extends EventCard {
 
     private countValidCaptureTargets(context: AbilityContext): number {
         const minSpaceUnits = Math.min(
-            context.player.getArenaUnits({ arena: ZoneName.SpaceArena }).length,
+            context.player.getFriendlyArenaUnits({ arena: ZoneName.SpaceArena }).length,
             this.countOpponentNonLeaderUnitsInPlay(context, ZoneName.SpaceArena)
         );
         const minGroundUnits = Math.min(
-            context.player.getArenaUnits({ arena: ZoneName.GroundArena }).length,
+            context.player.getFriendlyArenaUnits({ arena: ZoneName.GroundArena }).length,
             this.countOpponentNonLeaderUnitsInPlay(context, ZoneName.GroundArena)
         );
         return minSpaceUnits + minGroundUnits;

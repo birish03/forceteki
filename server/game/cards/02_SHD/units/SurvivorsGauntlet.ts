@@ -1,5 +1,4 @@
 import type { IAbilityHelper } from '../../../AbilityHelper';
-import { EnumHelpers } from '../../../core/utils/EnumHelpers';
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
 import { WildcardCardType, WildcardRelativePlayer, WildcardZoneName } from '../../../core/Constants';
@@ -33,7 +32,7 @@ export default class SurvivorsGauntlet extends NonLeaderUnitCard {
                     dependsOn: 'chooseUpgrade',
                     cardTypeFilter: WildcardCardType.Unit,
                     zoneFilter: WildcardZoneName.AnyArena,
-                    controller: (context) => EnumHelpers.asRelativePlayer(context.player, context.targets.chooseUpgrade.parentCard.controller),
+                    controller: WildcardRelativePlayer.Any,
                     // the same player: with several opponents, "enemy" alone would allow any opponent's unit
                     cardCondition: (card, context) =>
                         card.controller === context.targets.chooseUpgrade.parentCard.controller &&

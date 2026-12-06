@@ -51,7 +51,7 @@ export default class HanSoloNeverTellMeTheOdds extends LeaderUnitCard {
             },
             zoneFilter: WildcardZoneName.AnyArena,
             immediateEffect: AbilityHelper.immediateEffects.readyResources((context) => ({
-                amount: context.player.getInPlayCards({
+                amount: context.player.getFriendlyInPlayCards({
                     type: [WildcardCardType.Unit, WildcardCardType.Upgrade],
                     condition: (card) => card.hasCost() && this.isOdd(card.cost)
                 }).length

@@ -23,9 +23,9 @@ export default class FatefulGoodbye extends EventCard {
         registrar.setEventAbility({
             title: 'If a friendly unit left play this phase, distribute 3 Advantage tokens among friendly units. If a friendly leader unit left play this phase, distribute 5 Advantage tokens instead.',
             immediateEffect: AbilityHelper.immediateEffects.conditional({
-                condition: (context) => this.cardsLeftPlayThisPhaseWatcher.someUnitLeftPlay({ controller: context.player }),
+                condition: (context) => this.cardsLeftPlayThisPhaseWatcher.someFriendlyUnitLeftPlay(context.player),
                 onTrue: AbilityHelper.immediateEffects.distributeAdvantageAmong({
-                    amountToDistribute: (context) => (this.cardsLeftPlayThisPhaseWatcher.someLeaderUnitLeftPlay({ controller: context.player }) ? 5 : 3),
+                    amountToDistribute: (context) => (this.cardsLeftPlayThisPhaseWatcher.someFriendlyLeaderUnitLeftPlay(context.player) ? 5 : 3),
                     canChooseNoTargets: false,
                     canDistributeLess: false,
                     cardTypeFilter: WildcardCardType.Unit,

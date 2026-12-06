@@ -16,7 +16,7 @@ export default class ATDPOccupier extends NonLeaderUnitCard {
         registrar.addDecreaseCostAbility({
             title: `This unit costs ${TextHelper.resource(1)} less to play for each damaged ground unit`,
             // every player's damaged ground units
-            amount: (_card, player) => [player, ...player.opponents]
+            amount: (_card, player) => player.playersInTurnOrder
                 .reduce((total, eachPlayer) => total + eachPlayer.getArenaUnits({
                     arena: ZoneName.GroundArena,
                     condition: (card) => card.canBeDamaged() && card.damage > 0

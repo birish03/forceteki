@@ -101,7 +101,30 @@ export class CardsDefeatedThisPhaseWatcher extends StateWatcher<DefeatedCardEntr
 
     /** Check if the given player defeated an enemy unit */
     public playerDefeatedEnemyUnit(player: Player): boolean {
-        return this.getCurrentValue().filter((entry) => entry.controlledBy !== player && entry.defeatedBy === player).length > 0;
+        return this.getCurrentValue().filter((entry) => player.isOpponentOf(entry.controlledBy) && entry.defeatedBy === player).length > 0;
+    }
+
+    /**
+     * "If a friendly unit was defeated this phase": a unit the player controlled or, in 2v2 Twin Suns, one a teammate
+     * controlled (RULES.md T4)
+     */
+    public someDefeatedFriendlyUnit(player: Player): boolean {
+        return player.team.some((teamPlayer) => this.someDefeatedUnitControlledByPlayer(teamPlayer));
+    }
+
+    /** The friendly units defeated this phase: see {@link someDefeatedFriendlyUnit} */
+    public getDefeatedFriendlyUnits(player: Player): InPlayUnit[] {
+        return player.team.flatMap((teamPlayer) => this.getDefeatedUnitsControlledByPlayer(teamPlayer));
+    }
+
+    /** "If a friendly unit was defeated while attacking this phase": see {@link someDefeatedFriendlyUnit} */
+    public someDefeatedWhileAttackingFriendlyUnit(player: Player): boolean {
+        return player.team.some((teamPlayer) => this.someDefeatedWhileAttackingUnitControlledByPlayer(teamPlayer));
+    }
+
+    /** "If a friendly upgrade was defeated this phase": see {@link someDefeatedFriendlyUnit} */
+    public someFriendlyUpgradeDefeatedThisPhase(player: Player): boolean {
+        return player.team.some((teamPlayer) => this.someUpgradeDefeatedThisPhase({ controller: teamPlayer }));
     }
 
     /** Check if some upgrade matching the given criteria was defeated this phase */

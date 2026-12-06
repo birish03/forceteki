@@ -24,7 +24,7 @@ export default class VanesSnubFighterBrashAndProud extends NonLeaderUnitCard {
             contextTitle: (context) => `If the attacker dealt combat damage to a base, give an Advantage token to ${context.source}`,
             when: {
                 onAttackEnd: (event, context) =>
-                    event.attack.attackingPlayer === context.player &&
+                    context.player.isFriendlyTo(event.attack.attackingPlayer) &&
                     this.damageDealtThisPhaseWatcher.unitHasDealtCombatDamageToBaseThisAttack(event.attack.attacker, context)
             },
             immediateEffect: AbilityHelper.immediateEffects.giveAdvantage((context) => ({ target: context.source })),

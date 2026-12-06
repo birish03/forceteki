@@ -30,7 +30,7 @@ export default class LamaSuWeModifiedTheirGenetics extends LeaderUnitCard {
                     playAsType: WildcardCardType.Upgrade,
                     attachTargetCondition: (target, context) =>
                         target.isUnit() &&
-                        target.controller === context.player &&
+                        context.player.isFriendlyCard(target) &&
                         !target.hasSomeTrait(Trait.Vehicle),
                 }),
             },
@@ -62,7 +62,7 @@ export default class LamaSuWeModifiedTheirGenetics extends LeaderUnitCard {
                     playAsType: WildcardCardType.Upgrade,
                     attachTargetCondition: (target, context) =>
                         target.isUnit() &&
-                        target.controller === context.player &&
+                        context.player.isFriendlyCard(target) &&
                         !target.hasSomeTrait(Trait.Vehicle),
                 }),
             },
