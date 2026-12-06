@@ -16,6 +16,61 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-06 — Session 11: 2v2 Twin Suns, the card sweep, a defeated base plays on, and bots on teams
+
+The user asked for the card sweep (Crucible named as important), bots on teams (the user's group of three needs at least one bot to play 2v2), and a change to how a 2v2 game ends: a player whose base is defeated keeps playing, and both players are out only when both of their team's bases are defeated. The user decided:
+- the game ends at once when a team has lost both bases (no end-of-phase countdown);
+- a defeated base stays defeated at 0 HP;
+- the enemy who defeats a base heals 5.
+
+### A defeated base plays on (RULES.md T9, T10)
+- `Player.baseDefeated`: in a team game a base at 0 HP no longer eliminates its player. The base stays at 0 HP and can't be attacked, damaged or healed (`CardTargetSystem` refuses it). Its player keeps their cards, takes turns and claims counters. The chat says "{player}'s base has been defeated, and they play on".
+- `Game.checkTeamBaseDefeats`: the enemy who dealt the last damage heals 5 from their own base, if it still stands.
+- `Game.endGameIfATeamIsOut`: a team is out when both its players' bases are defeated or both have conceded, and the other team wins at once. A player who concedes is eliminated as before; if their teammate's base is defeated too, the team is out.
+- `baseDefeated` is in each player's state. The client shows a "Base defeated" badge on the seat and greys the base out (`SeatInfo`, `TwinSunsSeat`). The capture `twinSunsTeams` now has player1 defeat player2's base.
+
+### The card sweep (ROADMAP 8a step 4)
+- A script read every card's text and code and listed each card whose text says "friendly", "enemy" or "opponent" but whose code checked the player alone. That was about 230 cards. Cards that choose "a friendly unit" through a target resolver were already team-wide since step 2.
+- New helpers:
+  - On `Player`: `getFriendlyArenaUnits`, `hasSomeFriendlyArenaUnit`, `getFriendlyArenaCards`, `getFriendlyInPlayCards` and `getFriendlyLeaderCards` (the team), and `playersInTurnOrder` ("each player", the teammate included).
+  - On the phase watchers: `someDefeatedFriendlyUnit`, `getDefeatedFriendlyUnits`, `someDefeatedWhileAttackingFriendlyUnit`, `someFriendlyUpgradeDefeatedThisPhase`, `someFriendlyUnitLeftPlay` and `someFriendlyLeaderUnitLeftPlay`.
+- What changed:
+  - "Each friendly unit" and "for each friendly X" include the teammate's units: Crucible, Rallying Cry, Encouraging Leadership, Kanan Jarrus, the TS26 bases and Take events, and others.
+  - Constant "friendly units get …" abilities with their own controller check now include the teammate's units: Home One, Maul, Nala Se, Fortify bases, Fulcrum, and others.
+  - "When a friendly unit …" triggers and "attach to a friendly unit" include the teammate's units.
+  - "If a friendly unit was defeated / left play / entered play this phase" counts the teammate's units.
+  - "Enemy" and "opponent" checks (`controller !== player`) never match the teammate. Examples: Gideon Hask, Iden Versio, Relentless, and "can't be defeated by enemy card abilities" (Lurking TIE Phantom, Chewbacca, Shadowed Intentions).
+  - "Each player" lists include the teammate: Galactic Escalation, Jar Jar Binks, AT-DP Occupier, Yord Fandar, Vermillion.
+  - Survivors' Gauntlet can move a teammate's upgrade.
+- "You control" stays the player's own. Unity of Purpose counts friendly units but buffs only yours, and Tatooine Repulsor Train's "can't be attacked while you control" stays yours. What else stays your own on purpose is listed under the RULES.md table (player choices, Impropriety Among Thieves, Bothan-5, and others).
+
+### Bots on teams (Track B)
+- `BotBoardView`: `isTeamGame`, `isFriendly(card)`, `hasStandingBase`, and a defeated base counting 0 HP. No end-of-phase countdown in 2v2. The bot never plans an attack on a defeated base, and "lowest base" means the bot's team's lowest standing base.
+- `BotEvaluation`: in 2v2 a bot goes after the enemy base closest to falling, with no race for HP to weigh. Defeating the last enemy base standing is the win; the first is worth 30 points and a heal. It never scores an attack on its own side.
+- `RulesOfThumbStrategy`:
+  - its teammate's cards count as its own side for helpful and harmful effects, damage splits and player choices, but it attacks only with its own units;
+  - Blast counts only standing enemy bases, and Restore is worthless once its base is defeated;
+  - upgrades count the teammate's units as somewhere to go.
+- Self-play plays 2v2 (`npm run bot-selfplay -- --teams`). Rules bots alone: 24 games, all ended, no errors. A rules
+  bot with a random teammate, against two random bots: its team won all 48 games. Random bots: 100 games. Two of them
+  found Greater Sarlacc offering the teammate's resources to defeat for its cost ("resources you control"), which the
+  engine then refused with an assertion. Fixed (`DefeatResourcesCostAdjuster`: only the player's own, RULES.md T5),
+  with a test. Details in `TRACK-B-BOTS.md`.
+
+### Checked
+- eslint, validate-cards, validate-specs and `capture-states --check` pass; the captures `twinSunsTeams.player1/player3/spectator` changed (player2's base defeated, player1 healed), regenerated with `--update`.
+- test-parallel: 11,214 specs, 0 failures. test-parallel-undo: 9,569 specs, 0 failures. test-nongame: 1,447 specs, 0 failures.
+- New specs: `FriendlyCards.spec` (8: Crucible played and defeated, Encouraging Leadership, Unity of Purpose, Gideon Hask, Last Words, Nimble Prowess, Greater Sarlacc, Galactic Escalation), `TeamBots.spec` (3), one more in `SelfPlay.spec`, and `TeamEnd.spec` rewritten for T9 and T10 (a base defeated, the heal, a team out with both bases, concessions).
+- Self-play in 2v2: 172 games, all ended; the one error found is fixed (above).
+- The client: lint, build and 130 tests pass, 2 of them new (the "Base defeated" badge and the greyed base, for player1 and a spectator).
+
+### Next
+- **Playtest:** the group of three with one bot (Normal) in a private 2v2 lobby, with `BOTS_ENABLED=true` on the droplet.
+  Watch for cards that treat the teammate wrongly, and for how the bot plays as a partner.
+- T8 (Bounty in 2v2) is still todo.
+- Vuutun Palaa lets the teammate's Droids be exhausted as if they were resources. R24 allows costs that exhaust a
+  friendly card, but R46 says a teammate's resources are never spent. Left as it is until a ruling or the group decides.
+
 ## 2026-12-05 — Session 10: 2v2 Twin Suns, steps 1 to 3 and 5 (playable from the lobby)
 
 The user put the rest of Phase 6 on the back burner and moved to Phase 8, starting with a 2v2 Twin Suns mode. It is unofficial and not Always Two (Doubles), which comes later: four players with ordinary Twin Suns decks, two leaders each, in two teams of two. The user decided the rules (`RULES.md`, "2v2 Twin Suns", T1–T12): Twin Suns timing with the team's combined base HP deciding, Sentinel protecting only its controller, teammates seeing each other's hands, a team chat, and the host picking the teams. The plan is ROADMAP 8a, in five steps.
