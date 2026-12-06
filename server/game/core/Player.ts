@@ -169,6 +169,18 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
     /** True once this player has been eliminated (CR 11.3). An eliminated player takes no actions and is nobody's opponent. */
     @stateValue() public accessor isEliminated = false;
 
+    /**
+     * 2v2 Twin Suns: true once this player's base has been defeated. The player isn't eliminated: they play on, and their
+     * base stays defeated, so it can't be attacked, damaged or healed. Their team loses once both its bases are defeated
+     * (RULES.md T9, T10).
+     */
+    @stateValue() public accessor baseDefeated = false;
+
+    /** 2v2 Twin Suns: whether this player can no longer keep their team in the game: eliminated, or their base defeated */
+    public get isOutOfTeamGame(): boolean {
+        return this.isEliminated || this.baseDefeated;
+    }
+
     @stateValue() private accessor _decklist: IDeckListForLoading | null = null;
     public get decklist(): IDeckListForLoading {
         return this._decklist;
@@ -1341,6 +1353,8 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
             left: this.left,
             // only sent once true (Twin Suns, CR 11.3), so a 1v1 state is unchanged
             isEliminated: this.isEliminated ? true : undefined,
+            // only sent once true (2v2 Twin Suns, RULES.md T9), so other states are unchanged
+            baseDefeated: this.baseDefeated ? true : undefined,
             name: this.name,
             // optionSettings: this.optionSettings,
             phase: this.game.currentPhase,

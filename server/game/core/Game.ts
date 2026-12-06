@@ -1106,6 +1106,11 @@ export class Game extends EventEmitter {
      * ends once the current phase ends (CR 12.7.1), or at once if fewer than two players remain.
      */
     private checkEliminations(): void {
+        if (this.isTeamGame) {
+            this.checkTeamBaseDefeats();
+            return;
+        }
+
         const eliminatedPlayers = this.getPlayers()
             .filter((player) => !player.isEliminated && (player.base.damage >= player.base.getHp() || player.base.defeated));
         if (eliminatedPlayers.length === 0) {
@@ -1141,6 +1146,61 @@ export class Game extends EventEmitter {
         } else {
             this.addMessage('The game will end at the end of this phase');
         }
+    }
+
+    /**
+     * 2v2 Twin Suns: a defeated base doesn't eliminate its player, who plays on with their units, leaders, resources and
+     * hand. The base stays defeated and can't be affected by abilities. The enemy who defeated it heals 5 damage from
+     * their own base. A team whose bases are both defeated loses at once, and the game has no end-of-phase countdown
+     * (RULES.md T9, T10).
+     */
+    private checkTeamBaseDefeats(): void {
+        const defeatedNow = this.getRemainingPlayers()
+            .filter((player) => !player.baseDefeated && (player.base.damage >= player.base.getHp() || player.base.defeated));
+        if (defeatedNow.length === 0) {
+            return;
+        }
+
+        // the last player to damage a base defeated it (CR 12.6.2)
+        const defeaters = new Map(defeatedNow.map((player) => [player, player.base.lastDamagedBy]));
+        for (const player of defeatedNow) {
+            player.baseDefeated = true;
+            this.addMessage('{0}\'s base has been defeated, and they play on', player);
+        }
+
+        if (this.endGameIfATeamIsOut()) {
+            return;
+        }
+
+        // each enemy who defeated a base heals 5 damage from their own base, if it is still standing
+        for (const [defeatedPlayer, defeater] of defeaters) {
+            if (defeater && defeater.isOpponentOf(defeatedPlayer)) {
+                this.queueSimpleStep(() => {
+                    if (defeater.isOutOfTeamGame || this.isEnded) {
+                        return;
+                    }
+                    this.addMessage('{0} heals 5 damage from their base for defeating {1}\'s base', defeater, defeatedPlayer);
+                    this.actions.heal({ amount: 5, target: defeater.base })
+                        .resolve(defeater.base, this.getFrameworkContext(defeater), TriggerHandlingMode.ResolvesTriggers);
+                }, 'twinSunsBaseDefeatHeal');
+            }
+        }
+    }
+
+    /**
+     * 2v2 Twin Suns: ends the game at once if a team is out, every player on it eliminated or with their base defeated.
+     * The other team wins, or both share the victory if both are out at the same time (RULES.md T10).
+     * @returns whether the game has ended
+     */
+    private endGameIfATeamIsOut(): boolean {
+        const teams = this.getTeams();
+        const teamsLeft = teams.filter((team) => !team.every((player) => player.isOutOfTeamGame));
+        if (teamsLeft.length === teams.length) {
+            return false;
+        }
+
+        this.endGame(teamsLeft.length > 0 ? teamsLeft.flat() : this.getPlayers(), GameEndReason.GameRules);
+        return true;
     }
 
     /**
@@ -1229,9 +1289,8 @@ export class Game extends EventEmitter {
     }
 
     /**
-     * The team(s) with the most HP left on their bases win, and tied teams share the victory (CR 12.7.1, 12.7.3). Without
-     * teams each remaining player is a team of one. In 2v2 Twin Suns both teammates' bases are added up, an eliminated
-     * player's counting 0, and the winning team's players all win, an eliminated one too (RULES.md T10).
+     * The remaining player(s) with the most HP left on their bases win, and tied players share the victory (CR 12.7.1,
+     * 12.7.3). Each player is a team of one here: a 2v2 game ends instead when a team is out ({@link endGameIfATeamIsOut}).
      */
     private endTwinSunsGame(): void {
         if (this.getRemainingPlayers().length === 0) {
@@ -1402,6 +1461,13 @@ export class Game extends EventEmitter {
         }
 
         this.eliminatePlayer(player);
+
+        // 2v2 Twin Suns: the teammate plays on alone, and the team is out once their base is defeated too (RULES.md T10)
+        if (this.isTeamGame) {
+            this.endGameIfATeamIsOut();
+            return;
+        }
+
         this.state.gameEndsAtEndOfPhase = true;
         if (this.hasOneTeamLeft()) {
             this.endTwinSunsGame();
@@ -1409,9 +1475,8 @@ export class Game extends EventEmitter {
     }
 
     /**
-     * Whether the players still in the game are all on one team, or none are left: the game then ends at once (CR 12.7.1).
-     * Without teams every player is a team of one, so this is fewer than two players left; in 2v2 Twin Suns it is when a
-     * whole team has been eliminated (RULES.md T10).
+     * Whether fewer than two players are still in the game: the game then ends at once (CR 12.7.1). A 2v2 game ends
+     * instead when a team is out ({@link endGameIfATeamIsOut}).
      */
     private hasOneTeamLeft(): boolean {
         return new Set(this.getRemainingPlayers().map((player) => player.teamId)).size < 2;
