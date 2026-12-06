@@ -26,23 +26,46 @@ export class BotBoardView {
         return this.game.getPlayers().filter((player) => !player.isEliminated);
     }
 
-    /** The bot's opponents still in the game */
+    /** The bot's opponents still in the game: in 2v2 Twin Suns, the other team, whether or not their bases stand */
     public get opponents(): Player[] {
         return this.me.opponents;
     }
 
-    /** Whether someone has been eliminated, so the game ends when this phase ends (CR 12.7.1) */
+    /**
+     * Whether this is a 2v2 Twin Suns game (RULES.md "2v2 Twin Suns"): the teammate's cards in play are on the bot's side,
+     * a defeated base leaves its player in the game, and a team is out once both its bases are defeated (T9, T10)
+     */
+    public get isTeamGame(): boolean {
+        return this.game.isTeamGame;
+    }
+
+    /** Whether a card is on the bot's side: its own, or in 2v2 one its teammate has in play (RULES.md T4) */
+    public isFriendly(card: Card): boolean {
+        return this.me.isFriendlyCard(card);
+    }
+
+    /** Whether a player's base can still be attacked and damaged: in 2v2 a defeated base can't (RULES.md T9) */
+    public hasStandingBase(player: Player): boolean {
+        return !player.isEliminated && !player.baseDefeated;
+    }
+
+    /**
+     * Whether someone has been eliminated, so the game ends when this phase ends (CR 12.7.1). Never in 2v2, where the
+     * game ends at once when a team's second base falls (RULES.md T10).
+     */
     public get gameEndsThisPhase(): boolean {
-        return this.game.getPlayers().some((player) => player.isEliminated);
+        return !this.isTeamGame && this.game.getPlayers().some((player) => player.isEliminated);
     }
 
-    /** Whether the end of the game is close: it ends this phase, or some base is nearly destroyed */
+    /** Whether the end of the game is close: it ends this phase, or some base still standing is nearly destroyed */
     public get nearEnd(): boolean {
-        return this.gameEndsThisPhase || this.activePlayers.some((player) => this.baseHp(player) <= LOW_BASE_HP);
+        return this.gameEndsThisPhase ||
+          this.activePlayers.some((player) => this.hasStandingBase(player) && this.baseHp(player) <= LOW_BASE_HP);
     }
 
+    /** A player's base HP left: 0 once it is defeated */
     public baseHp(player: Player): number {
-        return player.base.remainingHp;
+        return player.baseDefeated ? 0 : player.base.remainingHp;
     }
 
     /** The highest base HP among the given players (or -Infinity for none) */
@@ -50,9 +73,20 @@ export class BotBoardView {
         return Math.max(...players.map((player) => this.baseHp(player)));
     }
 
-    /** Whether the bot has the lowest base of the players still in the game (ties count) */
+    /**
+     * Whether the bot has the lowest base of the players still in the game (ties count). In 2v2, whether its team has the
+     * standing base closest to falling: its own or its teammate's.
+     */
     public get amLowest(): boolean {
+        if (this.isTeamGame) {
+            return this.lowestStandingBaseHp(this.me.team) <= this.lowestStandingBaseHp(this.opponents);
+        }
         return this.baseHp(this.me) <= Math.min(...this.opponents.map((player) => this.baseHp(player)));
+    }
+
+    /** The lowest base HP among the given players' bases still standing (or Infinity for none) */
+    public lowestStandingBaseHp(players: Player[]): number {
+        return Math.min(...players.filter((player) => this.hasStandingBase(player)).map((player) => this.baseHp(player)));
     }
 
     /** The units a player has in play, in both arenas */
@@ -154,7 +188,10 @@ export class BotBoardView {
             if (sentinels.length > 0 && !ignoresSentinel) {
                 targets.push(...sentinels);
             } else {
-                targets.push(...units, opponent.base);
+                targets.push(...units);
+                if (this.hasStandingBase(opponent)) {
+                    targets.push(opponent.base);
+                }
             }
         }
         return targets;

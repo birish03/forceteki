@@ -26,6 +26,9 @@ export interface ISelfPlayOptions {
     /** Default 4 */
     playerCount?: number;
 
+    /** 2v2 Twin Suns (RULES.md "2v2 Twin Suns"): bot1 and bot3 play bot2 and bot4. Needs 4 players. Default false. */
+    teams?: boolean;
+
     /** Default Twin Suns */
     format?: SwuGameFormat;
 
@@ -111,6 +114,11 @@ export async function runSelfPlayGameAsync(options: ISelfPlayOptions): Promise<I
     };
 
     const playerIds = Array.from({ length: playerCount }, (_, index) => `bot${index + 1}`);
+    if (options.teams && playerCount !== 4) {
+        throw new Error(`2v2 Twin Suns needs 4 players, not ${playerCount}`);
+    }
+    // seated alternating teams, so teammates sit across from each other
+    const teams = options.teams ? [[playerIds[0], playerIds[2]], [playerIds[1], playerIds[3]]] : undefined;
     const seatStrategies = options.strategies ?? [BotStrategyName.Random];
     const strategies = playerIds.map((_, index) => {
         const strategy = seatStrategies[index % seatStrategies.length];
@@ -142,6 +150,7 @@ export async function runSelfPlayGameAsync(options: ISelfPlayOptions): Promise<I
         owner: playerIds[0],
         players: playerIds.map((id) => getUserWithDefaultsSet({ id, username: id, settings: { optionSettings: { autoSingleTarget: false } } })),
         format,
+        teams,
         cardDataGetter: options.cardDataGetter,
         pushUpdate: () => undefined,
         scheduler: new NoopScheduler(),

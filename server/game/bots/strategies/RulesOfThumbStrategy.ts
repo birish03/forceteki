@@ -231,13 +231,13 @@ export class RulesOfThumbStrategy implements IBotStrategy {
         return titles.length > 0 && titles.every((title) => harmsOwnBase(title)) ? -1000 : ABILITY_SCORE;
     }
 
-    /** How good a card from hand is to play now: the dearer the better, upgrades only with a unit of its own to go on */
+    /** How good a card from hand is to play now: the dearer the better, upgrades only with a friendly unit to go on (in 2v2, its teammate's too) */
     private playValue(card: Card, view: BotBoardView): number {
         let value = view.costOf(card) * 3;
         if (card.isUnit()) {
             value += 2;
         }
-        if (card.isUpgrade() && view.unitsOf(view.me).length === 0) {
+        if (card.isUpgrade() && view.me.getFriendlyArenaUnits().length === 0) {
             value -= 45;
         }
         return value;
@@ -254,8 +254,10 @@ export class RulesOfThumbStrategy implements IBotStrategy {
         const opponents = view.opponents;
         switch (arg) {
             case 'claimBlast': {
-                let value = opponents.length * (view.nearEnd ? 1.5 : 1);
-                for (const opponent of opponents.filter((player) => view.baseHp(player) <= 1)) {
+                // in 2v2 a defeated base takes no damage
+                const standing = opponents.filter((player) => view.hasStandingBase(player));
+                let value = standing.length * (view.nearEnd ? 1.5 : 1);
+                for (const opponent of standing.filter((player) => view.baseHp(player) <= 1)) {
                     value += eliminationValue(opponent, view) / 2;
                 }
                 return value;
@@ -269,7 +271,8 @@ export class RulesOfThumbStrategy implements IBotStrategy {
             case 'claimCredit':
                 return view.gameEndsThisPhase ? 0 : 1.5;
             case 'claimRestore': {
-                if (view.me.base.damage === 0) {
+                // nothing to heal, or (in 2v2) a defeated base, which can't be healed
+                if (view.me.base.damage === 0 || !view.hasStandingBase(view.me)) {
                     return 0;
                 }
                 // most when its base is the lowest near the end: 1 HP may keep it in the game, or decide who wins
@@ -314,7 +317,7 @@ export class RulesOfThumbStrategy implements IBotStrategy {
             .filter((entry) => entry.card);
         let best: IScoredChoice | null = null;
         for (const { choice, card } of targets) {
-            const score = card.controller === view.me ? -100 : judgeAttack(attacker, card, view).gain;
+            const score = view.isFriendly(card) ? -100 : judgeAttack(attacker, card, view).gain;
             if (!best || score > best.score) {
                 best = { choice, score };
             }
@@ -404,9 +407,12 @@ export class RulesOfThumbStrategy implements IBotStrategy {
         return effect;
     }
 
-    /** How much the bot wants `card` picked for this effect: positive when it helps the bot, negative when it hurts it */
+    /**
+     * How much the bot wants `card` picked for this effect: positive when it helps the bot, negative when it hurts it. In
+     * 2v2 its teammate's cards in play are on its side too.
+     */
     private scoreCardForEffect(card: Card, effect: IEffectReading, view: BotBoardView): number {
-        const mine = card.controller === view.me || (card.owner === view.me && !view.isInArena(card) && !card.isBase());
+        const mine = view.isFriendly(card) || (card.owner === view.me && !view.isInArena(card) && !card.isBase());
         const sign = mine ? 1 : -1;
 
         if (effect.kind === EffectKind.Fight) {
@@ -418,8 +424,9 @@ export class RulesOfThumbStrategy implements IBotStrategy {
         }
 
         if (effect.kind === EffectKind.Attack) {
-            // choosing one of its units to attack with (a unit still in hand, e.g. one to play first, has no attack to judge yet)
-            if (!mine || !card.isUnit() || !view.isInArena(card)) {
+            // choosing one of its units to attack with (a unit still in hand, e.g. one to play first, has no attack to judge
+            // yet). Only its own: a player attacks only with units they control (RULES.md T5)
+            if (card.controller !== view.me || !card.isUnit() || !view.isInArena(card)) {
                 return -1;
             }
             return Math.max(0.1, this.bestAttack(card, view.likelyAttackTargets(card), view).gain);
@@ -514,7 +521,8 @@ export class RulesOfThumbStrategy implements IBotStrategy {
     }
 
     private scorePlayerForEffect(player: Player, effect: IEffectReading, view: BotBoardView): number {
-        if (player === view.me) {
+        // the bot, or in 2v2 its teammate
+        if (view.me.isFriendlyTo(player)) {
             return effect.polarity === EffectPolarity.Harmful ? -10 : 10;
         }
         const weight = baseDamageWeight(player, view) + view.readyPower(player) / 20;
@@ -590,7 +598,8 @@ export class RulesOfThumbStrategy implements IBotStrategy {
             }
         };
 
-        const isMine = (card: Card) => card.controller === view.me;
+        // the bot's side: in 2v2, its teammate's cards too
+        const isMine = (card: Card) => view.isFriendly(card);
         const enemyUnits = targets.filter((card): card is IUnitCard => card.isUnit() && !isMine(card));
         const myUnits = targets.filter((card): card is IUnitCard => card.isUnit() && isMine(card));
         const enemyBases = targets.filter((card) => card.isBase() && !isMine(card));

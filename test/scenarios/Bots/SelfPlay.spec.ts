@@ -25,6 +25,15 @@ describe('Bot self-play', function () {
         });
     }
 
+    it('plays a 2v2 game, bot1 and bot3 against bot2 and bot4, through setup into the action phase', async function () {
+        const result = await runSelfPlayGameAsync({ cardDataGetter, deckValidator, seed: 'spec-teams', playerCount: 4, teams: true, maxAnswers: 60, strategies: [BotStrategyName.RulesOfThumb] });
+
+        expect(result.answers).toBe(60);
+        expect(result.outcome).toBe(SelfPlayOutcome.Stalled);
+        expect(result.rounds).toBeGreaterThanOrEqual(1);
+        expect(result.errors).toEqual([]);
+    });
+
     it('gives each seat the strategy named for it', async function () {
         const strategies = [BotStrategyName.RulesOfThumb, BotStrategyName.Random, BotStrategyName.Random];
         const result = await runSelfPlayGameAsync({ cardDataGetter, deckValidator, seed: 'spec-mixed', playerCount: 3, maxAnswers: 80, strategies });
