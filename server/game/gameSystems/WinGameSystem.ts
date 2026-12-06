@@ -18,7 +18,8 @@ export class WinGameSystem<TContext extends AbilityContext = AbilityContext> ext
         const context = event.context;
 
         context.game.addMessage(event.gameWinMessage.format, ...event.gameWinMessage.args);
-        context.game.endGame(event.player, event.endGameReason);
+        // in 2v2 Twin Suns the player's teammate wins with them (RULES.md T10, upstream ruling R50)
+        context.game.endGame((event.player as Player).team, event.endGameReason);
     }
 
     public override defaultTargets(context: TContext): Player[] {

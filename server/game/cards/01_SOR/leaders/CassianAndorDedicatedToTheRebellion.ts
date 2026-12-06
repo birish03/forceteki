@@ -29,7 +29,7 @@ export default class CassianAndorDedicatedToTheRebellion extends LeaderUnitCard 
                         context.player,
                         (damage) =>
                             damage.targetType === CardType.Base &&
-                            damage.targetController !== context.player
+                            context.player.isOpponentOf(damage.targetController)
                     ).reduce((sum, damage) => sum + damage.amount, 0);
 
                     return damageDealtToBase >= 3;
@@ -47,7 +47,7 @@ export default class CassianAndorDedicatedToTheRebellion extends LeaderUnitCard 
             when: {
                 onDamageDealt: (event, context) =>
                     event.card.isBase() &&
-                    event.card.controller !== context.player &&
+                    context.player.isOpponentOf(event.card.controller) &&
                     event.damageSource.player === context.player
             },
             immediateEffect: AbilityHelper.immediateEffects.draw((context) => ({ target: context.player })),

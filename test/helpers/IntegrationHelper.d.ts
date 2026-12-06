@@ -157,6 +157,12 @@ interface SwuSetupTestOptions extends Omit<ISerializedGameState, 'player1' | 'pl
     /** The dice for a player who chose Random art: a number in [0, 1) each time; `Math.random` by default */
     cardArtRandom?: () => number;
 
+    /**
+     * 2v2 Twin Suns (RULES.md "2v2 Twin Suns"): player1 and player3 play player2 and player4, teammates sitting across.
+     * Seats all four players, whether or not player3 and player4 are given.
+     */
+    teams?: boolean;
+
     [field: string]: any;
 }
 

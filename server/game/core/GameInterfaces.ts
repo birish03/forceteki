@@ -47,6 +47,12 @@ export interface GameConfiguration {
 
     /** The alternate card arts the server has images of (purely cosmetic); none when omitted, so every card shows its standard art */
     cardArtCatalogue?: CardArtCatalogue;
+
+    /**
+     * 2v2 Twin Suns (the fork's house format): the players of each team, by id. `players` is the seat order, which must
+     * alternate teams so that teammates sit across from each other. Omitted, every player is a team of one.
+     */
+    teams?: string[][];
 }
 
 export interface ICurrentlyResolving {

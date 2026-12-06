@@ -33,6 +33,8 @@ import { hasAnyHouseRule, isValidExtraBaseHp, MaxExtraBaseHp, NoHouseRules } fro
 import { LobbyBotDriver, nextBotName } from '../game/bots/LobbyBots';
 import type { ILobbyBotSeat } from '../game/bots/LobbyBots';
 import { isBotStrategyName } from '../game/bots/strategies/BotStrategies';
+import type { LobbyTeam } from './LobbyTeams';
+import { LobbyTeams, seatTeams, teamsAreFull, teamsByUser } from './LobbyTeams';
 import type { BotStrategyName } from '../game/bots/strategies/BotStrategyName';
 import { Randomness } from '../game/core/Randomness';
 import { buildTestDecklist } from '../utils/deck/TestDecklistBuilder';
@@ -242,6 +244,12 @@ export class Lobby {
     // configurable lobby properties
     private undoMode: UndoMode = UndoMode.Disabled;
     private allowSpectators = false;
+
+    /** 2v2 Twin Suns: whether the owner turned teams on (see {@link teamsAllowed}) */
+    private teamsEnabled = false;
+
+    /** 2v2 Twin Suns: each user's team, once known; see {@link currentTeams} */
+    private teamsByUserId = new Map<string, LobbyTeam>();
     private houseRules: Readonly<IHouseRules> = NoHouseRules;
 
     private game?: Game;
@@ -440,10 +448,11 @@ export class Lobby {
     }
 
     public getLobbyState(user?: LobbyUserWrapper): any {
+        const teams = this.currentTeams();
         return {
             id: this._id,
             lobbyName: this._lobbyName,
-            users: this.users.map((u) => this.buildLobbyUserData(u, user?.id === u.id)),
+            users: this.users.map((u) => ({ ...this.buildLobbyUserData(u, user?.id === u.id), ...(teams ? { team: teams.get(u.id) } : {}) })),
             spectatorCount: this.getSpectatorSummary().count,
             gameOngoing: !!this.game,
             gameChat: this.gameChat,
@@ -463,7 +472,9 @@ export class Lobby {
                 : undefined,
             sideboardTimeoutStatus: this.bo3LobbyReadyTimer?.timeRemainingStatus,
             botsAllowed: this.botsAllowed,
+            teamsAllowed: this.teamsAllowed,
             settings: {
+                teams: this.teamsEnabled,
                 requestUndo: this.undoMode === UndoMode.Request,
                 allowSpectators: this.allowSpectators,
                 extraBaseHp: this.houseRules.extraBaseHp,
@@ -1580,6 +1591,15 @@ export class Lobby {
             return;
         }
 
+        // 2v2 Twin Suns needs two full teams
+        const teams = this.currentTeams();
+        if (teams && !teamsAreFull(teams)) {
+            logger.warn('Lobby: not starting a 2v2 game without two teams of two', { lobbyId: this.id });
+            this.gameChat.addAlert(AlertType.Warning, '2v2 Twin Suns needs two teams of two players to start');
+            this.sendLobbyState();
+            return;
+        }
+
         // Authoritative deck-size gate. Various flows allow an undersized/oversized deck to be held
         // while editing (size errors are filtered at import time), so we re-validate here - the single
         // entry point for starting a game - to guarantee no game begins with an illegal deck.
@@ -1785,7 +1805,13 @@ export class Lobby {
     }
 
     private buildGameSettings(): GameConfiguration {
-        const players: IUser[] = this.users.map((user) => {
+        // 2v2 Twin Suns: the players are seated alternating teams, so teammates sit across (startGameAsync checked the
+        // teams are full)
+        const teams = this.currentTeams();
+        const seating = teams ? seatTeams(this.users.map((user) => user.id), teams) : null;
+        const seatedUsers = seating ? seating.seatOrder.map((userId) => this.getUser(userId)) : this.users;
+
+        const players: IUser[] = seatedUsers.map((user) => {
             // a bot has no account: no preferences, and the default card back and card art
             const preferences = user.socket?.user.getPreferences();
             const cosmeticsSelection = user.socket?.user.getCosmeticsSelection();
@@ -1812,6 +1838,7 @@ export class Lobby {
             owner: 'Order66',
             format: this.gameFormat,
             players,
+            teams: seating?.teams,
             undoMode: this.undoMode,
             houseRules: this.houseRules,
             cardArtCatalogue: this.server.cardArtCatalogue,
@@ -1923,7 +1950,7 @@ export class Lobby {
                 return;
             }
 
-            if (command === GameCommand.Chat) {
+            if (command === GameCommand.Chat || command === GameCommand.TeamChat) {
                 if (typeof args[0] !== 'string') {
                     this.rejectCommand(socket, command, CommandRejectionReason.InvalidArguments, 'the message is not a string');
                     return;
@@ -2841,10 +2868,56 @@ export class Lobby {
                 this.gameChat.addAlert(AlertType.Warning, `{0} has ${settingValue ? 'added' : 'removed'} the ${counter} counter`, this.lobbyChatPlayer(user));
                 break;
             }
+            case LobbySettingKeys.Teams:
+                rejectCommandUnless(this.teamsAllowed, CommandRejectionReason.NotAllowed, 'teams are only for a private Twin Suns lobby');
+                rejectCommandUnless(!this.game, CommandRejectionReason.NotAllowed, 'teams are changed between games');
+                this.assertSettingType(settingName, settingValue, 'boolean');
+                this.teamsEnabled = settingValue;
+                this.teamsByUserId.clear();
+                this.gameChat.addAlert(AlertType.Warning, `{0} has ${settingValue ? 'turned on' : 'turned off'} 2v2 teams`, this.lobbyChatPlayer(user));
+                break;
             default:
                 throw new CommandRejectedError(CommandRejectionReason.InvalidArguments, 'not a lobby setting');
         }
 
+        this.sendLobbyState();
+    }
+
+    /** 2v2 Twin Suns: whether the owner may turn on teams: in a private best-of-one Twin Suns lobby */
+    private get teamsAllowed(): boolean {
+        return this.isPrivate && formatUsesElimination(this.gameFormat) && this.gamesToWinMode === GamesToWinMode.BestOfOne;
+    }
+
+    /**
+     * 2v2 Twin Suns: each user's team, or null when teams are off. A user keeps the team they were given; anyone new
+     * joins the team with fewer players. The result is kept, so a team never changes as others come and go, and users
+     * who left are forgotten.
+     */
+    private currentTeams(): Map<string, LobbyTeam> | null {
+        if (!this.teamsEnabled) {
+            return null;
+        }
+        this.teamsByUserId = teamsByUser(this.users.map((user) => user.id), this.teamsByUserId);
+        return this.teamsByUserId;
+    }
+
+    /** 2v2 Twin Suns: the owner puts a player or bot on a team, between games */
+    private setTeam(socket: Socket, ...args: unknown[]): void {
+        rejectCommandUnless(
+            args.length === 2 && typeof args[0] === 'string' && LobbyTeams.includes(args[1] as LobbyTeam),
+            CommandRejectionReason.InvalidArguments,
+            'expected a player id and a team (1 or 2)'
+        );
+        const owner = this.getUser(socket.user.getId());
+        rejectCommandUnless(owner.id === this.lobbyOwnerId, CommandRejectionReason.NotAllowed, 'only the lobby\'s owner may choose the teams');
+        rejectCommandUnless(this.teamsEnabled, CommandRejectionReason.NotAllowed, 'the lobby has no teams');
+        rejectCommandUnless(!this.game, CommandRejectionReason.NotAllowed, 'teams are changed between games');
+        const member = this.users.find((user) => user.id === args[0]);
+        rejectCommandUnless(member != null, CommandRejectionReason.InvalidArguments, 'no player in this lobby has that id');
+
+        const team = args[1] as LobbyTeam;
+        this.currentTeams().set(member.id, team);
+        this.gameChat.addMessage(`{0} is on Team ${team}`, this.lobbyChatPlayer(member));
         this.sendLobbyState();
     }
 

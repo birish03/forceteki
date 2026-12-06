@@ -15,7 +15,7 @@ export default class RebelOperation extends EventCard {
     public override setupCardAbilities(registrar: IEventAbilityRegistrar, abilityHelper: IAbilityHelper) {
         registrar.addDecreaseCostAbility({
             title: `This card costs ${TextHelper.resource(1)} less to play for each friendly ${TextHelper.Trait.Rebel} unit and leader`,
-            amount: (_card, player) => player.getInPlayCards({
+            amount: (_card, player) => player.getFriendlyInPlayCards({
                 type: [WildcardCardType.Unit, CardType.Leader, CardType.LeaderUpgrade],
                 trait: Trait.Rebel
             }).length

@@ -23,7 +23,7 @@ export default class DisturbanceInTheForce extends EventCard {
         registrar.setEventAbility({
             title: 'If a friendly unit left play this phase, the Force is with you and you may give a Shield token to a unit',
             immediateEffect: AbilityHelper.immediateEffects.conditional({
-                condition: (context) => this.cardsLeftPlayThisPhaseWatcher.someUnitLeftPlay({ controller: context.player }),
+                condition: (context) => this.cardsLeftPlayThisPhaseWatcher.someFriendlyUnitLeftPlay(context.player),
                 onTrue: AbilityHelper.immediateEffects.simultaneous([
                     AbilityHelper.immediateEffects.theForceIsWithYou(),
                     AbilityHelper.immediateEffects.selectCard({

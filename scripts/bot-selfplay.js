@@ -1,9 +1,11 @@
 // Plays whole games between bots (roadmap Track B), with random legal decks and no server or browsers, and reports
 // every game that crashed, got stuck or never ended, and how each strategy did. Runs the built server (npm run build first).
 //
-//   node scripts/bot-selfplay.js [--games 20] [--players 4] [--seed base] [--max-answers 4000] [--json out.json]
-//                                [--game-timeout 120] [--parallel 1] [--strategies random] [--no-rotate]
-//                                [--replay <seed>]
+//   node scripts/bot-selfplay.js [--games 20] [--players 4] [--teams] [--seed base] [--max-answers 4000]
+//                                [--json out.json] [--game-timeout 120] [--parallel 1] [--strategies random]
+//                                [--no-rotate] [--replay <seed>]
+//
+// --teams plays 2v2 Twin Suns (4 players): bot1 and bot3 against bot2 and bot4.
 //
 // Each game's seed is `<seed>-<n>`; the same seed and strategies replay the same game exactly (decks, shuffles and the
 // bots' choices). Each game runs in its own process, so a game caught in an endless loop is stopped after
@@ -12,7 +14,8 @@
 // --strategies gives each seat's strategy in seat order, e.g. `rules,random,random,random` (one name for every seat).
 // With different strategies, each deal is played once per seat with the lineup rotated one seat each time, so every
 // strategy plays every seat with the same decks: game n is deal ceil(n / players). --no-rotate keeps the lineup as given.
-// The summary gives each strategy's win rate (a shared win counts as a share) against a fair share of 1 / players.
+// The summary gives each strategy's win rate (a shared win counts as a share) against a fair share of 1 / players. In
+// 2v2 a seat wins when its team does, so the fair share is 1 / 2.
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
@@ -32,6 +35,7 @@ const onlySeed = option('replay', null);
 const gameTimeoutSeconds = Number(option('game-timeout', 120));
 const parallel = Math.max(1, Number(option('parallel', 1)));
 const rotate = !args.includes('--no-rotate');
+const teams = args.includes('--teams');
 // internal: play one game in this process and print its result as JSON (how each game's own process is run)
 const playOneSeed = option('play-one', null);
 
@@ -71,7 +75,7 @@ function rotated(lineup, by) {
 /** Plays one game in a process of its own, which is stopped if it runs past the time limit */
 function playInOwnProcessAsync(seed, lineup) {
     return new Promise((resolve) => {
-        const child = spawn(process.execPath, [__filename, '--play-one', seed, '--players', String(playerCount), '--max-answers', String(maxAnswers), '--strategies', lineup.join(',')]);
+        const child = spawn(process.execPath, [__filename, '--play-one', seed, '--players', String(playerCount), '--max-answers', String(maxAnswers), '--strategies', lineup.join(','), ...(teams ? ['--teams'] : [])]);
         let stdout = '';
         let stderr = '';
         let hung = false;
@@ -108,7 +112,10 @@ function playInOwnProcessAsync(seed, lineup) {
     });
 }
 
-/** Each strategy's seats, wins (a shared win counts as a share) and win rate, over the games that ended */
+/**
+ * Each strategy's seats, wins (a shared win counts as a share) and win rate, over the games that ended. In 2v2 a seat
+ * wins whole when its team does, and half when both teams are out at once.
+ */
 function summariseStrategies(results) {
     const byStrategy = new Map();
     for (const result of results.filter((game) => game.outcome === 'ended')) {
@@ -116,7 +123,7 @@ function summariseStrategies(results) {
             const entry = byStrategy.get(strategy) ?? { strategy, seats: 0, wins: 0 };
             entry.seats++;
             if (result.winners.includes(`bot${seat + 1}`)) {
-                entry.wins += 1 / result.winners.length;
+                entry.wins += teams ? (result.winners.length === playerCount ? 0.5 : 1) : 1 / result.winners.length;
             }
             byStrategy.set(strategy, entry);
         });
@@ -135,7 +142,7 @@ function summariseStrategies(results) {
     if (playOneSeed) {
         const cardDataGetter = await LocalFolderCardDataGetter.createAsync(path.join(__dirname, '../test/json'), false);
         const deckValidator = await DeckValidator.createAsync(cardDataGetter);
-        const result = await runSelfPlayGameAsync({ cardDataGetter, deckValidator, seed: playOneSeed, playerCount, maxAnswers, strategies: lineup });
+        const result = await runSelfPlayGameAsync({ cardDataGetter, deckValidator, seed: playOneSeed, playerCount, teams, maxAnswers, strategies: lineup });
         process.stdout.write(`RESULT ${JSON.stringify(result)}\n`);
         return;
     }
@@ -178,14 +185,14 @@ function summariseStrategies(results) {
 
     const strategies = summariseStrategies(results);
     if (mixed && strategies.length > 0) {
-        console.log(`Win rates over the ${ended.length} games that ended (a fair share is ${(100 / playerCount).toFixed(1)}%):`);
+        console.log(`Win rates over the ${ended.length} games that ended (a fair share is ${(100 / (teams ? 2 : playerCount)).toFixed(1)}%):`);
         for (const entry of strategies) {
             console.log(`    ${entry.strategy}: ${entry.wins.toFixed(1)} wins in ${entry.seats} seats = ${(entry.rate * 100).toFixed(1)}% (±${(entry.margin * 100).toFixed(1)})`);
         }
     }
 
     if (jsonOut) {
-        fs.writeFileSync(jsonOut, JSON.stringify({ lineup, playerCount, baseSeed, rotate, strategies, results }, null, 2));
+        fs.writeFileSync(jsonOut, JSON.stringify({ lineup, playerCount, teams, baseSeed, rotate, strategies, results }, null, 2));
         console.log(`details: ${jsonOut}`);
     }
 })().catch((error) => {

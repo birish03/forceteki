@@ -19,7 +19,7 @@ export default class Reforge extends EventCard {
             targetResolver: {
                 cardTypeFilter: WildcardCardType.Upgrade,
                 zoneFilter: WildcardZoneName.AnyArena,
-                cardCondition: (card, context) => card.isUpgrade() && card.parentCard.controller === context.player,
+                cardCondition: (card, context) => card.isUpgrade() && context.player.isFriendlyCard(card.parentCard),
                 immediateEffect: AbilityHelper.immediateEffects.defeat(),
             },
             ifYouDo: (ifYouDoContext) => ({

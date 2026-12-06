@@ -18,11 +18,11 @@ export default class LurkingTIEPhantom extends NonLeaderUnitCard {
             when: {
                 onCardCaptured: (event, context) =>
                     event.card === context.source &&
-                    event.context.player !== context.player,
+                    context.player.isOpponentOf(event.context.player),
                 onCardDefeated: (event, context) =>
                     event.card === context.source &&
                     event.defeatSource.type === DefeatSourceType.Ability &&
-                    event.defeatSource.player !== context.player,
+                    context.player.isOpponentOf(event.defeatSource.player),
             }
         });
 

@@ -36,7 +36,7 @@ export default class IdenVersioInfernoSquadCommander extends LeaderUnitCard {
         registrar.addTriggeredAbility({
             title: 'When an opponent\'s unit is defeated, heal 1 from base',
             when: {
-                onCardDefeated: (event, context) => EnumHelpers.isUnit(event.lastKnownInformation.type) && event.lastKnownInformation.controller !== context.player
+                onCardDefeated: (event, context) => EnumHelpers.isUnit(event.lastKnownInformation.type) && context.player.isOpponentOf(event.lastKnownInformation.controller)
             },
             immediateEffect: AbilityHelper.immediateEffects.heal((context) => {
                 return { amount: 1, target: context.player.base };

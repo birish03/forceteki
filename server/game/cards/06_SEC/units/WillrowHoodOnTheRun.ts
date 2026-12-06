@@ -16,17 +16,17 @@ export default class WillrowHoodOnTheRun extends NonLeaderUnitCard {
             title: 'Upgrade cannot be defeated or returned to hand by enemy card abilities',
             when: {
                 onCardDefeated: (event, context) =>
-                    context.source.upgrades.filter((upgrade) => upgrade.controller === context.player).length === 1 &&
+                    context.source.upgrades.filter((upgrade) => context.player.isFriendlyCard(upgrade)).length === 1 &&
                     context.source.upgrades.includes(event.card) &&
-                    event.card.controller === context.player &&
+                    context.player.isFriendlyCard(event.card) &&
                     event.defeatSource.type === DefeatSourceType.Ability &&
-                    event.defeatSource.player !== context.player,
+                    context.player.isOpponentOf(event.defeatSource.player),
                 onCardMoved: (event, context) =>
-                    context.source.upgrades.filter((upgrade) => upgrade.controller === context.player).length === 1 &&
+                    context.source.upgrades.filter((upgrade) => context.player.isFriendlyCard(upgrade)).length === 1 &&
                     context.source.upgrades.includes(event.card) &&
-                    event.card.controller === context.player &&
+                    context.player.isFriendlyCard(event.card) &&
                     event.destination === ZoneName.Hand &&
-                    event.context.player !== context.player
+                    context.player.isOpponentOf(event.context.player)
             }
         });
     }

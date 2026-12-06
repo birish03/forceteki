@@ -15,6 +15,7 @@ export enum LobbyCommand {
     SendChatMessage = 'sendChatMessage',
     SetCosmetics = 'setCosmetics',
     SetReadyStatus = 'setReadyStatus',
+    SetTeam = 'setTeam',
     StartGameAsync = 'startGameAsync',
     SubmitReport = 'submitReport',
     TypingState = 'typingState',
@@ -35,6 +36,7 @@ export enum GameCommand {
     PerCardMenuButton = 'perCardMenuButton',
     RollbackToSnapshot = 'rollbackToSnapshot',
     StatefulPromptResults = 'statefulPromptResults',
+    TeamChat = 'teamChat',
     ToggleOptionSetting = 'toggleOptionSetting',
 }
 
@@ -55,6 +57,9 @@ export enum LobbySettingKeys {
 
     /** House rule of a private Twin Suns or Faux Suns lobby: a boolean, whether the Restore counter is used */
     RestoreCounter = 'restoreCounter',
+
+    /** 2v2 Twin Suns, in a private best-of-one Twin Suns lobby: a boolean, whether the players play in two teams of two */
+    Teams = 'teams',
 }
 
 /**

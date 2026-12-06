@@ -20,7 +20,7 @@ export default class ChamSyndullaHammerOfRyloth extends LeaderUnitCard {
             optional: true,
             when: {
                 onDamageDealt: (event, context) =>
-                    event.card.controller === context.player &&
+                    context.player.isFriendlyCard(event.card) &&
                     (event.card.isUnit() || event.card.isBase()) &&
                     event.type !== DamageType.Combat &&
                     event.type !== DamageType.Overwhelm
@@ -43,7 +43,7 @@ export default class ChamSyndullaHammerOfRyloth extends LeaderUnitCard {
             optional: true,
             when: {
                 onDamageDealt: (event, context) =>
-                    event.card.controller === context.player &&
+                    context.player.isFriendlyCard(event.card) &&
                     (event.card.isUnit() || event.card.isBase()) &&
                     event.type !== DamageType.Combat &&
                     event.type !== DamageType.Overwhelm

@@ -156,7 +156,8 @@ The user wants Petranaki's 4-player *layout*, with Karabast's look: every player
 - Later polish (Phase 6 or 8), not 5b: three players (the empty quadrant could hold the last-played card), portrait and mobile, card-size tuning for big boards.
 - **Exit:** the `twinSunsBoard` render tests and the 4-browser run pass on the table layout, and screenshots are in `GALLERY.md`. Then comes the Phase 5 playtest.
 
-### Phase 6 — Clarity and animations
+### Phase 6 — Clarity and animations — on the back burner (user, 2026-12-04)
+Not needed for now: the group is happy with the table as it is. Phase 6b's sleeves, backgrounds and alt arts are done. What follows is kept for if it comes back.
 - Action announcements ("P2 attacks P4's base with X").
 - Attack arrows between panels.
 - Trigger and resolution banner; highlighted cards changed by the last action.
@@ -276,10 +277,30 @@ Only if more people than the friend group use it:
 - Reports and moderation.
 
 ### Phase 8 — Extras
+- **8a. 2v2 Twin Suns: started 2026-12-04 (user); playable from the lobby 2026-12-05; card sweep, the defeated-base rule and bots on teams 2026-12-06; a playtest (three people and a bot) next.** The plan is below.
+- 8b. Always Two (Doubles), the official 2v2 format: later. It plays differently: shared team turns and initiative, and bases that aren't eliminated. Upstream's research in `long-term-project-docs/twin-suns/` (rulings R1–R57, `card-notes.json`) is written for it.
 - 3-player polish (layout and balance edge cases).
-- 2v2 (`teamId`, shared win, teammate targeting rules).
 - Bots: moved to their own track, see **Track B — Bots** below.
 - A dev "hot-seat" mode where one browser controls all seats.
+
+#### 8a. 2v2 Twin Suns (unofficial; rules decided by the user, 2026-12-04)
+Four players with ordinary Twin Suns decks (two leaders each) in two teams of two. The rules are in `RULES.md`, "2v2 Twin Suns". In short:
+- **Teams and turns:** the host of a private Twin Suns lobby turns on Teams and puts each player or bot on Team 1 or Team 2. Teammates sit across from each other, so turns alternate teams: A, B, A, B. Counters, passing and elimination work as in Twin Suns.
+- **Friendly means the team:** a teammate's cards are friendly, so "give an Experience token to any number of friendly units" can pick the teammate's units.
+  - Only your own: attacking with a unit (Mon Mothma's "attack with any number of friendly units" uses only yours), playing cards, paying costs from your resources, deploying leaders, Exploit, and anything that says "you", "your" or "you control".
+  - The teammate is never an opponent or an enemy: you can't attack them, and "each opponent" means the two enemies.
+- **Sentinel** protects only its own controller, as in Twin Suns.
+- **Winning** (changed by the user 2026-12-06): a player whose base is defeated plays on; the base stays defeated, and the enemy who defeated it heals 5. A team is out once both its bases are defeated, and the other team wins at once.
+- **Teammates see each other's hands,** and have a team-only chat.
+
+The work, in order:
+1. **Engine, teams** (done 2026-12-04): teams in the game configuration; seats alternate teams; `Player.teammates`, `isFriendlyTo`; the test harness seats 4 players in two teams.
+2. **Engine, friendly means the team** (done 2026-12-05): card selection and conditions that mean "friendly" include the teammate's cards. Attacks, playing, paying, deploying, Exploit and Coordinate stay your own. Scenario specs under `test/scenarios/TwinSuns/Teams/`.
+3. **Engine, the end and what each player sees** (done 2026-12-05; the end changed 2026-12-06 to a team losing both bases, RULES.md T9 and T10): the team-HP win, a team's shared victory, a card's win or loss for the whole team, and the teammate's hand in each game state. Team chat moved to step 5, since it needs the lobby.
+4. **Card sweep** (done 2026-12-06): the cards whose code checked "friendly" or "enemy" against the player alone, found by a scan of every card's text and code (about 230 cards), now use team helpers (`getFriendlyArenaUnits`, `isFriendlyCard`, `isOpponentOf`, the watchers' friendly queries, `playersInTurnOrder`). Cards that target "a friendly unit" through a target resolver were already team-wide since step 2. Spec: `FriendlyCards.spec`; what stays your own on purpose is listed under the RULES table.
+5. **Server and client** (done 2026-12-05, before step 4, so 2v2 can be played sooner): the Teams switch and team picker in the lobby, bots on teams, team chat (a game command, and each player's team messages in their state), the board showing who is your teammate, the teammate's hand, the team chat panel and a team victory screen. Then captures, screenshots and a playtest.
+6. **Bots on teams** (done 2026-12-06): a bot treats its teammate's cards as its own side, goes after the enemy base closest to falling, and plays 2v2 in self-play (`--teams`). Details in `TRACK-B-BOTS.md`.
+- Size: several sessions, mostly the card sweep.
 
 ## Track B — Bots (added 2026-12-02; built in parallel, merged into `main` 2026-12-04)
 Bots fill empty seats and give solo practice. Neither we nor Karabast have any yet. They are built **alongside** the main phases, on their own branch, and merged into `main` once the playtests with friends are done. The user's decision: start early while there's time, ship later.

@@ -26,7 +26,7 @@ export default class ShinHatiEagerAdversary extends LeaderUnitCard {
             contextTitle: (context) => this.getContextTitle(context),
             when: {
                 onAttackEnd: (event, context) =>
-                    event.attack.attackingPlayer === context.player &&
+                    context.player.isFriendlyTo(event.attack.attackingPlayer) &&
                     this.damageDealtThisPhaseWatcher.unitHasDealtCombatDamageToBaseThisAttack(event.attack.attacker, context)
             },
             optional: true,
@@ -52,7 +52,7 @@ export default class ShinHatiEagerAdversary extends LeaderUnitCard {
             contextTitle: (context) => this.getContextTitle(context),
             when: {
                 onAttackEnd: (event, context) =>
-                    event.attack.attackingPlayer === context.player &&
+                    context.player.isFriendlyTo(event.attack.attackingPlayer) &&
                     this.damageDealtThisPhaseWatcher.unitHasDealtCombatDamageToBaseThisAttack(event.attack.attacker, context)
             },
             optional: true,

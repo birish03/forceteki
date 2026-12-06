@@ -16,7 +16,7 @@ export default class ShinHatiGoingSomewhere extends NonLeaderUnitCard {
         registrar.addConstantAbility({
             title: `While this is the only friendly non-leader ground unit, she gains ${TextHelper.Sentinel}`,
             condition: (context) => {
-                const friendlyNonLeaderGroundUnits = context.player.getArenaUnits({
+                const friendlyNonLeaderGroundUnits = context.player.getFriendlyArenaUnits({
                     arena: ZoneName.GroundArena,
                     condition: (card) => card.isNonLeaderUnit(),
                 });

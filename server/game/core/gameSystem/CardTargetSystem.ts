@@ -178,6 +178,12 @@ export abstract class CardTargetSystem<TContext extends AbilityContext = Ability
             return false;
         }
 
+        // 2v2 Twin Suns: a defeated base stays defeated while its player plays on, so it can't be attacked, damaged or
+        // healed (RULES.md T9)
+        if (card.isBase() && card.controller?.baseDefeated) {
+            return false;
+        }
+
         return super.canAffectInternal(card, context, additionalProperties, mustChangeGameState);
     }
 

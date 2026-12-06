@@ -68,6 +68,9 @@ export interface IAttackJudgement {
  * lowest player, to bring the end closer while it is on top.
  */
 export function baseDamageWeight(opponent: Player, view: BotBoardView): number {
+    if (view.isTeamGame) {
+        return teamBaseDamageWeight(opponent, view);
+    }
     const mine = view.baseHp(view.me);
     const theirs = view.baseHp(opponent);
     const lowest = view.opponents.reduce((low, next) => (view.baseHp(next) < view.baseHp(low) ? next : low));
@@ -97,11 +100,27 @@ export function baseDamageWeight(opponent: Player, view: BotBoardView): number {
 }
 
 /**
+ * 2v2 Twin Suns (RULES.md T9, T10): a team is out once both its bases are defeated, and whoever defeats a base heals 5.
+ * There is no race for base HP, so the bot goes after the enemy base closest to falling. A defeated base takes no damage.
+ */
+function teamBaseDamageWeight(opponent: Player, view: BotBoardView): number {
+    if (!view.hasStandingBase(opponent)) {
+        return 0;
+    }
+    return view.baseHp(opponent) <= view.lowestStandingBaseHp(view.opponents) ? 1.5 : 1;
+}
+
+/**
  * What eliminating `victim` is worth to the bot (Twin Suns, CR 12.6.2 and 12.7.1): it heals 5 and the game ends when
  * the phase ends, most base HP winning. Good when that leaves the bot on top, bad when it would hand the win to
- * someone well ahead.
+ * someone well ahead. In 2v2, what defeating the victim's base is worth: the win if it is the last enemy base standing,
+ * otherwise half the way there and a heal of 5.
  */
 export function eliminationValue(victim: Player, view: BotBoardView): number {
+    if (view.isTeamGame) {
+        const othersStanding = view.opponents.filter((opponent) => opponent !== victim && view.hasStandingBase(opponent));
+        return othersStanding.length === 0 ? 100 : 30;
+    }
     const rivals = view.opponents.filter((opponent) => opponent !== victim);
     if (rivals.length === 0) {
         return 100;
@@ -132,7 +151,7 @@ export function judgeAttack(attacker: IUnitCard, target: Card, view: BotBoardVie
     if (target.isBase()) {
         const opponent = target.controller;
         return {
-            gain: opponent === view.me ? -100 : baseDamageValue(opponent, power, view),
+            gain: view.me.isFriendlyTo(opponent) ? -100 : baseDamageValue(opponent, power, view),
             defeatsTarget: power >= view.baseHp(opponent),
             attackerDies: false,
         };

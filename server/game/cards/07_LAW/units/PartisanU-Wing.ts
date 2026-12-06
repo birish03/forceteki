@@ -21,7 +21,7 @@ export default class PartisanUWing extends NonLeaderUnitCard {
         registrar.addWhenPlayedAbility({
             title: 'Create a Credit token',
             immediateEffect: AbilityHelper.immediateEffects.conditional({
-                condition: (context) => this.cardsDefeatedThisPhaseWatcher.someDefeatedUnitControlledByPlayer(context.player),
+                condition: (context) => this.cardsDefeatedThisPhaseWatcher.someDefeatedFriendlyUnit(context.player),
                 onTrue: AbilityHelper.immediateEffects.createCreditToken()
             })
         });

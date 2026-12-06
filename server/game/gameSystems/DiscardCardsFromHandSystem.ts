@@ -1,5 +1,5 @@
 import type { CardTypeFilter } from '../core/Constants';
-import { EventName, GameStateChangeRequired, TargetMode, WildcardCardType, ZoneName } from '../core/Constants';
+import { EventName, GameStateChangeRequired, RelativePlayer, TargetMode, WildcardCardType, WildcardRelativePlayer, ZoneName } from '../core/Constants';
 import type { AbilityContext } from '../core/ability/AbilityContext';
 import type { Player } from '../core/Player';
 import type { IPlayerTargetSystemProperties } from '../core/gameSystem/PlayerTargetSystem';
@@ -119,8 +119,9 @@ export class DiscardCardsFromHandSystem<TContext extends AbilityContext = Abilit
                 mode: TargetMode.Exactly,
                 numCards: amount,
                 zoneFilter: ZoneName.Hand,
-                controller: EnumHelpers.asRelativePlayer(player, context.player),
-                // 'Opponent' covers every opponent, so also require the discarding player's own cards
+                // any player's hand, narrowed below to the discarding player's: they may be the ability's player, an
+                // opponent, or in 2v2 Twin Suns a teammate, whose hand is neither friendly nor enemy (RULES.md T6)
+                controller: player === context.player ? RelativePlayer.Self : WildcardRelativePlayer.Any,
                 cardCondition: (card) => card.controller === player && properties.cardCondition(card, context)
             });
 

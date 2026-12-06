@@ -16,7 +16,7 @@ export default class RedLeaderFormUp extends NonLeaderUnitCard {
         registrar.addDecreaseCostAbility({
             title: `This unit costs ${TextHelper.resource(1)} less to play for each friendly ${TextHelper.Trait.Pilot} unit and upgrade`,
             amount: (_card, player) =>
-                player.getInPlayCards({
+                player.getFriendlyInPlayCards({
                     type: [WildcardCardType.Unit, WildcardCardType.Upgrade],
                     trait: Trait.Pilot
                 }).length

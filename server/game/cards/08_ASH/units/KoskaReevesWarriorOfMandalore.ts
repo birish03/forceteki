@@ -31,7 +31,7 @@ export default class KoskaReevesWarriorOfMandalore extends NonLeaderUnitCard {
             title: 'Create a Mandalorian token',
             immediateEffect: abilityHelper.immediateEffects.conditional({
                 condition: (context) =>
-                    this.cardsDefeatedThisPhaseWatcher.someDefeatedUnitControlledByPlayer(context.player),
+                    this.cardsDefeatedThisPhaseWatcher.someDefeatedFriendlyUnit(context.player),
                 onTrue: abilityHelper.immediateEffects.createMandalorian()
             })
         });

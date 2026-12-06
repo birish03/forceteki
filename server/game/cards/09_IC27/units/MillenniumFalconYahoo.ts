@@ -18,7 +18,7 @@ export default class MillenniumFalconYahoo extends NonLeaderUnitCard {
             title: `You may pay ${TextHelper.resource(1)}. If you do, return a friendly unit that costs 3 or less to its owner's hand. If it's returned to your hand. you may play it for free.`,
             optional: true,
             immediateEffect: abilityHelper.immediateEffects.conditional({
-                condition: (c) => c.player.hasSomeArenaUnit({ condition: (c) => c.hasCost() && c.cost <= 3 }),
+                condition: (c) => c.player.hasSomeFriendlyArenaUnit({ condition: (c) => c.hasCost() && c.cost <= 3 }),
                 onTrue: abilityHelper.immediateEffects.payResources((context) => ({ amount: 1, target: context.player })),
             }),
             ifYouDo: {

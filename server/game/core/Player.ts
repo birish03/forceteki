@@ -97,8 +97,9 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
     private _promptState: PlayerPromptState;
 
     /**
-     * Team this player belongs to, fixed when the game is created. Outside a team format (Always Two) every player is
-     * a team of one, so every other player is an opponent. Opponents, teammates and friendliness derive from this.
+     * Team this player belongs to, fixed when the game is created. Outside a team format (2v2 Twin Suns, later Always Two)
+     * every player is a team of one, so every other player is an opponent. Opponents, teammates and friendliness derive
+     * from this.
      */
     public readonly teamId: number;
     private playableZones: PlayableZone[];
@@ -167,6 +168,18 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
 
     /** True once this player has been eliminated (CR 11.3). An eliminated player takes no actions and is nobody's opponent. */
     @stateValue() public accessor isEliminated = false;
+
+    /**
+     * 2v2 Twin Suns: true once this player's base has been defeated. The player isn't eliminated: they play on, and their
+     * base stays defeated, so it can't be attacked, damaged or healed. Their team loses once both its bases are defeated
+     * (RULES.md T9, T10).
+     */
+    @stateValue() public accessor baseDefeated = false;
+
+    /** 2v2 Twin Suns: whether this player can no longer keep their team in the game: eliminated, or their base defeated */
+    public get isOutOfTeamGame(): boolean {
+        return this.isEliminated || this.baseDefeated;
+    }
 
     @stateValue() private accessor _decklist: IDeckListForLoading | null = null;
     public get decklist(): IDeckListForLoading {
@@ -328,6 +341,34 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
     /** "Each enemy base": every opponent's base (with several opponents, all of them; Twin Suns) */
     public getEnemyBases() {
         return this.opponents.map((opponent) => opponent.base);
+    }
+
+    /**
+     * "Friendly units": the units this player controls and, in 2v2 Twin Suns, those their teammates control (RULES.md
+     * T4). Outside a team game the same as {@link getArenaUnits}. "Units you control" stays {@link getArenaUnits}.
+     */
+    public getFriendlyArenaUnits(filter: IAllArenasForPlayerSpecificTypeCardFilterProperties = {}) {
+        return this.team.flatMap((player) => player.getArenaUnits(filter));
+    }
+
+    /** Whether there is a friendly unit matching the filter: see {@link getFriendlyArenaUnits} */
+    public hasSomeFriendlyArenaUnit(filter: IAllArenasForPlayerSpecificTypeCardFilterProperties = {}) {
+        return this.team.some((player) => player.hasSomeArenaUnit(filter));
+    }
+
+    /** "Friendly" cards in the arenas (units and upgrades): this player's and their teammates' (RULES.md T4) */
+    public getFriendlyArenaCards(filter: IAllArenasForPlayerCardFilterProperties = {}) {
+        return this.team.flatMap((player) => player.getArenaCards(filter));
+    }
+
+    /** "Friendly" cards in play, in the arenas and base zones: this player's and their teammates' (RULES.md T4) */
+    public getFriendlyInPlayCards(filter: IInPlayZoneCardFilterProperties = {}) {
+        return this.team.flatMap((player) => player.getInPlayCards(filter));
+    }
+
+    /** "Friendly leaders": this player's and their teammates' (RULES.md T4) */
+    public getFriendlyLeaderCards(filter: Omit<IInPlayZoneCardFilterProperties, 'type'> = {}) {
+        return this.team.flatMap((player) => player.getLeaderCards(filter));
     }
 
     public hasSomeArenaCard(filter: IAllArenasForPlayerCardFilterProperties) {
@@ -586,6 +627,14 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
     }
 
     /**
+     * "Each player", from this player's point of view: this player, then every other player still in the game in turn
+     * order, teammates included (in 2v2 Twin Suns `[this, ...this.opponents]` would leave the teammate out).
+     */
+    public get playersInTurnOrder(): Player[] {
+        return this.game.getPlayersInTurnOrder(this).filter((player) => player === this || !player.isEliminated);
+    }
+
+    /**
      * Every opponent of this player in player order: from the player who has the initiative, then clockwise. The order
      * in which "each opponent" makes a choice (CR 7.1.4a), e.g. Giant Gorax's "each opponent chooses one".
      */
@@ -598,6 +647,49 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
         // only seated players have a team; a spectator is nobody's opponent
         return player !== this && typeof player?.teamId === 'number' && player.teamId !== this.teamId;
     }
+
+    /**
+     * This player's teammates: the other players on their team, eliminated or not. Only 2v2 Twin Suns has any (RULES.md
+     * "2v2 Twin Suns"); in every other game a player has none.
+     */
+    public get teammates(): Player[] {
+        return this.game.getPlayers().filter((player) => this.isTeammateOf(player));
+    }
+
+    /** Whether `player` is on this player's team. A player is not their own teammate. */
+    public isTeammateOf(player: Player): boolean {
+        return player !== this && typeof player?.teamId === 'number' && player.teamId === this.teamId;
+    }
+
+    /** This player and their teammates, eliminated or not, in seat order: in a game without teams, the player alone */
+    public get team(): Player[] {
+        return this.game.getPlayers().filter((player) => player === this || this.isTeammateOf(player));
+    }
+
+    /**
+     * Whether `player`'s cards are friendly to this player: this player's own, and in 2v2 Twin Suns their teammate's
+     * (RULES.md T4). Outside a team game only the player themselves.
+     */
+    public isFriendlyTo(player: Player): boolean {
+        return player === this || this.isTeammateOf(player);
+    }
+
+    /**
+     * Whether a card is friendly to this player: one they control, or in 2v2 Twin Suns one their teammate controls in
+     * play, meaning in an arena, in their base zone (base and leaders) or among their resources (RULES.md T4). A
+     * teammate's hand, deck and discard pile stay theirs alone, since "your hand" is never the teammate's (T6).
+     */
+    public isFriendlyCard(card: Card): boolean {
+        return card.controller === this || (this.isTeammateOf(card.controller) && Player.zonesSharedWithTeammate.has(card.zoneName));
+    }
+
+    /** The zones whose cards are friendly to the controller's teammate too (RULES.md T4) */
+    private static readonly zonesSharedWithTeammate: ReadonlySet<ZoneName> = new Set([
+        ZoneName.GroundArena,
+        ZoneName.SpaceArena,
+        ZoneName.Base,
+        ZoneName.Resource,
+    ]);
 
     /**
      * The only opponent of this player. Fails loudly in a game where the player has more than one opponent: such code
@@ -1297,6 +1389,8 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
             left: this.left,
             // only sent once true (Twin Suns, CR 11.3), so a 1v1 state is unchanged
             isEliminated: this.isEliminated ? true : undefined,
+            // only sent once true (2v2 Twin Suns, RULES.md T9), so other states are unchanged
+            baseDefeated: this.baseDefeated ? true : undefined,
             name: this.name,
             // optionSettings: this.optionSettings,
             phase: this.game.currentPhase,

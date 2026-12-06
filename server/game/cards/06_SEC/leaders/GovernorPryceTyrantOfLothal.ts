@@ -31,7 +31,7 @@ export default class GovernorPryceTyrantOfLothal extends LeaderUnitCard {
         registrar.addConstantAbility({
             title: 'This unit gets +1/+0 for each ready friendly token unit',
             ongoingEffect: abilityHelper.ongoingEffects.modifyStats((_, context) => {
-                const tokenUnitLength = context.player.getArenaUnits({ condition: (card) => card.isTokenUnit() && !card.exhausted }).length;
+                const tokenUnitLength = context.player.getFriendlyArenaUnits({ condition: (card) => card.isTokenUnit() && !card.exhausted }).length;
                 return ({
                     power: tokenUnitLength,
                     hp: 0

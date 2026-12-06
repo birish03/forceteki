@@ -17,6 +17,49 @@ npm run bot-selfplay -- --games 12 --players 4
 
 ---
 
+## 2026-12-06 — Bots on 2v2 teams
+
+The group is three, so a 2v2 game needs one bot (ROADMAP 8a). A lobby could already seat bots on teams (step 5), but a
+bot judged the table as in free-for-all Twin Suns: its teammate was one more opponent, and the end of the game was a
+race for base HP. Now (with the defeated-base rule of RULES.md T9 and T10):
+
+- **Its side.** The teammate's cards in play are friendly (`BotBoardView.isFriendly`): a harmful effect, a damage split or
+  an attack never picks them, and a helpful one may. The bot still attacks, plays and pays only with its own cards (T5).
+- **Which base.** No race for base HP: a team is out when both its bases fall. The bot goes after the enemy base closest
+  to falling (`teamBaseDamageWeight`), and defeating the last one standing wins the game (`eliminationValue`). The
+  first is worth less, plus the 5 HP it heals. A defeated base is never a target and counts as 0 HP. Blast counts only
+  the bases still standing, and Restore is worthless once the bot's own base is defeated.
+- **Self-play in 2v2.** `--teams` (4 players): bot1 and bot3 play bot2 and bot4.
+
+```bash
+npm run bot-selfplay -- --teams --games 24 --strategies rules --parallel 4
+```
+
+### Results
+| Run | Games | Ended | Errors | Rounds (average) |
+|---|---|---|---|---|
+| `--strategies rules` | 24 | 24 | 0 | 8.9 |
+| `--strategies random` | 40 | 40 | 2 games, 1 cause | 14.4 |
+| `--strategies random`, after the fix | 60 | 60 | 0 | 14.9 |
+| `--strategies rules,random,random,random` | 48 | 48 | 0 | 7.4 |
+
+- Every game ended with one team out: no stuck, stalled or hung game. (One game of the second random run failed to load
+  because `build/` was being rebuilt at the time; replayed from its seed, it ended normally.)
+- **The error** (two random games): Greater Sarlacc offered the teammate's ready resources to defeat for its cost, and
+  the engine failed an assertion when one was chosen. Its text says "resources you control", and a teammate's
+  resources are never spent (upstream ruling R46). `DefeatResourcesCostAdjuster` now offers only the player's own,
+  with a test in `FriendlyCards.spec`. The Marauder's "friendly units" cost still takes the teammate's units (R24).
+- **Does the rules bot help its team?** A rules bot with a random teammate, against two random bots, won all 48 games,
+  in every seat (each deal played four times, rotating the lineup one seat each time). How it does with people the
+  group will judge: with three of them, the bot partners one person against the other two.
+
+### Specs
+- `test/scenarios/Bots/TeamBots.spec` (3): the bot goes after the enemy base closest to falling; defeats the last enemy
+  base standing to win, past a defeated base; uses Vanquish on an enemy unit, never on its teammate's stronger AT-ST.
+- `SelfPlay.spec`: a 2v2 game with rules bots plays into the action phase.
+
+---
+
 ## 2026-12-04 — Merged into `main`
 
 The group played a few games with one or two bots each on the droplet (deployed from `ts/bots`) and found them good to

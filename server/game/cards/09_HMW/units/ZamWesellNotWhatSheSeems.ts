@@ -18,7 +18,7 @@ export default class ZamWesellNotWhatSheSeems extends NonLeaderUnitCard {
             sourceZoneFilter: WildcardZoneName.Any,
             ongoingEffect: AbilityHelper.ongoingEffects.gainTraits((target, context) => {
                 const traits = new Set<Trait>();
-                for (const leader of context.player.getLeaderCards()) {
+                for (const leader of context.player.getFriendlyLeaderCards()) {
                     for (const trait of leader.traits) {
                         if (trait !== Trait.Force) {
                             traits.add(trait);

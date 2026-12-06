@@ -77,7 +77,7 @@ export default class VermillionQirasAuctionHouse extends NonLeaderUnitCard {
 
     /** The players who may create the Credit tokens: every player in the game other than the one who played the card */
     private creditPlayers(playingPlayer: Player, context: AbilityContext): Player[] {
-        return [context.player, ...context.player.opponents].filter((player) => player !== playingPlayer);
+        return context.player.playersInTurnOrder.filter((player) => player !== playingPlayer);
     }
 
     private getRevealedCard(context: AbilityContext): IPlayableCard {
@@ -91,7 +91,7 @@ export default class VermillionQirasAuctionHouse extends NonLeaderUnitCard {
             adjustCost: { costAdjustType: CostAdjustType.Free },
         });
 
-        return [context.player, ...context.player.opponents].some((player) => {
+        return context.player.playersInTurnOrder.some((player) => {
             const playContext = context.createCopy({ player });
             return playFromOutOfPlaySystem.hasLegalTarget(playContext);
         });

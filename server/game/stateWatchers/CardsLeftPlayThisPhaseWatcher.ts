@@ -85,6 +85,19 @@ export class CardsLeftPlayThisPhaseWatcher extends StateWatcher<CardLeftPlayEntr
             .map((entry) => entry.card).length > 0;
     }
 
+    /**
+     * "If a friendly unit left play this phase": a unit the player controlled or, in 2v2 Twin Suns, one a teammate
+     * controlled (RULES.md T4)
+     */
+    public someFriendlyUnitLeftPlay(player: Player): boolean {
+        return player.team.some((teamPlayer) => this.someUnitLeftPlay({ controller: teamPlayer }));
+    }
+
+    /** "If a friendly leader unit left play this phase": see {@link someFriendlyUnitLeftPlay} */
+    public someFriendlyLeaderUnitLeftPlay(player: Player): boolean {
+        return player.team.some((teamPlayer) => this.someLeaderUnitLeftPlay({ controller: teamPlayer }));
+    }
+
     public someLeaderUnitLeftPlay({ controller, filter }: {
         controller?: Player;
         filter?: (event: UnwrapRef<CardLeftPlayEntry>) => boolean;

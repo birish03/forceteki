@@ -22,7 +22,7 @@ export default class BoontaEveFlagbearer extends NonLeaderUnitCard {
         registrar.addTriggeredAbility({
             title: 'Heal 2 damage from your base',
             when: {
-                onAttackDeclared: (event, context) => event.attack.attackingPlayer === context.player,
+                onAttackDeclared: (event, context) => context.player.isFriendlyTo(event.attack.attackingPlayer),
             },
             immediateEffect: abilityHelper.immediateEffects.conditional({
                 condition: () => this.attacksThisPhaseWatcher.getCurrentValue().length === 1,

@@ -44,10 +44,10 @@ export default class MalakiliLovingRancorKeeper extends NonLeaderUnitCard {
 
     private isDamageFromFriendlyCreatureUnit(card, context) {
         const event = context.event;
-        if (card.controller !== context.player) {
+        if (!context.player.isFriendlyCard(card)) {
             return false;
         }
-        if (event.damageSource.player !== context.player) {
+        if (!context.player.isFriendlyTo(event.damageSource.player)) {
             return false;
         }
         if (!event.damageSource.card?.isUnit()) {

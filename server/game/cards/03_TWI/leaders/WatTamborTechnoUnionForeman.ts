@@ -46,7 +46,7 @@ export default class WatTamborTechnoUnionForeman extends LeaderUnitCard {
 
     private getWatTamborEffect(AbilityHelper: IAbilityHelper): GameSystem<TriggeredAbilityContext<this>> {
         return AbilityHelper.immediateEffects.conditional({
-            condition: (context) => this.cardsDefeatedThisPhaseWatcher.someDefeatedUnitControlledByPlayer(context.player),
+            condition: (context) => this.cardsDefeatedThisPhaseWatcher.someDefeatedFriendlyUnit(context.player),
             onTrue: AbilityHelper.immediateEffects.forThisPhaseCardEffect({
                 effect: AbilityHelper.ongoingEffects.modifyStats({ power: 2, hp: 2 })
             }),

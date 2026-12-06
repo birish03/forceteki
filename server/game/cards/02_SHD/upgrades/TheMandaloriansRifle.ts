@@ -14,7 +14,7 @@ export default class TheMandaloriansRifle extends UpgradeCard {
     public override setupCardAbilities(registrar: IUpgradeAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.setAttachCondition((context) =>
             !context.attachTarget.hasSomeTrait(Trait.Vehicle) &&
-            context.attachTarget.controller === context.controllingPlayer
+            context.controllingPlayer.isFriendlyCard(context.attachTarget)
         );
 
         registrar.addWhenPlayedAbility({

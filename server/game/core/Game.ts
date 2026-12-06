@@ -1,5 +1,6 @@
 import { EventEmitter } from 'events';
 import { formatUsesClaimCounters, formatUsesElimination, getFormatPlayerCount } from './GameFormats';
+import { teamIdsBySeat } from './GameTeams';
 
 import type { IScheduler } from '../../utils/IScheduler';
 import { ByoyomiTimer } from './actionTimer/ByoyomiTimer';
@@ -418,8 +419,14 @@ export class Game extends EventEmitter {
 
     /** Every player, in seat order. Fixed when the game is created; turns go clockwise in this order (CR 11.2.3). */
     private readonly seatOrder: readonly Player[];
+
+    /** Whether this is a 2v2 Twin Suns game, with two teams of two (RULES.md "2v2 Twin Suns"); otherwise each player is a team of one */
+    public readonly isTeamGame: boolean;
     public chatMessageOffsets: Map<string, number>;
     public gameChat: GameChat;
+
+    /** 2v2 Twin Suns: each team's own chat, by team id (see {@link teamChat}) */
+    private readonly teamChats = new Map<number, GameChat>();
     public readonly animations: AnimationRecorder;
     public pipeline: GamePipeline;
     public id: string;
@@ -594,7 +601,9 @@ export class Game extends EventEmitter {
         );
 
         // The seat order is the order the players were given in, fixed for the whole game. Turns go clockwise, which is
-        // this order (CR 11.2.3). Each player is a team of one until a team format (Always Two) exists.
+        // this order (CR 11.2.3). Each player is a team of one, except in 2v2 Twin Suns, where teammates sit across.
+        const teamIds = teamIdsBySeat(details.players.map((player) => player.id), this.format, details.teams);
+        this.isTeamGame = !!details.teams;
         const seatOrder: Player[] = [];
         details.players.forEach((player, seatIndex) => {
             const newPlayer = new Player(
@@ -602,7 +611,7 @@ export class Game extends EventEmitter {
                 player,
                 this,
                 details.useActionTimer ?? false,
-                seatIndex
+                teamIds[seatIndex]
             );
             this.playersById[player.id] = newPlayer;
             seatOrder.push(newPlayer);
@@ -785,6 +794,15 @@ export class Game extends EventEmitter {
      */
     public getPlayers(): Player[] {
         return [...this.seatOrder];
+    }
+
+    /** Each team's players, in seat order, by team id. Outside 2v2 Twin Suns, each player is a team of one. */
+    public getTeams(): Player[][] {
+        const teams: Player[][] = [];
+        for (const player of this.seatOrder) {
+            (teams[player.teamId] ??= []).push(player);
+        }
+        return teams;
     }
 
     /** The players still in the game: every player but the eliminated ones, who can't be affected by abilities (CR 11.3.2) */
@@ -1088,6 +1106,11 @@ export class Game extends EventEmitter {
      * ends once the current phase ends (CR 12.7.1), or at once if fewer than two players remain.
      */
     private checkEliminations(): void {
+        if (this.isTeamGame) {
+            this.checkTeamBaseDefeats();
+            return;
+        }
+
         const eliminatedPlayers = this.getPlayers()
             .filter((player) => !player.isEliminated && (player.base.damage >= player.base.getHp() || player.base.defeated));
         if (eliminatedPlayers.length === 0) {
@@ -1118,11 +1141,66 @@ export class Game extends EventEmitter {
 
         this.state.gameEndsAtEndOfPhase = true;
 
-        if (this.getRemainingPlayers().length < 2) {
+        if (this.hasOneTeamLeft()) {
             this.endTwinSunsGame();
         } else {
             this.addMessage('The game will end at the end of this phase');
         }
+    }
+
+    /**
+     * 2v2 Twin Suns: a defeated base doesn't eliminate its player, who plays on with their units, leaders, resources and
+     * hand. The base stays defeated and can't be affected by abilities. The enemy who defeated it heals 5 damage from
+     * their own base. A team whose bases are both defeated loses at once, and the game has no end-of-phase countdown
+     * (RULES.md T9, T10).
+     */
+    private checkTeamBaseDefeats(): void {
+        const defeatedNow = this.getRemainingPlayers()
+            .filter((player) => !player.baseDefeated && (player.base.damage >= player.base.getHp() || player.base.defeated));
+        if (defeatedNow.length === 0) {
+            return;
+        }
+
+        // the last player to damage a base defeated it (CR 12.6.2)
+        const defeaters = new Map(defeatedNow.map((player) => [player, player.base.lastDamagedBy]));
+        for (const player of defeatedNow) {
+            player.baseDefeated = true;
+            this.addMessage('{0}\'s base has been defeated, and they play on', player);
+        }
+
+        if (this.endGameIfATeamIsOut()) {
+            return;
+        }
+
+        // each enemy who defeated a base heals 5 damage from their own base, if it is still standing
+        for (const [defeatedPlayer, defeater] of defeaters) {
+            if (defeater && defeater.isOpponentOf(defeatedPlayer)) {
+                this.queueSimpleStep(() => {
+                    if (defeater.isOutOfTeamGame || this.isEnded) {
+                        return;
+                    }
+                    this.addMessage('{0} heals 5 damage from their base for defeating {1}\'s base', defeater, defeatedPlayer);
+                    this.actions.heal({ amount: 5, target: defeater.base })
+                        .resolve(defeater.base, this.getFrameworkContext(defeater), TriggerHandlingMode.ResolvesTriggers);
+                }, 'twinSunsBaseDefeatHeal');
+            }
+        }
+    }
+
+    /**
+     * 2v2 Twin Suns: ends the game at once if a team is out, every player on it eliminated or with their base defeated.
+     * The other team wins, or both share the victory if both are out at the same time (RULES.md T10).
+     * @returns whether the game has ended
+     */
+    private endGameIfATeamIsOut(): boolean {
+        const teams = this.getTeams();
+        const teamsLeft = teams.filter((team) => !team.every((player) => player.isOutOfTeamGame));
+        if (teamsLeft.length === teams.length) {
+            return false;
+        }
+
+        this.endGame(teamsLeft.length > 0 ? teamsLeft.flat() : this.getPlayers(), GameEndReason.GameRules);
+        return true;
     }
 
     /**
@@ -1210,17 +1288,21 @@ export class Game extends EventEmitter {
         }
     }
 
-    /** The remaining player(s) with the most HP left on their bases win; tied players share the victory (CR 12.7.1, 12.7.3) */
+    /**
+     * The remaining player(s) with the most HP left on their bases win, and tied players share the victory (CR 12.7.1,
+     * 12.7.3). Each player is a team of one here: a 2v2 game ends instead when a team is out ({@link endGameIfATeamIsOut}).
+     */
     private endTwinSunsGame(): void {
-        const remainingPlayers = this.getRemainingPlayers();
-        if (remainingPlayers.length === 0) {
+        if (this.getRemainingPlayers().length === 0) {
             // every remaining player was eliminated at the same time
             this.endGame(this.getPlayers(), GameEndReason.GameRules);
             return;
         }
 
-        const mostHp = Math.max(...remainingPlayers.map((player) => player.base.remainingHp));
-        this.endGame(remainingPlayers.filter((player) => player.base.remainingHp === mostHp), GameEndReason.GameRules);
+        const teamsInGame = this.getTeams().filter((team) => team.some((player) => !player.isEliminated));
+        const hpLeft = (team: Player[]) => team.reduce((sum, player) => sum + (player.isEliminated ? 0 : player.base.remainingHp), 0);
+        const mostHp = Math.max(...teamsInGame.map(hpLeft));
+        this.endGame(teamsInGame.filter((team) => hpLeft(team) === mostHp).flat(), GameEndReason.GameRules);
     }
 
     /**
@@ -1246,7 +1328,11 @@ export class Game extends EventEmitter {
          * TODO from the preference popup
          */
         const winners = Helpers.asArray(winnerPlayers);
-        if (winners.length > 1) {
+        if (this.isTeamGame && winners.length > 1 && winners.every((winner) => winner.isTeammateOf(winners[0]) || winner === winners[0])) {
+            // one team won (2v2 Twin Suns, RULES.md T10)
+            winners.forEach((w) => this.state.winnerNames.push(w.name));
+            this.addMessage('{0} win the game as a team', winners);
+        } else if (winners.length > 1) {
             winners.forEach((w) => this.state.winnerNames.push(w.name));
             if (formatUsesElimination(this.format)) {
                 this.addMessage('{0} share the victory', winners);
@@ -1255,7 +1341,7 @@ export class Game extends EventEmitter {
             }
         } else {
             this.state.winnerNames.push(winners[0].name);
-            this.addMessage('{0} has won the game', winnerPlayers as any);
+            this.addMessage('{0} has won the game', winners[0]);
         }
         this.finishedAt = new Date();
         this._router.handleGameEnd(this);
@@ -1317,6 +1403,30 @@ export class Game extends EventEmitter {
     }
 
     /**
+     * 2v2 Twin Suns: a message to the player's team chat, which only they and their teammate see (RULES.md T12). Like the
+     * table chat, it is not game state, so undo leaves it as it is.
+     */
+    public teamChat(playerId: string, message: string): void {
+        const player = this.getPlayerById(playerId);
+
+        if (!player || !this.isTeamGame) {
+            return;
+        }
+
+        this.teamChatOf(player).addChatMessage(player, message);
+    }
+
+    /** 2v2 Twin Suns: the chat of the player's team, created with its first message */
+    private teamChatOf(player: Player): GameChat {
+        let chat = this.teamChats.get(player.teamId);
+        if (!chat) {
+            chat = new GameChat(() => undefined);
+            this.teamChats.set(player.teamId, chat);
+        }
+        return chat;
+    }
+
+    /**
      * This is called by the client when a player clicks 'Concede'
      */
     public concede(playerId: string): void {
@@ -1351,10 +1461,25 @@ export class Game extends EventEmitter {
         }
 
         this.eliminatePlayer(player);
+
+        // 2v2 Twin Suns: the teammate plays on alone, and the team is out once their base is defeated too (RULES.md T10)
+        if (this.isTeamGame) {
+            this.endGameIfATeamIsOut();
+            return;
+        }
+
         this.state.gameEndsAtEndOfPhase = true;
-        if (this.getPlayers().filter((remaining) => !remaining.isEliminated).length < 2) {
+        if (this.hasOneTeamLeft()) {
             this.endTwinSunsGame();
         }
+    }
+
+    /**
+     * Whether fewer than two players are still in the game: the game then ends at once (CR 12.7.1). A 2v2 game ends
+     * instead when a team is out ({@link endGameIfATeamIsOut}).
+     */
+    private hasOneTeamLeft(): boolean {
+        return new Set(this.getRemainingPlayers().map((player) => player.teamId)).size < 2;
     }
 
     public selectDeck(playerId: string, deck: Deck): void {
@@ -2100,6 +2225,10 @@ export class Game extends EventEmitter {
                     players: playerState,
                     // with more than two players the client lays out opponents by seat (clockwise turn order); a 1v1 state is unchanged
                     seatOrder: this.getPlayers().length > 2 ? this.getPlayers().map((player) => player.id) : undefined,
+                    // in 2v2 Twin Suns, each team's player ids; omitted in a game without teams, so its state is unchanged
+                    teams: this.isTeamGame ? this.getTeams().map((team) => team.map((player) => player.id)) : undefined,
+                    // in 2v2 Twin Suns, the messages of the player's team chat, which only the team sees
+                    teamChat: this.isTeamGame && this.isPlayer(activePlayer) ? this.teamChatOf(activePlayer).messages : undefined,
                     phase: this.currentPhase,
                     newMessages: newMessages,
                     messageOffset: lastMessageOffset,

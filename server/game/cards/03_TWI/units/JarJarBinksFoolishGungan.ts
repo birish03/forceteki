@@ -25,8 +25,10 @@ export default class JarJarBinksFoolishGungan extends NonLeaderUnitCard {
     }
 
     private getAllTargets(context: AbilityContext): Card[] {
-        // every player's units and bases, in the order the random pick has always used: units first, then opponents' bases, then yours
-        const players = [context.player, ...context.player.opponents];
-        return [...players.flatMap((player) => player.getArenaUnits()), ...context.player.opponents.map((opponent) => opponent.base), context.player.base];
+        // every player's units and bases, in the order the random pick has always used: units first, then the other players'
+        // bases (with teammates in 2v2 Twin Suns), then yours
+        const players = context.player.playersInTurnOrder;
+        const otherPlayers = players.filter((player) => player !== context.player);
+        return [...players.flatMap((player) => player.getArenaUnits()), ...otherPlayers.map((player) => player.base), context.player.base];
     }
 }

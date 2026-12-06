@@ -13,7 +13,7 @@ export default class DarthMaulsLightsaber extends UpgradeCard {
 
     public override setupCardAbilities(registrar: IUpgradeAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.setAttachCondition((context) =>
-            context.attachTarget.controller === context.controllingPlayer &&
+            context.controllingPlayer.isFriendlyCard(context.attachTarget) &&
             !context.attachTarget.hasSomeTrait(Trait.Vehicle)
         );
 

@@ -29,7 +29,7 @@ export default class EzraBridgerItsNowOrNever extends LeaderUnitCard {
             contextTitle: (context) => this.getContextTitle(context),
             when: {
                 onAttackEnd: (event, context) =>
-                    event.attack.attackingPlayer === context.player &&
+                    context.player.isFriendlyTo(event.attack.attackingPlayer) &&
                     this.damageDealtThisPhaseWatcher.getDamageDealtToBaseByUnitThisAttack(context.event.attack.attacker, context) >= 3,
             },
             optional: true,
@@ -52,7 +52,7 @@ export default class EzraBridgerItsNowOrNever extends LeaderUnitCard {
             contextTitle: (context) => this.getContextTitle(context),
             when: {
                 onAttackEnd: (event, context) =>
-                    event.attack.attackingPlayer === context.player &&
+                    context.player.isFriendlyTo(event.attack.attackingPlayer) &&
                     this.damageDealtThisPhaseWatcher.getDamageDealtToBaseByUnitThisAttack(context.event.attack.attacker, context) >= 3
             },
             optional: true,

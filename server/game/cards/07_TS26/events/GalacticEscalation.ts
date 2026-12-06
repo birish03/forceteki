@@ -14,7 +14,7 @@ export default class GalacticEscalation extends EventCard {
         registrar.setEventAbility({
             title: 'Each player resources the top card of their deck',
             immediateEffect: AbilityHelper.immediateEffects.simultaneous((context) =>
-                [context.player, ...context.player.opponents].map((player) =>
+                context.player.playersInTurnOrder.map((player) =>
                     AbilityHelper.immediateEffects.resourceCard({
                         target: player.getTopCardOfDeck(),
                         targetPlayer: player

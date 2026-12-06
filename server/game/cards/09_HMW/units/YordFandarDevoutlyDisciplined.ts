@@ -15,7 +15,7 @@ export default class YordFandarDevoutlyDisciplined extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, abilityHelper: IAbilityHelper) {
         registrar.addConstantAbility({
             title: `While a base has 15 or more damage on it, this unit gains ${TextHelper.Sentinel}`,
-            condition: (context) => [context.player, ...context.player.opponents].some((player) => player.base.damage >= 15),
+            condition: (context) => context.player.playersInTurnOrder.some((player) => player.base.damage >= 15),
             ongoingEffect: abilityHelper.ongoingEffects.gainKeyword(KeywordName.Sentinel)
         });
     }

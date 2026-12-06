@@ -26,7 +26,7 @@ export default class DengarTakeYourShot extends NonLeaderUnitCard {
 
     private isHighestCostAmongEnemyUnits(event, context: TriggeredAbilityContext): boolean {
         const isEnemyUnit = EnumHelpers.isUnit(event.lastKnownInformation.type) &&
-          event.lastKnownInformation.controller !== context.player;
+          context.player.isOpponentOf(event.lastKnownInformation.controller);
 
         if (!isEnemyUnit) {
             return false;
@@ -36,7 +36,7 @@ export default class DengarTakeYourShot extends NonLeaderUnitCard {
         const allDefeatedEnemyUnitEvents = event.window.events.filter((e) =>
             e.name === EventName.OnCardDefeated &&
             EnumHelpers.isUnit(e.lastKnownInformation.type) &&
-            e.lastKnownInformation.controller !== context.player
+            context.player.isOpponentOf(e.lastKnownInformation.controller)
         );
 
         const defeatedUnitCost = event.lastKnownInformation.card.cost;

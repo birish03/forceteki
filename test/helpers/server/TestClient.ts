@@ -470,6 +470,11 @@ export class TestClient {
         await this.sendLobbyMessageAsync(LobbyCommand.RemoveBot, botId);
     }
 
+    /** `setTeam`: in a 2v2 Twin Suns lobby, the owner puts the player or bot with this id on a team (`LobbyTeams`). */
+    public async setTeamAsync(userId: string, team: number): Promise<void> {
+        await this.sendLobbyMessageAsync(LobbyCommand.SetTeam, userId, team);
+    }
+
     /** `rematch`: accepts the requested rematch (`EndGameOptions`, `LobbyConcededPopup`). */
     public async rematchAsync(): Promise<void> {
         await this.sendLobbyMessageAsync(LobbyCommand.Rematch);
@@ -513,6 +518,11 @@ export class TestClient {
     /** `chat`: a message in the game chat (`ChatDrawer`). */
     public async sendGameChatAsync(message: string): Promise<void> {
         await this.sendGameMessageAsync(GameCommand.Chat, message);
+    }
+
+    /** `teamChat`: in 2v2 Twin Suns, a message only the sender's team sees (`ChatDrawer`). */
+    public async sendTeamChatAsync(message: string): Promise<void> {
+        await this.sendGameMessageAsync(GameCommand.TeamChat, message);
     }
 
     /**

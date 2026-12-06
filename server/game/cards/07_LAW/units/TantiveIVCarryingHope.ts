@@ -22,7 +22,7 @@ export default class TantiveIVCarryingHope extends NonLeaderUnitCard {
         registrar.addWhenPlayedAbility({
             title: 'Heal 4 damage from your base',
             immediateEffect: abilityHelper.immediateEffects.conditional({
-                condition: (context) => this.cardsDefeatedThisPhaseWatcher.someDefeatedUnitControlledByPlayer(context.player),
+                condition: (context) => this.cardsDefeatedThisPhaseWatcher.someDefeatedFriendlyUnit(context.player),
                 onTrue: abilityHelper.immediateEffects.heal((context) => ({
                     target: context.player.base,
                     amount: 4

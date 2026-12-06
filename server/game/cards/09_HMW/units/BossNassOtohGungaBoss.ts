@@ -22,7 +22,7 @@ export default class BossNassOtohGungaBoss extends NonLeaderUnitCard {
             },
             targetResolver: {
                 cardTypeFilter: WildcardCardType.Upgrade,
-                cardCondition: (card, context) => card.isShield() && card.parentCard.controller === context.player && card.parentCard.hasSomeTrait(Trait.Gungan),
+                cardCondition: (card, context) => card.isShield() && context.player.isFriendlyCard(card.parentCard) && card.parentCard.hasSomeTrait(Trait.Gungan),
                 immediateEffect: abilityHelper.immediateEffects.defeat(),
             },
             ifYouDo: {

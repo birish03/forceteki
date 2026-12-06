@@ -28,8 +28,8 @@ export default class PadmeAmidalaFollowMyLead extends LeaderUnitCard {
                 condition: (context) => this.friendlyUnitsEnteredPlayThisPhaseCount(context) >= 2,
                 onTrue: abilityHelper.immediateEffects.selectCard({
                     cardCondition: (card, context) => card.isUnit() && this.unitsEnteredPlayThisPhaseWatcher.getCardsEnteredPlay((entry) =>
-                        entry.card.controller === context.player &&
-                        entry.playedBy === context.player &&
+                        context.player.isFriendlyCard(entry.card) &&
+                        context.player.isFriendlyTo(entry.playedBy) &&
                         entry.card.isInPlay()
                     ).includes(card),
                     immediateEffect: abilityHelper.immediateEffects.attack({
@@ -52,7 +52,7 @@ export default class PadmeAmidalaFollowMyLead extends LeaderUnitCard {
                     card !== context.source &&
                     card.canBeInPlay() &&
                     this.unitsEnteredPlayThisPhaseWatcher.getCardsEnteredPlay((entry) =>
-                        entry.card.controller === context.player
+                        context.player.isFriendlyCard(entry.card)
                     ).includes(card),
                 immediateEffect: abilityHelper.immediateEffects.attack({
                     targetCondition: (target) => target.isUnit(),
@@ -64,7 +64,7 @@ export default class PadmeAmidalaFollowMyLead extends LeaderUnitCard {
 
     private friendlyUnitsEnteredPlayThisPhaseCount(context: AbilityContext): number {
         return this.unitsEnteredPlayThisPhaseWatcher.getCardsEnteredPlay((entry) =>
-            entry.playedBy === context.player
+            context.player.isFriendlyTo(entry.playedBy)
         ).length;
     }
 }

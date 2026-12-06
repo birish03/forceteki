@@ -29,7 +29,7 @@ export default class ForcedSurrender extends EventCard {
                         ...new Set(
                             this.damageDealtThisPhaseWatcher.getDamageDealtByPlayer(
                                 context.player,
-                                (damage) => damage.targetType === CardType.Base && damage.targetController !== context.player
+                                (damage) => damage.targetType === CardType.Base && context.player.isOpponentOf(damage.targetController)
                             ).map((damage) => damage.targetController)
                         )
                     ],

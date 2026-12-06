@@ -9,6 +9,21 @@ Phases 1–4 are engine and server work: they have no new visuals, and their pro
 
 ---
 
+## 2026-12-05 — 2v2 Twin Suns: teams in the lobby, the teammate at the table, team chat
+
+Folder: [`screenshots/2026-12-05-2v2/`](screenshots/2026-12-05-2v2/)
+
+Phase 8a, step 5, against the engine with bots and the self-hosted client. Source: `tools/twin-suns-2v2.js`. Details are in `PROGRESS.md`, the rules in `RULES.md` ("2v2 Twin Suns").
+
+| | |
+|---|---|
+| ![Teams in the lobby](screenshots/2026-12-05-2v2/01-lobby-teams.jpg) | **1. A private Twin Suns lobby with 2v2 Teams on,** the Players panel scrolled down. Leia joined on Team 2, the smaller team, and Han moved her to Team 1. The two bots then joined Team 2. Each player has a Team 1 / Team 2 picker under their name, which only the host can change. The chat records each change. |
+| ![Han's table](screenshots/2026-12-05-2v2/02-han-table.jpg) | **2. The table as Han sees it.** Teammates sit across from each other, so Leia is top right and the turns go Han, IG-88, Leia, 4-LOM. Leia's seat has the teammate marker, in Han's blue, and her hand count is a button. The log shows Han and Leia in blue and the bots in red. The Table / Team switch is at the top of the chat. |
+| ![Leia's hand](screenshots/2026-12-05-2v2/03-teammate-hand.jpg) | **3. Leia's hand, opened from her seat.** The server sends a teammate's hand face up. The enemies' hands are still only counts and card backs. |
+| ![Team chat](screenshots/2026-12-05-2v2/04-leia-team-chat.jpg) | **4. The team chat as Leia sees it,** after Han writes to the team. It is Han's turn, so his seat, across from her, glows blue: her side. The bots never receive the team's messages. |
+
+---
+
 ## 2026-12-04 — Alt arts: each player's cards in the art they chose
 
 Folder: [`screenshots/2026-12-04-card-art/`](screenshots/2026-12-04-card-art/)

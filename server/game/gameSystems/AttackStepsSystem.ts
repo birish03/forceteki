@@ -176,8 +176,8 @@ export class AttackStepsSystem<TContext extends AbilityContext = AbilityContext>
         if (!super.canAffectInternal(targetCard, context)) {
             return false;
         }
-        if (targetCard === properties.attacker || targetCard.controller === properties.attacker.controller) {
-            return false; // cannot attack yourself or your controller's cards
+        if (targetCard === properties.attacker || !properties.attacker.controller.isOpponentOf(targetCard.controller)) {
+            return false; // only enemy cards can be attacked: never your own, nor in 2v2 Twin Suns your teammate's (RULES.md T3)
         }
         if ( // sentinel keyword overrides "can't be attacked" abilities (SWU Comp Rules 2.0 7.5.11.D)
             ((targetCard.hasRestriction(AbilityRestriction.BeAttacked, context) && !targetCard.hasSomeKeyword(KeywordName.Sentinel)) ||
