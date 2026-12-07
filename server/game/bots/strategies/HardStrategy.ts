@@ -102,11 +102,13 @@ function findChoice(choices: IBotChoice[], key: string): IBotChoice | undefined 
  * Track B, milestone B4: plays its actions out before choosing. In its action window it tries each action in a
  * simulation of the game (`Game.simulate`), with Normal ({@link RulesOfThumbStrategy}) answering what follows, scores the
  * board each one leads to ({@link BoardScorer}), and takes the best. It also tries other answers to an action's first
- * follow-up prompts (which unit to attack, which arena), best actions first, within its thinking budget. Everywhere
- * else it answers as Normal does.
+ * follow-up prompts (which unit to attack, which arena), best actions first, within its thinking budget. Then, looking
+ * ahead ({@link IHardStrategyOptions.lookAhead}), it plays its best few on through everyone else's next action, Normal
+ * answering for them, and takes the best of those. Everywhere else it answers as Normal does.
  *
  * It sees no more than a player: the board score reads only what {@link BotBoardView} shows (hand sizes, not hands), and
- * a simulation shuffles every deck with its own seed, so a draw or a random effect in it shows nothing real.
+ * a simulation deals the other players' hands again from what the bot can't see and shuffles every deck with its own
+ * seed, so a draw, a random effect or an opponent's reply in it shows nothing real.
  */
 export class HardStrategy implements IBotStrategy {
     public readonly name = BotStrategyName.Hard;
