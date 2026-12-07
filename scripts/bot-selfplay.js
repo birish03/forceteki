@@ -19,6 +19,9 @@
 // strategy plays every seat with the same decks: game n is deal ceil(n / players). --no-rotate keeps the lineup as given.
 // The summary gives each strategy's win rate (a shared win counts as a share) against a fair share of 1 / players. In
 // 2v2 a seat wins when its team does, so the fair share is 1 / 2.
+//
+// The summary also gives how long each strategy takes to decide: the mean over all its answers, the mean over its
+// action windows (where it chooses what to do next, and a lookahead bot thinks), and the slowest answer.
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
@@ -108,6 +111,7 @@ function playInOwnProcessAsync(seed, lineup) {
                 winners: [],
                 strategies: lineup,
                 decks: [],
+                decisionTimes: [],
                 errors: [{ message: hung ? `no result after ${gameTimeoutSeconds}s: an endless loop?` : `the game's process failed: ${stderr.split('\n').filter((l) => l.trim())
                     .slice(-3)
                     .join(' / ')}`, answerIndex: 0, recentAnswers: [] }],
@@ -138,6 +142,31 @@ function summariseStrategies(results) {
         const margin = 1.96 * Math.sqrt((rate * (1 - rate)) / entry.seats);
         return { ...entry, rate, margin };
     });
+}
+
+/** Each strategy's decisions and the time they took, over every game (whether or not it ended) */
+function summariseDecisionTimes(results) {
+    const byStrategy = new Map();
+    for (const result of results) {
+        (result.decisionTimes ?? []).forEach((times, seat) => {
+            const strategy = result.strategies[seat];
+            const entry = byStrategy.get(strategy) ?? { strategy, decisions: 0, totalMs: 0, slowestMs: 0, slowestSeed: null, actionDecisions: 0, actionTotalMs: 0 };
+            entry.decisions += times.decisions;
+            entry.totalMs += times.totalMs;
+            entry.actionDecisions += times.actionDecisions;
+            entry.actionTotalMs += times.actionTotalMs;
+            if (times.slowestMs > entry.slowestMs) {
+                entry.slowestMs = times.slowestMs;
+                entry.slowestSeed = result.seed;
+            }
+            byStrategy.set(strategy, entry);
+        });
+    }
+    return [...byStrategy.values()].map((entry) => ({
+        ...entry,
+        meanMs: entry.decisions ? entry.totalMs / entry.decisions : 0,
+        actionMeanMs: entry.actionDecisions ? entry.actionTotalMs / entry.actionDecisions : 0,
+    }));
 }
 
 (async () => {
@@ -198,8 +227,16 @@ function summariseStrategies(results) {
         }
     }
 
+    const decisionTimes = summariseDecisionTimes(results);
+    if (decisionTimes.length > 0) {
+        console.log('Time to decide:');
+        for (const entry of decisionTimes) {
+            console.log(`    ${entry.strategy}: ${entry.meanMs.toFixed(2)} ms a decision (${entry.decisions}), ${entry.actionMeanMs.toFixed(2)} ms in an action window (${entry.actionDecisions}), slowest ${entry.slowestMs.toFixed(1)} ms (${entry.slowestSeed})`);
+        }
+    }
+
     if (jsonOut) {
-        fs.writeFileSync(jsonOut, JSON.stringify({ lineup, playerCount, teams, baseSeed, rotate, strategies, results }, null, 2));
+        fs.writeFileSync(jsonOut, JSON.stringify({ lineup, playerCount, teams, baseSeed, rotate, strategies, decisionTimes, results }, null, 2));
         console.log(`details: ${jsonOut}`);
     }
 })().catch((error) => {

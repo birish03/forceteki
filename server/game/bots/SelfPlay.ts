@@ -2,6 +2,7 @@ import seedrandom from 'seedrandom';
 import { Game } from '../core/Game';
 import type { GameConfiguration } from '../core/GameInterfaces';
 import { CardPool, GameErrorSeverity, SwuGameFormat } from '../core/Constants';
+import { PromptType } from '../core/gameSteps/PromptInterfaces';
 import { Randomness } from '../core/Randomness';
 import { getUserWithDefaultsSet } from '../../Settings';
 import { NoopScheduler } from '../../utils/NoopScheduler';
@@ -89,6 +90,19 @@ export enum SelfPlayOutcome {
     Crashed = 'crashed',
 }
 
+/** How long one seat's bot took to decide, in milliseconds, over the answers it gave */
+export interface ISelfPlayDecisionTimes {
+
+    /** Answers the bot gave, and the time they took */
+    decisions: number;
+    totalMs: number;
+    slowestMs: number;
+
+    /** The answers in its action windows (where it chooses what to do next), and the time those took */
+    actionDecisions: number;
+    actionTotalMs: number;
+}
+
 export interface ISelfPlayResult {
     seed: string;
     outcome: SelfPlayOutcome;
@@ -101,6 +115,9 @@ export interface ISelfPlayResult {
 
     /** Each player's leaders and base, e.g. `player1: Han Solo + Leia Organa / Echo Base` */
     decks: string[];
+
+    /** How long each seat's bot took to decide, in seat order */
+    decisionTimes: ISelfPlayDecisionTimes[];
     errors: ISelfPlayError[];
 }
 
@@ -184,10 +201,11 @@ export async function runSelfPlayGameAsync(options: ISelfPlayOptions): Promise<I
         await game.initialiseAsync();
     } catch (error) {
         recordError(error);
-        return { seed: options.seed, outcome: SelfPlayOutcome.Crashed, answers, rounds: 0, winners: [], strategies: strategyNames, decks: describeDecks(playerIds, decklists), errors };
+        return { seed: options.seed, outcome: SelfPlayOutcome.Crashed, answers, rounds: 0, winners: [], strategies: strategyNames, decks: describeDecks(playerIds, decklists), decisionTimes: [], errors };
     }
 
     const bots = playerIds.map((playerId, index) => new BotPlayer(game, playerId, strategies[index], random));
+    const decisionTimes: ISelfPlayDecisionTimes[] = bots.map(() => ({ decisions: 0, totalMs: 0, slowestMs: 0, actionDecisions: 0, actionTotalMs: 0 }));
 
     let outcome = SelfPlayOutcome.Stalled;
     let nextBot = 0;
@@ -204,11 +222,15 @@ export async function runSelfPlayGameAsync(options: ISelfPlayOptions): Promise<I
         // whoever has something to answer, taking turns when several do (setup choices are made by everyone at once)
         let decision: { bot: BotPlayer; choice: IBotChoice } | null = null;
         for (let offset = 0; offset < bots.length && !decision; offset++) {
-            const bot = bots[(nextBot + offset) % bots.length];
+            const seat = (nextBot + offset) % bots.length;
+            const bot = bots[seat];
+            const isActionWindow = bot.player.currentPrompt().promptType === PromptType.ActionWindow;
+            const started = performance.now();
             const choice = bot.decide();
             if (choice) {
+                recordDecisionTime(decisionTimes[seat], performance.now() - started, isActionWindow);
                 decision = { bot, choice };
-                nextBot = (bots.indexOf(bot) + 1) % bots.length;
+                nextBot = (seat + 1) % bots.length;
             }
         }
         if (!decision) {
@@ -244,8 +266,19 @@ export async function runSelfPlayGameAsync(options: ISelfPlayOptions): Promise<I
         winners: game.winnerNames,
         strategies: strategyNames,
         decks: describeDecks(playerIds, decklists),
+        decisionTimes,
         errors,
     };
+}
+
+function recordDecisionTime(times: ISelfPlayDecisionTimes, ms: number, isActionWindow: boolean): void {
+    times.decisions++;
+    times.totalMs += ms;
+    times.slowestMs = Math.max(times.slowestMs, ms);
+    if (isActionWindow) {
+        times.actionDecisions++;
+        times.actionTotalMs += ms;
+    }
 }
 
 function describeDecks(playerIds: string[], decklists: ISwuDbFormatDecklist[]): string[] {

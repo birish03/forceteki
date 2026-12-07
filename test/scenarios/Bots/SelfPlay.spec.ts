@@ -51,6 +51,20 @@ describe('Bot self-play', function () {
         expect(result.errors).toEqual([]);
     });
 
+    it('times each seat\'s decisions, those in its action windows apart', async function () {
+        const result = await runSelfPlayGameAsync({ cardDataGetter, deckValidator, seed: 'spec-times', playerCount: 3, maxAnswers: 80, strategies: [BotStrategyName.RulesOfThumb] });
+
+        expect(result.decisionTimes.length).toBe(3);
+        expect(result.decisionTimes.reduce((total, times) => total + times.decisions, 0)).toBe(result.answers);
+        for (const times of result.decisionTimes) {
+            expect(times.actionDecisions).toBeGreaterThan(0);
+            expect(times.actionDecisions).toBeLessThan(times.decisions);
+            expect(times.slowestMs).toBeGreaterThan(0);
+            expect(times.slowestMs).toBeLessThanOrEqual(times.totalMs);
+            expect(times.actionTotalMs).toBeLessThanOrEqual(times.totalMs);
+        }
+    });
+
     it('plays the same game again from the same seed', async function () {
         const first = await runSelfPlayGameAsync({ cardDataGetter, deckValidator, seed: 'spec-replay', maxAnswers: 80 });
         const second = await runSelfPlayGameAsync({ cardDataGetter, deckValidator, seed: 'spec-replay', maxAnswers: 80 });
