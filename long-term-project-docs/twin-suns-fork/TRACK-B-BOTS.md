@@ -17,6 +17,166 @@ npm run bot-selfplay -- --games 12 --players 4
 
 ---
 
+## 2026-12-07 — B4: Hard bots
+
+A third level beside Easy and Normal (`BotStrategyName.Hard = 'hard'`, `HardStrategy.ts`). At the start of each of its
+actions Hard plays its actions out in a simulation of the game, scores the board each one leads to, and takes the best.
+Everywhere else (follow-up prompts, resourcing, mulligan, setup) it answers as Normal does. The handoff was
+`B4-HARD-BOTS-HANDOFF.md`; all five of its steps are done.
+
+### How Hard chooses (step 4)
+
+1. It lists its actions (cards, abilities, attacks, claims) and orders them as Normal ranks them (`rankActions`).
+2. It plays each out with `Game.simulate`: Normal answers everything that follows, its own follow-up prompts and the
+   other players', until the next action window opens or the phase ends. Then it scores the board (`BoardScorer`), and
+   the simulation puts the game back.
+3. Once every action has had a try, it tries other answers to the first follow-up prompts of the best actions so far
+   (which unit to attack, which arena, which target): up to 6 other answers at a prompt, 3 answers deep.
+4. It stops after 40 tries or 3 s of thinking, whichever comes first, and takes the best score. A tie goes to Normal's
+   order.
+
+It sees no more than a player. A simulation reseeds the game's randomness and shuffles every deck, so it can't foresee a
+draw or a random effect, and the board score counts the cards in a hand, not what they are. Every try of one decision
+gets the same seed, so luck doesn't decide between them.
+
+In a lobby it thinks in slices, one try per task of the lobby's scheduler (`LobbyBotDriver`), so the server gets on with
+other lobbies and other players' messages in between. A new state sent meanwhile waits until the bot is done. If the
+game moves on while it thinks (a concession, an undo, someone leaving), it drops what it found and looks again. When
+the lobby goes or the server shuts down, it stops: its next slice is cancelled, and the move with it, rather than hold
+either up. A game with action timers can't be simulated, so there Hard plays as
+Normal (bots only sit in private lobbies, which have no timers).
+
+### Step 1: measuring
+
+- **Test positions** (`HardPositions.spec.ts`): 11 boards with a known right answer for the bot's next action. Normal
+  gets 7 right. It deploys its leader instead of claiming Blast to defeat both enemy bases and win; plays Superlaser
+  Blast though it costs it four units for one; aims Bombing Run at the first arena offered, whoever's units are there;
+  and plays Repair with nothing to repair. Hard gets all 11 right.
+- **Time per decision**: the self-play summary gives each strategy's mean time to decide, the mean over its action
+  windows, and the slowest answer.
+- **The seat-1 advantage** seen in B2 doesn't show with the bots' decks and the fixed Normal. All four seats Normal,
+  `--decks bot`:
+  - 4 players, free for all, 200 games (seed `b4-seat-4p`): wins by seat 48.5, 48.5, 58.0 and 43.0 of 198; by place
+    in the first round's turn order 46.0, 50.7, 39.5 and 61.8. Neither is far from even (p ≈ 0.5 by seat, ≈ 0.15 by
+    place).
+  - 2v2, 120 games (seed `b4-seat-2v2`): the team of seats 1 and 3 won 58, the other 62; the team with the initiative in
+    the first round won 65 of 120.
+  - The 4-player run found a crash (seeds `b4-seat-4p-26` and `-52`): Normal took the attack-target prompt for the unit
+    it had chosen to attack with after that unit had left play (Obi-Wan defeated, then Depa Billaba's Ambush). Fixed. A
+    bot that throws now ends its self-play game as crashed, with the error, rather than killing the run.
+
+### Step 2: the sandbox
+
+`game.simulate(run, { seed })` plays a "what if" on the live game and puts it back. It takes a snapshot of its own
+whatever the lobby's undo mode, runs `run`, rolls the game back and reopens the active player's action window, as after
+an undo. While it runs, no chat line or alert pushes a state, no animation is recorded, an error the game reports is
+kept for the result rather than sent on, and a game that ends hasn't ended (play stops there, as at a game's end). No
+snapshot is taken or rolled back to, so the undo history and everyone's undo stay as they were. Afterwards the random
+generator, the chat, the last played card, the client's UI properties and who has been prompted are as they were. It
+only starts at the start of an action, in its action window, never inside another simulation.
+
+Bug reports from a game of three or four players now carry the board: capturing it refused any game without exactly two
+players (the "invalid number of players: 4" in the rollback log).
+
+### Step 3: the board score
+
+`BoardScorer` scores a board for the bot's side, in Normal's points (about one point per point of base damage), against
+the board it is choosing on. Its parts:
+
+| Part | Counts | Weight |
+|---|---|---|
+| outcome | the game won or lost (a shared win half) | 100 |
+| bases | damage dealt to opponents' bases; damage taken by the bot's side's | 1 a point early on; once the end is near, Normal's weights (who is ahead, whose base is lowest). Own side ×1.5 on the lower base in 2v2 near the end |
+| | a base defeated | an opponent's as Normal values it; the bot's side's −30 |
+| units | each unit in play by Normal's `unitValue`, the bot's side's for it, opponents' against | 1 |
+| | a non-token upgrade | 1 |
+| potential | a ready unit's power, the bot's side, while its player can still act this phase | 0.5 |
+| | a ready resource of the bot's, while it can still act | 0.3 |
+| | a card in the bot's hand / a teammate's / an opponent's (against) | 2 / 1 / 1 |
+| counters | the initiative | 4 |
+| threats | an opponent's ready power that can still reach the bot's side this phase (free for all, the bot's share) | −1 |
+
+Early on a point of base damage is a point: Normal's weights would rate base damage above trading units, which matters
+more then. An action that ends the action phase is scored as the phase ends, before the regroup phase draws and readies.
+
+### Step 5: results
+
+Self-play with the bots' decks (`--decks bot`: the four Twin Suns precons, one per seat), each deal played once with
+Hard in every seat. In self-play Hard's budget is its 40 tries only (its clock stands still), so a game replays exactly.
+
+**2v2, Hard and Normal against two Normals** (a fair share is 50%):
+
+| Run (seed `b5-base`, the same 30 deals each) | Games | Hard's team won |
+|---|---|---|
+| the weights above, before the phase-end fix | 120 | **96 = 80.0%** (±7.2) |
+| with the phase-end fix (committed) | 120 | 95 = 79.2% (±7.3) |
+| a card in hand worth 1 point rather than 2, with the fix | 120 | 95 = 79.2% (±7.3) |
+
+The phase-end fix changed the outcome of one deal in 120: an action that ends the phase is rarely Hard's best. Hard's
+team won 23 to 25 of 30 from each seat, and with each precon: 30 of 30 with Master and Apprentice, 27 with Aggressive
+Negotiations, 20 with Against the Odds and 19 with Blood Brothers.
+
+Valuing a card in hand at 1 point rather than 2, to make Hard readier to play cards, changed the outcome of 10 deals,
+5 each way: no difference these runs can see, so the weights stay as they are. Telling apart variants a few points
+apart would take several hundred games each.
+
+**Claims and cards played** (the B3.5 playtest's complaint about Normal), counted by a scratch script over the first 8
+of these games: Hard claimed a counter with a playable card in hand in 1.5% of its action windows (Normal 0.5%), and
+never at its first action of the game (0 of 8; Normal 0 of 24). It plays 1.25 cards from hand a round, Normal 1.41.
+
+**Free for all, Hard against Normals** (with the fix), too few games to tell:
+
+| Run | Games | Hard won | Fair share |
+|---|---|---|---|
+| 4 players (seed `b5-ffa4`) | 40 | 8 = 20.0% (±12.4) | 25% |
+| 3 players (seed `b5-ffa3`) | 30 | 13 = 43.3% (±17.7) | 33.3% |
+
+So Hard is no clear gain in free for all yet, probably because of how the score weighs bases there. The game ends after
+the first elimination and most base HP wins (12.7.1), so only the bot's standing against its best rival counts, and
+damage to one opponent helps the others as much. Early on the score counts every point of damage to any opponent as a
+point, the same as a point of its own base. Weighing an opponent's base by how they stand (as Normal does near the end)
+is the next thing to try, with runs of a few hundred games.
+
+**Time to decide** (2v2 baseline): Hard 0.79 s per action on average (4,309 actions), 0.31 s per answer over all its
+answers, slowest 4.4 s with four games at once on four cores. In a lobby the 3 s budget caps it. Normal: 0.37 ms per
+action.
+
+**A crash it found:** in game `b5-base-11` Fives, I Have Proof was rescued when its captor was defeated, and its
+pre-enter-play ability threw (no player: a rescue by the rules runs in the game's own context). It now resolves for the
+unit's owner (`PutIntoPlaySystem`, with a Fives spec).
+
+### Running the benchmark
+
+```bash
+npm run build
+npm run bot-selfplay -- --teams --games 120 --strategies hard,rules,rules,rules --decks bot --seed b5-base --parallel 4 --game-timeout 900 --json hard.json
+npm run bot-selfplay -- --players 4 --games 40 --strategies hard,rules,rules,rules --decks bot --seed b5-ffa4 --parallel 4 --game-timeout 900
+```
+
+About 18 minutes for the 120 games on four cores. `--replay b5-base-11 --strategies hard,rules,rules,rules --teams
+--decks bot` replays one game.
+
+### Specs
+
+- `HardPositions.spec.ts`: the 11 positions (Hard).
+- `GameSimulation.spec.ts`: the board, the chat and every player's state come back exactly (2 players, free for all,
+  2v2); nothing is sent while it runs; an error is kept; a throw is put back; a game that ends in it hasn't ended, and
+  play stops there; it can't foresee a shuffle; it only starts in an action window, never nested; undo history and undo
+  by request are untouched.
+- `BoardScore.spec.ts`: obvious changes score the right way round (a unit defeated, lost, damaged; base damage early and
+  near the end; 2v2 bases and the win; hand sizes; ready units only while they can still act, and not once the phase is
+  over; threats; the initiative).
+- `HardStrategy.spec.ts`: the board is unchanged after thinking and its answer can be sent; nothing is pushed while it
+  thinks; it thinks in slices with the board as it was at each; it gives up when the game moves on; it stops at its time
+  and at its most tries; outside its action window it answers as Normal.
+- `LobbyBotDriver.spec.ts` and `Bots.spec.ts` (server), on the virtual clock: two Hard bots answer within their time; a
+  person's message gets in while one thinks; a concession while it thinks, and the game ends with the phase; the last
+  person leaving meanwhile; the server shutting down meanwhile.
+- `BugReportSerialization.spec.ts`: games of three and four players, and 2v2.
+- Client: `botSeats.test.tsx` offers Hard and shows a Hard bot's seat.
+
+---
+
 ## 2026-12-07 — B3.5: decks that fit, a deck for a bot, and resourcing like a player
 
 The fixes for what the 2v2 playtest showed (`ROADMAP.md` B3.5).

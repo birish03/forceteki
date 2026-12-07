@@ -16,6 +16,51 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-07 — Session 13: Hard bots (Track B, B4)
+
+The B4 handoff (`B4-HARD-BOTS-HANDOFF.md`), all five steps. Hard is a new bot level beside Easy and Normal: at each
+of its actions it plays its actions out in a simulation of the game, scores the boards they lead to and takes the best.
+Details and measurements in `TRACK-B-BOTS.md`, 2026-12-07 "B4: Hard bots".
+
+### Done
+- **Measured first:** 11 test positions with a known right answer (Normal gets 7, Hard all 11); time per decision in the
+  self-play summary; the seat-1 advantage seen in B2 doesn't show with the bots' decks (200 free-for-all and 120 2v2
+  games, all Normal). That run found a Normal crash (an attacker that left play before its target was chosen), fixed.
+- **The sandbox:** `game.simulate` plays a "what if" on the live game and puts it back exactly, quietly, whatever the
+  lobby's undo mode, and leaves the undo history alone. Bug reports from games of three and four players now carry the
+  board.
+- **The board score** (`BoardScorer`): the base race, units, what the bot's side can still do this phase, hand sizes,
+  the initiative and the threats against it, in Normal's points.
+- **The Hard bot** (`HardStrategy`), within 40 tries or 3 s an action. In a lobby it thinks in slices, so other lobbies
+  and players' messages go on meanwhile.
+- **The client** offers Hard in the add-bot control.
+- **Result:** in 2v2 self-play with the precons, Hard and Normal beat two Normals in 95 of 120 games (79%, ±7; a fair
+  share is 50%), from every seat and with every precon. It takes 0.8 s per action on average. Two variants of the score
+  made no difference these runs can see. In free for all it is no clear gain yet (40 four-player games: 20% against a
+  fair 25%; 30 three-player games: 43% against 33%).
+- **Fixes found on the way:** Normal crashed on an attacker that left play before its target was chosen; a rescued
+  unit's pre-enter-play ability had no player (Fives, I Have Proof); a lobby could hang on shutdown while a bot thought
+  (caught by a spec before it shipped).
+- `BotDecks.spec.ts` (B3.5) failed validate-specs, a game-group spec with no game harness: it is now exempt, like the
+  self-play spec.
+
+### Checked
+- eslint, validate-cards, validate-specs and `capture-states --check` pass (no capture changed).
+- test-parallel: 11,298 specs, 0 failures. jasmine-undo-parallel: 9,630 specs, 0 failures. test-nongame: 1,469 specs,
+  0 failures (its first run caught a Hard lobby spec that depended on who went first: fixed).
+- Self-play: 360 2v2 games and 70 free-for-all games with Hard, all ended; the one error (the rescue) is fixed.
+- The client: lint, build and 136 tests pass.
+
+### Next
+- **Playtest Hard** with the group, when they can: one Hard bot on a team, then two.
+- **Free for all:** weigh an opponent's base damage by how they stand (only standing against the best rival wins), and
+  measure with a few hundred games (`TRACK-B-BOTS.md`, "Step 5: results").
+- **Test positions from the group:** situations they remember a bot (or a person) getting wrong make good positions for
+  `HardPositions.spec.ts`.
+- **PRs** for this branch (both repos) wait for the user's go-ahead, as do the B3.5 ones.
+
+---
+
 ## 2026-12-07 — Session 12: better bots (Track B, B3.5)
 
 The group played 2v2 with one Normal bot: combos resolved fine, but the bot hardly ever played a card and resourced units
