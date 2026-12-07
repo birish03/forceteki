@@ -159,12 +159,22 @@ describe('Bots', function () {
                 return owner;
             }
 
+            /**
+             * The person ends their round by claiming a counter: whichever is left, since a bot that went first may have
+             * claimed one
+             */
+            async function claimACounterAsync(owner: TestClient): Promise<void> {
+                const claim = owner.prompt.buttons.find((button) => button.text.startsWith('Claim') && !button.disabled);
+                expect(claim).toBeDefined();
+                await owner.clickButtonAsync(claim.text);
+            }
+
             it('think over each action and answer within the time they are given', async function () {
                 const harness = contextRef.harness;
                 const owner = await hardGameAtFirstActionAsync(harness);
 
                 // the person ends their round; the next player is a bot, which thinks over its action and answers in time
-                await owner.clickButtonAsync('Claim Initiative');
+                await claimACounterAsync(owner);
                 const before = statesSent(owner);
                 await harness.clock.advanceAsync(hardMoveMs);
 
@@ -175,7 +185,7 @@ describe('Bots', function () {
             it('let a person\'s message in while they think, and then answer', async function () {
                 const harness = contextRef.harness;
                 const owner = await hardGameAtFirstActionAsync(harness);
-                await owner.clickButtonAsync('Claim Initiative');
+                await claimACounterAsync(owner);
 
                 // the next bot starts thinking once the delay is over, and hasn't answered yet
                 const before = statesSent(owner);
@@ -196,7 +206,7 @@ describe('Bots', function () {
             it('play on when the person concedes while they think, and the game ends with the phase', async function () {
                 const harness = contextRef.harness;
                 const owner = await hardGameAtFirstActionAsync(harness);
-                await owner.clickButtonAsync('Claim Initiative');
+                await claimACounterAsync(owner);
                 await harness.clock.advanceAsync(LobbyBotDriver.MoveDelayMs);
 
                 await owner.concedeAsync();
@@ -209,7 +219,7 @@ describe('Bots', function () {
             it('stop thinking when the last person leaves meanwhile', async function () {
                 const harness = contextRef.harness;
                 const owner = await hardGameAtFirstActionAsync(harness);
-                await owner.clickButtonAsync('Claim Initiative');
+                await claimACounterAsync(owner);
                 await harness.clock.advanceAsync(LobbyBotDriver.MoveDelayMs);
 
                 await owner.manualDisconnectAsync();
@@ -222,7 +232,7 @@ describe('Bots', function () {
             it('let the server shut down while they think', async function () {
                 const harness = contextRef.harness;
                 const owner = await hardGameAtFirstActionAsync(harness);
-                await owner.clickButtonAsync('Claim Initiative');
+                await claimACounterAsync(owner);
                 await harness.clock.advanceAsync(LobbyBotDriver.MoveDelayMs);
 
                 // the shutdown doesn't wait for the bot's thinking to end (it never would: its next slice is cancelled), and
