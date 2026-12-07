@@ -3,9 +3,12 @@
 //
 //   node scripts/bot-selfplay.js [--games 20] [--players 4] [--teams] [--seed base] [--max-answers 4000]
 //                                [--json out.json] [--game-timeout 120] [--parallel 1] [--strategies random]
-//                                [--no-rotate] [--replay <seed>]
+//                                [--no-rotate] [--replay <seed>] [--decks random|bot]
 //
 // --teams plays 2v2 Twin Suns (4 players): bot1 and bot3 against bot2 and bot4.
+//
+// --decks bot gives each bot the deck it would get in a lobby (a ready-made deck, or one built around its leaders), to
+// judge how well the bots play; the default, random, brings the most different cards into play, to find crashes.
 //
 // Each game's seed is `<seed>-<n>`; the same seed and strategies replay the same game exactly (decks, shuffles and the
 // bots' choices). Each game runs in its own process, so a game caught in an endless loop is stopped after
@@ -36,11 +39,12 @@ const gameTimeoutSeconds = Number(option('game-timeout', 120));
 const parallel = Math.max(1, Number(option('parallel', 1)));
 const rotate = !args.includes('--no-rotate');
 const teams = args.includes('--teams');
+const decks = option('decks', 'random');
 // internal: play one game in this process and print its result as JSON (how each game's own process is run)
 const playOneSeed = option('play-one', null);
 
 const buildRoot = path.join(__dirname, '../build/server');
-const { runSelfPlayGameAsync } = require(path.join(buildRoot, 'game/bots/SelfPlay'));
+const { runSelfPlayGameAsync, SelfPlayDecks } = require(path.join(buildRoot, 'game/bots/SelfPlay'));
 const { isBotStrategyName } = require(path.join(buildRoot, 'game/bots/strategies/BotStrategies'));
 const { LocalFolderCardDataGetter } = require(path.join(buildRoot, 'utils/cardData/LocalFolderCardDataGetter'));
 const { DeckValidator } = require(path.join(buildRoot, 'utils/deck/DeckValidator'));
@@ -75,7 +79,7 @@ function rotated(lineup, by) {
 /** Plays one game in a process of its own, which is stopped if it runs past the time limit */
 function playInOwnProcessAsync(seed, lineup) {
     return new Promise((resolve) => {
-        const child = spawn(process.execPath, [__filename, '--play-one', seed, '--players', String(playerCount), '--max-answers', String(maxAnswers), '--strategies', lineup.join(','), ...(teams ? ['--teams'] : [])]);
+        const child = spawn(process.execPath, [__filename, '--play-one', seed, '--players', String(playerCount), '--max-answers', String(maxAnswers), '--strategies', lineup.join(','), '--decks', decks, ...(teams ? ['--teams'] : [])]);
         let stdout = '';
         let stderr = '';
         let hung = false;
@@ -138,11 +142,14 @@ function summariseStrategies(results) {
 
 (async () => {
     const lineup = parseLineup();
+    if (!Object.values(SelfPlayDecks).includes(decks)) {
+        throw new Error(`--decks is one of ${Object.values(SelfPlayDecks).join(', ')}, not '${decks}'`);
+    }
 
     if (playOneSeed) {
         const cardDataGetter = await LocalFolderCardDataGetter.createAsync(path.join(__dirname, '../test/json'), false);
         const deckValidator = await DeckValidator.createAsync(cardDataGetter);
-        const result = await runSelfPlayGameAsync({ cardDataGetter, deckValidator, seed: playOneSeed, playerCount, teams, maxAnswers, strategies: lineup });
+        const result = await runSelfPlayGameAsync({ cardDataGetter, deckValidator, seed: playOneSeed, playerCount, teams, maxAnswers, strategies: lineup, decks });
         process.stdout.write(`RESULT ${JSON.stringify(result)}\n`);
         return;
     }

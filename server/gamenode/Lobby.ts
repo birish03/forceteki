@@ -37,7 +37,7 @@ import type { LobbyTeam } from './LobbyTeams';
 import { LobbyTeams, seatTeams, teamsAreFull, teamsByUser } from './LobbyTeams';
 import type { BotStrategyName } from '../game/bots/strategies/BotStrategyName';
 import { Randomness } from '../game/core/Randomness';
-import { buildTestDecklist } from '../utils/deck/TestDecklistBuilder';
+import { chooseBotDecklist } from '../game/bots/BotDecks';
 import {
     AlertType,
     ChatObjectType,
@@ -2960,8 +2960,8 @@ export class Lobby {
     }
 
     /**
-     * Track B: the host fills an empty seat with a bot playing the strategy named, between games. The bot plays a random
-     * legal deck for the lobby's format and card pool, is always ready, and goes by a droid's name with "(bot)" after it.
+     * Track B: the host fills an empty seat with a bot playing the strategy named, between games. The bot plays a deck
+     * from {@link chooseBotDecklist}, is always ready, and goes by a droid's name with "(bot)" after it.
      */
     private addBot(socket: Socket, ...args: unknown[]): void {
         rejectCommandUnless(this.config.botsEnabled, CommandRejectionReason.NotAllowed, 'bots are not enabled on this server');
@@ -2979,11 +2979,11 @@ export class Lobby {
 
         const username = nextBotName(this.users.map((user) => user.username));
         const validation: IDeckValidationProperties = { format: this.gameFormat, cardPool: this.cardPool };
-        const deck = new Deck(buildTestDecklist(this.deckValidator, {
+        const deck = new Deck(chooseBotDecklist(this.deckValidator, {
             ...validation,
             name: `${username}'s deck`,
-            author: 'Karabast bot',
             randomness: new Randomness(uuid()),
+            decksInUse: this.users.filter((user) => user.bot).map((user) => user.deck?.name),
         }), this.cardDataGetter);
         const bot: LobbyUserWrapper = {
             id: `bot-${uuid()}`,

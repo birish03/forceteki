@@ -12,6 +12,7 @@ import type { ISwuDbFormatDecklist } from '../../utils/deck/DeckInterfaces';
 import { buildTestDecklist } from '../../utils/deck/TestDecklistBuilder';
 import type { IBotChoice } from './BotChoices';
 import { BotPlayer } from './BotPlayer';
+import { chooseBotDecklist } from './BotDecks';
 import { createBotStrategy } from './strategies/BotStrategies';
 import { BotStrategyName } from './strategies/BotStrategyName';
 import type { IBotStrategy } from './strategies/IBotStrategy';
@@ -47,6 +48,19 @@ export interface ISelfPlayOptions {
 
     /** Also build every player's game state after each answer, as the server does before sending it. Default true. */
     checkGameState?: boolean;
+
+    /** Default {@link SelfPlayDecks.Random} */
+    decks?: SelfPlayDecks;
+}
+
+/** The decks the bots play in a self-play game */
+export enum SelfPlayDecks {
+
+    /** Random legal decks, of any aspects: they bring the most different cards into play, for finding crashes */
+    Random = 'random',
+
+    /** The decks bots get in a lobby (see `chooseBotDecklist`), for judging how well they play */
+    Bot = 'bot',
 }
 
 /** Something that went wrong in a self-play game, with what is needed to replay it */
@@ -125,12 +139,17 @@ export async function runSelfPlayGameAsync(options: ISelfPlayOptions): Promise<I
         return typeof strategy === 'string' ? createBotStrategy(strategy) : strategy;
     });
     const strategyNames = strategies.map((strategy) => strategy.name);
-    const decklists = playerIds.map((playerId) => buildTestDecklist(options.deckValidator, {
-        format,
-        cardPool,
-        name: `${playerId}'s random deck`,
-        randomness: new Randomness(`${options.seed}:${playerId}:deck`),
-    }));
+    const decklists: ISwuDbFormatDecklist[] = [];
+    for (const playerId of playerIds) {
+        const deckOptions = { format, cardPool, randomness: new Randomness(`${options.seed}:${playerId}:deck`) };
+        decklists.push((options.decks ?? SelfPlayDecks.Random) === SelfPlayDecks.Bot
+            ? chooseBotDecklist(options.deckValidator, {
+                ...deckOptions,
+                name: `${playerId}'s deck`,
+                decksInUse: decklists.map((decklist) => decklist.metadata?.name),
+            })
+            : buildTestDecklist(options.deckValidator, { ...deckOptions, name: `${playerId}'s random deck` }));
+    }
 
     const router = {
         id: `selfplay-${options.seed}`,

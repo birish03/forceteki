@@ -94,6 +94,25 @@ export namespace Helpers {
         return aspects.size;
     }
 
+    /**
+     * The aspect icons of a cost that the given aspects do not cover, each of which adds the aspect penalty. Each
+     * available aspect covers one icon, so a cost with the same icon twice needs that aspect twice.
+     */
+    export function getPenaltyAspects<T extends string>(costAspects: readonly T[], availableAspects: readonly T[]): T[] {
+        const unmatched = [...availableAspects];
+        const penaltyAspects: T[] = [];
+        for (const aspect of costAspects) {
+            const matchedIndex = unmatched.indexOf(aspect);
+            if (matchedIndex === -1) {
+                penaltyAspects.push(aspect);
+            } else {
+                unmatched.splice(matchedIndex, 1);
+            }
+        }
+
+        return penaltyAspects;
+    }
+
     export function countUniqueKeywords(cards: Card | Card[]): number {
         const keywords = new Set<KeywordName>();
         const cardsArray = Array.isArray(cards) ? cards : [cards];

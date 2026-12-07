@@ -1,4 +1,4 @@
-import { runSelfPlayGameAsync, SelfPlayOutcome } from '../../../server/game/bots/SelfPlay';
+import { runSelfPlayGameAsync, SelfPlayDecks, SelfPlayOutcome } from '../../../server/game/bots/SelfPlay';
 import { BotStrategyName } from '../../../server/game/bots/strategies/BotStrategyName';
 import { UnitTestCardDataGetter } from '../../../server/utils/cardData/UnitTestCardDataGetter';
 import { DeckValidator } from '../../../server/utils/deck/DeckValidator';
@@ -31,6 +31,14 @@ describe('Bot self-play', function () {
         expect(result.answers).toBe(60);
         expect(result.outcome).toBe(SelfPlayOutcome.Stalled);
         expect(result.rounds).toBeGreaterThanOrEqual(1);
+        expect(result.errors).toEqual([]);
+    });
+
+    it('can deal the decks bots get in a lobby, built around their leaders', async function () {
+        const result = await runSelfPlayGameAsync({ cardDataGetter, deckValidator, seed: 'spec-bot-decks', playerCount: 4, teams: true, maxAnswers: 60, strategies: [BotStrategyName.RulesOfThumb], decks: SelfPlayDecks.Bot });
+
+        expect(result.decks.length).toBe(4);
+        expect(result.answers).toBe(60);
         expect(result.errors).toEqual([]);
     });
 

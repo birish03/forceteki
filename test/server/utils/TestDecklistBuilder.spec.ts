@@ -1,4 +1,5 @@
 import { CardPool, SwuGameFormat } from '../../../server/game/core/Constants';
+import { Randomness } from '../../../server/game/core/Randomness';
 import { UnitTestCardDataGetter } from '../../../server/utils/cardData/UnitTestCardDataGetter';
 import { DeckValidator } from '../../../server/utils/deck/DeckValidator';
 import { buildTestDecklist } from '../../../server/utils/deck/TestDecklistBuilder';
@@ -35,6 +36,18 @@ describe('Test decklists', function () {
             }
 
             const decklist = buildTestDecklist(validator, { format, cardPool });
+
+            expect(validator.validateSwuDbDeck(decklist, { format, cardPool })).toEqual({});
+        });
+
+        it(`are legal for ${format} with the ${cardPool} card pool when built around their leaders`, function () {
+            try {
+                DeckValidator.getLegalSets(format, cardPool);
+            } catch (error) {
+                pending(`the set catalog has no ${format}/${cardPool} card pool right now: ${error.message}`);
+            }
+
+            const decklist = buildTestDecklist(validator, { format, cardPool, fitToLeaders: true, randomness: new Randomness(format) });
 
             expect(validator.validateSwuDbDeck(decklist, { format, cardPool })).toEqual({});
         });

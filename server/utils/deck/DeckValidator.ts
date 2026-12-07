@@ -2,7 +2,7 @@ import type { CardDataGetter } from '../cardData/CardDataGetter';
 import { cards, overrideNotImplementedCards } from '../../game/cards/Index';
 import { Card } from '../../game/core/card/Card';
 import { Aspect, CardType, CardPool, SwuGameFormat, WildcardCardType } from '../../game/core/Constants';
-import type { IDecklistInternal, ISwuDbFormatCardEntry, IDeckValidationProperties, IDeckbuildingCandidates } from './DeckInterfaces';
+import type { IDecklistInternal, ISwuDbFormatCardEntry, IDeckValidationProperties, IDeckbuildingCandidates, IDeckbuildingCardInfo } from './DeckInterfaces';
 import { DecklistLocation, DeckValidationFailureReason, IllegalInFormatReason, type IDeckValidationFailures, type ISwuDbFormatDecklist } from './DeckInterfaces';
 import type { ICardDataJson, ISetCode } from '../cardData/CardDataInterfaces';
 import { Contract } from '../../game/core/utils/Contract';
@@ -25,7 +25,8 @@ interface ICardCheckData {
     titleAndSubtitle: string;
     type: CardType;
     sets: SwuSetId[];
-    aspects: string[];
+    aspects: Aspect[];
+    cost: number;
     implemented: boolean;
     minDeckSizeModifier?: number;
     maxCopiesOfCardOverride?: number;
@@ -199,7 +200,8 @@ export class DeckValidator {
                 titleAndSubtitle: `${cardData.title}${cardData.subtitle ? `, ${cardData.subtitle}` : ''}`,
                 type: Card.buildTypeFromPrinted(cardData.types),
                 sets: this.parseSets(cardData),
-                aspects: cardData.aspects ?? [],
+                aspects: EnumHelpers.checkConvertToEnum(cardData.aspects ?? [], Aspect),
+                cost: cardData.cost ?? 0,
                 implemented: !overrideNotImplementedCardIds.has(cardData.id) && (!Card.checkHasNonKeywordAbilityText(cardData) || implementedCardIds.has(cardData.id)),
                 minDeckSizeModifier: minDeckSizeModifier.get(cardData.id),
                 maxCopiesOfCardOverride: maxCopiesOfCards.get(cardData.id)
@@ -286,6 +288,19 @@ export class DeckValidator {
             bases: toSortedSetCodes(byLocation.get(DecklistLocation.Base)),
             deckCards: toSortedSetCodes(byLocation.get(DecklistLocation.Deck)),
         };
+    }
+
+    /**
+     * What a deck builder needs to know about one of the {@link getDeckbuildingCandidates}, by its set code, or
+     * `undefined` for a set code the server does not know.
+     */
+    public getDeckbuildingCardInfo(setCode: string): IDeckbuildingCardInfo | undefined {
+        const cardData = this.getCardCheckData(setCode);
+        if (!cardData) {
+            return undefined;
+        }
+
+        return { type: cardData.type, aspects: [...cardData.aspects], cost: cardData.cost, implemented: cardData.implemented };
     }
 
     /** The SWUDB set code of a card's own printing, e.g. `SOR_010`. */
