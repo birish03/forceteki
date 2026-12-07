@@ -10,7 +10,8 @@
 // --out keeps the run: the weights it has reached and every round's result, written after each round. Running again
 // with the same --out goes on from there (the other options are taken from the command line each time).
 //
-// Each round tries one weight, the next in --weights (default: every weight of the board score but gameOver), raised
+// Each round tries one weight, the next in --weights (default: every weight of the board score but gameOver, and
+// learnedUnitValue while no unit values have been learned), raised
 // and lowered by --step (a weight at 0 is tried at 0.5 instead). A round plays --deals deals, each once per seat
 // (deals × players games), with its own seed, so no two rounds play the same deals. The winner of a round is the
 // version with the best win share; it replaces the current weights only if it beats them by --margin. After a pass
@@ -46,8 +47,12 @@ const firstStep = Number(option('step', 1.5));
 
 const buildRoot = path.join(__dirname, '../build/server');
 const { DEFAULT_BOARD_SCORE_WEIGHTS } = require(path.join(buildRoot, 'game/bots/strategies/BoardScore'));
+const { LEARNED_UNIT_VALUES } = require(path.join(buildRoot, 'game/bots/strategies/LearnedUnitValues'));
 
-const tunable = String(option('weights', Object.keys(DEFAULT_BOARD_SCORE_WEIGHTS).filter((name) => name !== 'gameOver')
+/** Weights not worth a round: the game's outcome, and the learned unit values' while there are none */
+const untunable = new Set(['gameOver', ...(Object.keys(LEARNED_UNIT_VALUES).length === 0 ? ['learnedUnitValue'] : [])]);
+
+const tunable = String(option('weights', Object.keys(DEFAULT_BOARD_SCORE_WEIGHTS).filter((name) => !untunable.has(name))
     .join(',')))
     .split(',')
     .map((name) => name.trim())
