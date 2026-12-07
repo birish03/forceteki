@@ -1,5 +1,7 @@
 import { BotBoardView } from '../../../server/game/bots/BotBoardView';
+import type { IBoardScore } from '../../../server/game/bots/strategies/BoardScore';
 import { BoardScorer } from '../../../server/game/bots/strategies/BoardScore';
+import { EventName } from '../../../server/game/core/Constants';
 
 // Bots (roadmap Track B, B4 step 3): the board score the Hard bot compares the boards its actions lead to by. These check
 // that obvious changes score the right way round; the weights themselves are tuned by self-play.
@@ -208,6 +210,28 @@ describe('Bot board score', function () {
             context.player1.claimInitiative();
             // player1 holds the initiative already: claiming it again leaves the ready Wampa and 4 resources with nothing to do
             expect(score()).toBeLessThan(start);
+        });
+
+        it('counts no ready unit or resource, the bot\'s or an opponent\'s, once the action phase is over', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { groundArena: ['wampa'], resources: 4 },
+                player2: { groundArena: ['battlefield-marine'] },
+            });
+            const { context } = contextRef;
+            const view = new BotBoardView(context.game, context.player1.player);
+            const scorer = new BoardScorer(view);
+            // scored as the Hard bot scores an action that ends the phase: as it ends, before the regroup phase draws and readies
+            let atPhaseEnd: IBoardScore | null = null;
+            context.game.on(EventName.OnPhaseEndedCleanup, () => {
+                atPhaseEnd ??= scorer.score(view);
+            });
+
+            context.moveToRegroupPhase();
+
+            expect(atPhaseEnd.potential).toBe(0);
+            expect(atPhaseEnd.threats).toBe(0);
+            context.requireResolvedRegroupPhasePrompts = false;
         });
 
         it('counts an opponent\'s ready units against the bot while they can still attack', async function () {

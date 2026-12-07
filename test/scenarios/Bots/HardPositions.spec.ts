@@ -4,9 +4,8 @@ import { HardStrategy } from '../../../server/game/bots/strategies/HardStrategy'
 import type { IBotStrategy } from '../../../server/game/bots/strategies/IBotStrategy';
 
 // Bots (roadmap Track B, B4 step 1): boards with a known right answer for the bot's next action, to judge the Hard bot
-// by. The bot is player1 and plays one action. The ones the rules-of-thumb bot (Normal) gets wrong are `xit`, each
-// with what Normal does instead; the Hard bot (step 4) is to get them all right. The others guard what Normal already
-// gets right, so that Hard doesn't lose it.
+// by. The bot is player1 and plays one action. The rules-of-thumb bot (Normal) gets four of them wrong, and a comment on
+// each says what it does instead; the others guard what Normal already gets right, so that Hard doesn't lose it.
 describe('Bot test positions', function () {
     integration(function (contextRef) {
         // the strategy under test

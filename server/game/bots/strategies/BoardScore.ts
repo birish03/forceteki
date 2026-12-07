@@ -1,3 +1,4 @@
+import { PhaseName } from '../../core/Constants';
 import type { Player } from '../../core/Player';
 import type { BotBoardView } from '../BotBoardView';
 import { attackPower, baseDamageWeight, eliminationValue, unitValue } from './BotEvaluation';
@@ -209,7 +210,7 @@ export class BoardScorer {
             if (player !== view.me) {
                 score += player.hand.length * this.weights.otherHandCard;
             }
-            if (player.passedActionPhase || player.isEliminated) {
+            if (!this.canStillAct(player, view)) {
                 continue;
             }
             score += view.unitsOf(player)
@@ -223,6 +224,15 @@ export class BoardScorer {
             score -= opponent.hand.length * this.weights.otherHandCard;
         }
         return score;
+    }
+
+    /**
+     * The player can still act this phase: the action phase goes on, and they haven't passed or been eliminated. (As the
+     * phase ends, when the Hard bot scores an action that ended it, nobody is active and the passes are already cleared.)
+     */
+    private canStillAct(player: Player, view: BotBoardView): boolean {
+        const game = view.game;
+        return game.currentPhase === PhaseName.Action && game.actionPhaseActivePlayer != null && !player.passedActionPhase && !player.isEliminated;
     }
 
     private counters(view: BotBoardView): number {
@@ -240,7 +250,7 @@ export class BoardScorer {
     private threats(view: BotBoardView): number {
         let score = 0;
         for (const opponent of view.opponents) {
-            if (opponent.passedActionPhase) {
+            if (!this.canStillAct(opponent, view)) {
                 continue;
             }
             const targets = opponent.opponents;
