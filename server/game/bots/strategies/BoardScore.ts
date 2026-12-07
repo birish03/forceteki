@@ -67,9 +67,11 @@ export interface IBoardScoreWeights {
     learnedUnitValue: number;
 
     /**
-     * What a leader that can still deploy, and whose player has the resources for it, is worth before it does, as a share
-     * of its value as a unit: deploying it gains the rest. At 0 a deployment looks like a whole unit gained from nothing,
-     * which makes an opponent's deployment, seen when Hard looks ahead to their replies, weigh more than what led to it.
+     * What an opponent's leader that can still deploy, and that they have the resources for, is worth to them before it
+     * does, as a share of its value as a unit: deploying it gains them the rest. At 0 an opponent's deployment, seen when
+     * Hard looks ahead to their replies, looks like a whole unit gained from nothing, and outweighs what led to it
+     * (clearing their board, say), though their leader would deploy soon anyway. The bot's own side's leaders are not
+     * counted: valued so, Hard put off deploying its own leader, and won less (TRACK-B-BOTS.md).
      */
     leaderInReserve: number;
 }
@@ -266,12 +268,14 @@ export class BoardScorer {
                     }
                 }
             }
-            score += sign * this.leadersInReserve(player, view);
+            if (!view.me.isFriendlyTo(player)) {
+                score -= this.leadersInReserve(player, view);
+            }
         }
         return score;
     }
 
-    /** The player's leaders that can still deploy and that they have the resources for, as a share of their value as units */
+    /** An opponent's leaders that can still deploy and that they have the resources for, as a share of their value as units */
     private leadersInReserve(player: Player, view: BotBoardView): number {
         if (this.weights.leaderInReserve === 0 || player.isEliminated) {
             return 0;
