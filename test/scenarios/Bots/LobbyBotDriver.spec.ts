@@ -24,11 +24,14 @@ class StepScheduler extends NoopScheduler {
         return this.tasks.filter((task) => !task.cancelled);
     }
 
-    /** Runs the tasks still to run, as the clock would, and returns how many ran */
-    public runPending(): number {
+    /** Runs the tasks still to run, as the clock would, letting each finish (a bot move is async), and returns how many ran */
+    public async runPendingAsync(): Promise<number> {
         const tasks = this.pending;
         tasks.forEach((task) => (task.cancelled = true));
-        tasks.forEach((task) => task.callback());
+        for (const task of tasks) {
+            await task.callback();
+            await new Promise((resolve) => setImmediate(resolve));
+        }
         return tasks.length;
     }
 }
@@ -77,7 +80,7 @@ describe('Lobby bot driver', function () {
             expect(scheduler.pending.map((task) => task.delayMs)).toEqual([LobbyBotDriver.MoveDelayMs]);
 
             // the person is the one to act, so the bots don't move
-            scheduler.runPending();
+            await scheduler.runPendingAsync();
             expect(moves.length).toBe(0);
             expect(scheduler.pending.length).toBe(0);
 
@@ -87,7 +90,7 @@ describe('Lobby bot driver', function () {
             // each run is one bot move, which schedules the next, until the person has something to do again
             let runs = 0;
             while (scheduler.pending.length > 0 && runs < 50) {
-                scheduler.runPending();
+                await scheduler.runPendingAsync();
                 runs++;
                 expect(moves.length).toBeLessThanOrEqual(runs);
             }
@@ -134,7 +137,7 @@ describe('Lobby bot driver', function () {
             driver.onStateChanged();
             let runs = 0;
             while (scheduler.pending.length > 0 && runs < LobbyBotDriver.MaxAnswersToOnePrompt + 10) {
-                scheduler.runPending();
+                await scheduler.runPendingAsync();
                 runs++;
             }
 

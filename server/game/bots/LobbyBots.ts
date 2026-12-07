@@ -5,7 +5,7 @@ import type { IBotCommand, RandomSource } from './BotChoices';
 import { BotPlayer } from './BotPlayer';
 import { createBotStrategy } from './strategies/BotStrategies';
 import type { BotStrategyName } from './strategies/BotStrategyName';
-import type { IBotStrategy } from './strategies/IBotStrategy';
+import type { IBotStrategy, IBotThinking } from './strategies/IBotStrategy';
 
 /** A seat a bot plays in a lobby's game (roadmap Track B, B3) */
 export interface ILobbyBotSeat {
@@ -66,6 +66,15 @@ export class LobbyBotDriver {
     private readonly handlers: ILobbyBotHandlers;
     private readonly errorMetadata: Record<string, unknown>;
     private task?: IScheduledTask;
+
+    /** A bot is thinking (Hard): no other move starts until it is done */
+    private thinking = false;
+
+    /** The slice the bot's thinking waits for: its task resumes it, and if the driver stops meanwhile it is told to stop */
+    private nextSlice?: { task: IScheduledTask; resume: (goOn: boolean) => void };
+
+    /** The lobby sent a new state while a bot was thinking: once it is done, the bots look again */
+    private stateChangedWhileThinking = false;
     private nextBot = 0;
     private lastAnswered: { playerId: string; promptUuid: string; count: number } | null = null;
     private disposed = false;
@@ -88,11 +97,15 @@ export class LobbyBotDriver {
 
     /** Called whenever the lobby has sent a new game state: a bot moves after {@link MoveDelayMs} if one has something to do */
     public onStateChanged(): void {
+        if (this.thinking) {
+            this.stateChangedWhileThinking = true;
+            return;
+        }
         if (this.disposed || this.task || this.game.isEnded) {
             return;
         }
 
-        this.task = this.scheduler.setTimeout(() => this.moveOneBot(), LobbyBotDriver.MoveDelayMs, {
+        this.task = this.scheduler.setTimeout(() => this.startMove(), LobbyBotDriver.MoveDelayMs, {
             message: 'LobbyBotDriver: error during a bot move',
             metadata: this.errorMetadata,
         });
@@ -103,31 +116,82 @@ export class LobbyBotDriver {
         this.disposed = true;
         this.task?.cancel();
         this.task = undefined;
+        // a bot in the middle of thinking stops there
+        const slice = this.nextSlice;
+        this.nextSlice = undefined;
+        slice?.task.cancel();
+        slice?.resume(false);
     }
 
-    private moveOneBot(): void {
+    /**
+     * Starts the next move. A bot that thinks (Hard) spends its time in slices, each a task of the scheduler, so the move
+     * as a whole is not a task the scheduler waits on: when the server shuts down it cancels the next slice, and the move
+     * ends there rather than hold up the shutdown.
+     */
+    private startMove(): void {
+        this.moveOneBotAsync().catch((error) => this.handlers.onError(error));
+    }
+
+    private async moveOneBotAsync(): Promise<void> {
         this.task = undefined;
         if (this.disposed || this.game.isEnded) {
             return;
         }
 
-        // whoever has something to answer, taking turns when several do (setup choices are made by everyone at once)
-        for (let offset = 0; offset < this.bots.length; offset++) {
-            const bot = this.bots[(this.nextBot + offset) % this.bots.length];
-            const command = this.decide(bot);
-            if (command) {
-                this.nextBot = (this.bots.indexOf(bot) + 1) % this.bots.length;
-                this.send(bot, command);
-                return;
+        // whoever has something to answer, taking turns when several do (setup choices are made by everyone at once). A
+        // bot that thinks (Hard) yields while it does, and the lobby may send new states meanwhile: those wait until it
+        // is done, rather than start another move
+        let move: { bot: BotPlayer; command: IBotCommand } | null = null;
+        this.thinking = true;
+        this.stateChangedWhileThinking = false;
+        try {
+            for (let offset = 0; offset < this.bots.length && !move; offset++) {
+                const bot = this.bots[(this.nextBot + offset) % this.bots.length];
+                const command = await this.decideAsync(bot);
+                if (this.disposed || this.game.isEnded) {
+                    return;
+                }
+                if (command) {
+                    move = { bot, command };
+                }
             }
+        } finally {
+            this.thinking = false;
+        }
+
+        if (move) {
+            this.nextBot = (this.bots.indexOf(move.bot) + 1) % this.bots.length;
+            this.send(move.bot, move.command);
+        } else if (this.stateChangedWhileThinking) {
+            // the game moved on while a bot thought, and its prompt went with it: look again at the new state
+            this.onStateChanged();
         }
     }
 
-    /** The bot's next message, or null when it has nothing to answer */
-    private decide(bot: BotPlayer): IBotCommand | null {
+    /** How a bot that thinks spends its time: in slices, each a task of the lobby's scheduler, against its clock */
+    private readonly thinkingClock: IBotThinking = {
+        yieldAsync: () => new Promise<boolean>((resolve) => {
+            if (this.disposed) {
+                resolve(false);
+                return;
+            }
+            const task = this.scheduler.setTimeout(() => {
+                this.nextSlice = undefined;
+                resolve(true);
+            }, 1, {
+                message: 'LobbyBotDriver: error while a bot was thinking',
+                metadata: this.errorMetadata,
+            });
+            this.nextSlice = { task, resume: resolve };
+        }),
+        now: () => this.scheduler.now(),
+    };
+
+    /** The bot's next message, or null when it has nothing to answer (or the game moved on while it thought) */
+    private async decideAsync(bot: BotPlayer): Promise<IBotCommand | null> {
         let choice;
         try {
-            choice = bot.decide();
+            choice = await bot.decideAsync(this.thinkingClock);
         } catch (error) {
             this.handlers.onError(error);
             return this.giveUp(bot);
