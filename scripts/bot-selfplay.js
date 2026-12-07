@@ -112,6 +112,7 @@ function playInOwnProcessAsync(seed, lineup) {
                 strategies: lineup,
                 decks: [],
                 decisionTimes: [],
+                firstPlayer: null,
                 errors: [{ message: hung ? `no result after ${gameTimeoutSeconds}s: an endless loop?` : `the game's process failed: ${stderr.split('\n').filter((l) => l.trim())
                     .slice(-3)
                     .join(' / ')}`, answerIndex: 0, recentAnswers: [] }],
@@ -142,6 +143,32 @@ function summariseStrategies(results) {
         const margin = 1.96 * Math.sqrt((rate * (1 - rate)) / entry.seats);
         return { ...entry, rate, margin };
     });
+}
+
+/**
+ * Wins (counted as in {@link summariseStrategies}) by seat, and by place in the first round's turn order (0 had the
+ * initiative, 1 played next, ...), over the games that ended: whether a seat's advantage comes from going first.
+ */
+function summariseSeats(results) {
+    const bySeat = Array.from({ length: playerCount }, () => ({ games: 0, wins: 0 }));
+    const byTurnPlace = Array.from({ length: playerCount }, () => ({ games: 0, wins: 0 }));
+    for (const result of results.filter((game) => game.outcome === 'ended')) {
+        const first = result.firstPlayer ? Number(result.firstPlayer.replace('bot', '')) - 1 : null;
+        for (let seat = 0; seat < playerCount; seat++) {
+            let share = 0;
+            if (result.winners.includes(`bot${seat + 1}`)) {
+                share = teams ? (result.winners.length === playerCount ? 0.5 : 1) : 1 / result.winners.length;
+            }
+            bySeat[seat].games++;
+            bySeat[seat].wins += share;
+            if (first !== null) {
+                const place = (seat - first + playerCount) % playerCount;
+                byTurnPlace[place].games++;
+                byTurnPlace[place].wins += share;
+            }
+        }
+    }
+    return { bySeat, byTurnPlace };
 }
 
 /** Each strategy's decisions and the time they took, over every game (whether or not it ended) */
@@ -227,6 +254,13 @@ function summariseDecisionTimes(results) {
         }
     }
 
+    const seats = summariseSeats(results);
+    if (ended.length > 0) {
+        const describe = (entries) => entries.map((entry, index) => `${index + 1}: ${entry.wins.toFixed(1)}/${entry.games}`).join(', ');
+        console.log(`Wins by seat: ${describe(seats.bySeat)}`);
+        console.log(`Wins by place in the first round's turn order (1 had the initiative): ${describe(seats.byTurnPlace)}`);
+    }
+
     const decisionTimes = summariseDecisionTimes(results);
     if (decisionTimes.length > 0) {
         console.log('Time to decide:');
@@ -236,7 +270,7 @@ function summariseDecisionTimes(results) {
     }
 
     if (jsonOut) {
-        fs.writeFileSync(jsonOut, JSON.stringify({ lineup, playerCount, teams, baseSeed, rotate, strategies, decisionTimes, results }, null, 2));
+        fs.writeFileSync(jsonOut, JSON.stringify({ lineup, playerCount, teams, baseSeed, rotate, strategies, seats, decisionTimes, results }, null, 2));
         console.log(`details: ${jsonOut}`);
     }
 })().catch((error) => {

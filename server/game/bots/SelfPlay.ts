@@ -1,7 +1,7 @@
 import seedrandom from 'seedrandom';
 import { Game } from '../core/Game';
 import type { GameConfiguration } from '../core/GameInterfaces';
-import { CardPool, GameErrorSeverity, SwuGameFormat } from '../core/Constants';
+import { CardPool, GameErrorSeverity, PhaseName, SwuGameFormat } from '../core/Constants';
 import { PromptType } from '../core/gameSteps/PromptInterfaces';
 import { Randomness } from '../core/Randomness';
 import { getUserWithDefaultsSet } from '../../Settings';
@@ -118,6 +118,9 @@ export interface ISelfPlayResult {
 
     /** How long each seat's bot took to decide, in seat order */
     decisionTimes: ISelfPlayDecisionTimes[];
+
+    /** Who had the initiative in the first round (`bot1`, ...), the first to act: null if the game never got that far */
+    firstPlayer: string | null;
     errors: ISelfPlayError[];
 }
 
@@ -201,7 +204,7 @@ export async function runSelfPlayGameAsync(options: ISelfPlayOptions): Promise<I
         await game.initialiseAsync();
     } catch (error) {
         recordError(error);
-        return { seed: options.seed, outcome: SelfPlayOutcome.Crashed, answers, rounds: 0, winners: [], strategies: strategyNames, decks: describeDecks(playerIds, decklists), decisionTimes: [], errors };
+        return { seed: options.seed, outcome: SelfPlayOutcome.Crashed, answers, rounds: 0, winners: [], strategies: strategyNames, decks: describeDecks(playerIds, decklists), decisionTimes: [], firstPlayer: null, errors };
     }
 
     const bots = playerIds.map((playerId, index) => new BotPlayer(game, playerId, strategies[index], random));
@@ -209,7 +212,11 @@ export async function runSelfPlayGameAsync(options: ISelfPlayOptions): Promise<I
 
     let outcome = SelfPlayOutcome.Stalled;
     let nextBot = 0;
+    let firstPlayer: string | null = null;
     while (answers < maxAnswers) {
+        if (!firstPlayer && game.currentPhase === PhaseName.Action) {
+            firstPlayer = game.initiativePlayer?.id ?? null;
+        }
         if (game.isEnded) {
             outcome = SelfPlayOutcome.Ended;
             break;
@@ -226,12 +233,24 @@ export async function runSelfPlayGameAsync(options: ISelfPlayOptions): Promise<I
             const bot = bots[seat];
             const isActionWindow = bot.player.currentPrompt().promptType === PromptType.ActionWindow;
             const started = performance.now();
-            const choice = bot.decide();
+            let choice: IBotChoice | null;
+            try {
+                choice = bot.decide();
+            } catch (error) {
+                // a bot that fails to decide is a crash too, reported with what led to it
+                recordError(error, 'thrown by the bot');
+                halted = true;
+                break;
+            }
             if (choice) {
                 recordDecisionTime(decisionTimes[seat], performance.now() - started, isActionWindow);
                 decision = { bot, choice };
                 nextBot = (seat + 1) % bots.length;
             }
+        }
+        if (halted) {
+            outcome = SelfPlayOutcome.Crashed;
+            break;
         }
         if (!decision) {
             outcome = SelfPlayOutcome.Stuck;
@@ -267,6 +286,7 @@ export async function runSelfPlayGameAsync(options: ISelfPlayOptions): Promise<I
         strategies: strategyNames,
         decks: describeDecks(playerIds, decklists),
         decisionTimes,
+        firstPlayer,
         errors,
     };
 }

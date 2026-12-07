@@ -307,8 +307,9 @@ export class RulesOfThumbStrategy implements IBotStrategy {
         if (highlighted?.isUnit()) {
             return highlighted;
         }
+        // a unit it chose that has left play since (defeated, say) attacks nothing: this prompt is for some other attack
         const card = this.intent?.kind === IntentKind.Attack ? this.intent.card : null;
-        return card?.isUnit() && (/\btarget for attack\b/i).test(text) ? card : null;
+        return card?.isUnit() && view.isInArena(card) && (/\btarget for attack\b/i).test(text) ? card : null;
     }
 
     private chooseAttackTarget(choices: IBotChoice[], attacker: IUnitCard, view: BotBoardView): IBotChoice | null {
