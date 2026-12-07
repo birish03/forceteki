@@ -295,6 +295,15 @@ export class TestClient {
         });
     }
 
+    /** Track B: the lobby's owner gives the bot with this player id a deck, as the client's bot seat does (`LobbyBotSeats`). */
+    public async changeBotDeckAsync(lobbyId: string, botId: string, deck: ISwuDbFormatDecklist): Promise<SupertestResponse> {
+        return await this.withAuthCookie(this.harness.api.post(`/api/lobby/${lobbyId}/change-bot-deck`)).send({
+            botId,
+            deck,
+            ...this.identityFields(),
+        });
+    }
+
     /**
      * Saves preferences for the authenticated caller. Like the real client, a
      * logged-in client sends just the preferences and its session, so the server looks the account up.

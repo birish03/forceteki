@@ -115,6 +115,7 @@ export const routeAuthManifest: readonly IRouteAuthRow[] = [
 
     // a 403, but for being outside the lobby rather than for being anonymous
     { method: 'post', path: '/api/lobby/:lobbyId/change-deck', access: 'anonymous-ok', unauthenticated: served(403, { errorCode: 'NotLobbyMember' }) },
+    { method: 'post', path: '/api/lobby/:lobbyId/change-bot-deck', access: 'anonymous-ok', unauthenticated: served(403, { errorCode: 'NotLobbyMember' }) },
 
     { method: 'get', path: '/api/ongoing-games', access: 'public', unauthenticated: served(200) },
 

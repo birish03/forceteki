@@ -1,7 +1,9 @@
 import { CardPool, GamesToWinMode, RematchMode, SwuGameFormat } from '../../../../server/game/core/Constants';
 import { PromptType } from '../../../../server/game/core/gameSteps/PromptInterfaces';
 import { LobbyBotDriver } from '../../../../server/game/bots/LobbyBots';
+import { BotDeckChangeRefusal } from '../../../../server/gamenode/Lobby';
 import { CommandRejectionReason } from '../../../../server/gamenode/SocketCommands';
+import { DeckValidationFailureReason } from '../../../../server/utils/deck/DeckInterfaces';
 import { serverIntegration } from '../../../helpers/server/ServerIntegrationHelper';
 import type { ServerTestHarness } from '../../../helpers/server/ServerTestHarness';
 import type { TestClient } from '../../../helpers/server/TestClient';
@@ -155,6 +157,122 @@ describe('Bots', function () {
             // what no client can see: the server lets the lobby go, with its game and bots, even though bots are still in
             // it (that the bots stop with the game is LobbyBotDriver.spec.ts)
             expect(harness.server.lobbyCount).toBe(0);
+        });
+
+        describe('are given a deck by the lobby\'s owner', function () {
+            const leadersAndBase = (user: any) => [user.deck.leader?.id, user.deck.secondLeader?.id, user.deck.base?.id];
+
+            it('which everyone sees, when it is legal in the lobby', async function () {
+                const harness = contextRef.harness;
+                const owner = await lobbyWithBotsAsync(harness, 'rules');
+                const guest = harness.createClient();
+                await guest.connectAsync({ lobbyId: owner.lobbyId });
+                const ownDeck = leadersAndBase(owner.ownLobbyEntry);
+
+                const response = await owner.changeBotDeckAsync(owner.lobbyId, botsIn(owner)[0].id, twinSunsDeck(harness));
+
+                expect(response.status).toBe(200);
+                for (const client of [owner, guest]) {
+                    expect(leadersAndBase(botsIn(client)[0])).withContext(client.id)
+                        .toEqual(ownDeck);
+                }
+            });
+
+            it('and play it in the next game', async function () {
+                const harness = contextRef.harness;
+                const owner = await lobbyWithBotsAsync(harness, 'rules', 'rules');
+                const botId = botsIn(owner)[0].id;
+                await owner.changeBotDeckAsync(owner.lobbyId, botId, twinSunsDeck(harness));
+                const botDeck = leadersAndBase(botsIn(owner)[0]);
+
+                await owner.setReadyStatusAsync(true);
+                await owner.startGameAsync();
+
+                // the lobby names a deck's cards by set code, the game by their printing
+                const botPlayer = owner.gameState.players[botId];
+                const setCode = (card: any) => `${card.setId.set}_${String(card.setId.number).padStart(3, '0')}`;
+                expect([...botPlayer.leaders.map(setCode), setCode(botPlayer.base)]).toEqual(botDeck);
+            });
+
+            it('but keep the deck they have when the new one is not legal, and the owner is told why', async function () {
+                const harness = contextRef.harness;
+                const owner = await lobbyWithBotsAsync(harness, 'rules');
+                const before = leadersAndBase(botsIn(owner)[0]);
+
+                const response = await owner.changeBotDeckAsync(owner.lobbyId, botsIn(owner)[0].id, harness.decklists.undersizedDecklist({ format: SwuGameFormat.TwinSuns, cardPool: CardPool.Unlimited }));
+
+                expect(response.status).toBe(400);
+                expect(response.body.errorCode).toBe(BotDeckChangeRefusal.IllegalDeck);
+                expect(Object.keys(response.body.importDeckErrors)).toContain(DeckValidationFailureReason.MinDecklistSizeNotMet);
+                expect(leadersAndBase(botsIn(owner)[0])).toEqual(before);
+            });
+
+            describe('only', function () {
+                interface IBotDeckRefusal {
+                    sent: string;
+                    status: number;
+                    errorCode: string;
+                    setUpAsync: (harness: ServerTestHarness) => Promise<{ sender: TestClient; owner: TestClient }>;
+                    botIdOf?: (owner: TestClient) => string;
+                }
+
+                const refusals: IBotDeckRefusal[] = [
+                    {
+                        sent: 'by the lobby\'s owner',
+                        status: 403,
+                        errorCode: BotDeckChangeRefusal.NotLobbyOwner,
+                        setUpAsync: async (harness) => {
+                            const owner = await lobbyWithBotsAsync(harness, 'rules');
+                            const guest = harness.createClient();
+                            await guest.connectAsync({ lobbyId: owner.lobbyId });
+                            return { sender: guest, owner };
+                        },
+                    },
+                    {
+                        sent: 'by a player in the lobby',
+                        status: 403,
+                        errorCode: 'NotLobbyMember',
+                        setUpAsync: async (harness) => {
+                            const owner = await lobbyWithBotsAsync(harness, 'rules');
+                            const outsider = await harness.openLobbyAsync({}, { config: twinSunsBestOfOne, deck: twinSunsDeck(harness), isPrivate: true });
+                            return { sender: outsider, owner };
+                        },
+                    },
+                    {
+                        sent: 'for a bot',
+                        status: 400,
+                        errorCode: BotDeckChangeRefusal.NoSuchBot,
+                        setUpAsync: async (harness) => {
+                            const owner = await lobbyWithBotsAsync(harness, 'rules');
+                            return { sender: owner, owner };
+                        },
+                        botIdOf: (owner) => owner.id,
+                    },
+                    {
+                        sent: 'between games',
+                        status: 400,
+                        errorCode: BotDeckChangeRefusal.GameInProgress,
+                        setUpAsync: async (harness) => {
+                            const owner = await gameWithBotsAsync(harness, 'rules', 'rules');
+                            return { sender: owner, owner };
+                        },
+                    },
+                ];
+
+                for (const refusal of refusals) {
+                    it(refusal.sent, async function () {
+                        const harness = contextRef.harness;
+                        const { sender, owner } = await refusal.setUpAsync(harness);
+                        const before = botsIn(owner).map(leadersAndBase);
+
+                        const response = await sender.changeBotDeckAsync(owner.lobbyId, (refusal.botIdOf ?? ((client) => botsIn(client)[0].id))(owner), twinSunsDeck(harness));
+
+                        expect(response.status).toBe(refusal.status);
+                        expect(response.body.errorCode).toBe(refusal.errorCode);
+                        expect(botsIn(owner).map(leadersAndBase)).toEqual(before);
+                    });
+                }
+            });
         });
 
         describe('are refused', function () {

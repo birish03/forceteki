@@ -202,6 +202,23 @@ export interface RematchRequest {
     mode: RematchMode;
 }
 
+/** Why a lobby did not change a bot's deck (see {@link Lobby.changeBotDeck}) */
+export enum BotDeckChangeRefusal {
+    NotLobbyOwner = 'NotLobbyOwner',
+    NoSuchBot = 'NoSuchBot',
+    GameInProgress = 'GameInProgress',
+
+    /** The deck is not legal in the lobby's format and card pool; the result's `importDeckErrors` say why */
+    IllegalDeck = 'IllegalDeck',
+}
+
+export interface IBotDeckChangeResult {
+
+    /** Absent when the bot has the new deck */
+    refusal?: BotDeckChangeRefusal;
+    importDeckErrors?: IDeckValidationFailures;
+}
+
 export class Lobby {
     private static readonly MaxGameMessageErrors = 100;
 
@@ -2999,6 +3016,40 @@ export class Lobby {
         this.users.push(bot);
         logger.info(`Lobby: added bot ${username} (${strategy}), id: ${bot.id} (${this.users.length} user(s))`, { lobbyId: this.id, userId: owner.id });
         this.gameChat.addMessage('{0} has joined the lobby', this.lobbyChatPlayer(bot));
+    }
+
+    /**
+     * Track B: the lobby's owner gives one of its bots a deck of their choosing, between games (`POST
+     * /api/lobby/:lobbyId/change-bot-deck`). A bot cannot fix a deck, so only one that is legal as it stands is taken;
+     * otherwise the bot keeps the deck it has.
+     */
+    public changeBotDeck(callerId: string, botId: string, deck: ISwuDbFormatDecklist): IBotDeckChangeResult {
+        if (callerId !== this.lobbyOwnerId) {
+            return { refusal: BotDeckChangeRefusal.NotLobbyOwner };
+        }
+        const bot = this.users.find((user) => user.bot && user.id === botId);
+        if (!bot) {
+            return { refusal: BotDeckChangeRefusal.NoSuchBot };
+        }
+        if (this.game) {
+            return { refusal: BotDeckChangeRefusal.GameInProgress };
+        }
+
+        const validation: IDeckValidationProperties = { format: this.gameFormat, cardPool: this.cardPool };
+        const importDeckErrors = this.deckValidator.validateSwuDbDeck(deck, validation);
+        if (Object.keys(importDeckErrors).length > 0) {
+            return { refusal: BotDeckChangeRefusal.IllegalDeck, importDeckErrors };
+        }
+
+        bot.deck = new Deck(deck, this.cardDataGetter);
+        bot.deckValidationErrors = this.deckValidator.validateInternalDeck(bot.deck.getDecklist(), validation);
+        if (this.winHistory.gamesToWinMode === GamesToWinMode.BestOfOne) {
+            this.winHistory.deckChangedSinceLastGame = true;
+        }
+        logger.info(`Lobby: owner gave bot ${bot.username} a deck`, { lobbyId: this.id, userId: callerId });
+        this.updateUserLastActivity(callerId);
+
+        return {};
     }
 
     /** Track B: the host takes a bot out of the lobby, between games */
