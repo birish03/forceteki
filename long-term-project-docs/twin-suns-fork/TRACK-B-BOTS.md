@@ -53,6 +53,38 @@ names every seat as the server does.
 - Client: `watchBots.test.tsx` (the request, starting and opening the board, the panel's messages and status) and
   `SpectatorChat.test.tsx` (every seat named in a four-player log).
 
+### The free-for-all standing score
+
+The game ends after the first elimination and the most base HP wins (12.7.1), so only Hard's standing against its best
+rival decides it. The board score used to count a point of damage to any opponent's base as a point. It now weighs
+each rival's base by how they stand (`rivalBaseDamage`, `rivalFocus` in `BoardScore.ts`): a softmax over the rivals'
+base HP, so the leader's base counts most and one far behind little (6 HP behind is about a third of the leader's
+share; near the end, 2 HP). In all it is worth a point a rival, as before, only aimed at the leaders. 2v2 and games of
+two are scored as before.
+
+200 four-player games each, Hard against three Normals, the same 50 deals (seed `b6-ffa4`, `--decks bot`), each deal
+with Hard in every seat. "Standing" is Hard's base HP at the end less the most any other player has left; the
+differences are paired by deal, with 95% margins:
+
+| Hard | Won | Standing | Eliminated | Against before, won | Standing |
+|---|---|---|---|---|---|
+| before: a point a point | 33.6% | −4.38 | 22.5% | | |
+| ⅓ a rival in all | 30.2% | −5.88 | 31.0% | −3.4 (±8.6) | −1.5 (±1.5) |
+| **1 a rival (now)** | **38.6%** | −3.20 | 26.0% | +5.0 (±7.4) | +1.2 (±1.2) |
+| 4/3 a rival | 37.0% | −2.84 | 22.5% | +3.4 (±8.8) | +1.5 (±1.7) |
+
+So aiming at the leaders helps, and less damage in all hurts. Normal won 20–23% of its seats in the same games; a fair
+share is 25%. No difference is certain on its own at this size, but the two settings at or above a point a rival both
+beat the old score on every count, so the default is 1. A test position whose two rivals' bases differed by 5 HP now
+has them level: with one ahead, Hard brings that one down with its big unit rather than trade (which is fair play in
+free for all).
+
+The first run (`b6-ffa4`, the old score) also shows the earlier "no clear gain in free for all" (40 games) was noise:
+over 200 games Hard won 33.6% against a fair 25%, and was eliminated less often than Normal (22.5% against 30.5%).
+
+Self-play's summary now gives each strategy's mean standing at the end, and `--variants` runs strategies with settings
+of their own (`{ "hardS3": { "strategy": "hard", "weights": { "rivalBaseDamage": 1 } } }`), `--logs` each game's log.
+
 ### A crash self-play found
 
 Fortune and Glory's bounty ("a friendly unit captures a non-leader unit"), collected by a player with no unit, checked
