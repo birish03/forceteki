@@ -132,6 +132,8 @@ describe('Bot test positions', function () {
             expect(context.tielnFighter).toBeInZone('spaceArena');
         });
 
+        // two players, so the AT-ST can only be a threat to the bot: with a third, looking ahead Hard would rather leave it
+        // to attack the third player, which is fair in free for all
         it('uses a removal event on the biggest threat, not the first one offered', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',
@@ -141,8 +143,7 @@ describe('Bot test positions', function () {
                     resources: 10,
                     hasInitiative: true,
                 },
-                player2: { groundArena: ['battlefield-marine', 'atst'] },
-                player3: { groundArena: ['death-star-stormtrooper'] },
+                player2: { groundArena: ['battlefield-marine', 'atst', 'death-star-stormtrooper'] },
             });
             const { context } = contextRef;
 

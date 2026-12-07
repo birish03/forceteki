@@ -124,7 +124,7 @@ describe('Hard bot', function () {
             const { context } = contextRef;
             const clock = countingClock();
 
-            const choice = await botFor(context.player1.player.id, new HardStrategy({ maxTries: 4 })).decideAsync(clock);
+            const choice = await botFor(context.player1.player.id, new HardStrategy({ maxTries: 4, lookAhead: 0 })).decideAsync(clock);
 
             expect(choice).not.toBeNull();
             expect(clock.yields).toBe(4);

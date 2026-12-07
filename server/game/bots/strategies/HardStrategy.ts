@@ -38,7 +38,8 @@ export const DEFAULT_HARD_MAX_TRIES = 40;
 /** The table is happy to wait up to about 4 seconds for a bot's action (B4's limit): this keeps a margin */
 export const DEFAULT_HARD_MAX_THINK_MS = 3000;
 
-export const DEFAULT_HARD_LOOK_AHEAD = 0;
+/** In self-play, looking 3 ahead won about 10 points of win share more than not looking ahead (TRACK-B-BOTS.md) */
+export const DEFAULT_HARD_LOOK_AHEAD = 3;
 
 /** When it looks ahead, the share of its thinking time for trying actions: the rest is for playing the best on */
 const TRYING_SHARE = 0.6;
