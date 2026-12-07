@@ -1,7 +1,8 @@
 import seedrandom from 'seedrandom';
 import { Game } from '../core/Game';
 import type { GameConfiguration } from '../core/GameInterfaces';
-import { CardPool, GameErrorSeverity, PhaseName, SwuGameFormat } from '../core/Constants';
+import { CardPool, EventName, GameErrorSeverity, PhaseName, SwuGameFormat } from '../core/Constants';
+import type { Player } from '../core/Player';
 import { PromptType } from '../core/gameSteps/PromptInterfaces';
 import { Randomness } from '../core/Randomness';
 import { getUserWithDefaultsSet } from '../../Settings';
@@ -16,6 +17,7 @@ import { BotPlayer } from './BotPlayer';
 import { gameLogLines } from './GameLogText';
 import { chooseBotDecklist } from './BotDecks';
 import { createBotStrategy } from './strategies/BotStrategies';
+import { unitValue } from './strategies/BotEvaluation';
 import { BotStrategyName } from './strategies/BotStrategyName';
 import type { IBotStrategy, IBotThinking } from './strategies/IBotStrategy';
 
@@ -56,6 +58,12 @@ export interface ISelfPlayOptions {
 
     /** Return the game's log as text in {@link ISelfPlayResult.gameLog}, to read what the bots did. Default false. */
     keepGameLog?: boolean;
+
+    /**
+     * Record each player's board at the end of every action phase in {@link ISelfPlayResult.roundEnds}, to learn from
+     * (`scripts/bot-learn-unit-values.js`). Default false.
+     */
+    recordRoundEnds?: boolean;
 }
 
 
@@ -143,6 +151,27 @@ export interface ISelfPlayResult {
 
     /** The game's log, one line a message, when {@link ISelfPlayOptions.keepGameLog} asked for it */
     gameLog?: string[];
+
+    /** Each player's board at the end of each action phase, when {@link ISelfPlayOptions.recordRoundEnds} asked for it */
+    roundEnds?: ISelfPlayRoundEnd[];
+}
+
+/** Every player's board at the end of an action phase, in seat order */
+export interface ISelfPlayRoundEnd {
+    round: number;
+    players: ISelfPlayBoard[];
+}
+
+/** A player's board at the end of an action phase */
+export interface ISelfPlayBoard {
+
+    /** Base HP left: 0 once it is defeated */
+    baseHp: number;
+    handSize: number;
+    resources: number;
+
+    /** The units they control in the arenas, by internal name, each with its value by its stats ({@link unitValue}) */
+    units: { name: string; value: number }[];
 }
 
 /** A player's base as a self-play game stopped */
@@ -242,6 +271,14 @@ export async function runSelfPlayGameAsync(options: ISelfPlayOptions): Promise<I
     }
 
     const bots = playerIds.map((playerId, index) => new BotPlayer(game, playerId, strategies[index], random));
+    const roundEnds: ISelfPlayRoundEnd[] = [];
+    if (options.recordRoundEnds) {
+        game.on(EventName.OnPhaseEndedCleanup, (event: { phase?: PhaseName }) => {
+            if (event?.phase === PhaseName.Action && !game.isSimulating) {
+                roundEnds.push({ round: game.roundNumber, players: game.getPlayers().map(boardOf) });
+            }
+        });
+    }
     const decisionTimes: ISelfPlayDecisionTimes[] = bots.map(() => ({ decisions: 0, totalMs: 0, slowestMs: 0, actionDecisions: 0, actionTotalMs: 0 }));
 
     let outcome = SelfPlayOutcome.Stalled;
@@ -328,6 +365,16 @@ export async function runSelfPlayGameAsync(options: ISelfPlayOptions): Promise<I
         })),
         errors,
         gameLog: options.keepGameLog ? gameLogLines(game) : undefined,
+        roundEnds: options.recordRoundEnds ? roundEnds : undefined,
+    };
+}
+
+function boardOf(player: Player): ISelfPlayBoard {
+    return {
+        baseHp: player.baseDefeated ? 0 : Math.max(0, player.base.remainingHp),
+        handSize: player.hand.length,
+        resources: player.resources.length,
+        units: player.getArenaUnits().map((unit) => ({ name: unit.internalName, value: unitValue(unit) })),
     };
 }
 

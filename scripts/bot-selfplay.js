@@ -4,7 +4,7 @@
 //   node scripts/bot-selfplay.js [--games 20] [--players 4] [--teams] [--seed base] [--max-answers 4000]
 //                                [--json out.json] [--game-timeout 120] [--parallel 1] [--strategies random]
 //                                [--no-rotate] [--replay <seed>] [--decks random|bot]
-//                                [--variants variants.json] [--logs <dir>]
+//                                [--variants variants.json] [--logs <dir>] [--round-ends]
 //
 // --teams plays 2v2 Twin Suns (4 players): bot1 and bot3 against bot2 and bot4.
 //
@@ -30,6 +30,9 @@
 // then use beside the strategies' own (a Hard bot's settings are its IHardStrategyOptions).
 //
 // --logs writes each game's log to <dir>/<seed>-<strategies>.txt, to read what the bots did.
+//
+// --round-ends records every player's board at the end of each action phase in --json's results, to learn unit values
+// from (scripts/bot-learn-unit-values.js).
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
@@ -53,6 +56,7 @@ const teams = args.includes('--teams');
 const decks = option('decks', 'random');
 const variantsFile = option('variants', null);
 const logDir = option('logs', null);
+const recordRoundEnds = args.includes('--round-ends');
 // internal: play one game in this process and print its result as JSON (how each game's own process is run)
 const playOneSeed = option('play-one', null);
 
@@ -126,6 +130,7 @@ function playInOwnProcessAsync(seed, lineup) {
             ...(teams ? ['--teams'] : []),
             ...(variantsFile ? ['--variants', variantsFile] : []),
             ...(logDir ? ['--logs', logDir] : []),
+            ...(recordRoundEnds ? ['--round-ends'] : []),
         ]);
         let stdout = '';
         let stderr = '';
@@ -285,6 +290,7 @@ function summariseDecisionTimes(results) {
             cardDataGetter, deckValidator, seed: playOneSeed, playerCount, teams, maxAnswers, decks,
             strategies: lineup.map(createStrategy),
             keepGameLog: !!logDir,
+            recordRoundEnds,
         });
         // a variant is reported by its own name, not its strategy's
         result.strategies = lineup;

@@ -2,6 +2,7 @@ import { PhaseName } from '../../core/Constants';
 import type { Player } from '../../core/Player';
 import type { BotBoardView } from '../BotBoardView';
 import { attackPower, baseDamageWeight, eliminationValue, unitValue } from './BotEvaluation';
+import { LEARNED_UNIT_VALUES } from './LearnedUnitValues';
 
 // The board score (roadmap Track B, B4 step 3): how good a board is for the bot's side, in the points BotEvaluation uses
 // (about one point per point of base damage). The Hard bot plays each of its actions out in a simulation and keeps the
@@ -44,9 +45,10 @@ export interface IBoardScoreWeights {
     /**
      * Free for all, where the most base HP at the end wins (CR 12.7.1): what a point of damage to the bot's rivals is
      * worth in all, shared among them by how they stand ({@link rivalFocus}). Only the bot's standing against its best
-     * rival decides the game, so damage to a rival is worth most when that rival leads, and a point off the bot's own
-     * base, which costs it against all of them, outweighs a point off any one. 0 weighs each opponent's base as in a
-     * game of two: a point a point early on, by Normal's weights near the end.
+     * rival decides the game, so damage to a rival is worth most when that rival leads. At 1 or less, a point off the
+     * bot's own base, which costs it against all of them, outweighs a point off any one; above 1 the bot leans towards
+     * attacking. 0 weighs each opponent's base as in a game of two: a point a point early on, by Normal's weights near
+     * the end.
      */
     rivalBaseDamage: number;
 
@@ -56,6 +58,12 @@ export interface IBoardScoreWeights {
      * a rival a third as far behind does.
      */
     rivalFocus: number;
+
+    /**
+     * How much of each unit's learned value (LearnedUnitValues.ts, from self-play) to add to its value by its stats: 0
+     * values every unit by its stats alone, 1 by what it was worth in self-play
+     */
+    learnedUnitValue: number;
 }
 
 export const DEFAULT_BOARD_SCORE_WEIGHTS: Readonly<IBoardScoreWeights> = {
@@ -71,6 +79,7 @@ export const DEFAULT_BOARD_SCORE_WEIGHTS: Readonly<IBoardScoreWeights> = {
     threat: 1,
     rivalBaseDamage: 0,
     rivalFocus: 6,
+    learnedUnitValue: 0,
 };
 
 /** A board score and its parts, each in points, so that a spec or a tuning run can see what moved */
@@ -117,9 +126,16 @@ export class BoardScorer {
     private readonly references = new Map<Player, IBaseReference>();
 
     private readonly weights: Readonly<IBoardScoreWeights>;
+    private readonly learnedUnitValues: Readonly<Record<string, number>>;
 
-    public constructor(referenceView: BotBoardView, weights: Readonly<Partial<IBoardScoreWeights>> = {}) {
+    /** `learnedUnitValues` by internal name, for a spec: default those learned from self-play ({@link LEARNED_UNIT_VALUES}) */
+    public constructor(
+        referenceView: BotBoardView,
+        weights: Readonly<Partial<IBoardScoreWeights>> = {},
+        learnedUnitValues: Readonly<Record<string, number>> = LEARNED_UNIT_VALUES
+    ) {
         this.weights = { ...DEFAULT_BOARD_SCORE_WEIGHTS, ...weights };
+        this.learnedUnitValues = learnedUnitValues;
         const view = referenceView;
         const rivalShares = this.rivalShares(view);
         for (const player of view.game.getPlayers()) {
@@ -233,7 +249,7 @@ export class BoardScorer {
         for (const player of view.game.getPlayers()) {
             const sign = view.me.isFriendlyTo(player) ? 1 : -1;
             for (const unit of view.unitsOf(player)) {
-                score += sign * unitValue(unit);
+                score += sign * (unitValue(unit) + (this.learnedUnitValues[unit.internalName] ?? 0) * this.weights.learnedUnitValue);
                 for (const upgrade of unit.upgrades) {
                     if (!upgrade.isTokenUpgrade()) {
                         score += (view.isFriendly(upgrade) ? 1 : -1) * this.weights.upgrade;

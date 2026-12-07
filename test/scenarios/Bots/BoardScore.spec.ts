@@ -1,5 +1,5 @@
 import { BotBoardView } from '../../../server/game/bots/BotBoardView';
-import type { IBoardScore } from '../../../server/game/bots/strategies/BoardScore';
+import type { IBoardScore, IBoardScoreWeights } from '../../../server/game/bots/strategies/BoardScore';
 import { BoardScorer } from '../../../server/game/bots/strategies/BoardScore';
 import { EventName } from '../../../server/game/core/Constants';
 
@@ -7,10 +7,10 @@ import { EventName } from '../../../server/game/core/Constants';
 // that obvious changes score the right way round; the weights themselves are tuned by self-play.
 describe('Bot board score', function () {
     integration(function (contextRef) {
-        /** Scores boards for player1 against the board as it is now */
-        const scorerForPlayer1 = () => {
+        /** Scores boards for player1 against the board as it is now, with these weights and learned unit values */
+        const scorerForPlayer1 = (weights: Partial<IBoardScoreWeights> = {}, learnedUnitValues?: Record<string, number>) => {
             const view = new BotBoardView(contextRef.context.game, contextRef.context.player1.player);
-            const scorer = new BoardScorer(view);
+            const scorer = new BoardScorer(view, weights, learnedUnitValues);
             return () => scorer.score(view).total;
         };
 
@@ -116,6 +116,39 @@ describe('Bot board score', function () {
 
             expect(onPlayer2).toBe(start + 3);
             expect(score()).toBe(start + 3);
+        });
+
+        it('free for all with the standing score, counts damage to the leading rival above damage to one far behind, and a point off its own base above a point off any one rival', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {},
+                player2: {},
+                player3: {},
+                player4: {},
+            });
+            const { context } = contextRef;
+            context.setDamage(context.p3Base, 12);
+            context.setDamage(context.p4Base, 6);
+            const score = scorerForPlayer1({ rivalBaseDamage: 1 });
+            const start = score();
+
+            /** The score with `amount` more damage on `base`, which is then put back */
+            const withDamage = (base, amount: number) => {
+                context.setDamage(base, base.damage + amount);
+                const scored = score();
+                context.setDamage(base, base.damage - amount);
+                return scored - start;
+            };
+
+            const onLeader = withDamage(context.p2Base, 2);
+            const onMiddle = withDamage(context.p4Base, 2);
+            const onTrailing = withDamage(context.p3Base, 2);
+            expect(onTrailing).toBeGreaterThan(0);
+            expect(onMiddle).toBeGreaterThan(onTrailing);
+            expect(onLeader).toBeGreaterThan(onMiddle);
+            // the shares add up to the whole: even to the leader, a point is worth less than a point off the bot's own base
+            expect(onLeader / 2).toBeLessThan(1);
+            expect(-withDamage(context.p1Base, 1)).toBe(1);
         });
 
         it('in 2v2, counts an enemy base defeated far above damage, and the win above all', async function () {
@@ -247,6 +280,31 @@ describe('Bot board score', function () {
             context.exhaustCard(context.wampa);
 
             expect(score()).toBeGreaterThan(start);
+        });
+
+        it('adds each unit\'s learned value to its value by its stats, as much of it as learnedUnitValue says', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { groundArena: ['wampa'] },
+                player2: { groundArena: ['battlefield-marine'] },
+            });
+            const { context } = contextRef;
+            const learned = { wampa: 5, 'battlefield-marine': -2 };
+            const byStats = scorerForPlayer1({}, learned);
+            const halfLearned = scorerForPlayer1({ learnedUnitValue: 0.5 }, learned);
+            const fullyLearned = scorerForPlayer1({ learnedUnitValue: 1 }, learned);
+            const starts = [byStats(), halfLearned(), fullyLearned()];
+            const changes = () => [byStats(), halfLearned(), fullyLearned()].map((now, index) => now - starts[index]);
+
+            context.player1.moveCard(context.wampa, 'discard');
+            const [lostByStats, lostHalf, lostFully] = changes();
+            expect(lostHalf).toBeCloseTo(lostByStats - 2.5);
+            expect(lostFully).toBeCloseTo(lostByStats - 5);
+
+            context.player2.moveCard(context.battlefieldMarine, 'discard');
+            const [bothByStats, , bothFully] = changes();
+            // an enemy unit worth less than its stats is less of a loss to its player
+            expect(bothFully - lostFully).toBeCloseTo(bothByStats - lostByStats - 2);
         });
 
         it('counts holding the initiative for the bot', async function () {
