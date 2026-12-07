@@ -19,6 +19,7 @@ import {
     judgeAttack,
     keepValue,
     readEffect,
+    resourcePreference,
     threatValue,
     unitValue,
 } from './BotEvaluation';
@@ -562,7 +563,7 @@ export class RulesOfThumbStrategy implements IBotStrategy {
                 .filter((choice) => choice.kind === BotChoiceKind.Card && !selected.has(choice.cardUuid))
                 .map((choice) => ({ choice, card: view.visibleCard(choice.cardUuid) }))
                 .filter((entry) => entry.card)
-                .sort((a, b) => keepValue(a.card, view) - keepValue(b.card, view));
+                .sort((a, b) => resourcePreference(b.card, view) - resourcePreference(a.card, view));
             if (candidates.length > 0) {
                 return candidates[0].choice;
             }
