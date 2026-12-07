@@ -59,7 +59,7 @@ describe('BotWatch', function () {
         it('shows the watcher every player\'s hand and resources, which another spectator does not see', async function () {
             const harness = contextRef.harness;
             const watcher = await watchAsync(harness, ['rules', 'rules', 'rules']);
-            // through their mulligans and resources
+            // through their mulligans and resources (the bots play at random, so they may get further)
             await letBotsMoveAsync(harness, 30);
 
             for (const [seat, player] of Object.entries<any>(watcher.gameState.players)) {
@@ -67,7 +67,7 @@ describe('BotWatch', function () {
                 expect(hand.length).withContext(seat)
                     .toBeGreaterThan(0);
                 expect(resources.length).withContext(seat)
-                    .toBe(2);
+                    .toBeGreaterThanOrEqual(2);
                 for (const card of [...hand, ...resources]) {
                     expect(card.name).withContext(`${seat}'s card`)
                         .toBeDefined();
