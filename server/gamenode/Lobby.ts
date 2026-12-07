@@ -3075,7 +3075,7 @@ export class Lobby {
 
     /**
      * Development: the watcher of a game of bots changes how its bots play (pausing them, how long they wait before each
-     * move, how long Hard thinks and how many tries it takes): an {@link IBotWatchChange}
+     * move, how long Hard thinks, how many tries it takes and how far it looks ahead): an {@link IBotWatchChange}
      */
     private setBotWatch(socket: Socket, ...args: unknown[]): void {
         rejectCommandUnless(this.isBotWatcher(socket), CommandRejectionReason.NotAllowed, 'only the person watching a game of bots may change how they play');
@@ -3088,8 +3088,12 @@ export class Lobby {
             driver.setMoveDelay(change.moveDelayMs);
         }
         const budget = driver.thinkingBudget;
-        if (budget && (change.maxThinkMs != null || change.maxTries != null)) {
-            driver.setThinkingBudget({ maxThinkMs: change.maxThinkMs ?? budget.maxThinkMs, maxTries: change.maxTries ?? budget.maxTries });
+        if (budget && (change.maxThinkMs != null || change.maxTries != null || change.lookAhead != null)) {
+            driver.setThinkingBudget({
+                maxThinkMs: change.maxThinkMs ?? budget.maxThinkMs,
+                maxTries: change.maxTries ?? budget.maxTries,
+                lookAhead: change.lookAhead ?? budget.lookAhead,
+            });
         }
         if (change.paused === true) {
             driver.pause();

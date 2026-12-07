@@ -1,5 +1,5 @@
 import { LobbyBotDriver } from '../../../../server/game/bots/LobbyBots';
-import { DEFAULT_HARD_MAX_THINK_MS, DEFAULT_HARD_MAX_TRIES } from '../../../../server/game/bots/strategies/HardStrategy';
+import { DEFAULT_HARD_LOOK_AHEAD, DEFAULT_HARD_MAX_THINK_MS, DEFAULT_HARD_MAX_TRIES } from '../../../../server/game/bots/strategies/HardStrategy';
 import { CommandRejectionReason, LobbyCommand } from '../../../../server/gamenode/SocketCommands';
 import { serverIntegration } from '../../../helpers/server/ServerIntegrationHelper';
 import type { ServerTestHarness } from '../../../helpers/server/ServerTestHarness';
@@ -8,7 +8,8 @@ import type { TestClient } from '../../../helpers/server/TestClient';
 /**
  * Development: a game of bots that one signed-in person watches (`POST /api/start-bot-game`, the client's Test tab). The
  * watcher is a spectator who sees every hand and resource, and may pause the bots, have them make one move at a time,
- * and change how long they wait between moves and how long Hard thinks (`setBotWatch`, `stepBots`; `BotWatch.ts`).
+ * and change how long they wait between moves, how long Hard thinks and how far it looks ahead (`setBotWatch`, `stepBots`;
+ * `BotWatch.ts`).
  */
 describe('BotWatch', function () {
     /** The lobby of the game of bots each watcher started */
@@ -23,6 +24,9 @@ describe('BotWatch', function () {
         await watcher.connectAsync({ spectator: true });
         return watcher;
     }
+
+    /** Hard's thinking budget unless the watcher changes it */
+    const defaultBudget = { maxTries: DEFAULT_HARD_MAX_TRIES, maxThinkMs: DEFAULT_HARD_MAX_THINK_MS, lookAhead: DEFAULT_HARD_LOOK_AHEAD };
 
     /** How many game states the client has been sent */
     const statesSent = (client: TestClient): number => client.receivedEvents('gamestate').length;
@@ -42,7 +46,7 @@ describe('BotWatch', function () {
             expect(botWatch.seats.map((seat) => seat.name)).toEqual(['IG-88 (bot)', '4-LOM (bot)', 'R5-D4 (bot)']);
             expect(botWatch.paused).toBeFalse();
             expect(botWatch.moveDelayMs).toBe(LobbyBotDriver.MoveDelayMs);
-            expect(botWatch.thinkingBudget).toEqual({ maxTries: DEFAULT_HARD_MAX_TRIES, maxThinkMs: DEFAULT_HARD_MAX_THINK_MS });
+            expect(botWatch.thinkingBudget).toEqual(defaultBudget);
             expect(Object.keys(watcher.gameState.players)).toEqual(['player-1', 'player-2', 'player-3']);
         });
 
@@ -119,14 +123,18 @@ describe('BotWatch', function () {
             expect(watcher.rejections).toEqual([]);
         });
 
-        it('changes how long the bots wait between moves, and Hard\'s time and tries', async function () {
+        it('changes how long the bots wait between moves, and Hard\'s time, tries and look-ahead', async function () {
             const harness = contextRef.harness;
             const watcher = await watchAsync(harness, ['hard', 'rules', 'rules']);
 
-            await watcher.setBotWatchAsync({ moveDelayMs: 3000, maxThinkMs: 5000, maxTries: 100 });
+            await watcher.setBotWatchAsync({ moveDelayMs: 3000, maxThinkMs: 5000, maxTries: 100, lookAhead: 4 });
 
             expect(watcher.gameState.botWatch.moveDelayMs).toBe(3000);
-            expect(watcher.gameState.botWatch.thinkingBudget).toEqual({ maxTries: 100, maxThinkMs: 5000 });
+            expect(watcher.gameState.botWatch.thinkingBudget).toEqual({ maxTries: 100, maxThinkMs: 5000, lookAhead: 4 });
+
+            // one setting at a time leaves the others
+            await watcher.setBotWatchAsync({ lookAhead: 0 });
+            expect(watcher.gameState.botWatch.thinkingBudget).toEqual({ maxTries: 100, maxThinkMs: 5000, lookAhead: 0 });
             // the next move waits for the new delay
             const before = statesSent(watcher);
             await harness.clock.advanceAsync(2999);
@@ -161,18 +169,19 @@ describe('BotWatch', function () {
             await watcher.setBotWatchAsync({ moveDelayMs: -1 });
             await watcher.setBotWatchAsync({ maxThinkMs: 1e9 });
             await watcher.setBotWatchAsync({ maxTries: 2.5 });
+            await watcher.setBotWatchAsync({ lookAhead: 11 });
             await watcher.setBotWatchAsync({ paused: 'yes' });
             await watcher.setBotWatchAsync({ speed: 2 });
             await watcher.setBotWatchAsync({});
             await watcher.stepBotsAsync();
 
             expect(watcher.rejections).toEqual([
-                ...Array(6).fill({ command: LobbyCommand.SetBotWatch, reason: CommandRejectionReason.InvalidArguments }),
+                ...Array(7).fill({ command: LobbyCommand.SetBotWatch, reason: CommandRejectionReason.InvalidArguments }),
                 { command: LobbyCommand.StepBots, reason: CommandRejectionReason.NotAllowed },
             ]);
             expect(watcher.gameState.botWatch.paused).toBeFalse();
             expect(watcher.gameState.botWatch.moveDelayMs).toBe(LobbyBotDriver.MoveDelayMs);
-            expect(watcher.gameState.botWatch.thinkingBudget).toEqual({ maxTries: DEFAULT_HARD_MAX_TRIES, maxThinkMs: DEFAULT_HARD_MAX_THINK_MS });
+            expect(watcher.gameState.botWatch.thinkingBudget).toEqual(defaultBudget);
         });
 
         it('lets only the watcher control the bots: a player in an ordinary lobby is refused', async function () {

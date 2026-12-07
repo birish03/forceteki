@@ -114,7 +114,7 @@ export class HardStrategy implements IBotStrategy {
     private maxTries: number;
     private maxThinkMs: number;
     private readonly weights: Partial<IBoardScoreWeights>;
-    private readonly lookAhead: number;
+    private lookAhead: number;
 
     /** The answers chosen for the follow-up prompts of the action it is taking */
     private plan: Path = [];
@@ -127,12 +127,13 @@ export class HardStrategy implements IBotStrategy {
     }
 
     public get thinkingBudget(): IBotThinkingBudget {
-        return { maxTries: this.maxTries, maxThinkMs: this.maxThinkMs };
+        return { maxTries: this.maxTries, maxThinkMs: this.maxThinkMs, lookAhead: this.lookAhead };
     }
 
     public setThinkingBudget(budget: IBotThinkingBudget): void {
         this.maxTries = budget.maxTries;
         this.maxThinkMs = budget.maxThinkMs;
+        this.lookAhead = budget.lookAhead;
     }
 
     public choose(choices: IBotChoice[], context: IBotDecisionContext): IBotChoice {

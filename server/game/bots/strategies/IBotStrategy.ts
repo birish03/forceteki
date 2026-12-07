@@ -34,6 +34,9 @@ export interface IBotThinkingBudget {
 
     /** Most time, in milliseconds of its thinking's clock */
     maxThinkMs: number;
+
+    /** How many of its best tries it plays on through everyone else's next action (Hard's `lookAhead`): 0 for none */
+    lookAhead: number;
 }
 
 /** How a bot picks one of the legal answers to its prompt. Strategies only ever see legal choices. */

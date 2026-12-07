@@ -3,8 +3,8 @@ import type { BotStrategyName } from '../game/bots/strategies/BotStrategyName';
 import type { IBotThinkingBudget } from '../game/bots/strategies/IBotStrategy';
 
 // Development only: a game of bots that one person watches as a spectator (`POST /api/start-bot-game`), seeing every
-// hand and resource, with controls to pause the bots, step through their moves, and change how fast they move and how
-// long Hard thinks.
+// hand and resource, with controls to pause the bots, step through their moves, and change how fast they move, how
+// long Hard thinks and how far it looks ahead.
 
 /** The range of each number the watcher may set, inclusive */
 export const BotWatchLimits = {
@@ -17,6 +17,9 @@ export const BotWatchLimits = {
 
     /** Hard's most tries for one decision */
     maxTries: { min: 1, max: 1000 },
+
+    /** How many of its best tries Hard plays on through everyone else's next action */
+    lookAhead: { min: 0, max: 10 },
 } as const;
 
 type BotWatchNumber = keyof typeof BotWatchLimits;
@@ -29,6 +32,7 @@ export interface IBotWatchChange {
     moveDelayMs?: number;
     maxThinkMs?: number;
     maxTries?: number;
+    lookAhead?: number;
 }
 
 /** One seat of a watched game: who plays it, by the seat the watcher sees it as */
