@@ -213,6 +213,23 @@ describe('Bot test positions', function () {
             expect(context.academyDefenseWalker.exhausted).toBeFalse();
         });
 
+        // Hard that only plays out its own action plays the bigger unit, and the Marine then defeats its base: only looking
+        // through the opponent's reply shows that
+        it('looking ahead, guards its last HP with a Sentinel rather than play a bigger unit', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['wampa', 'pyke-sentinel'], resources: 4, hasInitiative: true },
+                player2: { groundArena: ['battlefield-marine'], resources: 0 },
+            });
+            const { context } = contextRef;
+            setBaseHp(context.p1Base, 3);
+
+            takeAction(new BotPlayer(context.game, context.player1.player.id, new HardStrategy({ lookAhead: 3 }), seedrandom('hard-positions')));
+
+            expect(context.pykeSentinel).toBeInZone('groundArena');
+            expect(context.wampa).toBeInZone('hand');
+        });
+
         // Normal plays the dearest card it can afford, even a heal with nothing to heal, rather than attack
         it('keeps Repair when nothing is damaged', async function () {
             await contextRef.setupTestAsync({

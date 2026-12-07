@@ -221,6 +221,39 @@ describe('Game simulation', function () {
             expect(context.game.randomGenerator.next()).not.toBe(result.value.random);
         });
 
+        it('deals again the hands the player it is for can\'t see, from their own decks, and puts them back afterwards', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                teams: true,
+                player1: { hand: ['wampa', 'repair'], hasInitiative: true },
+                player2: {
+                    hand: ['atst', 'snowtrooper', 'tieln-fighter'],
+                    deck: ['battlefield-marine', 'consular-security-force', 'death-star-stormtrooper', 'alliance-xwing', 'pyke-sentinel', 'fleet-lieutenant', 'rebel-pathfinder', 'cartel-spacer'],
+                },
+                player3: { hand: ['vanquish', 'disarm'] },
+                player4: { hand: ['moment-of-peace'] },
+            });
+            const { context } = contextRef;
+            const names = (cards: readonly { internalName: string }[]) => cards.map((card) => card.internalName).sort();
+            const hands = () => context.allPlayers.map((player) => names(player.player.hand));
+            const realHands = hands();
+            const player2Cards = names([...context.player2.player.hand, ...context.player2.player.drawDeck]);
+
+            const result = context.game.simulate(() => ({ hands: hands(), player2Deck: names(context.player2.player.drawDeck) }), { ...seed, seenBy: context.player1.player });
+
+            const [mine, opponents, teammates, otherOpponents] = result.value.hands;
+            // the player's own hand and their teammate's they can see
+            expect(mine).toEqual(realHands[0]);
+            expect(teammates).toEqual(realHands[2]);
+            // an opponent's is as many cards from their hand and deck, which only the shuffle decides
+            expect(opponents.length).toBe(3);
+            expect(opponents).not.toEqual(realHands[1]);
+            expect([...opponents, ...result.value.player2Deck].sort()).toEqual(player2Cards);
+            expect(otherOpponents.length).toBe(1);
+
+            expect(hands()).toEqual(realHands);
+        });
+
         it('can only start at the start of an action, in its action window', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',

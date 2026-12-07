@@ -170,6 +170,12 @@ export interface ISimulationOptions {
      * effect or a draw in the simulation doesn't show how the real one will turn out
      */
     seed: string;
+
+    /**
+     * The player the simulation is for: the hands they can't see (every other player's but a teammate's) are dealt again
+     * from their own decks, the same number of cards each, so the simulation can't play a card nobody has seen
+     */
+    seenBy?: Player;
 }
 
 /** What a simulation came to (see `Game.simulate`) */

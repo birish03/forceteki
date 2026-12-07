@@ -36,6 +36,7 @@ import { cards } from '../cards/Index';
 import {
     AlertType,
     ClaimCounterType,
+    DeckZoneDestination,
     EffectName,
     EventName,
     GameEndReason,
@@ -2709,8 +2710,17 @@ export class Game extends EventEmitter {
         const result: ISimulationResult<T> = { restored: false };
         try {
             this._randomGenerator.reseed(options.seed);
+            const hiddenHands = options.seenBy ? this.handsHiddenFrom(options.seenBy) : [];
+            for (const { cards } of hiddenHands) {
+                for (const card of cards) {
+                    card.moveTo(DeckZoneDestination.DeckBottom);
+                }
+            }
             for (const player of this.getPlayers()) {
                 player.shuffleDeck();
+            }
+            for (const { player, cards } of hiddenHands) {
+                player.drawCardsToHand(cards.length);
             }
             result.value = run();
         } catch (error) {
@@ -2753,6 +2763,13 @@ export class Game extends EventEmitter {
           this.currentActionWindow != null &&
           this.getCurrentOpenPrompt() === this.currentActionWindow;
         return result;
+    }
+
+    /** The hands `viewer` can't see, each with its owner: every other player's but a teammate's (see {@link simulate}) */
+    private handsHiddenFrom(viewer: Player): { player: Player; cards: Card[] }[] {
+        return this.getPlayers()
+            .filter((player) => player !== viewer && !player.isTeammateOf(viewer))
+            .map((player) => ({ player, cards: [...player.hand] }));
     }
 
     // TODO: Make a debug object type.

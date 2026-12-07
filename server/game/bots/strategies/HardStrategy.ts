@@ -25,12 +25,23 @@ export interface IHardStrategyOptions {
 
     /** The board score's weights that differ from its defaults (for tuning them by self-play) */
     weights?: Partial<IBoardScoreWeights>;
+
+    /**
+     * How many of its best tries it plays on further, through everyone else's next action, to see how they answer it
+     * (0: none). Those it saw through then decide between them.
+     */
+    lookAhead?: number;
 }
 
 export const DEFAULT_HARD_MAX_TRIES = 40;
 
 /** The table is happy to wait up to about 4 seconds for a bot's action (B4's limit): this keeps a margin */
 export const DEFAULT_HARD_MAX_THINK_MS = 3000;
+
+export const DEFAULT_HARD_LOOK_AHEAD = 0;
+
+/** When it looks ahead, the share of its thinking time for trying actions: the rest is for playing the best on */
+const TRYING_SHARE = 0.6;
 
 /** A try's follow-up answers are chosen for the bot's first prompts after the action, up to this many choices in all */
 const MAX_PATH_LENGTH = 3;
@@ -49,6 +60,16 @@ const SCORE_EPSILON = 0.01;
  * choice's key. Beyond them Normal answers.
  */
 type Path = string[];
+
+/** How far a try plays on */
+enum PlayOutLength {
+
+    /** Until the action is over */
+    Action = 'action',
+
+    /** Until the bot's next action: everyone else has had theirs, or the phase or the game is over */
+    ThroughReplies = 'throughReplies',
+}
 
 interface IPlayOut {
 
@@ -90,6 +111,7 @@ export class HardStrategy implements IBotStrategy {
     private maxTries: number;
     private maxThinkMs: number;
     private readonly weights: Partial<IBoardScoreWeights>;
+    private readonly lookAhead: number;
 
     /** The answers chosen for the follow-up prompts of the action it is taking */
     private plan: Path = [];
@@ -98,6 +120,7 @@ export class HardStrategy implements IBotStrategy {
         this.maxTries = options.maxTries ?? DEFAULT_HARD_MAX_TRIES;
         this.maxThinkMs = options.maxThinkMs ?? DEFAULT_HARD_MAX_THINK_MS;
         this.weights = { ...options.weights };
+        this.lookAhead = options.lookAhead ?? DEFAULT_HARD_LOOK_AHEAD;
     }
 
     public get thinkingBudget(): IBotThinkingBudget {
@@ -186,7 +209,8 @@ export class HardStrategy implements IBotStrategy {
     /**
      * Tries actions until it runs out of tries, time or actions to try, yielding after each try, and returns the best
      * (null if none could be tried). Every action first, in Normal's order; then other answers to the follow-up prompts
-     * of the best so far.
+     * of the best so far. When it looks ahead, it keeps some of its budget to play its best tries on through everyone
+     * else's next action, and takes the best of those it could.
      */
     private *think(choices: IBotChoice[], context: IBotDecisionContext, clock: IBotThinking): Generator<void, ITry | null> {
         const { game, player } = context;
@@ -208,13 +232,18 @@ export class HardStrategy implements IBotStrategy {
             order: order++,
         }));
 
+        const lookingAhead = this.lookAhead > 0;
+        const tryingTries = lookingAhead ? Math.max(1, this.maxTries - this.lookAhead) : this.maxTries;
+        const tryingMs = lookingAhead ? this.maxThinkMs * TRYING_SHARE : this.maxThinkMs;
+
+        const tried: ITry[] = [];
         let best: ITry | null = null;
         let tries = 0;
-        while (queue.length > 0 && tries < this.maxTries && clock.now() - started < this.maxThinkMs) {
+        while (queue.length > 0 && tries < tryingTries && clock.now() - started < tryingMs) {
             queue.sort((a, b) => b.priority - a.priority || a.order - b.order);
             const { path } = queue.shift();
 
-            const outcome = game.simulate(() => this.playOut(game, player, path, ranked, scorer, seed), { seed });
+            const outcome = game.simulate(() => this.playOut(game, player, path, ranked, scorer, seed, PlayOutLength.Action), { seed, seenBy: player });
             tries++;
             if (!outcome.restored) {
                 // the game could not be put back where it was: stop thinking, and answer as Normal would
@@ -223,6 +252,7 @@ export class HardStrategy implements IBotStrategy {
 
             const playOut = outcome.error ? null : outcome.value;
             if (playOut?.score != null) {
+                tried.push({ path, score: playOut.score });
                 if (!best || playOut.score > best.score + SCORE_EPSILON) {
                     best = { path, score: playOut.score };
                 }
@@ -234,14 +264,37 @@ export class HardStrategy implements IBotStrategy {
             }
             yield;
         }
-        return best;
+        if (!lookingAhead || tried.length < 2) {
+            return best;
+        }
+
+        // the best tries, best first (a stable sort: on a tie, the one tried first), played on through the replies
+        const candidates = [...tried].sort((a, b) => b.score - a.score).slice(0, this.lookAhead);
+        let bestThroughReplies: ITry | null = null;
+        for (const { path } of candidates) {
+            if (tries >= this.maxTries || clock.now() - started >= this.maxThinkMs) {
+                break;
+            }
+            const outcome = game.simulate(() => this.playOut(game, player, path, ranked, scorer, seed, PlayOutLength.ThroughReplies), { seed, seenBy: player });
+            tries++;
+            if (!outcome.restored) {
+                return null;
+            }
+            const score = outcome.error ? null : outcome.value?.score;
+            if (score != null && (!bestThroughReplies || score > bestThroughReplies.score + SCORE_EPSILON)) {
+                bestThroughReplies = { path, score };
+            }
+            yield;
+        }
+        return bestThroughReplies ?? best;
     }
 
     /**
      * In a simulation: plays the path's action and its chosen answers, with Normal answering every other prompt (the
-     * bot's and everyone else's), until the action is over, and scores the board it leads to
+     * bot's and everyone else's), until the action is over or, through the replies, until the bot's next action, and
+     * scores the board it leads to
      */
-    private playOut(game: Game, me: Player, path: Path, ranked: IScoredChoice[], scorer: BoardScorer, seed: string): IPlayOut {
+    private playOut(game: Game, me: Player, path: Path, ranked: IScoredChoice[], scorer: BoardScorer, seed: string, length: PlayOutLength): IPlayOut {
         const failed: IPlayOut = { score: null, alternatives: [] };
         const random = seedrandom(seed);
         const view = new BotBoardView(game, me);
@@ -310,12 +363,41 @@ export class HardStrategy implements IBotStrategy {
             if (this.backedOut(game, actionNumber, me)) {
                 return failed;
             }
+            if (length === PlayOutLength.ThroughReplies && !this.playRepliesOut(game, me, bots)) {
+                return failed;
+            }
             const final = scorer.score(view);
             const score = final.outcome === 0 && phaseEndScore !== null ? phaseEndScore : final.total;
             return { score, alternatives: alternatives ?? [] };
         } finally {
             game.removeListener(EventName.OnPhaseEndedCleanup, onPhaseEnded);
         }
+    }
+
+    /**
+     * After the bot's action: everyone answers as Normal would until the bot's next action, or the end of the phase or
+     * the game. False if that went nowhere.
+     */
+    private playRepliesOut(game: Game, me: Player, bots: BotPlayer[]): boolean {
+        const maxAnswers = MAX_ANSWERS_IN_ONE_ACTION * bots.length;
+        for (let answers = 0; !this.isMyActionAgain(game, me); answers++) {
+            if (answers >= maxAnswers) {
+                return false;
+            }
+            const bot = bots.find((seat) => seat.getChoices().some((choice) => !choice.isCancel));
+            const choice = bot?.decide();
+            if (!choice) {
+                // nobody has anything to answer
+                return true;
+            }
+            bot.sendCommand(choice.command);
+        }
+        return true;
+    }
+
+    /** The bot's next action has come, or the phase or the game is over */
+    private isMyActionAgain(game: Game, me: Player): boolean {
+        return this.actionIsOver(game) && (game.currentPhase !== PhaseName.Action || game.winnerNames.length > 0 || game.actionPhaseActivePlayer === me);
     }
 
     /** The answers worth trying instead of `taken` at a prompt with a choice to make: none if it had no other */

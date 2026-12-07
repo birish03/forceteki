@@ -130,6 +130,17 @@ describe('Hard bot', function () {
             expect(clock.yields).toBe(4);
         });
 
+        it('keeps some of its tries for looking ahead, within the same most tries', async function () {
+            await setupBoardAsync();
+            const { context } = contextRef;
+            const clock = countingClock();
+
+            const choice = await botFor(context.player1.player.id, new HardStrategy({ maxTries: 4, lookAhead: 2 })).decideAsync(clock);
+
+            expect(choice).not.toBeNull();
+            expect(clock.yields).toBe(4);
+        });
+
         it('answers as Normal does outside its action window', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',
