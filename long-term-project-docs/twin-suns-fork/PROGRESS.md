@@ -16,6 +16,36 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-07 — Session 12: better bots (Track B, B3.5)
+
+The group played 2v2 with one Normal bot: combos resolved fine, but the bot hardly ever played a card and resourced units
+it could have played. The user asked for bots to play the four 2026 Twin Suns precons (decklists to come from the user),
+a way for the host to give a bot a deck by link, and resourcing by their rundown. Details and measurements in
+`TRACK-B-BOTS.md`, 2026-12-07; the plan for Hard bots is `ROADMAP.md` B4.
+
+### Done
+- **Decks that fit:** a lobby bot now gets a deck built around its leaders and base, with no aspect penalty, only
+  implemented cards and a cost curve, or a ready-made deck when one is legal (`chooseBotDecklist`). The ready-made list
+  is empty until the precon decklists arrive.
+- **A deck for a bot:** the lobby's owner pastes a deck link (or JSON) on a bot's seat, between games
+  (`POST /api/lobby/:lobbyId/change-bot-deck`). The server takes only a deck legal as it stands.
+- **Resourcing** by the user's rundown, by stage of the game (`resourcePreference`).
+- The aspect-penalty matching moved from `Player` into `Helpers.getPenaltyAspects`, which the deck builder shares.
+- Result: a Normal bot plays 1.33 cards a round rather than 1.18, and a card in 86% of its first rounds rather than 78%.
+
+### Checked
+- eslint, validate-cards, validate-specs and `capture-states --check` pass (no capture changed).
+- test-parallel: 11,245 specs, 0 failures. jasmine-undo-parallel: 9,583 specs, 0 failures. test-nongame: 1,464 specs,
+  0 failures.
+- Self-play: 16 2v2 games with `--decks bot`, all ended, no errors.
+- The client: lint, build and 135 tests pass, 5 of them new (the bot's deck box and the request it sends).
+
+### Next
+- **Precon decklists:** when the user sends the four links, add the decklists to `readyMadeBotDecks`
+  (`server/game/bots/BotDecks.ts`), with a spec that each is legal in Twin Suns.
+- **Playtest:** the group with a bot on its new deck, and one given a deck by link.
+- Then **B4, Hard bots** (`ROADMAP.md`), starting with step 1 (measure first).
+
 ## 2026-12-06 — Session 11: 2v2 Twin Suns, the card sweep, a defeated base plays on, and bots on teams
 
 The user asked for the card sweep (Crucible named as important), bots on teams (the user's group of three needs at least one bot to play 2v2), and a change to how a 2v2 game ends: a player whose base is defeated keeps playing, and both players are out only when both of their team's bases are defeated. The user decided:

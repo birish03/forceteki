@@ -17,6 +17,66 @@ npm run bot-selfplay -- --games 12 --players 4
 
 ---
 
+## 2026-12-07 — B3.5: decks that fit, a deck for a bot, and resourcing like a player
+
+The fixes for what the 2v2 playtest showed (`ROADMAP.md` B3.5).
+
+- **Decks that fit.** `buildTestDecklist` takes `fitToLeaders`: deck cards only from what the leaders and base cover (no
+  aspect penalty) and whose abilities are implemented, about 65% units, 20% events and 15% upgrades, spread over a
+  cost curve of mostly 2 to 4 (`fittedCostCurve`). Over 20 Twin Suns decks no card carries a penalty, and 56% cost 3 or
+  less, against 30% with random picks. `chooseBotDecklist` (`game/bots/BotDecks.ts`) gives a lobby bot a ready-made
+  deck when one is legal in the lobby, a different one from the other bots while there is one, and otherwise a deck
+  built this way. The ready-made list, `readyMadeBotDecks`, is empty until the user sends the four 2026 Twin Suns
+  precons' decklists (Aggressive Negotiations, Master and Apprentice, Against the Odds, Blood Brothers).
+- **A deck for a bot.** `POST /api/lobby/:lobbyId/change-bot-deck` (`Lobby.changeBotDeck`): the lobby's owner gives a bot
+  a decklist or a deck link, between games. Only a deck legal as it stands is taken, since a bot can't fix one. In the
+  client a bot's seat has a Deck button for the owner, which takes a link from any site the deck import takes, or JSON.
+- **Resourcing** (`resourcePreference`), by the user's rundown below.
+- **Self-play** `--decks bot` deals the decks a bot gets in a lobby. The default, `random`, still deals random decks:
+  they bring more different cards into play, which is what a crash hunt wants.
+
+### How a player resources
+
+The user's rundown (2026-12-07), which the bot now follows (`GameStage`: early is up to 3 resources, mid 4 to 6, late 7
+or more):
+
+1. **Early:** resource the big cards you can't play for several turns (cost 6 or more). If everything is low (4 or
+   less), resource events or upgrades. Units are the main priority.
+2. **Mid game:** with a lot of units on the board, keep more events and upgrades; with very few or none, prioritise
+   units. It depends a lot on the cards' text (the bot doesn't read that yet).
+3. **Late:** keep the bigger units and resource the little ones. But with no units on the board, keep a card you can
+   play this turn rather than one too big to play, so you have something to do.
+
+### Results
+
+16 self-play 2v2 games each, all four seats Normal, measured by a scratch script on the bot's choices:
+
+| | before (old code, random decks) | after (bot decks, new resourcing) |
+|---|---|---|
+| cards played from hand per bot per round | 1.18 | 1.33 |
+| rounds in which the bot played a card | 90% | 92% |
+| first rounds in which it played a card | 78% | 86% |
+| claimed a counter with a playable card in hand | 2% of action windows | 2% |
+
+On the same hands, the old rule and the new one compared: early on, the new one resources a unit it could play next
+round 3% of the time, the old one 7%. Mid and late game it resources more playable units than the old rule did (62% of
+mid-game picks, 97% late), which is the rundown: spare units when the board has many, and the little units late.
+
+A 16-game crash check with `--decks bot` (Normal against Easy, rotated): all ended, no errors, Normal's team won all 16.
+
+### Specs
+
+- `BotDecks.spec.ts`: decks built for a bot are legal, cost no aspect penalty, use only implemented cards, and have the
+  mix; ready-made decks are used when legal, passed over when not, and shared only when there are too few.
+- `TestDecklistBuilder.spec.ts`: a deck built around its leaders is legal in every format and card pool the client
+  offers.
+- `RulesOfThumbStrategy.spec.ts`: one spec per stage of the rundown.
+- `Bots.spec.ts` (server): the owner gives a bot a deck, which everyone sees and the bot plays next game; an illegal
+  deck is refused and the bot keeps its own; only the owner, a player in the lobby, for a bot, between games.
+- `SelfPlay.spec.ts`: a game with the bots' decks. Client: `botSeats.test.tsx`.
+
+---
+
 ## 2026-12-07 — The 2v2 playtest, and scoping Hard bots
 
 The group played a few 2v2 games, three people and one Normal bot, and long combos resolved without a problem. Their

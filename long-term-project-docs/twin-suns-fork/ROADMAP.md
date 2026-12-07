@@ -331,14 +331,15 @@ Bots fill empty seats and give solo practice. Neither we nor Karabast have any y
   - "Add bot" fills a seat, with a difficulty choice. Bots show by a bot name in chat and on the table.
   - A game with bots is never sent to stats.
   - About 1 session.
-- **B3.5. What the 2v2 playtest showed** (planned 2026-12-07). The group's verdict on Normal: attacks decently, but hardly ever plays a card (on turn one it claimed a counter with a card in hand), and resources units it could have played. About 1–2 sessions. Measured (`TRACK-B-BOTS.md`, 2026-12-07):
+- **B3.5. What the 2v2 playtest showed** (planned and done 2026-12-07; `TRACK-B-BOTS.md`). The group's verdict on Normal: attacks decently, but hardly ever plays a card (on turn one it claimed a counter with a card in hand), and resources units it could have played. About 1–2 sessions. Measured (`TRACK-B-BOTS.md`, 2026-12-07):
   - The cause is mostly the bot's deck, not its play. A bot in a lobby gets random leaders, base and cards with no regard to aspects: 58% of its cards carry an aspect penalty (+1.4 cost on average), and only 32% cost 3 or less after it. Its teammate sees the printed cost; the bot pays the penalty.
   - Normal itself plays what it can afford. In self-play it claimed a counter with an affordable card in hand in 12 of 680 turns. Each time it had tried the card, found no target worth it (Shoot Down with nothing to shoot) and backed out, or the card was an upgrade with no unit to go on. It answers almost every prompt by its rules (0.3% of decisions fall back to random).
-  - The work:
-    1. **Bot decks that fit their aspects:** cards from the leaders' and base's aspects (and neutral ones), with a cost curve: plenty of 1–3 cost units, a few dear cards.
+  - The work (all done):
+    1. **Bot decks that fit their aspects:** cards from the leaders' and base's aspects (and neutral ones), with a cost curve: plenty of 1–3 cost units, a few dear cards. A bot plays a ready-made deck instead when one is legal in the lobby: the four 2026 Twin Suns precons, once the user sends their decklists.
     2. **The host may give a bot a deck** (a deck link, as a player imports one), so the group can hand it a real deck.
-    3. **Resourcing by how players choose** (the user's rundown, to come), with specs.
-    4. Specs for what the group saw: it plays an affordable card on its first turn rather than claim; it doesn't resource a card it is about to play.
+    3. **Resourcing by how players choose** (the user's rundown, `TRACK-B-BOTS.md` "How a player resources"), with specs.
+    4. Specs for what the group saw: a spec per stage of the rundown. Playing an affordable card rather than claim was already covered ("plays the dearest card it can afford").
+  - Result: with its new decks and resourcing, a Normal bot plays 1.33 cards a round rather than 1.18, and a card in 86% of its first rounds rather than 78%. Early on it resources a unit it could play next round 3% of the time rather than 7%.
 - **B4. Hard bots: lookahead** (scoped 2026-12-07, after B3.5). A new level, Hard, beside Easy and Normal. About 5–8 sessions. At the start of each of its actions the bot tries every legal action, plays it out with Normal answering its follow-up prompts, scores the board, and rolls back with the engine's undo machinery. Up to about 4 seconds of thinking per action is fine (the user, 2026-12-07).
   - Measured (`TRACK-B-BOTS.md`): on mid-game 2v2 boards the bot had 8–11 actions to choose from. Playing one out took 7–90 ms and rolling back 15–50 ms, so 0.3–0.8 s for all of them. The board comes back exactly. That leaves room to try the best few targets of each card too.
   - Rollback restarts the engine's pipeline at the start of an action, so the bot branches at its own turn, not in the middle of resolving a card.
