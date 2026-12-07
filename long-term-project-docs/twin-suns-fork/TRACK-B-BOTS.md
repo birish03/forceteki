@@ -17,6 +17,50 @@ npm run bot-selfplay -- --games 12 --players 4
 
 ---
 
+## 2026-12-07 — B4 continued: watching bots, and four ways to make Hard stronger
+
+After B4 the user asked how free-for-all wins are counted (correctly: `Game.endTwinSunsGame` follows 12.7.1, checked on
+40 games), asked for a way to watch games of bots, and chose four improvements to Hard that need no LLM: a free-for-all
+standing score, tuning the weights by self-play, looking further ahead, and learning what units are worth.
+
+### Watching a game of bots (development only)
+
+A dev user (signed in as Order66 or ThisIsTheWay, with `ENVIRONMENT=development`) starts one from the client's Test tab,
+**Watch Bots**: three or four seats, Easy, Normal or Hard each, 2v2 with four. `POST /api/start-bot-game` makes a
+private Twin Suns lobby of bots only, with the dev user as its one watcher, a spectator (`BotWatch.ts`,
+`Lobby.startBotGameAsync`):
+
+- The watcher sees every hand and resource (`game.getState(id, true)`); any other spectator sees what a spectator
+  always does. The game log names the seats `Player 1` to `Player 4`, as for every spectator.
+- A panel on the board (`BotWatchPanel`): **Pause** holds the next move (a bot already thinking finishes); **Step**,
+  while paused, has the next bot make its move at once; sliders for the wait before each move (0–5 s; the lobby's own
+  is 0.8 s), Hard's thinking time (up to 30 s) and Hard's most tries (up to 400), which apply from the next move. It
+  shows which bot is thinking, and each seat's hand and resources.
+- The bots wait for the watcher to arrive before their first move, and the lobby goes when the watcher leaves, or 20 s
+  after they lose their connection.
+- Lobby commands `setBotWatch` (`{ paused?, moveDelayMs?, maxThinkMs?, maxTries? }`, each checked against
+  `BotWatchLimits`) and `stepBots`, from the watcher only; anyone else is refused `NotAllowed`.
+
+The spectator's game log used to name only two seats (`Player 1`, `Player 2`) and every other `Unknown Player`; it now
+names every seat as the server does.
+
+#### Specs
+
+- `BotWatch.spec.ts` (server, 11): seats and defaults; 2v2; the watcher sees hands and resources and another spectator
+  doesn't; waiting for the watcher; pause, step and resume; the move delay and Hard's budget; the thinking seat;
+  refused settings and steps; a non-watcher refused; a bad request and an anonymous caller refused; the lobby goes with
+  its watcher. The route is in `RouteAuthManifest.ts` (signed in, development only).
+- Client: `watchBots.test.tsx` (the request, starting and opening the board, the panel's messages and status) and
+  `SpectatorChat.test.tsx` (every seat named in a four-player log).
+
+### A crash self-play found
+
+Fortune and Glory's bounty ("a friendly unit captures a non-leader unit"), collected by a player with no unit, checked
+the capture with no captor and threw (game `b6-ffa4-18`). A capture without a captor now captures nothing
+(`CaptureSystem`), with a Fortune and Glory spec.
+
+---
+
 ## 2026-12-07 — B4: Hard bots
 
 A third level beside Easy and Normal (`BotStrategyName.Hard = 'hard'`, `HardStrategy.ts`). At the start of each of its
