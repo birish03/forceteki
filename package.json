@@ -8,6 +8,7 @@
     "build": "node scripts/build-server.js",
     "build-transpile": "node scripts/build-server-transpile.js",
     "bot-selfplay": "node scripts/bot-selfplay.js",
+    "bot-tune": "node scripts/bot-tune.js",
     "build-dev": "node scripts/build-dev.js",
     "build-test": "node scripts/build-test.js",
     "docker-build": "node scripts/docker/build-image.js",
