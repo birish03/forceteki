@@ -40,6 +40,22 @@ export interface IBoardScoreWeights {
 
     /** A point of attack power of an opponent's ready unit, while they haven't passed, that could reach the bot's side */
     threat: number;
+
+    /**
+     * Free for all, where the most base HP at the end wins (CR 12.7.1): what a point of damage to the bot's rivals is
+     * worth in all, shared among them by how they stand ({@link rivalFocus}). Only the bot's standing against its best
+     * rival decides the game, so damage to a rival is worth most when that rival leads, and a point off the bot's own
+     * base, which costs it against all of them, outweighs a point off any one. 0 weighs each opponent's base as in a
+     * game of two: a point a point early on, by Normal's weights near the end.
+     */
+    rivalBaseDamage: number;
+
+    /**
+     * Free for all: how a rival's share of {@link rivalBaseDamage} falls the further their base is behind the leading
+     * rival's, in points of base HP. A rival this far behind gets about a third of the leader's share (1/e); near the end,
+     * a rival a third as far behind does.
+     */
+    rivalFocus: number;
 }
 
 export const DEFAULT_BOARD_SCORE_WEIGHTS: Readonly<IBoardScoreWeights> = {
@@ -53,6 +69,8 @@ export const DEFAULT_BOARD_SCORE_WEIGHTS: Readonly<IBoardScoreWeights> = {
     upgrade: 1,
     initiative: 4,
     threat: 1,
+    rivalBaseDamage: 0,
+    rivalFocus: 6,
 };
 
 /** A board score and its parts, each in points, so that a spec or a tuning run can see what moved */
@@ -98,18 +116,19 @@ interface IBaseReference {
 export class BoardScorer {
     private readonly references = new Map<Player, IBaseReference>();
 
-    public constructor(
-        referenceView: BotBoardView,
-        private readonly weights: Readonly<IBoardScoreWeights> = DEFAULT_BOARD_SCORE_WEIGHTS
-    ) {
+    private readonly weights: Readonly<IBoardScoreWeights>;
+
+    public constructor(referenceView: BotBoardView, weights: Readonly<Partial<IBoardScoreWeights>> = {}) {
+        this.weights = { ...DEFAULT_BOARD_SCORE_WEIGHTS, ...weights };
         const view = referenceView;
+        const rivalShares = this.rivalShares(view);
         for (const player of view.game.getPlayers()) {
             const standing = view.hasStandingBase(player);
             const friendly = view.me.isFriendlyTo(player);
             this.references.set(player, {
                 hp: view.baseHp(player),
                 standing,
-                weight: friendly ? this.ownBaseWeight(player, view) : this.opponentBaseWeight(player, view),
+                weight: friendly ? this.ownBaseWeight(player, view) : this.opponentBaseWeight(player, view, rivalShares),
                 defeatValue: friendly || !standing ? 0 : eliminationValue(player, view),
             });
         }
@@ -129,15 +148,36 @@ export class BoardScorer {
     }
 
     /**
-     * What a point of damage to an opponent's base is worth. Once the end is near, Normal's weights (who is ahead, whose
-     * base is lowest) decide who to hit. Until then a point of base damage is a point: Normal's weights rank one base
+     * What a point of damage to an opponent's base is worth. Free for all, the rival's share of
+     * {@link IBoardScoreWeights.rivalBaseDamage}. Otherwise, once the end is near, Normal's weights (who is ahead, whose
+     * base is lowest) decide who to hit; until then a point of base damage is a point: Normal's weights rank one base
      * against another, and early on they would rate base damage above defeating units, which matters more then.
      */
-    private opponentBaseWeight(player: Player, view: BotBoardView): number {
+    private opponentBaseWeight(player: Player, view: BotBoardView, rivalShares: Map<Player, number> | null): number {
         if (!view.hasStandingBase(player)) {
             return 0;
         }
+        if (rivalShares) {
+            return this.weights.rivalBaseDamage * (rivalShares.get(player) ?? 0);
+        }
         return view.nearEnd ? baseDamageWeight(player, view) : 1;
+    }
+
+    /**
+     * Free for all with two rivals or more: each rival's share of the worth of base damage, by how likely they are to
+     * finish with the most HP of them, which is who the bot has to beat. The shares add up to 1. Null when bases are
+     * weighed otherwise: in 2v2, against a single opponent, or with {@link IBoardScoreWeights.rivalBaseDamage} 0.
+     */
+    private rivalShares(view: BotBoardView): Map<Player, number> | null {
+        const rivals = view.opponents.filter((opponent) => view.hasStandingBase(opponent));
+        if (view.isTeamGame || rivals.length < 2 || this.weights.rivalBaseDamage <= 0) {
+            return null;
+        }
+        const focus = Math.max(0.1, view.nearEnd ? this.weights.rivalFocus / 3 : this.weights.rivalFocus);
+        const leader = view.highestBaseHp(rivals);
+        const odds = rivals.map((rival) => Math.exp((view.baseHp(rival) - leader) / focus));
+        const total = odds.reduce((sum, value) => sum + value, 0);
+        return new Map(rivals.map((rival, index) => [rival, odds[index] / total]));
     }
 
     /** The bot's side's bases: once the end is near, in 2v2 the lower standing one weighs more, as for the enemy bases */

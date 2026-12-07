@@ -26,6 +26,16 @@ export interface IBotThinking {
     now(): number;
 }
 
+/** How long a strategy that thinks may think about one decision: it stops at whichever limit it reaches first */
+export interface IBotThinkingBudget {
+
+    /** Most tries (a line of play simulated) */
+    maxTries: number;
+
+    /** Most time, in milliseconds of its thinking's clock */
+    maxThinkMs: number;
+}
+
 /** How a bot picks one of the legal answers to its prompt. Strategies only ever see legal choices. */
 export interface IBotStrategy {
     readonly name: BotStrategyName;
@@ -37,4 +47,10 @@ export interface IBotStrategy {
      * is gone), when there is nothing to send. A strategy without it answers at once with {@link choose}.
      */
     chooseAsync?(choices: IBotChoice[], context: IBotDecisionContext, thinking: IBotThinking): Promise<IBotChoice | null>;
+
+    /** For a strategy that thinks: its budget for each decision from now on */
+    readonly thinkingBudget?: IBotThinkingBudget;
+
+    /** For a strategy that thinks: changes its budget for each decision from now on */
+    setThinkingBudget?(budget: IBotThinkingBudget): void;
 }

@@ -13,6 +13,7 @@ import type { ISwuDbFormatDecklist } from '../../utils/deck/DeckInterfaces';
 import { buildTestDecklist } from '../../utils/deck/TestDecklistBuilder';
 import type { IBotChoice } from './BotChoices';
 import { BotPlayer } from './BotPlayer';
+import { gameLogLines } from './GameLogText';
 import { chooseBotDecklist } from './BotDecks';
 import { createBotStrategy } from './strategies/BotStrategies';
 import { BotStrategyName } from './strategies/BotStrategyName';
@@ -52,6 +53,9 @@ export interface ISelfPlayOptions {
 
     /** Default {@link SelfPlayDecks.Random} */
     decks?: SelfPlayDecks;
+
+    /** Return the game's log as text in {@link ISelfPlayResult.gameLog}, to read what the bots did. Default false. */
+    keepGameLog?: boolean;
 }
 
 
@@ -132,7 +136,26 @@ export interface ISelfPlayResult {
 
     /** Who had the initiative in the first round (`bot1`, ...), the first to act: null if the game never got that far */
     firstPlayer: string | null;
+
+    /** Each player's base as the game stopped, in seat order: empty if it never started */
+    finalBases: ISelfPlayFinalBase[];
     errors: ISelfPlayError[];
+
+    /** The game's log, one line a message, when {@link ISelfPlayOptions.keepGameLog} asked for it */
+    gameLog?: string[];
+}
+
+/** A player's base as a self-play game stopped */
+export interface ISelfPlayFinalBase {
+
+    /** HP left: 0 once it is defeated */
+    hp: number;
+
+    /** The base's full HP */
+    maxHp: number;
+
+    /** The base is gone: its player was eliminated, or in 2v2 the base was defeated */
+    eliminated: boolean;
 }
 
 const RECENT_ANSWERS_KEPT = 15;
@@ -215,7 +238,7 @@ export async function runSelfPlayGameAsync(options: ISelfPlayOptions): Promise<I
         await game.initialiseAsync();
     } catch (error) {
         recordError(error);
-        return { seed: options.seed, outcome: SelfPlayOutcome.Crashed, answers, rounds: 0, winners: [], strategies: strategyNames, decks: describeDecks(playerIds, decklists), decisionTimes: [], firstPlayer: null, errors };
+        return { seed: options.seed, outcome: SelfPlayOutcome.Crashed, answers, rounds: 0, winners: [], strategies: strategyNames, decks: describeDecks(playerIds, decklists), decisionTimes: [], firstPlayer: null, finalBases: [], errors };
     }
 
     const bots = playerIds.map((playerId, index) => new BotPlayer(game, playerId, strategies[index], random));
@@ -298,7 +321,13 @@ export async function runSelfPlayGameAsync(options: ISelfPlayOptions): Promise<I
         decks: describeDecks(playerIds, decklists),
         decisionTimes,
         firstPlayer,
+        finalBases: game.getPlayers().map((player) => ({
+            hp: player.baseDefeated ? 0 : Math.max(0, player.base.remainingHp),
+            maxHp: player.base.getHp(),
+            eliminated: player.isOutOfTeamGame,
+        })),
         errors,
+        gameLog: options.keepGameLog ? gameLogLines(game) : undefined,
     };
 }
 

@@ -7,9 +7,10 @@ import { BotBoardView } from '../BotBoardView';
 import type { IBotChoice } from '../BotChoices';
 import { BotChoiceKind, listBotChoices } from '../BotChoices';
 import { BotPlayer } from '../BotPlayer';
+import type { IBoardScoreWeights } from './BoardScore';
 import { BoardScorer } from './BoardScore';
 import { BotStrategyName } from './BotStrategyName';
-import type { IBotDecisionContext, IBotStrategy, IBotThinking } from './IBotStrategy';
+import type { IBotDecisionContext, IBotStrategy, IBotThinking, IBotThinkingBudget } from './IBotStrategy';
 import type { IScoredChoice } from './RulesOfThumbStrategy';
 import { RulesOfThumbStrategy } from './RulesOfThumbStrategy';
 
@@ -21,6 +22,9 @@ export interface IHardStrategyOptions {
 
     /** Most time to think about one decision, in milliseconds of the thinking's clock */
     maxThinkMs?: number;
+
+    /** The board score's weights that differ from its defaults (for tuning them by self-play) */
+    weights?: Partial<IBoardScoreWeights>;
 }
 
 export const DEFAULT_HARD_MAX_TRIES = 40;
@@ -83,8 +87,9 @@ export class HardStrategy implements IBotStrategy {
     public readonly name = BotStrategyName.Hard;
 
     private readonly normal = new RulesOfThumbStrategy();
-    private readonly maxTries: number;
-    private readonly maxThinkMs: number;
+    private maxTries: number;
+    private maxThinkMs: number;
+    private readonly weights: Partial<IBoardScoreWeights>;
 
     /** The answers chosen for the follow-up prompts of the action it is taking */
     private plan: Path = [];
@@ -92,6 +97,16 @@ export class HardStrategy implements IBotStrategy {
     public constructor(options: IHardStrategyOptions = {}) {
         this.maxTries = options.maxTries ?? DEFAULT_HARD_MAX_TRIES;
         this.maxThinkMs = options.maxThinkMs ?? DEFAULT_HARD_MAX_THINK_MS;
+        this.weights = { ...options.weights };
+    }
+
+    public get thinkingBudget(): IBotThinkingBudget {
+        return { maxTries: this.maxTries, maxThinkMs: this.maxThinkMs };
+    }
+
+    public setThinkingBudget(budget: IBotThinkingBudget): void {
+        this.maxTries = budget.maxTries;
+        this.maxThinkMs = budget.maxThinkMs;
     }
 
     public choose(choices: IBotChoice[], context: IBotDecisionContext): IBotChoice {
@@ -181,7 +196,7 @@ export class HardStrategy implements IBotStrategy {
 
         const started = clock.now();
         const view = new BotBoardView(game, player);
-        const scorer = new BoardScorer(view);
+        const scorer = new BoardScorer(view, this.weights);
         const ranked = this.normal.rankActions(choices, view);
         // every try of one decision meets the same luck, so that luck doesn't decide between them
         const seed = `hard-${game.roundNumber}-${game.actionNumber}-${player.id}`;
