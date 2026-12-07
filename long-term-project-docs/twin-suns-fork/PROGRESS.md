@@ -43,7 +43,8 @@ a way for the host to give a bot a deck by link, and resourcing by their rundown
 
 ### Next
 - **Playtest:** the group with a bot on its new deck, and one given a deck by link.
-- Then **B4, Hard bots** (`ROADMAP.md`), starting with step 1 (measure first).
+- Then **B4, Hard bots**: start from `B4-HARD-BOTS-HANDOFF.md`, step 1 (measure first). The user can't playtest for a
+  while, and is holding the PRs for this branch.
 
 ## 2026-12-06 — Session 11: 2v2 Twin Suns, the card sweep, a defeated base plays on, and bots on teams
 
