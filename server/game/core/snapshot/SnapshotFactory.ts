@@ -144,13 +144,31 @@ export class SnapshotFactory {
         const nextSnapshotId = this.lastAssignedSnapshotId + 1;
         const nextTimepointNumber = this.lastAssignedTimepointNumber + 1;
 
-        const snapshot: IGameSnapshot = {
-            id: nextSnapshotId,
+        const snapshot = this.buildSnapshot(nextSnapshotId, nextTimepointNumber, timepoint);
+
+        this.lastAssignedSnapshotId = nextSnapshotId;
+        this.lastAssignedTimepointNumber = nextTimepointNumber;
+
+        this.currentActionSnapshot = snapshot;
+    }
+
+    /**
+     * A snapshot of the game as it is now that is not the current timepoint's and that no snapshot container holds, for
+     * a simulation to put the game back with (see `SnapshotManager.beginSimulation`). It has no snapshot id (-1), and
+     * taking it changes nothing in the undo history.
+     */
+    public createDetachedSnapshot(timepoint: SnapshotTimepoint): IGameSnapshot {
+        return this.buildSnapshot(-1, -1, timepoint);
+    }
+
+    private buildSnapshot(id: number, timepointNumber: number, timepoint: SnapshotTimepoint): IGameSnapshot {
+        return {
+            id,
             lastGameObjectId: this.gameStateManager.lastGameObjectId,
             actionNumber: this.game.actionNumber,
             roundNumber: this.game.roundNumber,
             timepoint,
-            timepointNumber: nextTimepointNumber,
+            timepointNumber,
             phase: this.game.currentPhase,
             gameState: v8.serialize(this.game.state),
             states: this.gameStateManager.buildGameStateForSnapshot(),
@@ -158,11 +176,6 @@ export class SnapshotFactory {
             requiresConfirmationToRollback: false,
             activePlayerId: this.game.actionPhaseActivePlayer?.id
         };
-
-        this.lastAssignedSnapshotId = nextSnapshotId;
-        this.lastAssignedTimepointNumber = nextTimepointNumber;
-
-        this.currentActionSnapshot = snapshot;
     }
 
     public setNextSnapshotIsSamePlayer(value: boolean) {

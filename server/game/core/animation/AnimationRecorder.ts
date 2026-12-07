@@ -92,6 +92,11 @@ export class AnimationRecorder {
     }
 
     private handleEvent(event: any): void {
+        // what happens in a simulation (a bot trying an action, see Game.simulate) is undone, so nobody sees it played
+        if (this.game.isSimulating) {
+            return;
+        }
+
         for (const descriptor of this.descriptors) {
             const predicate = descriptor.when[event.name];
             if (predicate == null) {

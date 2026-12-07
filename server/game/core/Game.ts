@@ -93,6 +93,7 @@ import { PhaseInitializeMode } from './gameSteps/phases/Phase';
 import { Randomness } from './Randomness';
 import type { IRandomness } from './Randomness';
 import { RollbackEntryPointType, QuickUndoAvailableState } from './snapshot/SnapshotInterfaces';
+import type { ISimulationOptions, ISimulationResult } from './snapshot/SnapshotInterfaces';
 import type {
     IGameState,
     IGetSnapshotSettings,
@@ -455,6 +456,12 @@ export class Game extends EventEmitter {
     private _resumeActionTimerAfterRollback = false;
     private _disposed = false;
 
+    /** Whether the players have action timers, which a simulation would start and stop (see {@link simulate}) */
+    private readonly usesActionTimers: boolean;
+
+    /** The errors the game has reported during the running simulation, or null when none is running */
+    private simulationErrors: Error[] | null = null;
+
     private static readonly MaxRecordedErrors = 5;
 
     /**
@@ -528,6 +535,7 @@ export class Game extends EventEmitter {
         this.playersById = {};
         this.chatMessageOffsets = new Map();
         this.gameChat = new GameChat(details.pushUpdate);
+        this.usesActionTimers = details.useActionTimer ?? false;
         this.animations = new AnimationRecorder(this, buildAnimationDescriptors());
         this.pipeline = new GamePipeline();
         this.id = details.id;
@@ -634,6 +642,12 @@ export class Game extends EventEmitter {
      * Reports errors from the game engine back to the router, optionally halting the game if the error is severe.
      */
     public reportError(error: Error, severity: GameErrorSeverity = GameErrorSeverity.Normal): void {
+        // an error in a simulation is the simulation's (see simulate): it didn't happen in the game
+        if (this.simulationErrors) {
+            this.simulationErrors.push(error);
+            return;
+        }
+
         try {
             this._router.handleError(this, error, severity);
         } finally {
@@ -681,6 +695,11 @@ export class Game extends EventEmitter {
      * Sends an error report and cleans up the game, as the game is now in an invalid state.
      */
     public reportSerializationFailure(error: Error): never {
+        if (this.simulationErrors) {
+            this.simulationErrors.push(error);
+            throw error;
+        }
+
         // if we've already seen a serialization failure, we may be in an infinite loop while try to report it, so just throw
         if (this._serializationFailure) {
             this.recordError(error, GameErrorSeverity.SevereHaltGame);
@@ -1344,6 +1363,10 @@ export class Game extends EventEmitter {
             this.addMessage('{0} has won the game', winners[0]);
         }
         this.finishedAt = new Date();
+        if (this.simulationErrors) {
+            // a game that ends in a simulation (see simulate) hasn't ended
+            return;
+        }
         this._router.handleGameEnd(this);
         // TODO Tests failed since this._router doesn't exist for them we use an if statement to unblock.
         // TODO maybe later on we could have a check here if the environment test?
@@ -2337,7 +2360,7 @@ export class Game extends EventEmitter {
      * @return True if the rollback was successful or we prompted the opponent to confirm, false otherwise
      */
     public rollbackToSnapshot(playerId: string, settings: IGetSnapshotSettings): boolean {
-        if (!this.isUndoEnabled || this.isUndoBlockedByGameEnd) {
+        if (!this.isUndoEnabled || this.isUndoBlockedByGameEnd || this.isSimulating) {
             return false;
         }
 
@@ -2625,6 +2648,99 @@ export class Game extends EventEmitter {
             this.initializePipelineForRound(entryPoint.entryPoint);
         }
         this.pipeline.continue(this);
+    }
+
+    /** Whether a simulation is running (see {@link simulate}) */
+    public get isSimulating(): boolean {
+        return this.simulationErrors != null;
+    }
+
+    /**
+     * Whether {@link simulate} can run now: at the start of an action in the action phase, with the active player's
+     * action window open and nothing else waiting (an undo request, say), in a game without action timers.
+     */
+    public canSimulate(): boolean {
+        return !this.isSimulating &&
+          !this.isEnded &&
+          !this._disposed &&
+          !this.usesActionTimers &&
+          !this.undoConfirmationOpen &&
+          this.currentPhase === PhaseName.Action &&
+          this.currentActionWindow != null &&
+          this.getCurrentOpenPrompt() === this.currentActionWindow;
+    }
+
+    /**
+     * Bots (Track B, B4): plays `run` on this game as a "what if", then puts the game back exactly as it was, whatever
+     * the lobby's undo setting. A bot uses it to try an action and see where it leads. Only at the start of an action
+     * ({@link canSimulate}).
+     *
+     * While it runs nobody is sent anything: no chat alert pushes a state, an error is kept for the result rather than
+     * reported, and a game that ends hasn't ended. It never counts as anyone's undo and leaves the undo history as it is.
+     * Its random generator has its own seed and every deck is shuffled with it, so the simulation can't foresee a
+     * shuffle, a random effect or a draw. Afterwards the game objects, the random generator and the chat are as they
+     * were, and the active player's action window is open again, as after an undo: everyone's state is as it was, but
+     * for the uuid of the active player's prompt. All of this holds even when `run` throws.
+     */
+    public simulate<T>(run: () => T, options: ISimulationOptions): ISimulationResult<T> {
+        Contract.assertTrue(this.canSimulate(), 'A simulation can only start at the start of an action, in its action window');
+
+        const activePlayer = this.actionPhaseActivePlayer;
+        const actionNumber = this.actionNumber;
+        const chatLength = this.gameChat.mute();
+        const newlyActive = new Map(this.getPlayers().map((player) => [player, player.promptState.playerIsNewlyActive]));
+        const finishedAt = this.finishedAt;
+        const gameEndReason = this.gameEndReason;
+        const costPaymentRecoveryRollbackCounts = new Map(this.costPaymentRecoveryRollbackCounts);
+        const clientUIProperties = { ...this.clientUIProperties };
+
+        this._snapshotManager.beginSimulation();
+        const errors: Error[] = [];
+        this.simulationErrors = errors;
+
+        const result: ISimulationResult<T> = { restored: false };
+        try {
+            this._randomGenerator.reseed(options.seed);
+            for (const player of this.getPlayers()) {
+                player.shuffleDeck();
+            }
+            result.value = run();
+        } catch (error) {
+            result.error = error;
+        } finally {
+            this.simulationErrors = null;
+            try {
+                this._snapshotManager.endSimulation();
+                this.finishedAt = finishedAt;
+                this.gameEndReason = gameEndReason;
+                this.clientUIProperties = clientUIProperties;
+                this.costPaymentRecoveryRollbackCounts.clear();
+                for (const [key, count] of costPaymentRecoveryRollbackCounts) {
+                    this.costPaymentRecoveryRollbackCounts.set(key, count);
+                }
+
+                // the action window opens again as after an undo; each player is told it's their turn as they were before
+                for (const [player, wasNewlyActive] of newlyActive) {
+                    player.activeForPreviousPrompt = !wasNewlyActive;
+                }
+                this._resumeActionTimerAfterRollback = true;
+                try {
+                    this.postRollbackOperations({ type: RollbackEntryPointType.Round, entryPoint: RollbackRoundEntryPoint.WithinActionPhase });
+                } finally {
+                    this._resumeActionTimerAfterRollback = false;
+                }
+            } finally {
+                this.gameChat.unmute(chatLength);
+            }
+        }
+
+        result.error ??= errors[0];
+        result.restored = this.currentPhase === PhaseName.Action &&
+          this.actionPhaseActivePlayer === activePlayer &&
+          this.actionNumber === actionNumber &&
+          this.currentActionWindow != null &&
+          this.getCurrentOpenPrompt() === this.currentActionWindow;
+        return result;
     }
 
     // TODO: Make a debug object type.

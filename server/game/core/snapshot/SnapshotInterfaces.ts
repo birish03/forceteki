@@ -161,3 +161,29 @@ export enum QuickUndoAvailableState {
     RequestUndoAvailable = 'requestUndoAvailable',
     WaitingForConfirmation = 'waitingForConfirmation',
 }
+
+/** How {@link Game.simulate} runs a simulation */
+export interface ISimulationOptions {
+
+    /**
+     * The seed of the random generator during the simulation, which also shuffles every deck when it starts: a random
+     * effect or a draw in the simulation doesn't show how the real one will turn out
+     */
+    seed: string;
+}
+
+/** What a simulation came to (see `Game.simulate`) */
+export interface ISimulationResult<T> {
+
+    /** What the simulation returned, unless it threw */
+    value?: T;
+
+    /** What the simulation threw, or the first error the game reported while it ran (which no player or log saw) */
+    error?: Error;
+
+    /**
+     * Whether the game is back where it was, at the same player's action window. If not, nothing more should be
+     * simulated: the game has been put back as far as it could be, and the next answer should not depend on it.
+     */
+    restored: boolean;
+}
