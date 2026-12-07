@@ -1,4 +1,5 @@
 import type { Card } from '../../core/card/Card';
+import type { IDeployableLeaderCard } from '../../core/card/LeaderUnitCard';
 import type { IUnitCard } from '../../core/card/propertyMixins/UnitProperties';
 import type { Player } from '../../core/Player';
 import { KeywordName } from '../../core/Constants';
@@ -31,6 +32,11 @@ export function unitValue(unit: IUnitCard): number {
     value += unit.getNumericKeywordTotal(KeywordName.Raid) ?? 0;
     value += unit.getNumericKeywordTotal(KeywordName.Restore) ?? 0;
     return value;
+}
+
+/** What a leader that hasn't deployed would be worth once it does, by {@link unitValue}'s measure of its printed stats */
+export function leaderUnitValue(leader: IDeployableLeaderCard): number {
+    return Math.max(0, leader.getPrintedPower()) * 2 + Math.max(0, leader.getPrintedHp()) + 3;
 }
 
 /** What any visible card is worth: a unit in play by {@link unitValue}, anything else by its cost */

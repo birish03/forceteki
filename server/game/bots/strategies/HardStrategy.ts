@@ -67,7 +67,10 @@ enum PlayOutLength {
     /** Until the action is over */
     Action = 'action',
 
-    /** Until the bot's next action: everyone else has had theirs, or the phase or the game is over */
+    /**
+     * Until everyone else has had an action, or the bot's next action comes first (another player has passed), or the
+     * phase or the game is over: every line tried this way is played as far, a pass included
+     */
     ThroughReplies = 'throughReplies',
 }
 
@@ -363,7 +366,7 @@ export class HardStrategy implements IBotStrategy {
             if (this.backedOut(game, actionNumber, me)) {
                 return failed;
             }
-            if (length === PlayOutLength.ThroughReplies && !this.playRepliesOut(game, me, bots)) {
+            if (length === PlayOutLength.ThroughReplies && !this.playRepliesOut(game, me, bots, actionNumber)) {
                 return failed;
             }
             const final = scorer.score(view);
@@ -375,12 +378,16 @@ export class HardStrategy implements IBotStrategy {
     }
 
     /**
-     * After the bot's action: everyone answers as Normal would until the bot's next action, or the end of the phase or
-     * the game. False if that went nowhere.
+     * After the bot's action (number `myActionNumber`): everyone answers as Normal would until each other player has had
+     * an action, or the bot's next action comes first, or the phase or the game is over. A bot that has passed for the
+     * phase is not played on to its end, which would see further than an action it compares with. False if that went
+     * nowhere.
      */
-    private playRepliesOut(game: Game, me: Player, bots: BotPlayer[]): boolean {
+    private playRepliesOut(game: Game, me: Player, bots: BotPlayer[], myActionNumber: number): boolean {
         const maxAnswers = MAX_ANSWERS_IN_ONE_ACTION * bots.length;
-        for (let answers = 0; !this.isMyActionAgain(game, me); answers++) {
+        // each action window has the next number: the bot's, then one an action of everyone else's
+        const repliesOver = () => this.actionIsOver(game) && game.actionNumber >= myActionNumber + bots.length;
+        for (let answers = 0; !this.isMyActionAgain(game, me) && !repliesOver(); answers++) {
             if (answers >= maxAnswers) {
                 return false;
             }

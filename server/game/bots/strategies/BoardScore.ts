@@ -1,7 +1,8 @@
 import { PhaseName } from '../../core/Constants';
+import type { IDeployableLeaderCard } from '../../core/card/LeaderUnitCard';
 import type { Player } from '../../core/Player';
 import type { BotBoardView } from '../BotBoardView';
-import { attackPower, baseDamageWeight, eliminationValue, unitValue } from './BotEvaluation';
+import { attackPower, baseDamageWeight, eliminationValue, leaderUnitValue, unitValue } from './BotEvaluation';
 import { LEARNED_UNIT_VALUES } from './LearnedUnitValues';
 
 // The board score (roadmap Track B, B4 step 3): how good a board is for the bot's side, in the points BotEvaluation uses
@@ -64,6 +65,13 @@ export interface IBoardScoreWeights {
      * values every unit by its stats alone, 1 by what it was worth in self-play
      */
     learnedUnitValue: number;
+
+    /**
+     * What a leader that can still deploy, and whose player has the resources for it, is worth before it does, as a share
+     * of its value as a unit: deploying it gains the rest. At 0 a deployment looks like a whole unit gained from nothing,
+     * which makes an opponent's deployment, seen when Hard looks ahead to their replies, weigh more than what led to it.
+     */
+    leaderInReserve: number;
 }
 
 export const DEFAULT_BOARD_SCORE_WEIGHTS: Readonly<IBoardScoreWeights> = {
@@ -80,6 +88,7 @@ export const DEFAULT_BOARD_SCORE_WEIGHTS: Readonly<IBoardScoreWeights> = {
     rivalBaseDamage: 1,
     rivalFocus: 6,
     learnedUnitValue: 0,
+    leaderInReserve: 0.5,
 };
 
 /** A board score and its parts, each in points, so that a spec or a tuning run can see what moved */
@@ -92,7 +101,7 @@ export interface IBoardScore {
     /** Base damage dealt and taken since the reference board, and bases defeated */
     bases: number;
 
-    /** Units in play on each side, by their value, and their upgrades */
+    /** Units in play on each side, by their value, and their upgrades; leaders that can still deploy */
     units: number;
 
     /** What the bot's side can still do: ready units and resources while they haven't passed, cards in hand */
@@ -257,8 +266,19 @@ export class BoardScorer {
                     }
                 }
             }
+            score += sign * this.leadersInReserve(player, view);
         }
         return score;
+    }
+
+    /** The player's leaders that can still deploy and that they have the resources for, as a share of their value as units */
+    private leadersInReserve(player: Player, view: BotBoardView): number {
+        if (this.weights.leaderInReserve === 0 || player.isEliminated) {
+            return 0;
+        }
+        return player.getAllDeckLeaders()
+            .filter((leader) => leader.isDeployableLeader() && leader.canStillDeploy && player.resources.length >= view.costOf(leader))
+            .reduce((total, leader) => total + this.weights.leaderInReserve * leaderUnitValue(leader as IDeployableLeaderCard), 0);
     }
 
     private potential(view: BotBoardView): number {

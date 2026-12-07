@@ -1,5 +1,6 @@
 import { BotBoardView } from '../../../server/game/bots/BotBoardView';
 import type { IBoardScore, IBoardScoreWeights } from '../../../server/game/bots/strategies/BoardScore';
+import type { IDeployableLeaderCard } from '../../../server/game/core/card/LeaderUnitCard';
 import { BoardScorer } from '../../../server/game/bots/strategies/BoardScore';
 import { EventName } from '../../../server/game/core/Constants';
 
@@ -305,6 +306,32 @@ describe('Bot board score', function () {
             const [bothByStats, , bothFully] = changes();
             // an enemy unit worth less than its stats is less of a loss to its player
             expect(bothFully - lostFully).toBeCloseTo(bothByStats - lostByStats - 2);
+        });
+
+        it('counts a leader that can still deploy, and that its player can afford, as a share of its value as a unit', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { leader: 'iden-versio#inferno-squad-commander', resources: 10 },
+                // too few resources to deploy
+                player2: { leader: 'han-solo#audacious-smuggler', resources: 1 },
+            });
+            const { context } = contextRef;
+            const leader = context.p1Leader as IDeployableLeaderCard;
+            // its value as a unit, by its printed power and HP, as unitValue counts a leader unit
+            const asUnit = leader.getPrintedPower() * 2 + leader.getPrintedHp() + 3;
+            const withoutReserve = scorerForPlayer1({ leaderInReserve: 0 });
+            const withReserve = scorerForPlayer1({ leaderInReserve: 0.5 });
+            const starts = [withoutReserve(), withReserve()];
+            // player2's leader can't be afforded, so only player1's counts
+            expect(starts[1] - starts[0]).toBeCloseTo(asUnit / 2);
+
+            context.player1.clickCard(leader);
+            context.player1.clickPrompt('Deploy Iden Versio');
+
+            // deployed, it counts as a unit either way: deploying it gained only the other half
+            const [gainWithout, gainWith] = [withoutReserve(), withReserve()].map((now, index) => now - starts[index]);
+            expect(gainWith).toBeCloseTo(gainWithout - asUnit / 2);
+            expect(gainWith).toBeGreaterThan(0);
         });
 
         it('counts holding the initiative for the bot', async function () {
