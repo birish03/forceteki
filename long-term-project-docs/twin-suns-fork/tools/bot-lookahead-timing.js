@@ -8,6 +8,7 @@
 //   npm run build
 //   node long-term-project-docs/twin-suns-fork/tools/bot-lookahead-timing.js [seed] [round]
 const path = require('path');
+
 const root = path.join(__dirname, '../../..');
 const B = path.join(root, 'build/server');
 const seedrandom = require(path.join(root, 'node_modules/seedrandom'));
@@ -33,7 +34,9 @@ const ms = (t) => Number(process.hrtime.bigint() - t) / 1e6;
     const deckValidator = await DeckValidator.createAsync(cardDataGetter);
     const ids = ['bot1', 'bot2', 'bot3', 'bot4'];
     const decks = ids.map((id) => buildTestDecklist(deckValidator, { format: SwuGameFormat.TwinSuns, cardPool: CardPool.Unlimited, name: id, randomness: new Randomness(`${seed}:${id}:deck`) }));
-    const router = { id: 'm', handleError: (_g, e) => { throw e; }, handleSerializationFailure: () => undefined, handleGameEnd: () => undefined, handleUndoGameEnd: () => undefined };
+    const router = { id: 'm', handleError: (_g, e) => {
+        throw e;
+    }, handleSerializationFailure: () => undefined, handleGameEnd: () => undefined, handleUndoGameEnd: () => undefined };
     const game = new Game({
         id: 'm', owner: 'bot1', format: SwuGameFormat.TwinSuns, teams: [['bot1', 'bot3'], ['bot2', 'bot4']], undoMode: UndoMode.Free,
         players: ids.map((id) => getUserWithDefaultsSet({ id, username: id, settings: { optionSettings: { autoSingleTarget: false } } })),
@@ -46,16 +49,29 @@ const ms = (t) => Number(process.hrtime.bigint() - t) / 1e6;
     const bots = ids.map((id) => new BotPlayer(game, id, createBotStrategy('rules'), random));
 
     // play until bot1 starts an action in round >= targetRound
-    const step = () => { for (const bot of bots) { const c = bot.decide(); if (c) { bot.sendCommand(c.command); return bot; } } return null; };
+    const step = () => {
+        for (const bot of bots) {
+            const c = bot.decide(); if (c) {
+                bot.sendCommand(c.command); return bot;
+            }
+        } return null;
+    };
     for (let i = 0; i < 20000 && !game.isEnded; i++) {
         const atStart = game.roundNumber >= targetRound && game.currentPhase === 'action' && game.actionPhaseActivePlayer?.id === 'bot1' && bots[0].getChoices().some((c) => c.kind === 'button' && String(c.command.args[0]).startsWith('claim'));
-        if (atStart) { break; }
-        if (!step()) { break; }
+        if (atStart) {
+            break;
+        }
+        if (!step()) {
+            break;
+        }
     }
-    if (game.isEnded) { console.log('game ended before the target'); return; }
+    if (game.isEnded) {
+        console.log('game ended before the target'); return;
+    }
 
     const bot1 = bots[0];
-    const stateOf = () => JSON.stringify(game.getState('bot1')).replace(/"(promptUuid|uuid)":"[^"]*"/g, '').replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, 'U');
+    const stateOf = () => JSON.stringify(game.getState('bot1')).replace(/"(promptUuid|uuid)":"[^"]*"/g, '')
+        .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, 'U');
     const before = stateOf();
     const rawBefore = game.getState('bot1');
     const choices = bot1.getChoices();
@@ -71,9 +87,13 @@ const ms = (t) => Number(process.hrtime.bigint() - t) / 1e6;
     t = process.hrtime.bigint(); const ok0 = rollback(); const rb0 = ms(t);
     console.log(`rollback alone: ${rb0.toFixed(1)} ms (ok=${ok0}), state identical after: ${stateOf() === before}`);
     const diff = (a, b, at = '') => {
-        if (JSON.stringify(a) === JSON.stringify(b) || /uuid$/i.test(at)) { return; }
+        if (JSON.stringify(a) === JSON.stringify(b) || (/uuid$/i).test(at)) {
+            return;
+        }
         if (a && b && typeof a === 'object' && typeof b === 'object') {
-            for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) { diff(a[k], b[k], `${at}.${k}`); }
+            for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+                diff(a[k], b[k], `${at}.${k}`);
+            }
             return;
         }
         console.log(`    DIFF ${at}: ${JSON.stringify(a)?.slice(0, 120)} -> ${JSON.stringify(b)?.slice(0, 120)}`);
@@ -85,7 +105,9 @@ const ms = (t) => Number(process.hrtime.bigint() - t) / 1e6;
     for (const key of bot1.getChoices().map(keyOf)) {
         // the action window is rebuilt by each rollback, with a new prompt id: find the same choice again
         const choice = bot1.getChoices().find((c) => keyOf(c) === key);
-        if (!choice) { console.log(`  ${key}: not offered after rollback`); continue; }
+        if (!choice) {
+            console.log(`  ${key}: not offered after rollback`); continue;
+        }
         t = process.hrtime.bigint();
         bot1.sendCommand(choice.command);
         let answers = 1;
@@ -93,7 +115,9 @@ const ms = (t) => Number(process.hrtime.bigint() - t) / 1e6;
         while (answers < 60) {
             const next = bot1.decide();
             const stillMine = game.actionPhaseActivePlayer?.id === 'bot1' && next;
-            if (!stillMine) { break; }
+            if (!stillMine) {
+                break;
+            }
             bot1.sendCommand(next.command); answers++;
         }
         const play = ms(t);
@@ -106,4 +130,6 @@ const ms = (t) => Number(process.hrtime.bigint() - t) / 1e6;
     }
     const total = times.reduce((a, b) => a + b, 0);
     console.log(`all ${times.length} candidates: ${total.toFixed(0)} ms total, ${(total / times.length).toFixed(1)} ms each`);
-})().catch((e) => { console.error(e); process.exitCode = 1; });
+})().catch((e) => {
+    console.error(e); process.exitCode = 1;
+});
