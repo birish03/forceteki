@@ -40,7 +40,8 @@ export class CaptureSystem<TContext extends AbilityContext = AbilityContext, TPr
             return false;
         }
 
-        if (properties.captor.isUnit() && !properties.captor.isInPlay()) {
+        // a captor chosen as another target may not have been: with no unit to capture it, nothing is captured
+        if (properties.captor == null || (properties.captor.isUnit() && !properties.captor.isInPlay())) {
             return false;
         }
 
