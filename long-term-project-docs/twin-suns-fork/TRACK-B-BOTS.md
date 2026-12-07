@@ -34,11 +34,11 @@ private Twin Suns lobby of bots only, with the dev user as its one watcher, a sp
   always does. The game log names the seats `Player 1` to `Player 4`, as for every spectator.
 - A panel on the board (`BotWatchPanel`): **Pause** holds the next move (a bot already thinking finishes); **Step**,
   while paused, has the next bot make its move at once; sliders for the wait before each move (0–5 s; the lobby's own
-  is 0.8 s), Hard's thinking time (up to 30 s) and Hard's most tries (up to 400), which apply from the next move. It
-  shows which bot is thinking, and each seat's hand and resources.
+  is 0.8 s), Hard's thinking time (up to 30 s), Hard's most tries (up to 400) and Hard's look-ahead (0–5, below),
+  which apply from the next move. It shows which bot is thinking, and each seat's hand and resources.
 - The bots wait for the watcher to arrive before their first move, and the lobby goes when the watcher leaves, or 20 s
   after they lose their connection.
-- Lobby commands `setBotWatch` (`{ paused?, moveDelayMs?, maxThinkMs?, maxTries? }`, each checked against
+- Lobby commands `setBotWatch` (`{ paused?, moveDelayMs?, maxThinkMs?, maxTries?, lookAhead? }`, each checked against
   `BotWatchLimits`) and `stepBots`, from the watcher only; anyone else is refused `NotAllowed`.
 
 The spectator's game log used to name only two seats (`Player 1`, `Player 2`) and every other `Unknown Player`; it now
