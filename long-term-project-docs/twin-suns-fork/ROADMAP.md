@@ -340,7 +340,7 @@ Bots fill empty seats and give solo practice. Neither we nor Karabast have any y
     3. **Resourcing by how players choose** (the user's rundown, `TRACK-B-BOTS.md` "How a player resources"), with specs.
     4. Specs for what the group saw: a spec per stage of the rundown. Playing an affordable card rather than claim was already covered ("plays the dearest card it can afford").
   - Result: with its new decks and resourcing, a Normal bot plays 1.33 cards a round rather than 1.18 (1.45 with the precons), and a card in 86% of its first rounds rather than 78% (89% with the precons). Early on it resources a unit it could play next round 3% of the time rather than 7%.
-- **B4. Hard bots: lookahead** (scoped 2026-12-07, after B3.5; the full handoff for a new session is `B4-HARD-BOTS-HANDOFF.md`). A new level, Hard, beside Easy and Normal. About 5–8 sessions. At the start of each of its actions the bot tries every legal action, plays it out with Normal answering its follow-up prompts, scores the board, and rolls back with the engine's undo machinery. Up to about 4 seconds of thinking per action is fine (the user, 2026-12-07).
+- **B4. Hard bots: lookahead** (scoped 2026-12-07, after B3.5; the handoff was `B4-HARD-BOTS-HANDOFF.md`). **Done 2026-12-07** (`TRACK-B-BOTS.md`), apart from the playtest. A new level, Hard, beside Easy and Normal. About 5–8 sessions. At the start of each of its actions the bot tries every legal action, plays it out with Normal answering its follow-up prompts, scores the board, and rolls back with the engine's undo machinery. Up to about 4 seconds of thinking per action is fine (the user, 2026-12-07).
   - Measured (`TRACK-B-BOTS.md`): on mid-game 2v2 boards the bot had 8–11 actions to choose from. Playing one out took 7–90 ms and rolling back 15–50 ms, so 0.3–0.8 s for all of them. The board comes back exactly. That leaves room to try the best few targets of each card too.
   - Rollback restarts the engine's pipeline at the start of an action, so the bot branches at its own turn, not in the middle of resolving a card.
   - Steps:
@@ -351,6 +351,8 @@ Bots fill empty seats and give solo practice. Neither we nor Karabast have any y
     5. **Tune and ship** (1): self-play until Hard clearly beats Normal; "Hard" in the lobby's bot choice (client); a playtest with the group.
   - It only simulates what it is allowed to know: no peeking at hands or deck order.
   - Not in B4: looking several turns ahead (with four players each further reply multiplies the cost by ten or more), and coordinating with a human teammate beyond treating their cards as its own side.
+  - Result (`TRACK-B-BOTS.md`, 2026-12-07): in 2v2, Hard and Normal beat two Normals in 95 of 120 self-play games (79%, ±7), with the precons. Hard gets all 11 test positions right (Normal 7). It takes 0.8 s per action on average, capped at 3 s in a lobby, and thinks in slices so the server isn't held up. In free for all it is no clear gain yet (40 four-player games, 20% against a fair 25%; 30 three-player games, 43% against 33%): the board score still weighs every opponent's base damage alike there, though only standing against the best rival wins.
+  - Still to do: the playtest with the group, and the free-for-all base weights.
 - **B5 (only if B4 disappoints).** An LLM choosing among the legal moves. Smarter at strategy, but slower and costs money per game.
 
 **Limits to expect.** Weak at long plans and table politics. Unusual cards (control swaps, rotations, Vermillion) are played poorly unless given hints.

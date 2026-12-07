@@ -1,5 +1,9 @@
 # B4 — Hard bots: handoff
 
+> **Done 2026-12-07**, on branch `claude/twin-suns-fork-handoff-l2z9di` in both repos (built on
+> `claude/elegant-hopper-x6do81`). What was built and measured is in `TRACK-B-BOTS.md`, 2026-12-07 "B4: Hard bots";
+> what is left (the playtest, free-for-all base weights) in `ROADMAP.md` B4. The rest of this file is kept as written.
+
 Written 2026-12-07, at the end of the session that finished B3.5, for whoever picks up B4 in a new session. It gathers
 what that session learned while scoping Hard bots, so it does not have to be found again. The short plan is
 `ROADMAP.md`, Track B, B4; this file is the long version.
