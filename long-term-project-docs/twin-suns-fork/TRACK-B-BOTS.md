@@ -17,6 +17,34 @@ npm run bot-selfplay -- --games 12 --players 4
 
 ---
 
+## 2026-12-07 — The 2v2 playtest, and scoping Hard bots
+
+The group played a few 2v2 games, three people and one Normal bot, and long combos resolved without a problem. Their
+verdict on the bot: it attacks decently, but hardly ever plays a card. On turn one it claimed a counter with a card in
+hand. It also resources units it could have played. They are happy for a bot to think up to about 4 seconds, and want
+Hard as a new level beside Easy and Normal. The plan is in `ROADMAP.md`, B3.5 and B4. These measurements are from
+scratch scripts, not committed:
+
+- **The bots' decks.** A bot in a lobby gets `buildTestDecklist` with random picks: random leaders, base and cards, with
+  no regard to aspects. Over 40 such Twin Suns decks, 58% of the cards carry an aspect penalty, +1.4 cost on average,
+  and only 32% cost 3 or less after it. A teammate sees the bot's hand at its printed costs, but the bot pays the
+  penalty, so on turn one it often has nothing it can afford.
+- **Normal plays what it can afford.** In 8 self-play 2v2 games (1,251 action windows), a bot claimed a counter with an
+  affordable card in hand 12 times in 680 turns. Each time it had picked the card, found no target worth it (Shoot Down,
+  Follow Me, Unleash Rage) and backed out, after which it skips the card for the round, or the card was an upgrade with
+  no unit to go on.
+- **Random answers are rare.** Over 16 self-play 2v2 games (6,083 decisions), Normal fell back to a random answer 18
+  times (0.3%), on a few deck-search prompts (`perCardButton`) and "Choose an option from the list". Its weak play is
+  judgement, not prompts it can't read.
+- **Lookahead is affordable.** Mid-game 2v2 boards at round 5 (three games): the bot had 8–11 actions to choose from.
+  Playing one out took 7–90 ms and rolling it back with the undo machinery 15–50 ms, so 0.3–0.8 s for all of them.
+  After a rollback the board is exactly as before. The differences are one extra chat line, the undo's own message,
+  and a prompt flag. Rollback restarts the pipeline at the start of an action and rebuilds the action window with a
+  new prompt id, so a choice is found again by its card or button after each one. The rollback log entry can't capture a
+  4-player game's state ("invalid number of players: 4").
+
+---
+
 ## 2026-12-06 — Bots on 2v2 teams
 
 The group is three, so a 2v2 game needs one bot (ROADMAP 8a). A lobby could already seat bots on teams (step 5), but a
