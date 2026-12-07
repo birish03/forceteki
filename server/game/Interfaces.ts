@@ -533,6 +533,13 @@ export interface ISerializedGameState {
     opponent?: ISafeSerializedType<IPlayerSerializedState>;
     player1?: ISafeSerializedType<IPlayerSerializedState>;
     player2?: ISafeSerializedType<IPlayerSerializedState>;
+
+    /** Twin Suns: the third and fourth players, clockwise from the reporting player */
+    player3?: ISafeSerializedType<IPlayerSerializedState>;
+    player4?: ISafeSerializedType<IPlayerSerializedState>;
+
+    /** 2v2 Twin Suns: player1 and player3 play player2 and player4 */
+    teams?: boolean;
     error?: string;
 }
 

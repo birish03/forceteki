@@ -293,4 +293,48 @@ describe('Bug report game state serialization', function () {
             });
         });
     });
+
+    integration(function (contextRef) {
+        describe('in Twin Suns', function () {
+            it('should serialize every player, clockwise from the reporting player', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { discard: ['wampa'] },
+                    player2: { discard: ['atst'] },
+                    player3: { discard: ['frontier-atrt'] },
+                });
+                const { context } = contextRef;
+
+                const state = context.game.captureGameState(context.player2.id);
+
+                expect(state.error).toBeUndefined();
+                expect(state.player1.discard).toEqual(['atst']);
+                expect(state.player2.discard).toEqual(['frontier-atrt']);
+                expect(state.player3.discard).toEqual(['wampa']);
+                expect(state.player4).toBeUndefined();
+                expect(state.teams).toBeUndefined();
+            });
+
+            it('should serialize a 2v2 game with the reporting player\'s teammate as player3', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    teams: true,
+                    player1: { discard: ['wampa'] },
+                    player2: { discard: ['atst'] },
+                    player3: { discard: ['frontier-atrt'] },
+                    player4: { discard: ['pyke-sentinel'] },
+                });
+                const { context } = contextRef;
+
+                const state = context.game.captureGameState(context.player4.id);
+
+                expect(state.teams).toBeTrue();
+                expect(state.player1.discard).toEqual(['pyke-sentinel']);
+                expect(state.player2.discard).toEqual(['wampa']);
+                expect(state.player3.discard).toEqual(['atst']);
+                expect(state.player4.discard).toEqual(['frontier-atrt']);
+                expect(context.player4.player.isTeammateOf(context.player2.player)).toBeTrue();
+            });
+        });
+    });
 });

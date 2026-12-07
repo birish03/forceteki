@@ -2656,7 +2656,9 @@ export class Game extends EventEmitter {
     }
 
     /**
-     * Captures the current game state for a bug report
+     * Captures the current game state for a bug report, in the test setup's format: the reporting player is player1 and
+     * the others follow clockwise (Twin Suns: player2 to player4), so that a 2v2 team still sits across (1 and 3).
+     * `'any'` starts from the first seat.
      */
     public captureGameState(reportingPlayer: string): ISerializedGameState {
         if (!this) {
@@ -2665,35 +2667,28 @@ export class Game extends EventEmitter {
             };
         }
         const players = this.getPlayers();
-        if (players.length !== 2) {
+        if (players.length < 2 || players.length > 4) {
             return {
                 error: `invalid number of players: ${players.length}`
             };
         }
-        let player1: Player;
-        let player2: Player;
 
-        switch (reportingPlayer) {
-            case players[0].id:
-                player1 = players[0];
-                player2 = players[1];
-                break;
-            case players[1].id:
-                player1 = players[1];
-                player2 = players[0];
-                break;
-            case 'any':
-                player1 = players[0];
-                player2 = players[1];
-                break;
-            default:
-                Contract.fail(`Reporting player ${reportingPlayer} is not a player in this game`);
+        let firstPlayer: Player;
+        if (reportingPlayer === 'any') {
+            firstPlayer = players[0];
+        } else {
+            firstPlayer = players.find((player) => player.id === reportingPlayer);
+            Contract.assertNotNullLike(firstPlayer, `Reporting player ${reportingPlayer} is not a player in this game`);
         }
 
-        return {
-            phase: this.currentPhase,
-            player1: Helpers.safeSerialize(this, () => player1.capturePlayerState('player1'), null),
-            player2: Helpers.safeSerialize(this, () => player2.capturePlayerState('player2'), null),
-        };
+        const state: ISerializedGameState = { phase: this.currentPhase };
+        this.getPlayersInTurnOrder(firstPlayer).forEach((player, index) => {
+            const key = `player${index + 1}` as const;
+            state[key] = Helpers.safeSerialize(this, () => player.capturePlayerState(key), null);
+        });
+        if (this.isTeamGame) {
+            state.teams = true;
+        }
+        return state;
     }
 }
