@@ -260,6 +260,34 @@ describe('Fives, I Have Proof!', function() {
                 expect(context.player2).toBeActivePlayer();
             });
 
+            it('should let its owner copy When Played abilities when it is rescued, though they do not trigger since it was not played', async function() {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        groundArena: ['wampa'],
+                    },
+                    player2: {
+                        groundArena: [{ card: 'battlefield-marine', capturedUnits: ['fives#i-have-proof'] }],
+                        spaceArena: ['patrolling-vwing'],
+                    }
+                });
+
+                const { context } = contextRef;
+
+                // defeating its captor rescues Fives, which enters play for its owner
+                context.player1.clickCard(context.wampa);
+                context.player1.clickCard(context.battlefieldMarine);
+
+                expect(context.player1).toHavePrompt(copyPrompt);
+                expect(context.player1).toHavePassAbilityButton();
+                expect(context.player1).toBeAbleToSelectExactly([context.patrollingVwing]);
+                context.player1.clickCard(context.patrollingVwing);
+
+                expect(context.fives).toBeInZone('groundArena', context.player1);
+                expect(context.player1.handSize).toBe(0);
+                expect(context.player2).toBeActivePlayer();
+            });
+
             it('should copy a "When played as a unit" ability but not piloting abilities', async function() {
                 await contextRef.setupTestAsync({
                     phase: 'action',
