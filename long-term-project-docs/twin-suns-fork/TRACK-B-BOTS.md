@@ -85,6 +85,30 @@ over 200 games Hard won 33.6% against a fair 25%, and was eliminated less often 
 Self-play's summary now gives each strategy's mean standing at the end, and `--variants` runs strategies with settings
 of their own (`{ "hardS3": { "strategy": "hard", "weights": { "rivalBaseDamage": 1 } } }`), `--logs` each game's log.
 
+### Tuning the weights by self-play
+
+`npm run bot-tune` (`scripts/bot-tune.js`) tunes the board score's weights one at a time: Hard as it is, Hard with
+the weight raised and Hard with it lowered (by `--step`, 1.5 to start) play at the same four-player table, with a
+Normal in the fourth seat, every deal once from each seat. The version that wins most replaces the current weights if
+it beats them by `--margin` (4 points of win share); after a pass over every weight with no change, the step shrinks to
+its square root. `--out` keeps the weights reached and every round's result, so a run stopped part way goes on from
+there; each round's games are in `<out>-rounds/`.
+
+```bash
+npm run build
+```
+
+```bash
+npm run bot-tune -- --out tune.json --deals 50 --parallel 4 --weights handCard,readyAttack,threat,initiative
+```
+
+It needs a lot of games. A round of 50 deals is 200 games; with Hard at 15 tries an action (`--hard`, smaller than a
+lobby's 40 so a round doesn't take all day) that is roughly 30–45 minutes on four free cores, and a pass over every
+weight most of a night. Below about 200 games a round, a 4-point margin is within the noise: the demo run here
+(10 deals, 40 games) kept `handCard` at 2 (38% of the wins, against 22% at 3 and 29% at 1.33), which shows the tool
+working, not that 2 is right. The first proper run is one for a machine left running overnight; the weights it finds
+go into `DEFAULT_BOARD_SCORE_WEIGHTS` by hand, after a benchmark against the old ones (as below).
+
 ### Learned unit values: tried, not reliable enough to use
 
 The board score values a unit in play by its power, HP and a few keywords, never by what its text does. To learn what
