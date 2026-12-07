@@ -9,6 +9,21 @@ Phases 1–4 are engine and server work: they have no new visuals, and their pro
 
 ---
 
+## 2026-12-07 — Watching a game of bots (development only)
+
+Folder: [`screenshots/2026-12-07-watch-bots/`](screenshots/2026-12-07-watch-bots/)
+
+Track B, after B4, against the local engine and client as the dev user Order66, at 1600×900. Details are in
+`TRACK-B-BOTS.md`, 2026-12-07 "B4 continued".
+
+| | |
+|---|---|
+| ![Watch Bots in the Test tab](screenshots/2026-12-07-watch-bots/01-test-tab.jpg) | **1. Watch Bots, in the Test tab** a dev user sees in development: three or four bots, Easy, Normal or Hard each, and 2v2 with four. Watch starts the game and opens the board as its spectator. |
+| ![Paused](screenshots/2026-12-07-watch-bots/02-paused.jpg) | **2. Paused in round 1's regroup phase.** The panel on the left holds the next move, has the next bot make it (Step), and sets the wait before each move and Hard's thinking time and tries. Below, each seat's hand and resources, face up, which no other spectator sees. The log names all four seats. |
+| ![Playing](screenshots/2026-12-07-watch-bots/03-playing.jpg) | **3. Playing on** in round 2. The panel collapses with the button at its top right. |
+
+---
+
 ## 2026-12-05 — 2v2 Twin Suns: teams in the lobby, the teammate at the table, team chat
 
 Folder: [`screenshots/2026-12-05-2v2/`](screenshots/2026-12-05-2v2/)
