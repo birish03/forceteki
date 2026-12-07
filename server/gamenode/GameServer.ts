@@ -20,6 +20,8 @@ import {
 import { jsonOnlyLogger, logger } from '../logger';
 import type { IScriptedGameOptions } from './Lobby';
 import { BotDeckChangeRefusal, Lobby, MatchmakingType } from './Lobby';
+import type { IBotGameRequest } from './BotWatch';
+import { parseBotGameRequest } from './BotWatch';
 import Socket from '../socket';
 import type { AuthenticatedUser, User } from '../utils/user/User';
 import * as env from '../env';
@@ -2741,6 +2743,29 @@ export class GameServer {
             }
         });
 
+        // a game of bots for the signed-in user to watch, seeing every hand (see BotWatch.ts)
+        app.post('/api/start-bot-game', authMiddleware(this, 'start-bot-game', undefined, true), async (req, res, next) => {
+            try {
+                if (!this.areGamesEnabled()) {
+                    return this.sendGamesDisabledResponse(res);
+                }
+                const request = parseBotGameRequest(req.body);
+                if (!request) {
+                    return res.status(400).json({ success: false, message: 'Expected three or four bot strategies, and teams only with four' });
+                }
+                const user = req.user as User;
+                if (!this.canUserJoinNewLobby(user)) {
+                    return res.status(403).json({ success: false, message: 'User is already in a game' });
+                }
+
+                const lobby = await this.startBotGameAsync(user, request);
+                return res.status(200).json({ success: true, lobbyId: lobby.id });
+            } catch (err) {
+                logger.error('GameServer: Error in start-bot-game:', err);
+                next(err);
+            }
+        });
+
         // deletes all cosmetics from the database
         app.delete('/api/cosmetics', this.buildAuthMiddleware('clear-all-cosmetics', ServerRole.Admin), async (req, res, next) => {
             try {
@@ -3226,6 +3251,33 @@ export class GameServer {
         this.lobbies.set(lobby.id, lobby);
         this.setUserLobbyMapping(player1, lobby.id, UserRole.Player);
         this.setUserLobbyMapping(player2, lobby.id, UserRole.Player);
+        return lobby;
+    }
+
+    /** Development: a private Twin Suns lobby whose game of bots `watcher` watches as a spectator ({@link Lobby.startBotGameAsync}) */
+    private async startBotGameAsync(watcher: User, request: IBotGameRequest): Promise<Lobby> {
+        const lobby = new Lobby(
+            'Bot Game',
+            MatchmakingType.PrivateLobby,
+            SwuGameFormat.TwinSuns,
+            GamesToWinMode.BestOfOne,
+            CardPool.Unlimited,
+            this.cardDataGetter,
+            this.deckValidator,
+            this,
+            this.discordDispatcher,
+            this.scheduler,
+            this.config,
+            this.testGameBuilder
+        );
+        try {
+            await lobby.startBotGameAsync(watcher, request.strategies, request.teams);
+        } catch (error) {
+            lobby.cleanLobby();
+            throw error;
+        }
+        this.lobbies.set(lobby.id, lobby);
+        this.setUserLobbyMapping(watcher, lobby.id, UserRole.Spectator);
         return lobby;
     }
 

@@ -92,6 +92,7 @@ const lobbyCommands: Record<LobbyCommand, CommandEntry> = {
     [LobbyCommand.RetransmitGameMessages]: { coveredBy: 'SpectatorIdentity (a player\'s resent game log); a spectator\'s is below' },
     [LobbyCommand.SendChatMessage]: { coveredBy: 'ChatPermissions' },
     [LobbyCommand.SetCosmetics]: { coveredBy: 'SelfHostedCosmetics' },
+    [LobbyCommand.SetBotWatch]: { coveredBy: 'BotWatch' },
     [LobbyCommand.SetReadyStatus]: {
         does: 'marks the sender ready, as the others in the lobby see it',
         runAsync: async (harness) => {
@@ -104,6 +105,7 @@ const lobbyCommands: Record<LobbyCommand, CommandEntry> = {
     },
     [LobbyCommand.SetTeam]: { coveredBy: 'TeamLobbies' },
     [LobbyCommand.StartGameAsync]: { coveredBy: 'ServerTestHarness (startLiveGameAsync fails unless the game starts)' },
+    [LobbyCommand.StepBots]: { coveredBy: 'BotWatch' },
     [LobbyCommand.SubmitReport]: { coveredBy: 'LobbyReports' },
     [LobbyCommand.TypingState]: { coveredBy: 'ChatPermissions' },
     [LobbyCommand.UpdateDeck]: {

@@ -5,7 +5,7 @@ import type { IBotCommand, RandomSource } from './BotChoices';
 import { BotPlayer } from './BotPlayer';
 import { createBotStrategy } from './strategies/BotStrategies';
 import type { BotStrategyName } from './strategies/BotStrategyName';
-import type { IBotStrategy, IBotThinking } from './strategies/IBotStrategy';
+import type { IBotStrategy, IBotThinking, IBotThinkingBudget } from './strategies/IBotStrategy';
 
 /** A seat a bot plays in a lobby's game (roadmap Track B, B3) */
 export interface ILobbyBotSeat {
@@ -21,6 +21,9 @@ export interface ILobbyBotHandlers {
 
     /** Called with anything a bot's move threw */
     onError(error: Error): void;
+
+    /** Called when a bot starts thinking about a move and when it stops ({@link LobbyBotDriver.thinkingPlayerId}) */
+    onThinkingChanged?(): void;
 }
 
 export interface ILobbyBotDriverOptions {
@@ -62,6 +65,7 @@ export class LobbyBotDriver {
 
     private readonly game: Game;
     private readonly bots: BotPlayer[];
+    private readonly strategies: IBotStrategy[];
     private readonly scheduler: IScheduler;
     private readonly handlers: ILobbyBotHandlers;
     private readonly errorMetadata: Record<string, unknown>;
@@ -79,6 +83,20 @@ export class LobbyBotDriver {
     private lastAnswered: { playerId: string; promptUuid: string; count: number } | null = null;
     private disposed = false;
 
+    /** While paused, no move starts until {@link resume} or {@link step} (a game of bots someone watches) */
+    private paused = false;
+
+    /** A move came due while paused: it starts on {@link resume} */
+    private moveWaiting = false;
+
+    private moveDelayMs = LobbyBotDriver.MoveDelayMs;
+
+    /** The bot whose move is being decided, while it thinks (Hard) */
+    private _thinkingPlayerId: string | null = null;
+
+    /** The bot whose move is being decided, set once it starts thinking */
+    private deciding: string | null = null;
+
     public constructor(
         game: Game,
         seats: readonly ILobbyBotSeat[],
@@ -89,7 +107,8 @@ export class LobbyBotDriver {
         const createStrategy = options.createStrategy ?? createBotStrategy;
         const random = options.random ?? Math.random;
         this.game = game;
-        this.bots = seats.map((seat) => new BotPlayer(game, seat.playerId, createStrategy(seat.strategy), random));
+        this.strategies = seats.map((seat) => createStrategy(seat.strategy));
+        this.bots = seats.map((seat, index) => new BotPlayer(game, seat.playerId, this.strategies[index], random));
         this.scheduler = scheduler;
         this.handlers = handlers;
         this.errorMetadata = options.errorMetadata ?? {};
@@ -104,8 +123,86 @@ export class LobbyBotDriver {
         if (this.disposed || this.task || this.game.isEnded) {
             return;
         }
+        if (this.paused) {
+            this.moveWaiting = true;
+            return;
+        }
 
-        this.task = this.scheduler.setTimeout(() => this.startMove(), LobbyBotDriver.MoveDelayMs, {
+        this.scheduleMove(this.moveDelayMs);
+    }
+
+    public get isPaused(): boolean {
+        return this.paused;
+    }
+
+    /** The bot thinking about its move now (Hard), if any */
+    public get thinkingPlayerId(): string | null {
+        return this._thinkingPlayerId;
+    }
+
+    /** How long a bot waits before each move, in milliseconds (default {@link MoveDelayMs}) */
+    public get moveDelay(): number {
+        return this.moveDelayMs;
+    }
+
+    /**
+     * No move starts until {@link resume} or {@link step}. A bot already thinking about its move finishes it: pausing
+     * holds the next one.
+     */
+    public pause(): void {
+        this.paused = true;
+        if (this.task) {
+            this.task.cancel();
+            this.task = undefined;
+            this.moveWaiting = true;
+        }
+    }
+
+    /** The bots move again, starting with any move that came due while paused */
+    public resume(): void {
+        this.paused = false;
+        if (this.moveWaiting) {
+            this.moveWaiting = false;
+            this.onStateChanged();
+        }
+    }
+
+    /**
+     * While paused, one bot makes the move that is due, at once. Returns whether one started: not if the bots aren't
+     * paused, one is already moving, or none has anything to do.
+     */
+    public step(): boolean {
+        if (!this.paused || !this.moveWaiting || this.thinking || this.task || this.disposed || this.game.isEnded) {
+            return false;
+        }
+        this.moveWaiting = false;
+        this.scheduleMove(0);
+        return true;
+    }
+
+    /** Sets how long a bot waits before each move, the move that is due included */
+    public setMoveDelay(ms: number): void {
+        this.moveDelayMs = ms;
+        if (this.task) {
+            this.task.cancel();
+            this.scheduleMove(ms);
+        }
+    }
+
+    /** The thinking budget of the bots that think (Hard): null when none does */
+    public get thinkingBudget(): IBotThinkingBudget | null {
+        return this.strategies.find((strategy) => strategy.thinkingBudget)?.thinkingBudget ?? null;
+    }
+
+    /** Changes the thinking budget of every bot that thinks (Hard), from its next decision on */
+    public setThinkingBudget(budget: IBotThinkingBudget): void {
+        for (const strategy of this.strategies) {
+            strategy.setThinkingBudget?.(budget);
+        }
+    }
+
+    private scheduleMove(delayMs: number): void {
+        this.task = this.scheduler.setTimeout(() => this.startMove(), delayMs, {
             message: 'LobbyBotDriver: error during a bot move',
             metadata: this.errorMetadata,
         });
@@ -147,6 +244,7 @@ export class LobbyBotDriver {
         try {
             for (let offset = 0; offset < this.bots.length && !move; offset++) {
                 const bot = this.bots[(this.nextBot + offset) % this.bots.length];
+                this.deciding = bot.playerId;
                 const command = await this.decideAsync(bot);
                 if (this.disposed || this.game.isEnded) {
                     return;
@@ -157,6 +255,11 @@ export class LobbyBotDriver {
             }
         } finally {
             this.thinking = false;
+            this.deciding = null;
+            if (this._thinkingPlayerId) {
+                this._thinkingPlayerId = null;
+                this.handlers.onThinkingChanged?.();
+            }
         }
 
         if (move) {
@@ -174,6 +277,10 @@ export class LobbyBotDriver {
             if (this.disposed) {
                 resolve(false);
                 return;
+            }
+            if (this._thinkingPlayerId !== this.deciding) {
+                this._thinkingPlayerId = this.deciding;
+                this.handlers.onThinkingChanged?.();
             }
             const task = this.scheduler.setTimeout(() => {
                 this.nextSlice = undefined;

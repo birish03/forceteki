@@ -2208,10 +2208,14 @@ export class Game extends EventEmitter {
      * Returns the serialized game state for a specific player/spectator.
      * Tracks message offsets internally per player/spectator for incremental message sync.
      */
-    public getState(notInactivePlayerId: string) {
+    /**
+     * The game as `notInactivePlayerId` sees it: a player, or anyone else as a spectator. `revealHiddenCards` shows a
+     * spectator the cards only their owners see (hands, resources): for the person watching a development game of bots.
+     */
+    public getState(notInactivePlayerId: string, revealHiddenCards = false) {
         const lastMessageOffset = this.chatMessageOffsets.get(notInactivePlayerId) ?? 0;
         try {
-            const activePlayer = this.playersById[notInactivePlayerId] || new AnonymousSpectator();
+            const activePlayer = this.playersById[notInactivePlayerId] || new AnonymousSpectator(revealHiddenCards);
 
             if (this._serializationFailure) {
                 return {
