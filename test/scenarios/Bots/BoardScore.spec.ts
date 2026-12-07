@@ -71,7 +71,7 @@ describe('Bot board score', function () {
             expect(score()).toBeLessThan(dealtMore);
         });
 
-        it('free for all near the end, weighs base damage as the bases stood: ahead, more on the lowest base, and never less for changing who is lowest', async function () {
+        it('free for all with no standing score, near the end weighs base damage as Normal does: ahead, more on the lowest base, and never less for changing who is lowest', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',
                 player1: {},
@@ -81,7 +81,7 @@ describe('Bot board score', function () {
             const { context } = contextRef;
             context.setDamage(context.p2Base, context.p2Base.getHp() - 5);
             context.setDamage(context.p3Base, context.p3Base.getHp() - 10);
-            const score = scorerForPlayer1();
+            const score = scorerForPlayer1({ rivalBaseDamage: 0 });
             const start = score();
 
             context.setDamage(context.p2Base, context.p2Base.damage + 3);
@@ -98,7 +98,7 @@ describe('Bot board score', function () {
             expect(onOtherMore).toBeGreaterThan(onOther);
         });
 
-        it('early on, counts a point of base damage as a point, whoever it is dealt to', async function () {
+        it('free for all with no standing score, early on counts a point of base damage as a point, whoever it is dealt to', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',
                 player1: {},
@@ -106,7 +106,7 @@ describe('Bot board score', function () {
                 player3: {},
             });
             const { context } = contextRef;
-            const score = scorerForPlayer1();
+            const score = scorerForPlayer1({ rivalBaseDamage: 0 });
             const start = score();
 
             context.setDamage(context.p2Base, 3);
@@ -118,7 +118,7 @@ describe('Bot board score', function () {
             expect(score()).toBe(start + 3);
         });
 
-        it('free for all with the standing score, counts damage to the leading rival above damage to one far behind, and a point off its own base above a point off any one rival', async function () {
+        it('free for all, counts damage to the leading rival above damage to one far behind, a point a rival in all', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',
                 player1: {},
@@ -129,7 +129,7 @@ describe('Bot board score', function () {
             const { context } = contextRef;
             context.setDamage(context.p3Base, 12);
             context.setDamage(context.p4Base, 6);
-            const score = scorerForPlayer1({ rivalBaseDamage: 1 });
+            const score = scorerForPlayer1();
             const start = score();
 
             /** The score with `amount` more damage on `base`, which is then put back */
@@ -146,9 +146,9 @@ describe('Bot board score', function () {
             expect(onTrailing).toBeGreaterThan(0);
             expect(onMiddle).toBeGreaterThan(onTrailing);
             expect(onLeader).toBeGreaterThan(onMiddle);
-            // the shares add up to the whole: even to the leader, a point is worth less than a point off the bot's own base
-            expect(onLeader / 2).toBeLessThan(1);
-            expect(-withDamage(context.p1Base, 1)).toBe(1);
+            // as much as a point a rival, in all, as it would be with the rivals level
+            expect((onLeader + onMiddle + onTrailing) / 2).toBeCloseTo(3);
+            expect(withDamage(context.p1Base, 1)).toBe(-1);
         });
 
         it('in 2v2, counts an enemy base defeated far above damage, and the win above all', async function () {

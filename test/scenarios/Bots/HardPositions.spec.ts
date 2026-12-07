@@ -205,6 +205,8 @@ describe('Bot test positions', function () {
                 player3: {},
             });
             const { context } = contextRef;
+            // the rivals level: with one ahead, Hard would rather bring that one down with the walker
+            setBaseHp(context.p2Base, context.p3Base.remainingHp);
 
             takeAction(botFor(context.player1.player.id));
 
