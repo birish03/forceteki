@@ -51,7 +51,7 @@ export const DEFAULT_BOARD_SCORE_WEIGHTS: Readonly<IBoardScoreWeights> = {
     otherHandCard: 1,
     upgrade: 1,
     initiative: 4,
-    threat: 0.5,
+    threat: 1,
 };
 
 /** A board score and its parts, each in points, so that a spec or a tuning run can see what moved */
@@ -108,7 +108,7 @@ export class BoardScorer {
             this.references.set(player, {
                 hp: view.baseHp(player),
                 standing,
-                weight: friendly ? this.ownBaseWeight(player, view) : (standing ? baseDamageWeight(player, view) : 0),
+                weight: friendly ? this.ownBaseWeight(player, view) : this.opponentBaseWeight(player, view),
                 defeatValue: friendly || !standing ? 0 : eliminationValue(player, view),
             });
         }
@@ -127,12 +127,24 @@ export class BoardScorer {
         return { total: Object.values(parts).reduce((sum, part) => sum + part, 0), ...parts };
     }
 
-    /** The bot's side's bases: in 2v2 the lower standing one weighs more, as Normal weighs the enemy bases */
+    /**
+     * What a point of damage to an opponent's base is worth. Once the end is near, Normal's weights (who is ahead, whose
+     * base is lowest) decide who to hit. Until then a point of base damage is a point: Normal's weights rank one base
+     * against another, and early on they would rate base damage above defeating units, which matters more then.
+     */
+    private opponentBaseWeight(player: Player, view: BotBoardView): number {
+        if (!view.hasStandingBase(player)) {
+            return 0;
+        }
+        return view.nearEnd ? baseDamageWeight(player, view) : 1;
+    }
+
+    /** The bot's side's bases: once the end is near, in 2v2 the lower standing one weighs more, as for the enemy bases */
     private ownBaseWeight(player: Player, view: BotBoardView): number {
         if (!view.hasStandingBase(player)) {
             return 0;
         }
-        if (view.isTeamGame && view.baseHp(player) <= view.lowestStandingBaseHp(view.me.team)) {
+        if (view.nearEnd && view.isTeamGame && view.baseHp(player) <= view.lowestStandingBaseHp(view.me.team)) {
             return this.weights.ownBaseHp * 1.5;
         }
         return this.weights.ownBaseHp;

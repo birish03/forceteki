@@ -16,7 +16,7 @@ import { BotPlayer } from './BotPlayer';
 import { chooseBotDecklist } from './BotDecks';
 import { createBotStrategy } from './strategies/BotStrategies';
 import { BotStrategyName } from './strategies/BotStrategyName';
-import type { IBotStrategy } from './strategies/IBotStrategy';
+import type { IBotStrategy, IBotThinking } from './strategies/IBotStrategy';
 
 export interface ISelfPlayOptions {
     cardDataGetter: CardDataGetter;
@@ -53,6 +53,17 @@ export interface ISelfPlayOptions {
     /** Default {@link SelfPlayDecks.Random} */
     decks?: SelfPlayDecks;
 }
+
+
+/**
+ * How a bot that thinks (Hard) thinks in self-play: with nothing else to make way for, and by its number of tries only,
+ * not by the clock, so that a game plays out the same from the same seed however fast the machine is. Self-play records
+ * how long each decision took, to check Hard's tries fit the time a lobby gives it.
+ */
+const selfPlayThinking: IBotThinking = {
+    yieldAsync: () => Promise.resolve(true),
+    now: () => 0,
+};
 
 /** The decks the bots play in a self-play game */
 export enum SelfPlayDecks {
@@ -235,7 +246,7 @@ export async function runSelfPlayGameAsync(options: ISelfPlayOptions): Promise<I
             const started = performance.now();
             let choice: IBotChoice | null;
             try {
-                choice = bot.decide();
+                choice = await bot.decideAsync(selfPlayThinking);
             } catch (error) {
                 // a bot that fails to decide is a crash too, reported with what led to it
                 recordError(error, 'thrown by the bot');

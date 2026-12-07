@@ -1,28 +1,13 @@
 import { GameChat } from '../../../server/game/core/chat/GameChat';
-import type { Game } from '../../../server/game/core/Game';
 import { AlertType, SnapshotType } from '../../../server/game/core/Constants';
+import { participantStatesNow, settledParticipantStates } from '../../helpers/ParticipantStates';
 
 // Bots (roadmap Track B, B4 step 2): `game.simulate` plays a "what if" on the live game and puts it back, so that the
 // Hard bot can try an action and see where it leads. Nobody may see the try, it may not count as an undo, and it may
 // not tell the bot anything it couldn't know (the order of a deck, how a random effect will fall).
 describe('Game simulation', function () {
-    /**
-     * What each participant would be sent now. The action window opens anew after a simulation, as after an undo, so its
-     * prompt has a new uuid: that is the one difference allowed, and it is named the same way in every state.
-     */
-    const statesNow = (game: Game, participantIds: string[]) => {
-        const windowUuid: string = game.currentActionWindow.uuid;
-        return participantIds.map((id) => {
-            const json = JSON.stringify(game.getState(id));
-            return JSON.parse(json.split(windowUuid).join('<action window>'));
-        });
-    };
-
-    /** Every participant's state, after bringing their chat and animations up to date so that a later read can match it */
-    const settledStates = (game: Game, participantIds: string[]) => {
-        statesNow(game, participantIds);
-        return statesNow(game, participantIds);
-    };
+    const statesNow = participantStatesNow;
+    const settledStates = settledParticipantStates;
 
     const seed = { seed: 'simulation-spec' };
 
@@ -181,7 +166,7 @@ describe('Game simulation', function () {
             expect(context.player1).toBeActivePlayer();
         });
 
-        it('does not end a game that ends in the simulation', async function () {
+        it('does not end a game that ends in the simulation, where play stops as at a game\'s end', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',
                 player1: { groundArena: ['wampa'] },
@@ -195,10 +180,11 @@ describe('Game simulation', function () {
             const result = context.game.simulate(() => {
                 context.player1.clickCard(context.wampa);
                 context.player1.clickCard(context.p2Base);
-                return [...context.game.winnerNames];
+                return { winners: [...context.game.winnerNames], player2Prompt: context.player2.player.currentPrompt().promptTitle };
             }, seed);
 
-            expect(result.value).toEqual([context.player1.player.name]);
+            // player2 doesn't take the next action
+            expect(result.value).toEqual({ winners: [context.player1.player.name], player2Prompt: 'Game Won' });
             expect(result.restored).toBeTrue();
             expect(context.game.isEnded).toBeFalse();
             expect(context.game.winnerNames).toEqual([]);

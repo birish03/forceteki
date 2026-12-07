@@ -1,0 +1,330 @@
+import seedrandom from 'seedrandom';
+import { EventName, PhaseName } from '../../core/Constants';
+import type { Game } from '../../core/Game';
+import type { Player } from '../../core/Player';
+import { PromptType } from '../../core/gameSteps/PromptInterfaces';
+import { BotBoardView } from '../BotBoardView';
+import type { IBotChoice } from '../BotChoices';
+import { BotChoiceKind, listBotChoices } from '../BotChoices';
+import { BotPlayer } from '../BotPlayer';
+import { BoardScorer } from './BoardScore';
+import { BotStrategyName } from './BotStrategyName';
+import type { IBotDecisionContext, IBotStrategy, IBotThinking } from './IBotStrategy';
+import type { IScoredChoice } from './RulesOfThumbStrategy';
+import { RulesOfThumbStrategy } from './RulesOfThumbStrategy';
+
+/** How long and how widely the Hard bot thinks about one action */
+export interface IHardStrategyOptions {
+
+    /** Most tries (an action played out, with some of its follow-up answers chosen) for one decision */
+    maxTries?: number;
+
+    /** Most time to think about one decision, in milliseconds of the thinking's clock */
+    maxThinkMs?: number;
+}
+
+export const DEFAULT_HARD_MAX_TRIES = 40;
+
+/** The table is happy to wait up to about 4 seconds for a bot's action (B4's limit): this keeps a margin */
+export const DEFAULT_HARD_MAX_THINK_MS = 3000;
+
+/** A try's follow-up answers are chosen for the bot's first prompts after the action, up to this many choices in all */
+const MAX_PATH_LENGTH = 3;
+
+/** At a follow-up prompt, how many answers other than Normal's to try */
+const MAX_ALTERNATIVES = 6;
+
+/** Answers in one simulated action after which it is taken to be going nowhere */
+const MAX_ANSWERS_IN_ONE_ACTION = 60;
+
+/** A try has to beat the best one before it by this much to replace it: on a tie, Normal's order decides */
+const SCORE_EPSILON = 0.01;
+
+/**
+ * What a try does: the action (a key of an action-window choice), then answers to the bot's follow-up prompts, each a
+ * choice's key. Beyond them Normal answers.
+ */
+type Path = string[];
+
+interface IPlayOut {
+
+    /** The board score after the action, or null when the action went nowhere or failed */
+    score: number | null;
+
+    /** The other answers at the bot's first follow-up prompt that Normal answered with a choice to make: to try next */
+    alternatives: string[];
+}
+
+interface ITry {
+    path: Path;
+    score: number;
+}
+
+/** A choice's identity, the same across simulations (a choice's prompt uuid changes whenever the action window reopens) */
+function choiceKey(choice: IBotChoice): string {
+    return `${choice.kind}|${choice.command.command}|${choice.cardUuid ?? ''}|${choice.label}`;
+}
+
+function findChoice(choices: IBotChoice[], key: string): IBotChoice | undefined {
+    return choices.find((choice) => choiceKey(choice) === key);
+}
+
+/**
+ * Track B, milestone B4: plays its actions out before choosing. In its action window it tries each action in a
+ * simulation of the game (`Game.simulate`), with Normal ({@link RulesOfThumbStrategy}) answering what follows, scores the
+ * board each one leads to ({@link BoardScorer}), and takes the best. It also tries other answers to an action's first
+ * follow-up prompts (which unit to attack, which arena), best actions first, within its thinking budget. Everywhere
+ * else it answers as Normal does.
+ *
+ * It sees no more than a player: the board score reads only what {@link BotBoardView} shows (hand sizes, not hands), and
+ * a simulation shuffles every deck with its own seed, so a draw or a random effect in it shows nothing real.
+ */
+export class HardStrategy implements IBotStrategy {
+    public readonly name = BotStrategyName.Hard;
+
+    private readonly normal = new RulesOfThumbStrategy();
+    private readonly maxTries: number;
+    private readonly maxThinkMs: number;
+
+    /** The answers chosen for the follow-up prompts of the action it is taking */
+    private plan: Path = [];
+
+    public constructor(options: IHardStrategyOptions = {}) {
+        this.maxTries = options.maxTries ?? DEFAULT_HARD_MAX_TRIES;
+        this.maxThinkMs = options.maxThinkMs ?? DEFAULT_HARD_MAX_THINK_MS;
+    }
+
+    public choose(choices: IBotChoice[], context: IBotDecisionContext): IBotChoice {
+        if (!this.isActionWindow(context)) {
+            return this.answerFollowUp(choices, context);
+        }
+
+        const thinking = this.think(choices, context, { now: () => performance.now(), yieldAsync: () => Promise.resolve(true) });
+        let step = thinking.next();
+        while (!step.done) {
+            step = thinking.next();
+        }
+        return this.decideAction(choices, context, step.value);
+    }
+
+    public async chooseAsync(choices: IBotChoice[], context: IBotDecisionContext, thinkingClock: IBotThinking): Promise<IBotChoice | null> {
+        if (!this.isActionWindow(context)) {
+            return this.answerFollowUp(choices, context);
+        }
+
+        const { game, player } = context;
+        const roundNumber = game.roundNumber;
+        const actionNumber = game.actionNumber;
+        const thinking = this.think(choices, context, thinkingClock);
+        let step = thinking.next();
+        while (!step.done) {
+            const goOn = await thinkingClock.yieldAsync();
+            // someone may have done something meanwhile (conceded, left, undone): only go on if the bot is still at the
+            // start of the same action. (Its action window is a new one after every try, as after an undo.)
+            const stillHere = goOn &&
+              !game.isEnded &&
+              !game.isDisposed &&
+              game.roundNumber === roundNumber &&
+              game.actionNumber === actionNumber &&
+              game.actionPhaseActivePlayer === player &&
+              game.canSimulate();
+            if (!stillHere) {
+                return null;
+            }
+            step = thinking.next();
+        }
+        return this.decideAction(choices, context, step.value);
+    }
+
+    private isActionWindow(context: IBotDecisionContext): boolean {
+        return context.player.currentPrompt().promptType === PromptType.ActionWindow;
+    }
+
+    /** A prompt after the action: the answer it planned, if it is there, else Normal's */
+    private answerFollowUp(choices: IBotChoice[], context: IBotDecisionContext): IBotChoice {
+        const planned = this.plan.length > 0 ? findChoice(choices, this.plan[0]) : undefined;
+        if (planned) {
+            this.plan.shift();
+            return planned;
+        }
+        this.plan = [];
+        return this.normal.choose(choices, context);
+    }
+
+    /** Takes the best action found (Normal's choice when thinking found nothing better, or couldn't run) */
+    private decideAction(offered: IBotChoice[], context: IBotDecisionContext, best: ITry | null): IBotChoice {
+        // listed again: each simulation reopened the action window, whose buttons now carry its new prompt uuid
+        const choices = best ? listBotChoices(context.player, context.random) : offered;
+        const view = new BotBoardView(context.game, context.player);
+        const ranked = this.normal.rankActions(choices, view);
+        const action = best ? ranked.find((entry) => choiceKey(entry.choice) === best.path[0]) : undefined;
+        if (!action) {
+            this.plan = [];
+            return this.normal.choose(choices, context);
+        }
+
+        this.normal.commitAction(action);
+        this.plan = best.path.slice(1);
+        return action.choice;
+    }
+
+    /**
+     * Tries actions until it runs out of tries, time or actions to try, yielding after each try, and returns the best
+     * (null if none could be tried). Every action first, in Normal's order; then other answers to the follow-up prompts
+     * of the best so far.
+     */
+    private *think(choices: IBotChoice[], context: IBotDecisionContext, clock: IBotThinking): Generator<void, ITry | null> {
+        const { game, player } = context;
+        if (!game.canSimulate()) {
+            return null;
+        }
+
+        const started = clock.now();
+        const view = new BotBoardView(game, player);
+        const scorer = new BoardScorer(view);
+        const ranked = this.normal.rankActions(choices, view);
+        // every try of one decision meets the same luck, so that luck doesn't decide between them
+        const seed = `hard-${game.roundNumber}-${game.actionNumber}-${player.id}`;
+
+        let order = 0;
+        const queue: { path: Path; priority: number; order: number }[] = ranked.map((entry) => ({
+            path: [choiceKey(entry.choice)],
+            priority: Number.POSITIVE_INFINITY,
+            order: order++,
+        }));
+
+        let best: ITry | null = null;
+        let tries = 0;
+        while (queue.length > 0 && tries < this.maxTries && clock.now() - started < this.maxThinkMs) {
+            queue.sort((a, b) => b.priority - a.priority || a.order - b.order);
+            const { path } = queue.shift();
+
+            const outcome = game.simulate(() => this.playOut(game, player, path, ranked, scorer, seed), { seed });
+            tries++;
+            if (!outcome.restored) {
+                // the game could not be put back where it was: stop thinking, and answer as Normal would
+                return null;
+            }
+
+            const playOut = outcome.error ? null : outcome.value;
+            if (playOut?.score != null) {
+                if (!best || playOut.score > best.score + SCORE_EPSILON) {
+                    best = { path, score: playOut.score };
+                }
+                if (path.length < MAX_PATH_LENGTH) {
+                    for (const alternative of playOut.alternatives.slice(0, MAX_ALTERNATIVES)) {
+                        queue.push({ path: [...path, alternative], priority: playOut.score, order: order++ });
+                    }
+                }
+            }
+            yield;
+        }
+        return best;
+    }
+
+    /**
+     * In a simulation: plays the path's action and its chosen answers, with Normal answering every other prompt (the
+     * bot's and everyone else's), until the action is over, and scores the board it leads to
+     */
+    private playOut(game: Game, me: Player, path: Path, ranked: IScoredChoice[], scorer: BoardScorer, seed: string): IPlayOut {
+        const failed: IPlayOut = { score: null, alternatives: [] };
+        const random = seedrandom(seed);
+        const view = new BotBoardView(game, me);
+        const actionNumber = game.actionNumber;
+
+        // the bot's own Normal carries out the action being tried, as it would in the real game
+        const myStrategy = this.normal.fork();
+        const action = ranked.find((entry) => choiceKey(entry.choice) === path[0]);
+        if (!action) {
+            return failed;
+        }
+        myStrategy.commitAction(action);
+        const myBot = new BotPlayer(game, me.id, myStrategy, random);
+        const others = game.getPlayers()
+            .filter((player) => player !== me)
+            .map((player) => new BotPlayer(game, player.id, new RulesOfThumbStrategy(), random));
+        const bots = [myBot, ...others];
+
+        // an action that ends the action phase is scored as the phase ends, before the regroup phase draws and readies
+        let phaseEndScore: number | null = null;
+        const onPhaseEnded = (event: { phase?: PhaseName }) => {
+            if (event?.phase === PhaseName.Action && phaseEndScore === null) {
+                phaseEndScore = scorer.score(view).total;
+            }
+        };
+        game.on(EventName.OnPhaseEndedCleanup, onPhaseEnded);
+        try {
+            const first = findChoice(myBot.getChoices(), path[0]);
+            if (!first) {
+                return failed;
+            }
+            myBot.sendCommand(first.command);
+
+            let forced = 1;
+            let alternatives: string[] | null = null;
+            for (let answers = 0; !this.actionIsOver(game); answers++) {
+                if (answers >= MAX_ANSWERS_IN_ONE_ACTION) {
+                    return failed;
+                }
+
+                const bot = bots.find((seat) => seat.getChoices().some((choice) => !choice.isCancel));
+                if (!bot) {
+                    // nobody has anything to answer
+                    break;
+                }
+
+                let choice: IBotChoice | null | undefined;
+                if (bot === myBot && forced < path.length) {
+                    choice = findChoice(bot.getChoices(), path[forced++]);
+                    if (!choice) {
+                        return failed;
+                    }
+                } else {
+                    const offered = bot.getChoices();
+                    choice = bot.decide();
+                    if (bot === myBot && alternatives === null && choice) {
+                        alternatives = this.alternativesTo(choice, offered);
+                    }
+                }
+                if (!choice) {
+                    break;
+                }
+                bot.sendCommand(choice.command);
+            }
+
+            if (this.backedOut(game, actionNumber, me)) {
+                return failed;
+            }
+            const final = scorer.score(view);
+            const score = final.outcome === 0 && phaseEndScore !== null ? phaseEndScore : final.total;
+            return { score, alternatives: alternatives ?? [] };
+        } finally {
+            game.removeListener(EventName.OnPhaseEndedCleanup, onPhaseEnded);
+        }
+    }
+
+    /** The answers worth trying instead of `taken` at a prompt with a choice to make: none if it had no other */
+    private alternativesTo(taken: IBotChoice, offered: IBotChoice[]): string[] | null {
+        const others = offered.filter((choice) => choice !== taken && !choice.isCancel && choice.kind !== BotChoiceKind.Distribution);
+        const takenKey = choiceKey(taken);
+        const keys = others.map(choiceKey).filter((key) => key !== takenKey);
+        // a prompt with nothing else to choose isn't where to branch: the next one may be
+        return keys.length > 0 ? keys : null;
+    }
+
+    /** The action is over: the game or the phase ended, or an action window is open again */
+    private actionIsOver(game: Game): boolean {
+        if (game.winnerNames.length > 0 || game.currentPhase !== PhaseName.Action) {
+            return true;
+        }
+        return game.currentActionWindow != null && game.getCurrentOpenPrompt() === game.currentActionWindow;
+    }
+
+    /** The bot is back at the same action window: it backed out of the action, which did nothing */
+    private backedOut(game: Game, actionNumber: number, me: Player): boolean {
+        return game.winnerNames.length === 0 &&
+          game.currentPhase === PhaseName.Action &&
+          game.actionNumber === actionNumber &&
+          game.actionPhaseActivePlayer === me;
+    }
+}

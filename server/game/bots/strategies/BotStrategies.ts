@@ -1,5 +1,6 @@
 import { Contract } from '../../core/utils/Contract';
 import { BotStrategyName } from './BotStrategyName';
+import { HardStrategy } from './HardStrategy';
 import type { IBotStrategy } from './IBotStrategy';
 import { RandomStrategy } from './RandomStrategy';
 import { RulesOfThumbStrategy } from './RulesOfThumbStrategy';
@@ -16,6 +17,8 @@ export function createBotStrategy(name: BotStrategyName): IBotStrategy {
             return new RandomStrategy();
         case BotStrategyName.RulesOfThumb:
             return new RulesOfThumbStrategy();
+        case BotStrategyName.Hard:
+            return new HardStrategy();
         default:
             Contract.fail(`Unknown bot strategy '${name}'`);
     }

@@ -1364,7 +1364,9 @@ export class Game extends EventEmitter {
         }
         this.finishedAt = new Date();
         if (this.simulationErrors) {
-            // a game that ends in a simulation (see simulate) hasn't ended
+            // a game that ends in a simulation (see simulate) hasn't ended: nobody is told. Play stops there, as at the
+            // end of a game in a test, rather than run on with nothing left to prompt anyone
+            this.queueStep(new GameOverPrompt(this));
             return;
         }
         this._router.handleGameEnd(this);
@@ -2693,6 +2695,8 @@ export class Game extends EventEmitter {
         const gameEndReason = this.gameEndReason;
         const costPaymentRecoveryRollbackCounts = new Map(this.costPaymentRecoveryRollbackCounts);
         const clientUIProperties = { ...this.clientUIProperties };
+        const playerHasBeenPrompted = new Map(this.playerHasBeenPrompted);
+        const resolvedAbilityThisTimepoint = new Map(this.getPlayers().map((player) => [player, player.hasResolvedAbilityThisTimepoint]));
 
         this._snapshotManager.beginSimulation();
         const errors: Error[] = [];
@@ -2714,6 +2718,10 @@ export class Game extends EventEmitter {
                 this.finishedAt = finishedAt;
                 this.gameEndReason = gameEndReason;
                 this.clientUIProperties = clientUIProperties;
+                this.playerHasBeenPrompted = playerHasBeenPrompted;
+                for (const [player, resolved] of resolvedAbilityThisTimepoint) {
+                    player.hasResolvedAbilityThisTimepoint = resolved;
+                }
                 this.costPaymentRecoveryRollbackCounts.clear();
                 for (const [key, count] of costPaymentRecoveryRollbackCounts) {
                     this.costPaymentRecoveryRollbackCounts.set(key, count);

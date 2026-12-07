@@ -69,7 +69,7 @@ describe('Bot board score', function () {
             expect(score()).toBeLessThan(dealtMore);
         });
 
-        it('free for all, weighs base damage as the bases stood: ahead, more on the lowest base, and never less for changing who is lowest', async function () {
+        it('free for all near the end, weighs base damage as the bases stood: ahead, more on the lowest base, and never less for changing who is lowest', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',
                 player1: {},
@@ -77,8 +77,8 @@ describe('Bot board score', function () {
                 player3: {},
             });
             const { context } = contextRef;
-            context.setDamage(context.p2Base, context.p2Base.getHp() - 12);
-            context.setDamage(context.p3Base, context.p3Base.getHp() - 15);
+            context.setDamage(context.p2Base, context.p2Base.getHp() - 5);
+            context.setDamage(context.p3Base, context.p3Base.getHp() - 10);
             const score = scorerForPlayer1();
             const start = score();
 
@@ -87,13 +87,33 @@ describe('Bot board score', function () {
             context.setDamage(context.p2Base, context.p2Base.damage - 3);
             context.setDamage(context.p3Base, context.p3Base.damage + 3);
             const onOther = score();
-            // player3's base, 12 HP now, is as low as player2's
+            // player3's base, 4 HP now, is the lowest
             context.setDamage(context.p3Base, context.p3Base.damage + 3);
             const onOtherMore = score();
 
             expect(onOther).toBeGreaterThan(start);
             expect(onLowest).toBeGreaterThan(onOther);
             expect(onOtherMore).toBeGreaterThan(onOther);
+        });
+
+        it('early on, counts a point of base damage as a point, whoever it is dealt to', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {},
+                player2: { groundArena: ['wampa'] },
+                player3: {},
+            });
+            const { context } = contextRef;
+            const score = scorerForPlayer1();
+            const start = score();
+
+            context.setDamage(context.p2Base, 3);
+            const onPlayer2 = score();
+            context.setDamage(context.p2Base, 0);
+            context.setDamage(context.p3Base, 3);
+
+            expect(onPlayer2).toBe(start + 3);
+            expect(score()).toBe(start + 3);
         });
 
         it('in 2v2, counts an enemy base defeated far above damage, and the win above all', async function () {

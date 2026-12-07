@@ -1,6 +1,6 @@
 import seedrandom from 'seedrandom';
 import { BotPlayer } from '../../../server/game/bots/BotPlayer';
-import { RulesOfThumbStrategy } from '../../../server/game/bots/strategies/RulesOfThumbStrategy';
+import { HardStrategy } from '../../../server/game/bots/strategies/HardStrategy';
 import type { IBotStrategy } from '../../../server/game/bots/strategies/IBotStrategy';
 
 // Bots (roadmap Track B, B4 step 1): boards with a known right answer for the bot's next action, to judge the Hard bot
@@ -9,8 +9,8 @@ import type { IBotStrategy } from '../../../server/game/bots/strategies/IBotStra
 // gets right, so that Hard doesn't lose it.
 describe('Bot test positions', function () {
     integration(function (contextRef) {
-        // the strategy under test: Normal until the Hard bot exists (B4 step 4)
-        const createStrategy = (): IBotStrategy => new RulesOfThumbStrategy();
+        // the strategy under test
+        const createStrategy = (): IBotStrategy => new HardStrategy();
         const botFor = (playerId: string) => new BotPlayer(contextRef.context.game, playerId, createStrategy(), seedrandom('hard-positions'));
 
         /** Lets the bot play its action: it answers until it has nothing left to answer (the next player's turn) */
@@ -26,7 +26,7 @@ describe('Bot test positions', function () {
         const setBaseHp = (base, hp: number) => contextRef.context.setDamage(base, base.getHp() - hp);
 
         // Normal values the Blast counter at half of what defeating the bases is worth, and deploys its leader instead
-        xit('in 2v2, claims Blast to defeat both enemy bases and win, rather than deploy its leader', async function () {
+        it('in 2v2, claims Blast to defeat both enemy bases and win, rather than deploy its leader', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',
                 teams: true,
@@ -44,6 +44,7 @@ describe('Bot test positions', function () {
             expect(context.player2.player.baseDefeated).toBeTrue();
             expect(context.player4.player.baseDefeated).toBeTrue();
             expect(context.game.winnerNames).toEqual(jasmine.arrayWithExactContents([context.player1.player.name, context.player3.player.name]));
+            context.ignoreUnresolvedActionPhasePrompts = true;
         });
 
         it('in 2v2, defeats an enemy base rather than trade with a unit', async function () {
@@ -64,7 +65,7 @@ describe('Bot test positions', function () {
         });
 
         // Normal plays the dearest card it can afford, whatever it does: here a board wipe that costs it four units for one
-        xit('keeps Superlaser Blast rather than defeat more of its own units than its opponents\'', async function () {
+        it('keeps Superlaser Blast rather than defeat more of its own units than its opponents\'', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',
                 player1: {
@@ -108,7 +109,7 @@ describe('Bot test positions', function () {
         });
 
         // Normal answers "Choose an arena" with the first button, Space, whoever's units are there
-        xit('aims Bombing Run at the arena where its opponents\' units are, not its own', async function () {
+        it('aims Bombing Run at the arena where its opponents\' units are, not its own', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',
                 player1: {
@@ -214,7 +215,7 @@ describe('Bot test positions', function () {
         });
 
         // Normal plays the dearest card it can afford, even a heal with nothing to heal, rather than attack
-        xit('keeps Repair when nothing is damaged', async function () {
+        it('keeps Repair when nothing is damaged', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',
                 player1: { hand: ['repair'], groundArena: ['battlefield-marine'], resources: 3, hasInitiative: true },

@@ -13,8 +13,28 @@ export interface IBotDecisionContext {
     answersToThisPrompt: number;
 }
 
+/**
+ * How a strategy that thinks for a while (Hard, which plays its actions out in simulations) may spend its time: in
+ * slices, letting the server get on with other lobbies between them
+ */
+export interface IBotThinking {
+
+    /** Resolves once other work has had its turn: true to go on thinking, false when the bot is to stop (its seat's driver has) */
+    yieldAsync(): Promise<boolean>;
+
+    /** The time now, in milliseconds, for the strategy's thinking budget */
+    now(): number;
+}
+
 /** How a bot picks one of the legal answers to its prompt. Strategies only ever see legal choices. */
 export interface IBotStrategy {
     readonly name: BotStrategyName;
     choose(choices: IBotChoice[], context: IBotDecisionContext): IBotChoice;
+
+    /**
+     * For a strategy that thinks: the same answer as {@link choose}, reached in slices. The game is as it was whenever it
+     * yields, so other players' messages can be handled meanwhile; null if the game moved on while it thought (its prompt
+     * is gone), when there is nothing to send. A strategy without it answers at once with {@link choose}.
+     */
+    chooseAsync?(choices: IBotChoice[], context: IBotDecisionContext, thinking: IBotThinking): Promise<IBotChoice | null>;
 }

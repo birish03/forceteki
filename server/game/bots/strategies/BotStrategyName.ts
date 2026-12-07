@@ -6,4 +6,7 @@ export enum BotStrategyName {
 
     /** Rules of thumb (B2) */
     RulesOfThumb = 'rules',
+
+    /** Plays its actions out in simulations and keeps the best (B4) */
+    Hard = 'hard',
 }
