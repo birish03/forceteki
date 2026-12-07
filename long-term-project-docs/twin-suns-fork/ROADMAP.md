@@ -351,8 +351,21 @@ Bots fill empty seats and give solo practice. Neither we nor Karabast have any y
     5. **Tune and ship** (1): self-play until Hard clearly beats Normal; "Hard" in the lobby's bot choice (client); a playtest with the group.
   - It only simulates what it is allowed to know: no peeking at hands or deck order.
   - Not in B4: looking several turns ahead (with four players each further reply multiplies the cost by ten or more), and coordinating with a human teammate beyond treating their cards as its own side.
-  - Result (`TRACK-B-BOTS.md`, 2026-12-07): in 2v2, Hard and Normal beat two Normals in 95 of 120 self-play games (79%, ±7), with the precons. Hard gets all 11 test positions right (Normal 7). It takes 0.8 s per action on average, capped at 3 s in a lobby, and thinks in slices so the server isn't held up. In free for all it is no clear gain yet (40 four-player games, 20% against a fair 25%; 30 three-player games, 43% against 33%): the board score still weighs every opponent's base damage alike there, though only standing against the best rival wins.
-  - Still to do: the playtest with the group, and the free-for-all base weights.
+  - Result (`TRACK-B-BOTS.md`, 2026-12-07): in 2v2, Hard and Normal beat two Normals in 95 of 120 self-play games (79%, ±7), with the precons. Hard gets all 11 test positions right (Normal 7). It takes 0.8 s per action on average, capped at 3 s in a lobby, and thinks in slices so the server isn't held up. In free for all it is no clear gain yet (40 four-player games, 20% against a fair 25%; 30 three-player games, 43% against 33%): the board score still weighs every opponent's base damage alike there, though only standing against the best rival wins (since fixed, B4.5; 40 games was too few to tell).
+  - Still to do: the playtest with the group.
+- **B4.5. Watching bots, and a stronger Hard** (2026-12-07, after B4, the user's choice; `TRACK-B-BOTS.md` "B4 continued"). **Done.**
+  - **Watching a game of bots** (development): the Test tab's Watch Bots starts a game of three or four bots with the
+    dev user as its spectator, who sees every hand and resource and can pause, step, and change the bots' wait, Hard's
+    thinking time, tries and look-ahead as they play.
+  - **Free-for-all standing score:** Hard weighs each rival's base by how they stand (a softmax over their base HP).
+    Over 200 four-player games Hard won 38.6% against three Normals (a fair share is 25%; 33.6% before).
+  - **Looking further ahead:** Hard plays its 3 best actions on through everyone else's next action before it
+    chooses, against hands dealt again from what it can't see. It won about 10 points of win share more than Hard
+    without it, at the same tables (two benchmarks, `TRACK-B-BOTS.md`). On by default.
+  - **Tuning the weights by self-play:** `npm run bot-tune`. It works; a run worth trusting takes a night on a free
+    machine, not yet done.
+  - **Learned unit values:** tried and left off. From 1,500 games the values are mostly noise (two halves of the games
+    agree on them by 0.3); about four times the games would be needed, and they would still be Normal's.
 - **B5 (only if B4 disappoints).** An LLM choosing among the legal moves. Smarter at strategy, but slower and costs money per game.
 
 **Limits to expect.** Weak at long plans and table politics. Unusual cards (control swaps, rotations, Vermillion) are played poorly unless given hints.

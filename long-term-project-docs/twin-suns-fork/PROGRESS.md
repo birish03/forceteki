@@ -16,6 +16,44 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-07 — Session 14: watching bots, and a stronger Hard (Track B, B4.5)
+
+After B4 the user asked how free-for-all wins are counted, asked for a way to watch games of bots, and chose four
+ways to make Hard stronger without an LLM. Details and measurements in `TRACK-B-BOTS.md`, 2026-12-07 "B4 continued";
+the plan item is `ROADMAP.md` B4.5.
+
+### Done
+- **Free-for-all wins are counted right** (12.7.1: the most base HP left wins, ties share), checked on 40 games.
+- **Watching a game of bots** (development only): the client's Test tab, **Watch Bots**. Every hand and resource is
+  shown to the watcher; the panel pauses, steps, and sets the bots' wait, Hard's thinking time, tries and look-ahead
+  (`POST /api/start-bot-game`, `setBotWatch`, `stepBots`; `BotWatch.ts`, `BotWatchPanel`). A spectator's game log now
+  names every seat, not just two.
+- **The standing score:** in free for all Hard weighs each rival's base by how they stand. 38.6% of wins against
+  three Normals over 200 games, up from 33.6%.
+- **Looking further ahead** (on by default, 3): Hard plays its best actions on through everyone else's next action.
+  Simulations now deal the other players' hands again from what the bot can't see. Two blind spots it showed are
+  fixed: lines played to different lengths, and a leader yet to deploy counting for nothing (`leaderInReserve`).
+- **Weight tuning by self-play:** `npm run bot-tune`, demonstrated on one round; a real run is a night's work.
+- **Learned unit values:** `scripts/bot-learn-unit-values.js` and self-play's `--round-ends`. Too noisy from 1,500
+  games to use, and the script now says so and won't write them.
+- **Fixes:** Fortune and Glory's bounty crashed when its collector had no unit to capture with.
+
+### Checked
+- eslint, validate-cards, validate-specs and `capture-states --check` pass.
+- test-parallel: 11,319 specs, 0 failures once a watch spec that assumed how far random bots get was fixed.
+  jasmine-undo-parallel: 9,637 specs, 0 failures. Non-game: 1,483 specs, 0 failures.
+- The client: lint and 142 tests pass; the panel checked in a browser (`GALLERY.md`).
+
+### Next
+- **Playtest Hard** with the group (still to do from B4), now with look-ahead: one Hard bot on a team, then two, and
+  in free for all.
+- **A real tuning run** on a machine left on overnight (`TRACK-B-BOTS.md`, "Tuning the weights by self-play"), then
+  a benchmark of the weights it finds against the defaults.
+- **Test positions from the group** for `HardPositions.spec.ts`, as before.
+- **PRs** for this branch (both repos) wait for the user's go-ahead.
+
+---
+
 ## 2026-12-07 — Session 13: Hard bots (Track B, B4)
 
 The B4 handoff (`B4-HARD-BOTS-HANDOFF.md`), all five steps. Hard is a new bot level beside Easy and Normal: at each
