@@ -87,9 +87,9 @@ of their own (`{ "hardS3": { "strategy": "hard", "weights": { "rivalBaseDamage":
 
 ### Looking further ahead
 
-Hard used to score each action at its end, before anyone answered it. With `lookAhead` (`HardStrategy`, a
-`--variants` setting), once it has tried its actions it plays its best few on through every other player's next
-action, each answered by Normal, and takes the best of those instead. The look-ahead's tries come out of the same
+Hard used to score each action at its end, before anyone answered it. With `lookAhead` (`HardStrategy`, 3 by default
+now, a `--variants` setting and a slider when watching), once it has tried its actions it plays its best few on
+through every other player's next action, each answered by Normal, and takes the best of those instead. The look-ahead's tries come out of the same
 budget: with 40 tries and a look-ahead of 3, 37 tries for the actions, then 3 played on; in a lobby, 60% of the time
 for the first and the rest for the second.
 
@@ -115,14 +115,29 @@ of the 11 wrong):
   action never came, while any other action stopped after one reply each. Seeing further made passing look better
   whenever rivals had units to trade with each other. Every line now stops once everyone else has had an action.
 - **A leader yet to deploy was worth nothing.** So an opponent who deployed theirs in reply seemed to gain a whole
-  unit from nothing, and whatever made them deploy (clearing their board, say) looked bad. A leader that can still
-  deploy and that its player can afford now counts half its value as a unit (`leaderInReserve`), so deploying gains
-  the other half.
+  unit from nothing, and whatever made them deploy (clearing their board, say) looked bad, though their leader would
+  deploy soon anyway. An opponent's leader that can still deploy, and that they can afford, now counts half its value
+  as a unit (`leaderInReserve`), so deploying gains them the other half. At first every leader counted so, the bot's
+  own too; Hard then put off deploying its own leader and won less (below), so only opponents' count.
 
-With both fixed, one position still goes the other way with a look-ahead: Hard defeats a Battlefield Marine with
-Vanquish rather than the AT-ST beside it, because then the AT-ST's owner attacks the third player's base (lower than
-Hard's) instead of deploying their leader. That's a fair reading of free for all one action ahead, though not the
-answer the position expects.
+With both fixed, one position still went the other way with a look-ahead: Hard defeated a Battlefield Marine with
+Vanquish rather than the AT-ST beside it, because then the AT-ST's owner attacked the third player rather than deploy
+their leader. That's a fair reading of free for all one action ahead, so the position is now two-player, where the
+AT-ST can only threaten the bot (Hard and Normal both defeat it).
+
+The second benchmark, with both fixes: Hard as before, Hard with every leader in reserve counted (`hardR`), and that
+with a look-ahead of 3 (`hardRL3`), at one table with a Normal; 320 four-player games, 80 deals (seeds `b8-ffa4`,
+`b8b-ffa4`). Paired by deal, win share:
+
+| | Won | Against Hard as before | Against `hardR` |
+|---|---|---|---|
+| Hard as before | 27.2% | | |
+| `hardR` | 20.5% | −6.7 (±6.5) | |
+| `hardRL3` | 33.1% | +5.9 (±7.6) | **+12.7 (±7.5)** |
+| Normal | 19.2% | −8.0 (±6.8) | |
+
+So looking ahead wins clearly (+12.7, and +7.5 in the first benchmark), and it is on by default. Counting the bot's
+own leader in reserve cost about as much, which is why only opponents' count now.
 
 ### Tuning the weights by self-play
 
