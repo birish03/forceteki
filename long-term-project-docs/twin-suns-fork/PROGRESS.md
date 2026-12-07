@@ -25,24 +25,23 @@ a way for the host to give a bot a deck by link, and resourcing by their rundown
 
 ### Done
 - **Decks that fit:** a lobby bot now gets a deck built around its leaders and base, with no aspect penalty, only
-  implemented cards and a cost curve, or a ready-made deck when one is legal (`chooseBotDecklist`). The ready-made list
-  is empty until the precon decklists arrive.
+  implemented cards and a cost curve, or one of the four 2026 Twin Suns precons when one is legal, a different one per
+  bot (`chooseBotDecklist`, `TwinSunsPrecons.ts`, from the swudb.com links the user sent).
 - **A deck for a bot:** the lobby's owner pastes a deck link (or JSON) on a bot's seat, between games
   (`POST /api/lobby/:lobbyId/change-bot-deck`). The server takes only a deck legal as it stands.
 - **Resourcing** by the user's rundown, by stage of the game (`resourcePreference`).
 - The aspect-penalty matching moved from `Player` into `Helpers.getPenaltyAspects`, which the deck builder shares.
 - Result: a Normal bot plays 1.33 cards a round rather than 1.18, and a card in 86% of its first rounds rather than 78%.
+  With the precons: 1.45 cards a round, and a card in 89% of first rounds.
 
 ### Checked
 - eslint, validate-cards, validate-specs and `capture-states --check` pass (no capture changed).
 - test-parallel: 11,245 specs, 0 failures. jasmine-undo-parallel: 9,583 specs, 0 failures. test-nongame: 1,464 specs,
   0 failures.
-- Self-play: 16 2v2 games with `--decks bot`, all ended, no errors.
+- Self-play: 16 2v2 games with `--decks bot` before the precons and 16 with them, all ended, no errors.
 - The client: lint, build and 135 tests pass, 5 of them new (the bot's deck box and the request it sends).
 
 ### Next
-- **Precon decklists:** when the user sends the four links, add the decklists to `readyMadeBotDecks`
-  (`server/game/bots/BotDecks.ts`), with a spec that each is legal in Twin Suns.
 - **Playtest:** the group with a bot on its new deck, and one given a deck by link.
 - Then **B4, Hard bots** (`ROADMAP.md`), starting with step 1 (measure first).
 

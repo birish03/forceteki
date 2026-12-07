@@ -1,4 +1,4 @@
-import { chooseBotDecklist } from '../../../server/game/bots/BotDecks';
+import { chooseBotDecklist, readyMadeBotDecks } from '../../../server/game/bots/BotDecks';
 import { CardPool, CardType, SwuGameFormat } from '../../../server/game/core/Constants';
 import { Randomness } from '../../../server/game/core/Randomness';
 import { Helpers } from '../../../server/game/core/utils/Helpers';
@@ -63,6 +63,31 @@ describe('Bot decks', function () {
         it('are different with a different seed and the same with the same seed', function () {
             expect(choose('a')).toEqual(choose('a'));
             expect(choose('a').deck).not.toEqual(choose('b').deck);
+        });
+    });
+
+    describe('in a Twin Suns lobby', function () {
+        const preconNames = ['Aggressive Negotiations', 'Master and Apprentice', 'Blood Brothers', 'Against the Odds'];
+
+        it('are the four 2026 Twin Suns precons: legal, 80 cards each, every card implemented', function () {
+            expect(readyMadeBotDecks.map((decklist) => decklist.metadata.name)).toEqual(preconNames);
+            for (const decklist of readyMadeBotDecks) {
+                expect(deckValidator.validateSwuDbDeck(structuredClone(decklist), twinSuns)).withContext(decklist.metadata.name)
+                    .toEqual({});
+                expect(decklist.deck.reduce((total, entry) => total + entry.count, 0)).withContext(decklist.metadata.name)
+                    .toBe(80);
+                expect(deckValidator.getUnimplementedCardsInDeck(decklist)).withContext(decklist.metadata.name)
+                    .toEqual([]);
+            }
+        });
+
+        it('give up to four bots four different precons', function () {
+            const decksInUse: string[] = [];
+            for (const seed of ['a', 'b', 'c', 'd']) {
+                decksInUse.push(chooseBotDecklist(deckValidator, { ...twinSuns, name: 'R2-D2\'s deck', randomness: new Randomness(seed), decksInUse }).metadata.name);
+            }
+
+            expect([...decksInUse].sort()).toEqual([...preconNames].sort());
         });
     });
 

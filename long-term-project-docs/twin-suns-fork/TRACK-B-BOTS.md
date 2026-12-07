@@ -26,8 +26,11 @@ The fixes for what the 2v2 playtest showed (`ROADMAP.md` B3.5).
   cost curve of mostly 2 to 4 (`fittedCostCurve`). Over 20 Twin Suns decks no card carries a penalty, and 56% cost 3 or
   less, against 30% with random picks. `chooseBotDecklist` (`game/bots/BotDecks.ts`) gives a lobby bot a ready-made
   deck when one is legal in the lobby, a different one from the other bots while there is one, and otherwise a deck
-  built this way. The ready-made list, `readyMadeBotDecks`, is empty until the user sends the four 2026 Twin Suns
-  precons' decklists (Aggressive Negotiations, Master and Apprentice, Against the Odds, Blood Brothers).
+  built this way. The ready-made decks, `readyMadeBotDecks`, are the four 2026 Twin Suns precons (Aggressive
+  Negotiations, Master and Apprentice, Blood Brothers, Against the Odds), copied from the swudb.com lists the user sent
+  (`TwinSunsPrecons.ts`, which links them). Each is legal in Twin Suns and Faux Suns in every card pool, and every card
+  in them is implemented. swudb writes some set codes with two digits (`TS26_02`); they are stored padded (`TS26_002`),
+  as the validator would make them.
 - **A deck for a bot.** `POST /api/lobby/:lobbyId/change-bot-deck` (`Lobby.changeBotDeck`): the lobby's owner gives a bot
   a decklist or a deck link, between games. Only a deck legal as it stands is taken, since a bot can't fix one. In the
   client a bot's seat has a Deck button for the owner, which takes a link from any site the deck import takes, or JSON.
@@ -58,6 +61,9 @@ or more):
 | first rounds in which it played a card | 78% | 86% |
 | claimed a counter with a playable card in hand | 2% of action windows | 2% |
 
+With the precons (added after the user sent them; 16 more games, the four precons dealt in each): 1.45 cards a
+round, a card in 92% of rounds and 89% of first rounds, a claim with a playable card in 1% of windows.
+
 On the same hands, the old rule and the new one compared: early on, the new one resources a unit it could play next
 round 3% of the time, the old one 7%. Mid and late game it resources more playable units than the old rule did (62% of
 mid-game picks, 97% late), which is the rundown: spare units when the board has many, and the little units late.
@@ -66,8 +72,9 @@ A 16-game crash check with `--decks bot` (Normal against Easy, rotated): all end
 
 ### Specs
 
-- `BotDecks.spec.ts`: decks built for a bot are legal, cost no aspect penalty, use only implemented cards, and have the
-  mix; ready-made decks are used when legal, passed over when not, and shared only when there are too few.
+- `BotDecks.spec.ts`: the precons are legal, 80 cards each and fully implemented, and four bots get four different
+  ones; decks built for a bot are legal, cost no aspect penalty, use only implemented cards, and have the mix;
+  ready-made decks are used when legal, passed over when not, and shared only when there are too few.
 - `TestDecklistBuilder.spec.ts`: a deck built around its leaders is legal in every format and card pool the client
   offers.
 - `RulesOfThumbStrategy.spec.ts`: one spec per stage of the rundown.

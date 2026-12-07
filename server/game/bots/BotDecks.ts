@@ -4,15 +4,13 @@ import { Helpers } from '../core/utils/Helpers';
 import type { ISwuDbFormatDecklist } from '../../utils/deck/DeckInterfaces';
 import type { DeckValidator } from '../../utils/deck/DeckValidator';
 import { buildTestDecklist } from '../../utils/deck/TestDecklistBuilder';
+import { twinSunsPreconDecks } from './TwinSunsPrecons';
 
 /**
- * Track B: the ready-made decks a bot plays when one is legal in its lobby's format and card pool, such as the
- * preconstructed Twin Suns decks. Each decklist's `metadata.name` names it, and must be unique.
- *
- * TODO: the four 2026 Twin Suns precons (Aggressive Negotiations, Master and Apprentice, Against the Odds, Blood
- * Brothers) go here once their decklists are in hand.
+ * Track B: the ready-made decks a bot plays when one is legal in its lobby's format and card pool: the four 2026 Twin
+ * Suns precons. Each decklist's `metadata.name` names it, and must be unique.
  */
-export const readyMadeBotDecks: readonly ISwuDbFormatDecklist[] = [];
+export const readyMadeBotDecks: readonly ISwuDbFormatDecklist[] = twinSunsPreconDecks;
 
 export interface IBotDeckOptions {
     format: SwuGameFormat;
@@ -36,8 +34,9 @@ export interface IBotDeckOptions {
  */
 export function chooseBotDecklist(deckValidator: DeckValidator, options: IBotDeckOptions): ISwuDbFormatDecklist {
     const { format, cardPool } = options;
+    // validating a decklist tidies its set codes in place, so a copy is checked
     const legalDecks = (options.readyMadeDecks ?? readyMadeBotDecks)
-        .filter((decklist) => Object.keys(deckValidator.validateSwuDbDeck(decklist, { format, cardPool })).length === 0);
+        .filter((decklist) => Object.keys(deckValidator.validateSwuDbDeck(structuredClone(decklist), { format, cardPool })).length === 0);
     const unusedDecks = legalDecks.filter((decklist) => !(options.decksInUse ?? []).includes(decklist.metadata?.name));
 
     const readyMade = Helpers.randomItem(unusedDecks.length > 0 ? unusedDecks : legalDecks, options.randomness);
