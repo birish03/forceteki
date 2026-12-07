@@ -85,6 +85,45 @@ over 200 games Hard won 33.6% against a fair 25%, and was eliminated less often 
 Self-play's summary now gives each strategy's mean standing at the end, and `--variants` runs strategies with settings
 of their own (`{ "hardS3": { "strategy": "hard", "weights": { "rivalBaseDamage": 1 } } }`), `--logs` each game's log.
 
+### Looking further ahead
+
+Hard used to score each action at its end, before anyone answered it. With `lookAhead` (`HardStrategy`, a
+`--variants` setting), once it has tried its actions it plays its best few on through every other player's next
+action, each answered by Normal, and takes the best of those instead. The look-ahead's tries come out of the same
+budget: with 40 tries and a look-ahead of 3, 37 tries for the actions, then 3 played on; in a lobby, 60% of the time
+for the first and the rest for the second.
+
+A simulation now deals the other players' hands again from what the bot can't see (`game.simulate`'s `seenBy`):
+their hand cards go to the bottom of their decks, every deck is shuffled, and they draw as many again. So Hard can't
+see a card in an opponent's hand, and plays their replies against what they might hold.
+
+The first benchmark: 200 four-player games, Hard against Hard with a look-ahead of 3 at the same table, with two
+Normals (seed `b7-ffa4`, every deal from every seat; self-play thinks by tries, so it doesn't depend on the machine):
+
+| Hard | Won | Standing | Eliminated |
+|---|---|---|---|
+| without look-ahead | 27.5% | −4.95 | 28.5% |
+| look-ahead 3 | 35.0% | −3.28 | 20.0% |
+| difference, paired by deal | +7.5 (±10.0) | +1.67 (±1.86) | |
+
+It takes 1.15 s per action rather than 0.94 s (on a loaded machine).
+
+Looking ahead also showed two blind spots, each of which the test positions caught with a look-ahead of 3 (Hard got 4
+of the 11 wrong):
+
+- **Lines played to different lengths.** A pass for the phase was played on to the phase's end, since the bot's next
+  action never came, while any other action stopped after one reply each. Seeing further made passing look better
+  whenever rivals had units to trade with each other. Every line now stops once everyone else has had an action.
+- **A leader yet to deploy was worth nothing.** So an opponent who deployed theirs in reply seemed to gain a whole
+  unit from nothing, and whatever made them deploy (clearing their board, say) looked bad. A leader that can still
+  deploy and that its player can afford now counts half its value as a unit (`leaderInReserve`), so deploying gains
+  the other half.
+
+With both fixed, one position still goes the other way with a look-ahead: Hard defeats a Battlefield Marine with
+Vanquish rather than the AT-ST beside it, because then the AT-ST's owner attacks the third player's base (lower than
+Hard's) instead of deploying their leader. That's a fair reading of free for all one action ahead, though not the
+answer the position expects.
+
 ### Tuning the weights by self-play
 
 `npm run bot-tune` (`scripts/bot-tune.js`) tunes the board score's weights one at a time: Hard as it is, Hard with
