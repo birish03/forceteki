@@ -85,6 +85,42 @@ over 200 games Hard won 33.6% against a fair 25%, and was eliminated less often 
 Self-play's summary now gives each strategy's mean standing at the end, and `--variants` runs strategies with settings
 of their own (`{ "hardS3": { "strategy": "hard", "weights": { "rivalBaseDamage": 1 } } }`), `--logs` each game's log.
 
+### Learned unit values: tried, not reliable enough to use
+
+The board score values a unit in play by its power, HP and a few keywords, never by what its text does. To learn what
+each unit is worth beyond that, `scripts/bot-learn-unit-values.js` fits a ridge regression to self-play recorded with
+`--round-ends` (self-play now records every player's board at the end of every round: base HP, hand, resources and
+units). Each player at each round's end is a sample; it predicts how the player's game ended (their final base HP less
+the others' mean) from their base HP, their units' stats value, hand and resources (each against the others' mean),
+their deck, and a count for each unit. A unit's learned value is its own term over the stats' term, in the board
+score's points; the board score adds it to the unit's value, times the weight `learnedUnitValue`.
+
+From 1,500 four-player games of Normal (`--decks bot`, seed `units1`; 46,656 samples, 190 units seen 40 times or more):
+
+- The outcome is mostly base HP: its term is 0.81 a point; a card in hand is worth 0.22, a resource 0.14, and a point of
+  stats value only 0.03 (a unit of stats value 6 is about 0.2 HP at the end).
+- The units' own terms add almost nothing on games kept out of the fit: 22.9% of the outcome explained without them,
+  23.2% at best (pulled hardest towards 0).
+- Fitted on the odd games and on the even games apart, the two halves agree on the units' values by a correlation of
+  only 0.27 to 0.31, however hard they are pulled towards 0. Mostly noise, then: and since a point of stats is worth so
+  little, dividing by it blows the noise up to values such as +31.7 for Lom Pyke and −17 for Anakin Skywalker.
+
+So `learnedUnitValue` stays 0 and `LearnedUnitValues.ts` empty. The script now reports the halves' agreement and writes
+the values only when it is at least 0.6 (`--force` overrides). By the usual estimate (Spearman–Brown) that takes about
+four times the games, some 6,000, which is a few hours of Normal self-play on a free machine:
+
+```bash
+node scripts/bot-selfplay.js --players 4 --games 6000 --strategies rules --decks bot --round-ends --json units.json
+```
+
+```bash
+node scripts/bot-learn-unit-values.js --from units.json --write
+```
+
+Even then, values learned from Normal's games say what a unit was worth to Normal, and a linear model can't see that a
+unit is worth more next to another or late in the game. That, and that the user's own point stands (hundreds of cards,
+all contextual), is why this is the least promising of the four.
+
 ### A crash self-play found
 
 Fortune and Glory's bounty ("a friendly unit captures a non-leader unit"), collected by a player with no unit, checked
