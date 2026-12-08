@@ -343,6 +343,15 @@ Bots fill empty seats and give solo practice. Neither we nor Karabast have any y
 2. run the full suites, the bot self-play run, and a live game with a bot;
 3. then merge to `main`. The code keeps `BOTS_ENABLED` off by default; the group's droplet turns it on in its `.env`.
 
+## Beyond the private site — under discussion (started 2026-12-08)
+The user's next ideas are being talked through in `BRAINSTORM.md`, with reality checks and open questions. Nothing there is decided. An idea moves here as a phase or track once the user decides it. The ideas are:
+- **A.** Bots in the 1v1 formats (Premier, Eternal).
+- **B.** Deck Lab: simulate a deck against a gauntlet of decks, with a plan telling the bot how to play it.
+- **C.** Limited: sealed and draft, with packs to open and bots in the empty draft seats.
+- **D.** Going public: our own name, accounts, image storage, legal pages, donations (no paid gameplay), and community.
+
+The suggested order is in `BRAINSTORM.md`.
+
 ## Critical files (Karabast fork)
 - **Engine:**
   - `server/game/core/Game.ts`, `core/Player.ts`, `core/Constants.ts`.
