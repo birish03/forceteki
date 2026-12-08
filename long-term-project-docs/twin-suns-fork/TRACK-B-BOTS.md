@@ -85,13 +85,13 @@ over 200 games Hard won 33.6% against a fair 25%, and was eliminated less often 
 Self-play's summary now gives each strategy's mean standing at the end, and `--variants` runs strategies with settings
 of their own (`{ "hardS3": { "strategy": "hard", "weights": { "rivalBaseDamage": 1 } } }`), `--logs` each game's log.
 
-### Looking further ahead
+### Looking further ahead: no clear gain, off by default
 
-Hard used to score each action at its end, before anyone answered it. With `lookAhead` (`HardStrategy`, 3 by default
-now, a `--variants` setting and a slider when watching), once it has tried its actions it plays its best few on
-through every other player's next action, each answered by Normal, and takes the best of those instead. The look-ahead's tries come out of the same
-budget: with 40 tries and a look-ahead of 3, 37 tries for the actions, then 3 played on; in a lobby, 60% of the time
-for the first and the rest for the second.
+Hard scores each action at its end, before anyone answers it. With `lookAhead` (`HardStrategy`, off by default; a
+`--variants` setting, and a slider when watching), once it has tried its actions it plays its best few on through
+every other player's next action, each answered by Normal, and takes the best of those instead. The look-ahead's
+tries come out of the same budget: with 40 tries and a look-ahead of 3, 37 tries for the actions, then 3 played on;
+in a lobby, 60% of the time for the first and the rest for the second.
 
 A simulation now deals the other players' hands again from what the bot can't see (`game.simulate`'s `seenBy`):
 their hand cards go to the bottom of their decks, every deck is shuffled, and they draw as many again. So Hard can't
@@ -136,8 +136,33 @@ with a look-ahead of 3 (`hardRL3`), at one table with a Normal; 320 four-player 
 | `hardRL3` | 33.1% | +5.9 (±7.6) | **+12.7 (±7.5)** |
 | Normal | 19.2% | −8.0 (±6.8) | |
 
-So looking ahead wins clearly (+12.7, and +7.5 in the first benchmark), and it is on by default. Counting the bot's
-own leader in reserve cost about as much, which is why only opponents' count now.
+Counting the bot's own leader in reserve held Hard back (−6.7), which is why only opponents' count now. Looking ahead
+beat Hard held back the same way by 12.7, and I first read that as a clear gain and made it the default; but against
+plain Hard it was +5.9 (±7.6), not certain.
+
+The third benchmark decided it: Hard as before (no leaders in reserve, no look-ahead), Hard looking 3 ahead
+(`hardL3`), and that with opponents' leaders in reserve (`hardOL3`), at one table with a Normal; 200 four-player
+games, 50 deals (seed `b10-ffa4`):
+
+| | Won | Won, against Hard as before | Standing | Standing, against Hard as before | Eliminated | ms an action |
+|---|---|---|---|---|---|---|
+| Hard as before | 31.2% | | −5.55 | | 33.0% | 750 |
+| `hardL3` | 24.3% | −6.8 (±8.1) | −5.53 | +0.02 (±1.64) | 30.0% | 886 |
+| `hardOL3` | 26.8% | −4.3 (±7.8) | −4.61 | +0.94 (±1.78) | 25.5% | 884 |
+| Normal | 17.7% | | −6.81 | | 35.5% | |
+
+(`hardOL3` against `hardL3`: +2.5 (±6.7) won, so counting opponents' leaders in reserve doesn't hurt.)
+
+Over the three benchmarks, looking ahead wins about as often as not (+7.5, +5.9, −6.8), is eliminated a little less,
+and thinks about a fifth longer. So it is off by default, and stays an option to try (the watching panel's slider is
+the quickest way to see what it does). Why it gains so little is an open question: one reply each may be too short a
+horizon to judge by, the replies are Normal's (a person or Hard answers differently), and its extra tries come out of
+the same budget. A look-ahead that pays would likely need the board score to see further on its own (what an
+exhausted unit will do next round, what a hand of cards is likely to hold) rather than more play-outs.
+
+Hard by default is now Hard as before with opponents' leaders in reserve counted. Without a look-ahead that almost
+never changes a choice: the reserve is the same after every action the bot can take, unless the action changes an
+opponent's resources or whether their leader can still deploy.
 
 ### Tuning the weights by self-play
 

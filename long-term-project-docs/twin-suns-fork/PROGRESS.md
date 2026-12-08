@@ -30,9 +30,12 @@ the plan item is `ROADMAP.md` B4.5.
   names every seat, not just two.
 - **The standing score:** in free for all Hard weighs each rival's base by how they stand. 38.6% of wins against
   three Normals over 200 games, up from 33.6%.
-- **Looking further ahead** (on by default, 3): Hard plays its best actions on through everyone else's next action.
+- **Looking further ahead** (`lookAhead`, off by default): Hard plays its best actions on through everyone else's
+  next action. Over three benchmarks (720 games) it won about as often as without it (+7.5, +5.9, −6.8), so it stays
+  an option and a slider when watching. I made it the default for a while on a misread benchmark and took it back.
   Simulations now deal the other players' hands again from what the bot can't see. Two blind spots it showed are
-  fixed: lines played to different lengths, and a leader yet to deploy counting for nothing (`leaderInReserve`).
+  fixed: lines played to different lengths, and an opponent's leader yet to deploy counting for nothing
+  (`leaderInReserve`, opponents' only: counting the bot's own made Hard put off deploying and win less).
 - **Weight tuning by self-play:** `npm run bot-tune`, demonstrated on one round; a real run is a night's work.
 - **Learned unit values:** `scripts/bot-learn-unit-values.js` and self-play's `--round-ends`. Too noisy from 1,500
   games to use, and the script now says so and won't write them.
@@ -45,10 +48,9 @@ the plan item is `ROADMAP.md` B4.5.
 - The client: lint and 142 tests pass; the panel checked in a browser (`GALLERY.md`).
 
 ### Next
-- **Playtest Hard** with the group (still to do from B4), now with look-ahead: one Hard bot on a team, then two, and
-  in free for all.
-- **A real tuning run** on a machine left on overnight (`TRACK-B-BOTS.md`, "Tuning the weights by self-play"), then
-  a benchmark of the weights it finds against the defaults.
+- **Playtest Hard** with the group (still to do from B4): one Hard bot on a team, then two, and in free for all.
+- **The tuning run** the user started on their desktop overnight (2026-12-07): benchmark the weights it finds
+  against the defaults before changing any (`TRACK-B-BOTS.md`, "Tuning the weights by self-play").
 - **Test positions from the group** for `HardPositions.spec.ts`, as before.
 - **PRs** for this branch (both repos) wait for the user's go-ahead.
 

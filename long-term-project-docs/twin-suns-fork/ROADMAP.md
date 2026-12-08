@@ -359,11 +359,12 @@ Bots fill empty seats and give solo practice. Neither we nor Karabast have any y
     thinking time, tries and look-ahead as they play.
   - **Free-for-all standing score:** Hard weighs each rival's base by how they stand (a softmax over their base HP).
     Over 200 four-player games Hard won 38.6% against three Normals (a fair share is 25%; 33.6% before).
-  - **Looking further ahead:** Hard plays its 3 best actions on through everyone else's next action before it
-    chooses, against hands dealt again from what it can't see. It won about 10 points of win share more than Hard
-    without it, at the same tables (two benchmarks, `TRACK-B-BOTS.md`). On by default.
+  - **Looking further ahead:** Hard can play its best actions on through everyone else's next action before it
+    chooses, against hands dealt again from what it can't see. Over three benchmarks (720 games) it won about as often
+    as without it, so it is off by default (an option, and a slider when watching). Seeing further likely needs a
+    better board score rather than more play-outs.
   - **Tuning the weights by self-play:** `npm run bot-tune`. It works; a run worth trusting takes a night on a free
-    machine, not yet done.
+    machine: the user's desktop runs one overnight, 2026-12-07.
   - **Learned unit values:** tried and left off. From 1,500 games the values are mostly noise (two halves of the games
     agree on them by 0.3); about four times the games would be needed, and they would still be Normal's.
 - **B5 (only if B4 disappoints).** An LLM choosing among the legal moves. Smarter at strategy, but slower and costs money per game.

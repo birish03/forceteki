@@ -21,7 +21,7 @@ Track B, after B4, against the local engine and client as the dev user Order66, 
 | ![Watch Bots in the Test tab](screenshots/2026-12-07-watch-bots/01-test-tab.jpg) | **1. Watch Bots, in the Test tab** a dev user sees in development: three or four bots, Easy, Normal or Hard each, and 2v2 with four. Watch starts the game and opens the board as its spectator. |
 | ![Paused](screenshots/2026-12-07-watch-bots/02-paused.jpg) | **2. Paused in round 1's regroup phase.** The panel on the left holds the next move, has the next bot make it (Step), and sets the wait before each move and Hard's thinking time and tries. Below, each seat's hand and resources, face up, which no other spectator sees. The log names all four seats. |
 | ![Playing](screenshots/2026-12-07-watch-bots/03-playing.jpg) | **3. Playing on** in round 2. The panel collapses with the button at its top right. |
-| ![Look-ahead](screenshots/2026-12-07-watch-bots/04-look-ahead.jpg) | **4. Hard's look-ahead**, added later that day: how many of its best moves Hard plays on through everyone else's next move before it chooses. 3 by default; here turned down to 2 from the board, which applies from Hard's next move. |
+| ![Look-ahead](screenshots/2026-12-07-watch-bots/04-look-ahead.jpg) | **4. Hard's look-ahead**, added later that day: how many of its best moves Hard plays on through everyone else's next move before it chooses: off (0) by default, as it won no more than without it in self-play; here at 2, set from the board, which applies from Hard's next move. |
 
 ---
 
