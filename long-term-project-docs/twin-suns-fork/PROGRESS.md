@@ -16,6 +16,37 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-08 — Session 15: the overnight tuning, and who sits after whom (Track B, B4.5)
+
+The user ran the weight tuner overnight on their desktop and sent its results. Details in `TRACK-B-BOTS.md`,
+2026-12-08.
+
+### Done
+- **Read the night's run** (38 rounds, 7,600 games): it changed `rivalBaseDamage` to 1.5 and `readyAttack` to 0.75,
+  but the weights as they were won 27 of 38 rounds, suspiciously often.
+- **Found why: who sits after whom.** Self-play rotated a lineup through the seats but never changed its order round
+  the table, and the seat right after a Hard bot is a poor one. Three identical Hard bots, 200 games: 34.0% from the
+  seat after the Normal, 22.5% and 20.9% from the others. Every Hard-against-Hard comparison was tilted: the tuner's
+  towards the weights as they were, the look-ahead benchmarks towards plain Hard. Hard against Normals only (B4, the
+  standing score) wasn't.
+- **Fixed self-play:** each deal seats the strategies in the next of every order round the table (`--fixed-order`
+  keeps the old way). The tuner needs a gain to be twice its standard error as well as the margin, and its rounds
+  default to 12 deals. A game with a Hard bot gets 30 minutes before it's taken for stuck, not 2.
+- **The weights stay as they are.** With the seats allowed for, no weight raised or lowered by a fifth to a half made
+  a difference the night's rounds could see: a plateau. More tuning isn't where Hard gets stronger.
+- **Look-ahead is open again:** allowing for the seats, its benchmarks look better (roughly −4 to +19 rather than
+  −7 to +8). Still off by default until a fair benchmark.
+
+### Next
+- **b11, a fairly seated benchmark:** Hard as it is, with the tuned weights, and looking 3 ahead, with a Normal
+  (`tools/bot-benchmarks/b11-variants.json`). 192 games run here (seed `b11-cloud`); 1,800 on the user's desktop
+  overnight (seed `b11-ffa4`, command in `TRACK-B-BOTS.md`). Adopt what wins clearly; nothing else.
+- **What the score counts:** units are valued by stats and a few keywords, never by their text. Hand-written values
+  for the abilities that matter most is the likeliest next gain for Hard.
+- **Playtest Hard** with the group, test positions from the group, and PRs (on the user's go-ahead), as before.
+
+---
+
 ## 2026-12-07 — Session 14: watching bots, and a stronger Hard (Track B, B4.5)
 
 After B4 the user asked how free-for-all wins are counted, asked for a way to watch games of bots, and chose four

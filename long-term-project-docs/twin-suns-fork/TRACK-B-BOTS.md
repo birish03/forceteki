@@ -17,6 +17,87 @@ npm run bot-selfplay -- --games 12 --players 4
 
 ---
 
+## 2026-12-08 — The overnight tuning, and who sits after whom
+
+The user ran `bot-tune` overnight on their desktop (12 cores, `--deals 50 --margin 0.06 --parallel 16`, Hard at the
+tuner's 15 tries): 38 rounds, 7,600 games, 8.3 hours. It changed two weights, `rivalBaseDamage` 1 → 1.5 (round 10) and
+`readyAttack` 0.5 → 0.75 (round 15), and kept the rest.
+
+### Who sits after whom
+
+The weights as they were won 27 of the 38 rounds: 29.0% of their games on average, against 25.9% for the weight raised
+and 23.4% for it lowered. And a weight lowered by a fifth (rounds 27–38) did exactly as badly as one lowered by a third
+(23.3% both), which isn't how weights near their best behave: a small change should cost much less than a big one.
+
+The gap came from where they sat. Self-play rotated a lineup through the seats, so each version played every seat with
+the same decks, but the order round the table never changed: the current weights always sat right after the Normal,
+the raised version after them, and the lowered version after that. And sitting right after a Hard bot costs a player
+wins. In the 800 games of the standing-score runs (one Hard and three Normals), the Normal right after Hard won 18.9%,
+the other two 23.3% and 23.0%.
+
+To measure it, three identical Hard bots (A, B and C, then a Normal: the tuner's order, at its 15 tries) played 200
+games (seed `null1-ffa4`). A, right after the Normal, won 34.0%; B 22.5%; C 20.9%; the Normal 22.6%. Deal by deal, A
+won 11.5 points more than B (±8.9) and 13.1 more than C (±9.8): the same bot wins 11 to 13 points more from the seat
+after the Normal, give or take 9.
+
+So every self-play comparison of Hard against Hard was tilted towards the version sitting after the Normal: the tuner's,
+and the look-ahead benchmarks below, where plain Hard always sat there. Self-play now seats each deal in another order
+round the table, going through every order in turn (`bot-selfplay.js`; 6 orders for four different strategies, 3 for
+`a,b,rules,rules`), so a run whose deals are a multiple of that count gives every version every neighbour equally.
+`--fixed-order` replays an older run as it was. A Hard against Normals only (B4's and the standing score's runs) was
+never tilted: its neighbours were alike.
+
+Why the seat after Hard is a poor one isn't known yet. Nothing in Hard's score depends on the turn order; it may be
+that Hard's actions leave the player next to act the worst board to act on.
+
+### What the run found, seats evened out
+
+In this run the seats and the weights can't be told apart. Taken as all seat, the run's own gaps (3.0 points for a
+weight raised, 5.6 lowered, over 7,600 games) are at the low end of what the identical bots showed; taking the
+identical bots' 11 to 13 points instead, nearly every change won its round (32 of 38), which isn't believable either.
+Either way the rounds spread, round to round, as much as chance alone spreads 200 games (a standard deviation of 4.3
+to 5.1 points, against 5.2 for chance): no weight raised or lowered by a fifth to a half made a difference these
+rounds can see.
+
+The two changes kept are the likeliest gains, having won from the worse seats: `rivalBaseDamage` 1.5 won round 10 by
+9.3 points and `readyAttack` 0.75 round 15 by 8.2. But the old values, tried again later from the worst seat (rounds
+22, 27 and 34), did at least as well as the new ones once the seat is allowed for. So `DEFAULT_BOARD_SCORE_WEIGHTS`
+stays as it is until a fairly seated benchmark (below) says otherwise. The plateau is the finding: within a half of
+their values the weights matter little, so tuning them isn't where Hard's strength is. What the score counts matters
+more than how much it counts it, above all units valued by their stats alone, never by what their text does.
+
+### The tuner now
+
+- It seats each deal in another order (above), and its default is 12 deals a round (a multiple of 6).
+- A version replaces the current weights only if it beats them by `--margin` and by at least twice the gain's standard
+  error, taken deal by deal. With the seats evened out, 200 games a round, a 6-point margin alone would let chance
+  change a weight about one round in five.
+- Self-play run on its own now gives a game with a Hard bot 30 minutes before taking it for stuck, not 2 (the tuner
+  always allowed 15): a game of three Hards with others running at once could pass 2 minutes and drop out of the
+  results.
+
+### The look-ahead benchmarks, seats again
+
+All three look-ahead benchmarks (2026-12-07, below) sat plain Hard right after a Normal and the version looking ahead
+after a Hard, the same tilt. Allowing for it as measured here (roughly: those games had Hard at 40 tries, not 15), b8's
+look-ahead (`hardRL3`, third seat) goes from +5.9 to about +11 to +19; b10's `hardL3` (second seat) from −6.8 to about
+−4 to +5, and `hardOL3` (third seat) from −4.3 to about +1 to +9. b7 had two Normals, so these numbers don't carry over,
+but it was tilted the same way, and looking ahead won it by 7.5 regardless. So looking ahead may well help after all,
+and counting the bot's own leader in reserve (`hardR`, second seat in b8, −6.7) may not have hurt. Look-ahead stays off
+until a fair benchmark says otherwise.
+
+### Next: a fairly seated benchmark (b11)
+
+Hard as it is, Hard with the tuned weights and Hard looking 3 ahead, with a Normal, in every seating order in turn
+(`tools/bot-benchmarks/b11-variants.json`): 192 games here (seed `b11-cloud`), and 1,800 on the user's desktop
+overnight (seed `b11-ffa4`, about 5 to 6 hours with 16 at once):
+
+```bash
+node scripts/bot-selfplay.js --players 4 --games 1800 --strategies hardDefault,hardTuned,hardLookAhead,rules --decks bot --seed b11-ffa4 --parallel 16 --variants long-term-project-docs/twin-suns-fork/tools/bot-benchmarks/b11-variants.json --json b11.json
+```
+
+---
+
 ## 2026-12-07 — B4 continued: watching bots, and four ways to make Hard stronger
 
 After B4 the user asked how free-for-all wins are counted (correctly: `Game.endTwinSunsGame` follows 12.7.1, checked on
@@ -86,6 +167,9 @@ Self-play's summary now gives each strategy's mean standing at the end, and `--v
 of their own (`{ "hardS3": { "strategy": "hard", "weights": { "rivalBaseDamage": 1 } } }`), `--logs` each game's log.
 
 ### Looking further ahead: no clear gain, off by default
+
+(2026-12-08: every benchmark in this section sat plain Hard in the better seat, so they understate looking ahead: see
+"Who sits after whom" above. It stays off until a fairly seated benchmark.)
 
 Hard scores each action at its end, before anyone answers it. With `lookAhead` (`HardStrategy`, off by default; a
 `--variants` setting, and a slider when watching), once it has tried its actions it plays its best few on through
@@ -165,6 +249,9 @@ never changes a choice: the reserve is the same after every action the bot can t
 opponent's resources or whether their leader can still deploy.
 
 ### Tuning the weights by self-play
+
+(2026-12-08: the first night's run and what it found are in "The overnight tuning" above; the tuner now seats each
+deal in another order and needs a gain to beat chance.)
 
 `npm run bot-tune` (`scripts/bot-tune.js`) tunes the board score's weights one at a time: Hard as it is, Hard with
 the weight raised and Hard with it lowered (by `--step`, 1.5 to start) play at the same four-player table, with a

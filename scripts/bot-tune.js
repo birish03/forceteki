@@ -15,8 +15,8 @@
 // and lowered by --step (a weight at 0 is tried at 0.5 instead). A round plays --deals deals, each once per seat
 // (deals × players games), with its own seed, so no two rounds play the same deals. Each deal seats the versions in
 // another order round the table (bot-selfplay.js), so keep --deals a multiple of 6 (with 3 players, of 2): sitting
-// right after a Hard bot costs wins, and before that change the weights as they were always sat after the Normal and
-// won about 3 to 6 points more than they should have (TRACK-B-BOTS.md, "Who sits after whom"). The winner of a round is
+// right after a Hard bot costs wins, and before that change the weights as they were always sat after the Normal, the
+// seat where an identical Hard won 11 to 13 points (±9) more (TRACK-B-BOTS.md, "Who sits after whom"). The winner of a round is
 // the version with the best win share; it replaces the current weights only if it beats them by --margin, and by at
 // least twice the gain's standard error over the round's deals: with 200 games a round the gain of a version no better
 // than the current weights spreads about ±5 points, so a margin alone would let chance change a weight about one round in
