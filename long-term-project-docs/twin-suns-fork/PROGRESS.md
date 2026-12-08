@@ -39,8 +39,10 @@ The user ran the weight tuner overnight on their desktop and sent its results. D
 
 ### Next
 - **b11, a fairly seated benchmark:** Hard as it is, with the tuned weights, and looking 3 ahead, with a Normal
-  (`tools/bot-benchmarks/b11-variants.json`). 192 games run here (seed `b11-cloud`); 1,800 on the user's desktop
-  overnight (seed `b11-ffa4`, command in `TRACK-B-BOTS.md`). Adopt what wins clearly; nothing else.
+  (`tools/bot-benchmarks/b11-variants.json`). The 192 games here (seed `b11-cloud`): the tuned weights −2.2 (±9.3)
+  against Hard as it is, looking ahead +8.2 (±8.6), eliminated less, for a quarter more thinking time. 1,800 on the
+  user's desktop overnight (seed `b11-ffa4`, command in `TRACK-B-BOTS.md`) decide. Adopt what wins clearly; nothing
+  else.
 - **What the score counts:** units are valued by stats and a few keywords, never by their text. Hand-written values
   for the abilities that matter most is the likeliest next gain for Hard.
 - **Playtest Hard** with the group, test positions from the group, and PRs (on the user's go-ahead), as before.

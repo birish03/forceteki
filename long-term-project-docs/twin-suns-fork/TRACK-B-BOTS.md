@@ -96,6 +96,23 @@ overnight (seed `b11-ffa4`, about 5 to 6 hours with 16 at once):
 node scripts/bot-selfplay.js --players 4 --games 1800 --strategies hardDefault,hardTuned,hardLookAhead,rules --decks bot --seed b11-ffa4 --parallel 16 --variants long-term-project-docs/twin-suns-fork/tools/bot-benchmarks/b11-variants.json --json b11.json
 ```
 
+The 192 games here (48 deals, 8 in each seating order; 72 minutes on four cores):
+
+| | Won | Standing | Eliminated | ms an action |
+|---|---|---|---|---|
+| Hard as it is | 23.3% | −5.36 | 66 of 192 | 744 |
+| tuned weights | 21.1% | −5.03 | 59 | 761 |
+| looking 3 ahead | 31.4% | −4.03 | 47 | 927 |
+| Normal | 24.2% | −5.68 | 68 | |
+
+Deal by deal, against Hard as it is: the tuned weights −2.2 (±9.3) won, +0.3 (±1.7) standing; looking ahead +8.2
+(±8.6) won, +1.3 (±1.5) standing, and eliminated in a quarter of its games rather than a third. So the tuned weights
+gain nothing here, as the plateau suggests, and looking ahead looks like a real gain for a quarter more thinking time,
+just short of certain. The 1,800 games decide.
+
+At a table of three Hards, Hard as it is did no better than the Normal (−1.0, ±9.5): with one Hard and three Normals it
+wins 38.6% (the standing score's runs). Three Hards seem to wear each other down, which suits the Normal.
+
 ---
 
 ## 2026-12-07 — B4 continued: watching bots, and four ways to make Hard stronger
