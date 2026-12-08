@@ -3,7 +3,7 @@
 // are Normal), every deal once per seat. A change is kept when it wins clearly more often than the weights it would
 // replace. Runs the built server (npm run build first) through bot-selfplay.js.
 //
-//   node scripts/bot-tune.js --out tune.json [--players 4] [--deals 10] [--rounds 12] [--seed tune]
+//   node scripts/bot-tune.js --out tune.json [--players 4] [--deals 12] [--rounds 12] [--seed tune]
 //                            [--weights readyAttack,handCard,...] [--step 1.5] [--margin 0.04]
 //                            [--hard '{"maxTries":15,"maxThinkMs":1000}'] [--parallel 3] [--game-timeout 900]
 //
@@ -13,9 +13,14 @@
 // Each round tries one weight, the next in --weights (default: every weight of the board score but gameOver, and
 // learnedUnitValue while no unit values have been learned), raised
 // and lowered by --step (a weight at 0 is tried at 0.5 instead). A round plays --deals deals, each once per seat
-// (deals × players games), with its own seed, so no two rounds play the same deals. The winner of a round is the
-// version with the best win share; it replaces the current weights only if it beats them by --margin. After a pass
-// through every weight without a change, the step gets smaller.
+// (deals × players games), with its own seed, so no two rounds play the same deals. Each deal seats the versions in
+// another order round the table (bot-selfplay.js), so keep --deals a multiple of 6 (with 3 players, of 2): sitting
+// right after a Hard bot costs wins, and before that change the weights as they were always sat after the Normal and
+// won about 3 to 6 points more than they should have (TRACK-B-BOTS.md, "Who sits after whom"). The winner of a round is
+// the version with the best win share; it replaces the current weights only if it beats them by --margin, and by at
+// least twice the gain's standard error over the round's deals: with 200 games a round the gain of a version no better
+// than the current weights spreads about ±5 points, so a margin alone would let chance change a weight about one round in
+// five. After a pass through every weight without a change, the step gets smaller.
 //
 // --hard is the thinking budget of every Hard seat, smaller than a lobby's by default so that a round doesn't take
 // all day; the weights found are meant for any budget. Results are noisy: a few hundred games a weight is the least
@@ -36,7 +41,7 @@ if (!outFile) {
     process.exit(1);
 }
 const playerCount = Number(option('players', 4));
-const deals = Number(option('deals', 10));
+const deals = Number(option('deals', 12));
 const rounds = Number(option('rounds', 12));
 const baseSeed = option('seed', 'tune');
 const margin = Number(option('margin', 0.04));
@@ -85,6 +90,33 @@ function candidates(value, step) {
     }
     const round = (number) => Math.round(number * 1000) / 1000;
     return { up: round(value * step), down: round(value / step) };
+}
+
+/**
+ * How much more often `name` won than `other` over a round's games, with its standard error: each deal is played once
+ * per seat, so the gain is taken deal by deal (each version's share of the deal's wins) and averaged over the deals
+ */
+function gainOver(results, name, other) {
+    const byDeal = new Map();
+    for (const game of results.results) {
+        if (game.outcome !== 'ended') {
+            continue;
+        }
+        const deal = byDeal.get(game.seed) ?? { gain: 0, games: 0 };
+        game.strategies.forEach((strategy, seat) => {
+            const share = game.winners.includes(`bot${seat + 1}`) ? 1 / game.winners.length : 0;
+            deal.gain += strategy === name ? share : strategy === other ? -share : 0;
+        });
+        deal.games++;
+        byDeal.set(game.seed, deal);
+    }
+    const gains = [...byDeal.values()].map((deal) => deal.gain / deal.games);
+    if (gains.length < 2) {
+        return { gain: 0, standardError: Infinity };
+    }
+    const mean = gains.reduce((total, gain) => total + gain, 0) / gains.length;
+    const variance = gains.reduce((total, gain) => total + (gain - mean) ** 2, 0) / (gains.length - 1);
+    return { gain: mean, standardError: Math.sqrt(variance / gains.length) };
 }
 
 /** Plays a round's games with bot-selfplay.js; resolves with its JSON results */
@@ -149,7 +181,8 @@ function playRoundAsync(roundNumber, variants, lineup) {
         const values = { current, up, ...(down !== null ? { down } : {}) };
         const outcome = Object.keys(values).map((name) => ({ name, value: values[name], rate: rateOf(name), standing: standingOf(name) }));
         const best = [...outcome].sort((a, b) => b.rate - a.rate)[0];
-        const changed = best.name !== 'current' && best.rate >= rateOf('current') + margin;
+        const { gain, standardError } = best.name === 'current' ? { gain: 0, standardError: 0 } : gainOver(results, best.name, 'current');
+        const changed = best.name !== 'current' && gain >= margin && gain >= 2 * standardError;
         if (changed) {
             run.weights[weight] = best.value;
             run.unchangedInARow = 0;
@@ -161,11 +194,17 @@ function playRoundAsync(roundNumber, variants, lineup) {
                 run.unchangedInARow = 0;
             }
         }
-        run.rounds.push({ round: roundNumber, weight, outcome, changed, step: run.step, games: results.results.length, seconds: Math.round((Date.now() - started) / 1000) });
+        run.rounds.push({
+            round: roundNumber, weight, outcome, changed, step: run.step, games: results.results.length,
+            ...(best.name !== 'current' ? { bestGain: gain, bestGainStandardError: standardError } : {}),
+            seatingOrders: results.orders?.length ?? 1,
+            seconds: Math.round((Date.now() - started) / 1000),
+        });
         saveRun(run);
 
         const describe = (entry) => `${entry.name} ${entry.value}: ${(entry.rate * 100).toFixed(1)}%${entry.standing !== null ? ` (standing ${entry.standing.toFixed(1)})` : ''}`;
-        console.log(`    ${outcome.map(describe).join(', ')}${changed ? ` -> ${weight} = ${best.value}` : ' -> no change'}`);
+        const gainText = best.name !== 'current' ? ` (${best.name} ${gain >= 0 ? '+' : ''}${(gain * 100).toFixed(1)} ±${(2 * standardError * 100).toFixed(1)})` : '';
+        console.log(`    ${outcome.map(describe).join(', ')}${gainText}${changed ? ` -> ${weight} = ${best.value}` : ' -> no change'}`);
     }
     console.log(`Weights: ${JSON.stringify(run.weights)}`);
 })().catch((error) => {

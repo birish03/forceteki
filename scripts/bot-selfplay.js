@@ -3,7 +3,7 @@
 //
 //   node scripts/bot-selfplay.js [--games 20] [--players 4] [--teams] [--seed base] [--max-answers 4000]
 //                                [--json out.json] [--game-timeout 120] [--parallel 1] [--strategies random]
-//                                [--no-rotate] [--replay <seed>] [--decks random|bot]
+//                                [--no-rotate] [--fixed-order] [--replay <seed>] [--decks random|bot]
 //                                [--variants variants.json] [--logs <dir>] [--round-ends]
 //
 // --teams plays 2v2 Twin Suns (4 players): bot1 and bot3 against bot2 and bot4.
@@ -13,11 +13,19 @@
 //
 // Each game's seed is `<seed>-<n>`; the same seed and strategies replay the same game exactly (decks, shuffles and the
 // bots' choices). Each game runs in its own process, so a game caught in an endless loop is stopped after
-// --game-timeout seconds and reported as `hung` rather than stalling the run. --parallel plays that many at once.
+// --game-timeout seconds and reported as `hung` rather than stalling the run (by default 120, or 1800 with a Hard bot
+// at the table: Hard thinks up to its 40 tries an action, so its games take minutes, more with many played at once).
+// --parallel plays that many at once.
 //
 // --strategies gives each seat's strategy in seat order, e.g. `rules,random,random,random` (one name for every seat).
 // With different strategies, each deal is played once per seat with the lineup rotated one seat each time, so every
 // strategy plays every seat with the same decks: game n is deal ceil(n / players). --no-rotate keeps the lineup as given.
+// Free for all, each deal also seats the strategies in another order round the table, going through every order (who
+// sits after whom) in turn, the lineup as given first. Sitting right after a Hard bot costs a player wins, so with one
+// order kept a strategy would be judged partly by its neighbours (TRACK-B-BOTS.md, "Who sits after whom"). For an even
+// share, give a number of deals that is a multiple of the orders' count: 6 for four different strategies, 3 for
+// `a,b,rules,rules`, 2 for three players. --fixed-order keeps the lineup's order, only rotated (as before, to replay
+// an older run). 2v2 always keeps it: the order makes the teams.
 // The summary gives each strategy's win rate (a shared win counts as a share) against a fair share of 1 / players. In
 // 2v2 a seat wins when its team does, so the fair share is 1 / 2.
 //
@@ -49,9 +57,10 @@ const baseSeed = option('seed', `run${Date.now()}`);
 const maxAnswers = Number(option('max-answers', 4000));
 const jsonOut = option('json', null);
 const onlySeed = option('replay', null);
-const gameTimeoutSeconds = Number(option('game-timeout', 120));
+const gameTimeoutOption = option('game-timeout', null);
 const parallel = Math.max(1, Number(option('parallel', 1)));
 const rotate = !args.includes('--no-rotate');
+const fixedOrder = args.includes('--fixed-order');
 const teams = args.includes('--teams');
 const decks = option('decks', 'random');
 const variantsFile = option('variants', null);
@@ -63,6 +72,7 @@ const playOneSeed = option('play-one', null);
 const buildRoot = path.join(__dirname, '../build/server');
 const { runSelfPlayGameAsync, SelfPlayDecks } = require(path.join(buildRoot, 'game/bots/SelfPlay'));
 const { createBotStrategy, isBotStrategyName } = require(path.join(buildRoot, 'game/bots/strategies/BotStrategies'));
+const { BotStrategyName } = require(path.join(buildRoot, 'game/bots/strategies/BotStrategyName'));
 const { LocalFolderCardDataGetter } = require(path.join(buildRoot, 'utils/cardData/LocalFolderCardDataGetter'));
 const { DeckValidator } = require(path.join(buildRoot, 'utils/deck/DeckValidator'));
 
@@ -87,6 +97,15 @@ function loadVariants() {
 }
 
 const variants = loadVariants();
+
+/** How long a game may take before it's taken to be stuck in a loop: much longer with a Hard bot, which thinks */
+function gameTimeoutSecondsFor(lineup) {
+    if (gameTimeoutOption !== null) {
+        return Number(gameTimeoutOption);
+    }
+    const thinks = lineup.some((name) => (variants[name]?.strategy ?? name) === BotStrategyName.Hard);
+    return thinks ? 1800 : 120;
+}
 
 /** A new strategy for a seat, by a strategy's name or a variant's */
 function createStrategy(name) {
@@ -122,6 +141,28 @@ function rotated(lineup, by) {
     return lineup.map((_, seat) => lineup[(seat - by + lineup.length * 2) % lineup.length]);
 }
 
+/**
+ * Every order the lineup can sit in round the table, told apart by who sits after whom: the lineup arranged every way,
+ * with arrangements that are only rotations of each other (or the same, from a strategy named twice) counted once. The
+ * lineup as given comes first.
+ */
+function seatingOrders(lineup) {
+    const orders = new Map();
+    const arrange = (left, placed) => {
+        if (left.length === 0) {
+            // the same order round the table, whichever seat it starts from
+            const key = placed.map((_, by) => rotated(placed, by).join(',')).sort()[0];
+            if (!orders.has(key)) {
+                orders.set(key, placed);
+            }
+            return;
+        }
+        left.forEach((name, index) => arrange([...left.slice(0, index), ...left.slice(index + 1)], [...placed, name]));
+    };
+    arrange(lineup, []);
+    return [...orders.values()];
+}
+
 /** Plays one game in a process of its own, which is stopped if it runs past the time limit */
 function playInOwnProcessAsync(seed, lineup) {
     return new Promise((resolve) => {
@@ -141,10 +182,11 @@ function playInOwnProcessAsync(seed, lineup) {
         child.stderr.on('data', (data) => {
             stderr = (stderr + data).slice(-20000);
         });
+        const timeoutSeconds = gameTimeoutSecondsFor(lineup);
         const timer = setTimeout(() => {
             hung = true;
             child.kill('SIGKILL');
-        }, gameTimeoutSeconds * 1000);
+        }, timeoutSeconds * 1000);
         child.on('close', () => {
             clearTimeout(timer);
             const line = stdout.split('\n').find((output) => output.startsWith('RESULT '));
@@ -163,7 +205,7 @@ function playInOwnProcessAsync(seed, lineup) {
                 decisionTimes: [],
                 firstPlayer: null,
                 finalBases: [],
-                errors: [{ message: hung ? `no result after ${gameTimeoutSeconds}s: an endless loop?` : `the game's process failed: ${stderr.split('\n').filter((l) => l.trim())
+                errors: [{ message: hung ? `no result after ${timeoutSeconds}s: an endless loop?` : `the game's process failed: ${stderr.split('\n').filter((l) => l.trim())
                     .slice(-3)
                     .join(' / ')}`, answerIndex: 0, recentAnswers: [] }],
             });
@@ -303,11 +345,20 @@ function summariseDecisionTimes(results) {
     }
 
     const mixed = new Set(lineup).size > 1;
+    const orders = mixed && rotate && !fixedOrder && !teams ? seatingOrders(lineup) : [lineup];
+    const deals = Math.ceil(games / playerCount);
+    if (!onlySeed && orders.length > 1) {
+        console.log(`Each deal seats the strategies in one of ${orders.length} orders round the table, in turn${deals % orders.length !== 0 ? ` (${deals} deals isn't a multiple of ${orders.length}, so some orders get one deal more)` : ''}`);
+    }
     const plan = onlySeed
         ? [{ seed: onlySeed, lineup }]
-        : Array.from({ length: games }, (_, index) => (mixed && rotate
-            ? { seed: `${baseSeed}-${Math.floor(index / playerCount) + 1}`, lineup: rotated(lineup, index % playerCount) }
-            : { seed: `${baseSeed}-${index + 1}`, lineup }));
+        : Array.from({ length: games }, (_, index) => {
+            if (!mixed || !rotate) {
+                return { seed: `${baseSeed}-${index + 1}`, lineup };
+            }
+            const deal = Math.floor(index / playerCount);
+            return { seed: `${baseSeed}-${deal + 1}`, lineup: rotated(orders[deal % orders.length], index % playerCount) };
+        });
 
     const results = new Array(plan.length);
     const started = Date.now();
@@ -370,7 +421,7 @@ function summariseDecisionTimes(results) {
     }
 
     if (jsonOut) {
-        fs.writeFileSync(jsonOut, JSON.stringify({ lineup, playerCount, teams, baseSeed, rotate, variants, strategies, standings, seats, decisionTimes, results }, null, 2));
+        fs.writeFileSync(jsonOut, JSON.stringify({ lineup, playerCount, teams, baseSeed, rotate, orders, variants, strategies, standings, seats, decisionTimes, results }, null, 2));
         console.log(`details: ${jsonOut}`);
     }
 })().catch((error) => {
