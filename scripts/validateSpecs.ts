@@ -70,6 +70,7 @@ const gameGroupExemptions: IGameGroupExemption[] = [
     { pattern: 'server/core/GameObjectBaseInitialization.spec.ts', reason: 'engine unit test of the state registration decorators' },
     { pattern: 'server/core/event/EventWindow.spec.ts', reason: 'engine unit test of event windows' },
     { pattern: 'scenarios/Bots/SelfPlay.spec.ts', reason: 'whole bot games, which build their own Game as the self-play runner does' },
+    { pattern: 'scenarios/Bots/BotDecks.spec.ts', reason: 'the decks a bot gets, chosen and validated before there is a game' },
 ];
 
 const PARTITION_GAP_CHECK = 'partition-gap';

@@ -1,8 +1,10 @@
-import type { CardPool, SwuGameFormat } from '../../game/core/Constants';
+import { CardType } from '../../game/core/Constants';
+import type { Aspect, CardPool, SwuGameFormat } from '../../game/core/Constants';
 import { Contract } from '../../game/core/utils/Contract';
-import type { IDeckValidationFailures, ISwuDbFormatCardEntry, ISwuDbFormatDecklist } from './DeckInterfaces';
+import type { IDeckbuildingCandidates, IDeckbuildingCardInfo, IDeckValidationFailures, ISwuDbFormatCardEntry, ISwuDbFormatDecklist } from './DeckInterfaces';
 import type { DeckValidator } from './DeckValidator';
 import { formatRules } from './SwuSetData';
+import type { IFormatRules } from './SwuSetData';
 import type { IRandomness } from '../../game/core/Randomness';
 import { Helpers } from '../../game/core/utils/Helpers';
 
@@ -21,10 +23,32 @@ export interface ITestDecklistOptions {
      * self-play games. Without it the deck is always the same: the first legal candidates.
      */
     randomness?: IRandomness;
+
+    /**
+     * Builds the deck around its leaders and base, as a player would, rather than from whichever legal cards come
+     * first: only cards whose aspects they cover (so none costs the aspect penalty) and whose abilities are
+     * implemented, in about a constructed deck's mix of units, events and upgrades and of cheap and dear cards. Used
+     * for the bots' decks. Should a card pool not have enough such cards, the deck is filled up with others.
+     */
+    fitToLeaders?: boolean;
 }
 
 /** Copies of each card in a format with no copy limit (Limited), which keeps the deck varied. */
 const copiesWithoutLimit = 3;
+
+/** The share of a deck built with `fitToLeaders` that is units, events and upgrades, about what a constructed deck runs. */
+const fittedTypeShares = new Map<CardType, number>([
+    [CardType.BasicUnit, 0.65],
+    [CardType.Event, 0.2],
+    [CardType.BasicUpgrade, 0.15],
+]);
+
+/**
+ * How a deck built with `fitToLeaders` spreads over costs, for each of the types above: mostly cards of 2 to 4, so
+ * there is something to play from the first round, and a few big ones. The index is the cost, the last entry that
+ * cost and above.
+ */
+const fittedCostCurve = [0.04, 0.08, 0.2, 0.22, 0.18, 0.12, 0.09, 0.07];
 
 /**
  * Builds a legal decklist for a format and card pool from the cards the server knows, for local testing: the
@@ -45,6 +69,10 @@ export function buildTestDecklist(deckValidator: DeckValidator, options: ITestDe
     const deckCards = pick(candidates.deckCards);
     if (leaders.length < rules.leaderCount || bases.length === 0) {
         throw new Error(`No legal leader or base for ${format}/${cardPool}`);
+    }
+
+    if (options.fitToLeaders) {
+        return buildFittedDecklist(deckValidator, options, rules, { leaders, bases, deckCards });
     }
 
     const base = bases[0];
@@ -70,17 +98,7 @@ export function buildTestDecklist(deckValidator: DeckValidator, options: ITestDe
     const secondLeaderChoices = rules.leaderCount === 2 ? leaders.slice(1) : [undefined];
     let failures: IDeckValidationFailures = {};
     for (const secondLeader of secondLeaderChoices) {
-        const decklist: ISwuDbFormatDecklist = {
-            metadata: {
-                name: options.name ?? `Test deck (${format}/${cardPool})`,
-                author: options.author ?? 'Karabast local test',
-            },
-            leader: { id: leaders[0], count: 1 },
-            ...(secondLeader ? { secondleader: { id: secondLeader, count: 1 } } : {}),
-            base: { id: base, count: 1 },
-            deck: deck.map((entry) => ({ ...entry })),
-        };
-
+        const decklist = assembleDecklist(options, secondLeader ? [leaders[0], secondLeader] : [leaders[0]], base, deck);
         failures = deckValidator.validateSwuDbDeck(decklist, { format, cardPool });
         if (Object.keys(failures).length === 0) {
             return decklist;
@@ -88,4 +106,147 @@ export function buildTestDecklist(deckValidator: DeckValidator, options: ITestDe
     }
 
     throw new Error(`Could not build a legal test deck for ${format}/${cardPool}: ${JSON.stringify(failures)}`);
+}
+
+function assembleDecklist(options: ITestDecklistOptions, leaderIds: string[], base: string, deck: ISwuDbFormatCardEntry[]): ISwuDbFormatDecklist {
+    return {
+        metadata: {
+            name: options.name ?? `Test deck (${options.format}/${options.cardPool})`,
+            author: options.author ?? 'Karabast local test',
+        },
+        leader: { id: leaderIds[0], count: 1 },
+        ...(leaderIds.length > 1 ? { secondleader: { id: leaderIds[1], count: 1 } } : {}),
+        base: { id: base, count: 1 },
+        deck: deck.map((entry) => ({ ...entry })),
+    };
+}
+
+/** See {@link ITestDecklistOptions.fitToLeaders}. The candidates are already in the order to try them. */
+function buildFittedDecklist(
+    deckValidator: DeckValidator,
+    options: ITestDecklistOptions,
+    rules: IFormatRules,
+    candidates: IDeckbuildingCandidates
+): ISwuDbFormatDecklist {
+    const { format, cardPool } = options;
+    const infoBySetCode = new Map<string, IDeckbuildingCardInfo>();
+    for (const setCode of [...candidates.leaders, ...candidates.bases, ...candidates.deckCards]) {
+        infoBySetCode.set(setCode, deckValidator.getDeckbuildingCardInfo(setCode));
+    }
+
+    const implementedFirst = (setCodes: string[]) => [
+        ...setCodes.filter((setCode) => infoBySetCode.get(setCode).implemented),
+        ...setCodes.filter((setCode) => !infoBySetCode.get(setCode).implemented),
+    ];
+    const leaders = implementedFirst(candidates.leaders);
+    const bases = implementedFirst(candidates.bases);
+    const copiesPerCard = rules.maxCardCopies ?? copiesWithoutLimit;
+
+    let failures: IDeckValidationFailures = {};
+    for (const leaderIds of leaderChoices(leaders, rules.leaderCount)) {
+        const leaderAspects = leaderIds.flatMap((setCode) => infoBySetCode.get(setCode).aspects);
+        const base = bases.find((setCode) => infoBySetCode.get(setCode).implemented) ?? bases[0];
+        const deckAspects = [...leaderAspects, ...infoBySetCode.get(base).aspects];
+        const deckSize = deckValidator.getMinimumSideboardedDeckSize(base, format);
+
+        const deck = pickFittedDeckCards(candidates.deckCards, infoBySetCode, deckAspects, deckSize, copiesPerCard);
+        if (deck == null) {
+            throw new Error(`Only ${candidates.deckCards.length} legal cards for ${format}/${cardPool}, a deck needs ${deckSize}`);
+        }
+
+        const decklist = assembleDecklist(options, leaderIds, base, deck);
+        failures = deckValidator.validateSwuDbDeck(decklist, { format, cardPool });
+        if (Object.keys(failures).length === 0) {
+            return decklist;
+        }
+    }
+
+    throw new Error(`Could not build a legal test deck for ${format}/${cardPool}: ${JSON.stringify(failures)}`);
+}
+
+/** The leaders to try, in order: each leader alone, or for two leaders each pair, the first leader's pairs first. */
+function *leaderChoices(leaders: string[], leaderCount: number): Generator<string[]> {
+    for (let first = 0; first < leaders.length; first++) {
+        if (leaderCount === 1) {
+            yield [leaders[first]];
+            continue;
+        }
+
+        for (let second = first + 1; second < leaders.length; second++) {
+            yield [leaders[first], leaders[second]];
+        }
+    }
+}
+
+/**
+ * Picks the deck cards for {@link buildFittedDecklist}: the cards the deck's aspects cover and whose abilities are
+ * implemented, filling whichever type and cost has fallen furthest behind {@link fittedTypeShares} and
+ * {@link fittedCostCurve}. When those run out it takes, in order, covered cards that are not implemented, then
+ * implemented cards that cost the aspect penalty, then any. Returns `null` if there are too few cards for a deck.
+ */
+function pickFittedDeckCards(
+    deckCards: string[],
+    infoBySetCode: Map<string, IDeckbuildingCardInfo>,
+    deckAspects: Aspect[],
+    deckSize: number,
+    copiesPerCard: number
+): ISwuDbFormatCardEntry[] | null {
+    const isCovered = (setCode: string) => Helpers.getPenaltyAspects(infoBySetCode.get(setCode).aspects, deckAspects).length === 0;
+    const isImplemented = (setCode: string) => infoBySetCode.get(setCode).implemented;
+
+    // the cards the curve picks from, by type and cost
+    const costBucket = (cost: number) => Math.min(Math.max(cost, 0), fittedCostCurve.length - 1);
+    const slots = new Map<string, { target: number; count: number; cards: string[] }>();
+    for (const [type, share] of fittedTypeShares) {
+        fittedCostCurve.forEach((weight, bucket) => slots.set(`${type}/${bucket}`, { target: deckSize * share * weight, count: 0, cards: [] }));
+    }
+    for (const setCode of deckCards) {
+        const info = infoBySetCode.get(setCode);
+        if (isCovered(setCode) && isImplemented(setCode)) {
+            slots.get(`${info.type}/${costBucket(info.cost)}`)?.cards.push(setCode);
+        }
+    }
+
+    const deck: ISwuDbFormatCardEntry[] = [];
+    const picked = new Set<string>();
+    let cardCount = 0;
+    const add = (setCode: string) => {
+        const count = Math.min(copiesPerCard, deckSize - cardCount);
+        deck.push({ id: setCode, count });
+        picked.add(setCode);
+        cardCount += count;
+        return count;
+    };
+
+    while (cardCount < deckSize) {
+        let neediest: { target: number; count: number; cards: string[] } = null;
+        for (const slot of slots.values()) {
+            if (slot.cards.length > 0 && (neediest == null || slot.target - slot.count > neediest.target - neediest.count)) {
+                neediest = slot;
+            }
+        }
+        if (neediest == null) {
+            break;
+        }
+
+        neediest.count += add(neediest.cards.shift());
+    }
+
+    const fallbacks = [
+        (setCode: string) => isCovered(setCode),
+        (setCode: string) => isImplemented(setCode),
+        () => true,
+    ];
+    for (const fallback of fallbacks) {
+        for (const setCode of deckCards) {
+            if (cardCount >= deckSize) {
+                return deck;
+            }
+            if (!picked.has(setCode) && fallback(setCode)) {
+                add(setCode);
+            }
+        }
+    }
+
+    return cardCount >= deckSize ? deck : null;
 }

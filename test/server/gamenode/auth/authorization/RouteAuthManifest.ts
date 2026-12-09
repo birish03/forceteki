@@ -115,6 +115,7 @@ export const routeAuthManifest: readonly IRouteAuthRow[] = [
 
     // a 403, but for being outside the lobby rather than for being anonymous
     { method: 'post', path: '/api/lobby/:lobbyId/change-deck', access: 'anonymous-ok', unauthenticated: served(403, { errorCode: 'NotLobbyMember' }) },
+    { method: 'post', path: '/api/lobby/:lobbyId/change-bot-deck', access: 'anonymous-ok', unauthenticated: served(403, { errorCode: 'NotLobbyMember' }) },
 
     { method: 'get', path: '/api/ongoing-games', access: 'public', unauthenticated: served(200) },
 
@@ -158,6 +159,7 @@ export const routeAuthManifest: readonly IRouteAuthRow[] = [
     { method: 'get', path: '/api/test-game-setups', access: 'public', devOnly: true, unauthenticated: served(200) },
     { method: 'get', path: '/api/test-deck', access: 'public', devOnly: true, unauthenticated: served(200) },
     { method: 'post', path: '/api/start-test-game', access: 'signed-in', devOnly: true, unauthenticated: refused },
+    { method: 'post', path: '/api/start-bot-game', access: 'signed-in', devOnly: true, unauthenticated: refused },
     { method: 'delete', path: '/api/cosmetics', access: 'admin', devOnly: true, unauthenticated: refused },
     { method: 'post', path: '/api/cosmetics-reset', access: 'admin', devOnly: true, unauthenticated: refused },
 ];

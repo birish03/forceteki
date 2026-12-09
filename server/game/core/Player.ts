@@ -1015,19 +1015,7 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
             return [];
         }
 
-        const playerAspects = this.getAspectsForCosts();
-
-        const penaltyAspects = [];
-        for (const aspect of costAspects) {
-            const matchedIndex = playerAspects.indexOf(aspect);
-            if (matchedIndex === -1) {
-                penaltyAspects.push(aspect);
-            } else {
-                playerAspects.splice(matchedIndex, 1);
-            }
-        }
-
-        return penaltyAspects;
+        return Helpers.getPenaltyAspects(costAspects, this.getAspectsForCosts());
     }
 
     public getCostAdjusters(): CostAdjuster[] {

@@ -36,8 +36,10 @@ import { isBotStrategyName } from '../game/bots/strategies/BotStrategies';
 import type { LobbyTeam } from './LobbyTeams';
 import { LobbyTeams, seatTeams, teamsAreFull, teamsByUser } from './LobbyTeams';
 import type { BotStrategyName } from '../game/bots/strategies/BotStrategyName';
+import type { IBotWatchState } from './BotWatch';
+import { BotWatchLimits, parseBotWatchChange } from './BotWatch';
 import { Randomness } from '../game/core/Randomness';
-import { buildTestDecklist } from '../utils/deck/TestDecklistBuilder';
+import { chooseBotDecklist } from '../game/bots/BotDecks';
 import {
     AlertType,
     ChatObjectType,
@@ -202,6 +204,23 @@ export interface RematchRequest {
     mode: RematchMode;
 }
 
+/** Why a lobby did not change a bot's deck (see {@link Lobby.changeBotDeck}) */
+export enum BotDeckChangeRefusal {
+    NotLobbyOwner = 'NotLobbyOwner',
+    NoSuchBot = 'NoSuchBot',
+    GameInProgress = 'GameInProgress',
+
+    /** The deck is not legal in the lobby's format and card pool; the result's `importDeckErrors` say why */
+    IllegalDeck = 'IllegalDeck',
+}
+
+export interface IBotDeckChangeResult {
+
+    /** Absent when the bot has the new deck */
+    refusal?: BotDeckChangeRefusal;
+    importDeckErrors?: IDeckValidationFailures;
+}
+
 export class Lobby {
     private static readonly MaxGameMessageErrors = 100;
 
@@ -277,6 +296,12 @@ export class Lobby {
 
     /** Track B: plays the bot seats of the current game, if it has any */
     private botDriver?: LobbyBotDriver;
+
+    /** Development: the person watching this lobby's game of bots, a spectator who sees every hand ({@link watchBotGame}) */
+    private botWatcherId: string | null = null;
+
+    /** Development: whether the watcher has arrived: the bots wait for them before their first move */
+    private botWatcherArrived = false;
 
     /**
      * How spectators see the players of the lobby's latest game, by seat. Kept after the game is gone, so a spectator
@@ -682,6 +707,12 @@ export class Lobby {
         // Limited lobby message handling for spectators
         socket.registerEvent('lobby', (socket, command, ...args) => this.onSpectatorLobbyMessage(socket, command, ...args));
 
+        // development: a game of bots starts once its watcher is here (before they are sent the state saying so)
+        if (user.getId() === this.botWatcherId && !this.botWatcherArrived) {
+            this.botWatcherArrived = true;
+            this.botDriver?.resume();
+        }
+
         const countBefore = this.getSpectatorSummary().count;
         if (!existingSpectator) {
             this.spectators.push({
@@ -697,6 +728,7 @@ export class Lobby {
         }
 
         const pushedToEveryone = this.onSpectatorCountMaybeChanged(countBefore);
+
 
         // between games a push reaches only the players, and during a game one made now has already sent this
         // spectator the game state
@@ -2438,8 +2470,13 @@ export class Lobby {
     }
 
     /** What the lobby sends as `gamestate` to one spectator: as for a player, but seen through {@link SpectatorView}. */
-    private buildSpectatorGameState(game: Game, spectatorId: string, spectatorSummary: ISpectatorSummary): ISpectatorGameState & { spectatorSummary: ISpectatorSummary } {
-        return { ...this.getSpectatorView().gameState(game.getState(spectatorId)), spectatorSummary };
+    private buildSpectatorGameState(game: Game, spectatorId: string, spectatorSummary: ISpectatorSummary): ISpectatorGameState & { spectatorSummary: ISpectatorSummary; botWatch?: IBotWatchState } {
+        // development: the watcher of a game of bots sees every hand and resource, and how the bots are set to play
+        const isBotWatcher = spectatorId === this.botWatcherId;
+        const state = this.getSpectatorView().gameState(game.getState(spectatorId, isBotWatcher));
+        return isBotWatcher
+            ? { ...state, spectatorSummary, botWatch: this.botWatchState(game) }
+            : { ...state, spectatorSummary };
     }
 
     /** What the lobby sends as `lobbystate` to a spectator: only what its client reads, seen through {@link SpectatorView}. */
@@ -2960,8 +2997,8 @@ export class Lobby {
     }
 
     /**
-     * Track B: the host fills an empty seat with a bot playing the strategy named, between games. The bot plays a random
-     * legal deck for the lobby's format and card pool, is always ready, and goes by a droid's name with "(bot)" after it.
+     * Track B: the host fills an empty seat with a bot playing the strategy named, between games. The bot plays a deck
+     * from {@link chooseBotDecklist}, is always ready, and goes by a droid's name with "(bot)" after it.
      */
     private addBot(socket: Socket, ...args: unknown[]): void {
         rejectCommandUnless(this.config.botsEnabled, CommandRejectionReason.NotAllowed, 'bots are not enabled on this server');
@@ -2977,13 +3014,22 @@ export class Lobby {
         rejectCommandUnless(!this.game, CommandRejectionReason.NotAllowed, 'bots are added between games');
         rejectCommandUnless(!this.isFilled(), CommandRejectionReason.NotAllowed, 'the lobby has no empty seat');
 
+        const bot = this.addBotSeat(strategy);
+        logger.info(`Lobby: added bot ${bot.username} (${strategy}), id: ${bot.id} (${this.users.length} user(s))`, { lobbyId: this.id, userId: owner.id });
+    }
+
+    /**
+     * Seats a bot playing the strategy named, with a deck from {@link chooseBotDecklist}: always ready, and named after a
+     * droid with "(bot)" after it
+     */
+    private addBotSeat(strategy: BotStrategyName): LobbyUserWrapper {
         const username = nextBotName(this.users.map((user) => user.username));
         const validation: IDeckValidationProperties = { format: this.gameFormat, cardPool: this.cardPool };
-        const deck = new Deck(buildTestDecklist(this.deckValidator, {
+        const deck = new Deck(chooseBotDecklist(this.deckValidator, {
             ...validation,
             name: `${username}'s deck`,
-            author: 'Karabast bot',
             randomness: new Randomness(uuid()),
+            decksInUse: this.users.filter((user) => user.bot).map((user) => user.deck?.name),
         }), this.cardDataGetter);
         const bot: LobbyUserWrapper = {
             id: `bot-${uuid()}`,
@@ -2997,8 +3043,139 @@ export class Lobby {
             bot: { strategy },
         };
         this.users.push(bot);
-        logger.info(`Lobby: added bot ${username} (${strategy}), id: ${bot.id} (${this.users.length} user(s))`, { lobbyId: this.id, userId: owner.id });
         this.gameChat.addMessage('{0} has joined the lobby', this.lobbyChatPlayer(bot));
+        return bot;
+    }
+
+    /**
+     * Development (`POST /api/start-bot-game`): starts a game of bots, one a seat playing each strategy given, for
+     * `watcher` to watch. The watcher is a spectator who sees every player's hand and resources, and may pause the bots,
+     * have them make one move at a time, and change how fast they move and how long Hard thinks ({@link setBotWatch},
+     * {@link stepBots}). The bots wait for the watcher to connect before their first move.
+     */
+    public async startBotGameAsync(watcher: User, strategies: readonly BotStrategyName[], teams: boolean): Promise<void> {
+        Contract.assertTrue(this.users.length === 0 && !this.game, 'Lobby: a game of bots starts in a new lobby');
+        this.botWatcherId = watcher.getId();
+        this.lobbyOwnerId = watcher.getId();
+        this.teamsEnabled = teams;
+        // the watcher is a spectator (others may watch too, but they see only what a spectator sees)
+        this.allowSpectators = true;
+        for (const strategy of strategies) {
+            this.addBotSeat(strategy);
+        }
+        await this.startGameAsync();
+        Contract.assertNotNullLike(this.botDriver, 'Lobby: the game of bots did not start');
+        logger.info(`Lobby: started a game of bots (${strategies.join(', ')}${teams ? ', 2v2' : ''}) for ${watcher.getUsername()} to watch`, { lobbyId: this.id, userId: watcher.getId() });
+    }
+
+    /** Whether `socket` is the watcher's, in a development game of bots */
+    private isBotWatcher(socket: Socket): boolean {
+        return this.botWatcherId != null && socket.user.getId() === this.botWatcherId;
+    }
+
+    /**
+     * Development: the watcher of a game of bots changes how its bots play (pausing them, how long they wait before each
+     * move, how long Hard thinks, how many tries it takes and how far it looks ahead): an {@link IBotWatchChange}
+     */
+    private setBotWatch(socket: Socket, ...args: unknown[]): void {
+        rejectCommandUnless(this.isBotWatcher(socket), CommandRejectionReason.NotAllowed, 'only the person watching a game of bots may change how they play');
+        rejectCommandUnless(this.botDriver != null, CommandRejectionReason.NoGame, 'the game of bots is over');
+        const change = args.length === 1 ? parseBotWatchChange(args[0]) : null;
+        rejectCommandUnless(change != null, CommandRejectionReason.InvalidArguments, 'not a change to how the bots play');
+
+        const driver = this.botDriver;
+        if (change.moveDelayMs != null) {
+            driver.setMoveDelay(change.moveDelayMs);
+        }
+        const budget = driver.thinkingBudget;
+        if (budget && (change.maxThinkMs != null || change.maxTries != null || change.lookAhead != null)) {
+            driver.setThinkingBudget({
+                maxThinkMs: change.maxThinkMs ?? budget.maxThinkMs,
+                maxTries: change.maxTries ?? budget.maxTries,
+                lookAhead: change.lookAhead ?? budget.lookAhead,
+            });
+        }
+        if (change.paused === true) {
+            driver.pause();
+        } else if (change.paused === false) {
+            driver.resume();
+        }
+        this.sendBotWatcherState();
+    }
+
+    /** Development: while the bots of a watched game are paused, one makes the move that is due */
+    private stepBots(socket: Socket): void {
+        rejectCommandUnless(this.isBotWatcher(socket), CommandRejectionReason.NotAllowed, 'only the person watching a game of bots may step through their moves');
+        rejectCommandUnless(this.botDriver != null, CommandRejectionReason.NoGame, 'the game of bots is over');
+        rejectCommandUnless(this.botDriver.isPaused, CommandRejectionReason.NotAllowed, 'the bots step one move at a time only while paused');
+        this.botDriver.step();
+    }
+
+    /** Development: what the watcher of a game of bots is told about them, by the seats their state names */
+    private botWatchState(game: Game): IBotWatchState | undefined {
+        const driver = this.botDriver;
+        if (this.botWatcherId == null || !driver) {
+            return undefined;
+        }
+        const players = game.getPlayers();
+        const seatOf = (playerId: string) => SpectatorView.seatAt(players.findIndex((player) => player.id === playerId)).id;
+        return {
+            paused: driver.isPaused,
+            moveDelayMs: driver.moveDelay,
+            thinkingBudget: driver.thinkingBudget,
+            thinkingSeat: driver.thinkingPlayerId ? seatOf(driver.thinkingPlayerId) : null,
+            seats: players.map((player, index) => ({
+                seatId: SpectatorView.seatAt(index).id,
+                name: player.name,
+                strategy: this.users.find((user) => user.id === player.id)?.bot?.strategy,
+            })),
+            limits: BotWatchLimits,
+        };
+    }
+
+    /**
+     * Development: sends the watcher of a game of bots their game state, and only them: when the bots' status changes
+     * with no new state for the players (pausing, a bot starting to think)
+     */
+    private sendBotWatcherState(): void {
+        const watcher = this.spectators.find((spectator) => spectator.id === this.botWatcherId);
+        if (this.game && watcher?.socket?.socket.connected) {
+            this.sendSpectatorGameState(watcher.socket, this.game, watcher.id, this.getSpectatorSummary());
+        }
+    }
+
+    /**
+     * Track B: the lobby's owner gives one of its bots a deck of their choosing, between games (`POST
+     * /api/lobby/:lobbyId/change-bot-deck`). A bot cannot fix a deck, so only one that is legal as it stands is taken;
+     * otherwise the bot keeps the deck it has.
+     */
+    public changeBotDeck(callerId: string, botId: string, deck: ISwuDbFormatDecklist): IBotDeckChangeResult {
+        if (callerId !== this.lobbyOwnerId) {
+            return { refusal: BotDeckChangeRefusal.NotLobbyOwner };
+        }
+        const bot = this.users.find((user) => user.bot && user.id === botId);
+        if (!bot) {
+            return { refusal: BotDeckChangeRefusal.NoSuchBot };
+        }
+        if (this.game) {
+            return { refusal: BotDeckChangeRefusal.GameInProgress };
+        }
+
+        const validation: IDeckValidationProperties = { format: this.gameFormat, cardPool: this.cardPool };
+        const importDeckErrors = this.deckValidator.validateSwuDbDeck(deck, validation);
+        if (Object.keys(importDeckErrors).length > 0) {
+            return { refusal: BotDeckChangeRefusal.IllegalDeck, importDeckErrors };
+        }
+
+        bot.deck = new Deck(deck, this.cardDataGetter);
+        bot.deckValidationErrors = this.deckValidator.validateInternalDeck(bot.deck.getDecklist(), validation);
+        if (this.winHistory.gamesToWinMode === GamesToWinMode.BestOfOne) {
+            this.winHistory.deckChangedSinceLastGame = true;
+        }
+        logger.info(`Lobby: owner gave bot ${bot.username} a deck`, { lobbyId: this.id, userId: callerId });
+        this.updateUserLastActivity(callerId);
+
+        return {};
     }
 
     /** Track B: the host takes a bot out of the lobby, between games */
@@ -3030,7 +3207,13 @@ export class Lobby {
                 logger.error('Lobby: error during a bot move', { error: { message: error.message, stack: error.stack }, lobbyId: this.id });
                 game.recordError(error);
             },
+            onThinkingChanged: () => this.sendBotWatcherState(),
         }, { errorMetadata: { lobbyId: this.id } });
+
+        // a game of bots waits for the person watching it
+        if (this.botWatcherId != null && !this.botWatcherArrived) {
+            this.botDriver.pause();
+        }
     }
 
     private assertSettingType(settingName: string, settingValue: any, expectedType: string): void {

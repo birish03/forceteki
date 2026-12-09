@@ -331,9 +331,48 @@ Bots fill empty seats and give solo practice. Neither we nor Karabast have any y
   - "Add bot" fills a seat, with a difficulty choice. Bots show by a bot name in chat and on the table.
   - A game with bots is never sent to stats.
   - About 1 session.
-- **B4. Lookahead.** The engine can already snapshot and roll back (that's how undo works). The bot tries each legal action, plays it out to its next decision, scores the board and rolls back. About 2–4 sessions.
+- **B3.5. What the 2v2 playtest showed** (planned and done 2026-12-07; `TRACK-B-BOTS.md`). The group's verdict on Normal: attacks decently, but hardly ever plays a card (on turn one it claimed a counter with a card in hand), and resources units it could have played. About 1–2 sessions. Measured (`TRACK-B-BOTS.md`, 2026-12-07):
+  - The cause is mostly the bot's deck, not its play. A bot in a lobby gets random leaders, base and cards with no regard to aspects: 58% of its cards carry an aspect penalty (+1.4 cost on average), and only 32% cost 3 or less after it. Its teammate sees the printed cost; the bot pays the penalty.
+  - Normal itself plays what it can afford. In self-play it claimed a counter with an affordable card in hand in 12 of 680 turns. Each time it had tried the card, found no target worth it (Shoot Down with nothing to shoot) and backed out, or the card was an upgrade with no unit to go on. It answers almost every prompt by its rules (0.3% of decisions fall back to random).
+  - The work (all done):
+    1. **Bot decks that fit their aspects:** cards from the leaders' and base's aspects (and neutral ones), with a cost curve: plenty of 1–3 cost units, a few dear cards. A bot plays a ready-made deck instead when one is legal in the lobby: the four 2026 Twin Suns precons (`TwinSunsPrecons.ts`), a different one per bot.
+    2. **The host may give a bot a deck** (a deck link, as a player imports one), so the group can hand it a real deck.
+    3. **Resourcing by how players choose** (the user's rundown, `TRACK-B-BOTS.md` "How a player resources"), with specs.
+    4. Specs for what the group saw: a spec per stage of the rundown. Playing an affordable card rather than claim was already covered ("plays the dearest card it can afford").
+  - Result: with its new decks and resourcing, a Normal bot plays 1.33 cards a round rather than 1.18 (1.45 with the precons), and a card in 86% of its first rounds rather than 78% (89% with the precons). Early on it resources a unit it could play next round 3% of the time rather than 7%.
+- **B4. Hard bots: lookahead** (scoped 2026-12-07, after B3.5; the handoff was `B4-HARD-BOTS-HANDOFF.md`). **Done 2026-12-07** (`TRACK-B-BOTS.md`), apart from the playtest. A new level, Hard, beside Easy and Normal. About 5–8 sessions. At the start of each of its actions the bot tries every legal action, plays it out with Normal answering its follow-up prompts, scores the board, and rolls back with the engine's undo machinery. Up to about 4 seconds of thinking per action is fine (the user, 2026-12-07).
+  - Measured (`TRACK-B-BOTS.md`): on mid-game 2v2 boards the bot had 8–11 actions to choose from. Playing one out took 7–90 ms and rolling back 15–50 ms, so 0.3–0.8 s for all of them. The board comes back exactly. That leaves room to try the best few targets of each card too.
+  - Rollback restarts the engine's pipeline at the start of an action, so the bot branches at its own turn, not in the middle of resolving a card.
+  - Steps:
+    1. **Measure first** (½–1): the group's examples as test positions with a known right answer; a benchmark of Hard against Normal in 2v2, 3 and 4 players; a look at the seat-1 advantage seen in B2.
+    2. **Engine sandbox** (1–2): a quiet "try this and undo it" for bots, apart from undo. Today a rollback writes an undo line to the chat and a log entry, needs the lobby's undo on, and counts in the players' undo history. The sandbox does none of that, sends no states and runs no timers. It gives a simulation fresh randomness, so the bot can't foresee a random outcome, and gives up safely if something throws. Specs check the board comes back exactly. Also fixes the rollback log, which can't capture a 4-player game's state ("invalid number of players: 4").
+    3. **Board score** (1–2): how good a board is for the bot's team. It counts the base race (in 2v2 the weakest standing base), units, upgrades, ready resources, hand size (only the count, so a simulated draw teaches the bot nothing), and the threats to its bases.
+    4. **The Hard bot** (1–2): plays out every action and the best few targets of each, scores them and picks the best, within a time cap. It yields between tries, so the other games on the server aren't held up while it thinks.
+    5. **Tune and ship** (1): self-play until Hard clearly beats Normal; "Hard" in the lobby's bot choice (client); a playtest with the group.
   - It only simulates what it is allowed to know: no peeking at hands or deck order.
-  - On the 2 vCPU droplet it works to about 1–2 seconds of thinking per decision: fine for one or two bots, not a crowd.
+  - Not in B4: looking several turns ahead (with four players each further reply multiplies the cost by ten or more), and coordinating with a human teammate beyond treating their cards as its own side.
+  - Result (`TRACK-B-BOTS.md`, 2026-12-07): in 2v2, Hard and Normal beat two Normals in 95 of 120 self-play games (79%, ±7), with the precons. Hard gets all 11 test positions right (Normal 7). It takes 0.8 s per action on average, capped at 3 s in a lobby, and thinks in slices so the server isn't held up. In free for all it is no clear gain yet (40 four-player games, 20% against a fair 25%; 30 three-player games, 43% against 33%): the board score still weighs every opponent's base damage alike there, though only standing against the best rival wins (since fixed, B4.5; 40 games was too few to tell).
+  - Still to do: the playtest with the group.
+- **B4.5. Watching bots, and a stronger Hard** (2026-12-07, after B4, the user's choice; `TRACK-B-BOTS.md` "B4 continued"). **Done.**
+  - **Watching a game of bots** (development): the Test tab's Watch Bots starts a game of three or four bots with the
+    dev user as its spectator, who sees every hand and resource and can pause, step, and change the bots' wait, Hard's
+    thinking time, tries and look-ahead as they play.
+  - **Free-for-all standing score:** Hard weighs each rival's base by how they stand (a softmax over their base HP).
+    Over 200 four-player games Hard won 38.6% against three Normals (a fair share is 25%; 33.6% before).
+  - **Looking further ahead:** Hard can play its best actions on through everyone else's next action before it
+    chooses, against hands dealt again from what it can't see. **On by default** (3; a slider when watching): seated
+    fairly, over 1,800 games, it won 10.9 points more often (±3.0) than Hard not looking ahead, for a quarter more
+    thinking time. Its first three benchmarks had sat plain Hard in the better seat (below).
+  - **Tuning the weights by self-play:** `npm run bot-tune`. A night's run on the user's desktop (7,600 games, 2026-12-08)
+    found the weights on a plateau: raised or lowered by a fifth to a half, none made a difference its rounds could
+    see. The two changes it kept won 3.8 more (±3.0) in b11, but without looking ahead and at the cost of two test
+    positions, so they wait for b12; the next gains are in what the score counts (units valued by their text, not
+    only their stats), not in its weights.
+  - **Who sits after whom:** self-play kept a lineup's order round the table, and the seat right after a Hard bot is
+    a poor one (an identical Hard won 11 to 13 points more from the seat after the Normal). Every Hard-against-Hard
+    comparison was tilted; self-play now seats each deal in another order, and the tuner needs a gain to beat chance.
+  - **Learned unit values:** tried and left off. From 1,500 games the values are mostly noise (two halves of the games
+    agree on them by 0.3); about four times the games would be needed, and they would still be Normal's.
 - **B5 (only if B4 disappoints).** An LLM choosing among the legal moves. Smarter at strategy, but slower and costs money per game.
 
 **Limits to expect.** Weak at long plans and table politics. Unusual cards (control swaps, rotations, Vermillion) are played poorly unless given hints.

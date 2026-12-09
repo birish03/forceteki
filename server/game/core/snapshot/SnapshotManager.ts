@@ -4,7 +4,7 @@ import { SnapshotType } from '../Constants';
 import type { Game } from '../Game';
 import type { IGameObjectRegistrar } from './GameStateManager';
 import { GameStateManager } from './GameStateManager';
-import type { ICanRollBackResult, IRollbackRoundEntryPoint, IRollbackSetupEntryPoint, ISnapshotProperties } from './SnapshotInterfaces';
+import type { ICanRollBackResult, IGameSnapshot, IRollbackRoundEntryPoint, IRollbackSetupEntryPoint, ISnapshotProperties } from './SnapshotInterfaces';
 import { SnapshotTimepoint } from './SnapshotInterfaces';
 import { RollbackEntryPointType, type IGetManualSnapshotSettings, type IGetSnapshotSettings, type IManualSnapshotSettings, type IRollbackResult, type ISnapshotSettings } from './SnapshotInterfaces';
 import { Contract } from '../utils/Contract.js';
@@ -53,6 +53,9 @@ export class SnapshotManager {
     private _gameStepsSinceLastUndo?: number;
     private _undoMode: UndoMode;
 
+    /** The snapshot a running simulation puts the game back to, or null when no simulation is running */
+    private simulationSnapshot: IGameSnapshot | null = null;
+
     public get currentSnapshotId(): number | null {
         return this.snapshotFactory.currentSnapshotId;
     }
@@ -94,6 +97,11 @@ export class SnapshotManager {
         return this._undoMode;
     }
 
+    /** Whether a simulation is running (see {@link beginSimulation}) */
+    public get isSimulating(): boolean {
+        return this.simulationSnapshot != null;
+    }
+
     public constructor(game: Game, undoMode: UndoMode = UndoMode.Disabled) {
         this.#game = game;
         this._gameStateManager = new GameStateManager(game);
@@ -109,9 +117,37 @@ export class SnapshotManager {
         this.quickSnapshots = new Map<string, MetaSnapshotArray>();
     }
 
+    /**
+     * Starts a simulation (bots, Track B B4): a "what if" played on this game and then undone with {@link endSimulation}.
+     * It takes a snapshot of its own, whatever the undo mode, and until it ends it takes no snapshots of the timepoints
+     * the simulation passes through and leaves the undo history as it is, so a simulation never counts as anyone's undo.
+     */
+    public beginSimulation(): void {
+        Contract.assertFalse(this.isSimulating, 'A simulation is already running');
+        this.simulationSnapshot = this.snapshotFactory.createDetachedSnapshot(SnapshotTimepoint.Action);
+    }
+
+    /**
+     * Ends the simulation {@link beginSimulation} started: every game object, the game state and the random generator go
+     * back to what they were when it began. The caller rebuilds the pipeline, as after a rollback.
+     */
+    public endSimulation(): boolean {
+        const snapshot = this.simulationSnapshot;
+        Contract.assertNotNullLike(snapshot, 'No simulation is running');
+        this.simulationSnapshot = null;
+
+        const restored = this._gameStateManager.rollbackToSnapshot(snapshot);
+        this.#game.randomGenerator.restore(snapshot.rngState);
+        return restored;
+    }
+
     /** Indicates that we're on a new action and that a new action snapshot can be taken */
     public moveToNextTimepoint(timepoint: SnapshotTimepoint) {
         this.#game.resetForNewTimepoint();
+
+        if (this.isSimulating) {
+            return;
+        }
 
         if (this._undoMode === UndoMode.Disabled) {
             // if undo is not enabled, still do explicit GO cleanup to avoid heavy memory usage
@@ -131,7 +167,7 @@ export class SnapshotManager {
     }
 
     public takeSnapshot(settings: ISnapshotSettings): number {
-        if (this._undoMode === UndoMode.Disabled) {
+        if (this._undoMode === UndoMode.Disabled || this.isSimulating) {
             return -1;
         }
 
@@ -192,7 +228,7 @@ export class SnapshotManager {
     }
 
     public addQuickStartOfActionSnapshot(playerId: string) {
-        if (this._undoMode === UndoMode.Disabled) {
+        if (this._undoMode === UndoMode.Disabled || this.isSimulating) {
             return;
         }
 
@@ -228,6 +264,7 @@ export class SnapshotManager {
     public rollbackTo(settings: IGetSnapshotSettings): IRollbackResult {
         if (
             this._undoMode === UndoMode.Disabled ||
+            this.isSimulating ||
             (this._undoMode === UndoMode.Request && settings.type !== SnapshotType.Quick)
         ) {
             return { success: false };
@@ -479,6 +516,10 @@ export class SnapshotManager {
     }
 
     public setRequiresConfirmationToRollbackCurrentSnapshot(playerId: string) {
+        if (this.isSimulating) {
+            return;
+        }
+
         this.actionSnapshots.setRequiresConfirmationToRollbackCurrentSnapshot(playerId);
     }
 

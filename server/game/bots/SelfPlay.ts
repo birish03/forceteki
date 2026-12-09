@@ -1,7 +1,9 @@
 import seedrandom from 'seedrandom';
 import { Game } from '../core/Game';
 import type { GameConfiguration } from '../core/GameInterfaces';
-import { CardPool, GameErrorSeverity, SwuGameFormat } from '../core/Constants';
+import { CardPool, EventName, GameErrorSeverity, PhaseName, SwuGameFormat } from '../core/Constants';
+import type { Player } from '../core/Player';
+import { PromptType } from '../core/gameSteps/PromptInterfaces';
 import { Randomness } from '../core/Randomness';
 import { getUserWithDefaultsSet } from '../../Settings';
 import { NoopScheduler } from '../../utils/NoopScheduler';
@@ -12,9 +14,12 @@ import type { ISwuDbFormatDecklist } from '../../utils/deck/DeckInterfaces';
 import { buildTestDecklist } from '../../utils/deck/TestDecklistBuilder';
 import type { IBotChoice } from './BotChoices';
 import { BotPlayer } from './BotPlayer';
+import { gameLogLines } from './GameLogText';
+import { chooseBotDecklist } from './BotDecks';
 import { createBotStrategy } from './strategies/BotStrategies';
+import { unitValue } from './strategies/BotEvaluation';
 import { BotStrategyName } from './strategies/BotStrategyName';
-import type { IBotStrategy } from './strategies/IBotStrategy';
+import type { IBotStrategy, IBotThinking } from './strategies/IBotStrategy';
 
 export interface ISelfPlayOptions {
     cardDataGetter: CardDataGetter;
@@ -47,6 +52,39 @@ export interface ISelfPlayOptions {
 
     /** Also build every player's game state after each answer, as the server does before sending it. Default true. */
     checkGameState?: boolean;
+
+    /** Default {@link SelfPlayDecks.Random} */
+    decks?: SelfPlayDecks;
+
+    /** Return the game's log as text in {@link ISelfPlayResult.gameLog}, to read what the bots did. Default false. */
+    keepGameLog?: boolean;
+
+    /**
+     * Record each player's board at the end of every action phase in {@link ISelfPlayResult.roundEnds}, to learn from
+     * (`scripts/bot-learn-unit-values.js`). Default false.
+     */
+    recordRoundEnds?: boolean;
+}
+
+
+/**
+ * How a bot that thinks (Hard) thinks in self-play: with nothing else to make way for, and by its number of tries only,
+ * not by the clock, so that a game plays out the same from the same seed however fast the machine is. Self-play records
+ * how long each decision took, to check Hard's tries fit the time a lobby gives it.
+ */
+const selfPlayThinking: IBotThinking = {
+    yieldAsync: () => Promise.resolve(true),
+    now: () => 0,
+};
+
+/** The decks the bots play in a self-play game */
+export enum SelfPlayDecks {
+
+    /** Random legal decks, of any aspects: they bring the most different cards into play, for finding crashes */
+    Random = 'random',
+
+    /** The decks bots get in a lobby (see `chooseBotDecklist`), for judging how well they play */
+    Bot = 'bot',
 }
 
 /** Something that went wrong in a self-play game, with what is needed to replay it */
@@ -75,6 +113,19 @@ export enum SelfPlayOutcome {
     Crashed = 'crashed',
 }
 
+/** How long one seat's bot took to decide, in milliseconds, over the answers it gave */
+export interface ISelfPlayDecisionTimes {
+
+    /** Answers the bot gave, and the time they took */
+    decisions: number;
+    totalMs: number;
+    slowestMs: number;
+
+    /** The answers in its action windows (where it chooses what to do next), and the time those took */
+    actionDecisions: number;
+    actionTotalMs: number;
+}
+
 export interface ISelfPlayResult {
     seed: string;
     outcome: SelfPlayOutcome;
@@ -87,7 +138,53 @@ export interface ISelfPlayResult {
 
     /** Each player's leaders and base, e.g. `player1: Han Solo + Leia Organa / Echo Base` */
     decks: string[];
+
+    /** How long each seat's bot took to decide, in seat order */
+    decisionTimes: ISelfPlayDecisionTimes[];
+
+    /** Who had the initiative in the first round (`bot1`, ...), the first to act: null if the game never got that far */
+    firstPlayer: string | null;
+
+    /** Each player's base as the game stopped, in seat order: empty if it never started */
+    finalBases: ISelfPlayFinalBase[];
     errors: ISelfPlayError[];
+
+    /** The game's log, one line a message, when {@link ISelfPlayOptions.keepGameLog} asked for it */
+    gameLog?: string[];
+
+    /** Each player's board at the end of each action phase, when {@link ISelfPlayOptions.recordRoundEnds} asked for it */
+    roundEnds?: ISelfPlayRoundEnd[];
+}
+
+/** Every player's board at the end of an action phase, in seat order */
+export interface ISelfPlayRoundEnd {
+    round: number;
+    players: ISelfPlayBoard[];
+}
+
+/** A player's board at the end of an action phase */
+export interface ISelfPlayBoard {
+
+    /** Base HP left: 0 once it is defeated */
+    baseHp: number;
+    handSize: number;
+    resources: number;
+
+    /** The units they control in the arenas, by internal name, each with its value by its stats ({@link unitValue}) */
+    units: { name: string; value: number }[];
+}
+
+/** A player's base as a self-play game stopped */
+export interface ISelfPlayFinalBase {
+
+    /** HP left: 0 once it is defeated */
+    hp: number;
+
+    /** The base's full HP */
+    maxHp: number;
+
+    /** The base is gone: its player was eliminated, or in 2v2 the base was defeated */
+    eliminated: boolean;
 }
 
 const RECENT_ANSWERS_KEPT = 15;
@@ -125,12 +222,17 @@ export async function runSelfPlayGameAsync(options: ISelfPlayOptions): Promise<I
         return typeof strategy === 'string' ? createBotStrategy(strategy) : strategy;
     });
     const strategyNames = strategies.map((strategy) => strategy.name);
-    const decklists = playerIds.map((playerId) => buildTestDecklist(options.deckValidator, {
-        format,
-        cardPool,
-        name: `${playerId}'s random deck`,
-        randomness: new Randomness(`${options.seed}:${playerId}:deck`),
-    }));
+    const decklists: ISwuDbFormatDecklist[] = [];
+    for (const playerId of playerIds) {
+        const deckOptions = { format, cardPool, randomness: new Randomness(`${options.seed}:${playerId}:deck`) };
+        decklists.push((options.decks ?? SelfPlayDecks.Random) === SelfPlayDecks.Bot
+            ? chooseBotDecklist(options.deckValidator, {
+                ...deckOptions,
+                name: `${playerId}'s deck`,
+                decksInUse: decklists.map((decklist) => decklist.metadata?.name),
+            })
+            : buildTestDecklist(options.deckValidator, { ...deckOptions, name: `${playerId}'s random deck` }));
+    }
 
     const router = {
         id: `selfplay-${options.seed}`,
@@ -165,14 +267,27 @@ export async function runSelfPlayGameAsync(options: ISelfPlayOptions): Promise<I
         await game.initialiseAsync();
     } catch (error) {
         recordError(error);
-        return { seed: options.seed, outcome: SelfPlayOutcome.Crashed, answers, rounds: 0, winners: [], strategies: strategyNames, decks: describeDecks(playerIds, decklists), errors };
+        return { seed: options.seed, outcome: SelfPlayOutcome.Crashed, answers, rounds: 0, winners: [], strategies: strategyNames, decks: describeDecks(playerIds, decklists), decisionTimes: [], firstPlayer: null, finalBases: [], errors };
     }
 
     const bots = playerIds.map((playerId, index) => new BotPlayer(game, playerId, strategies[index], random));
+    const roundEnds: ISelfPlayRoundEnd[] = [];
+    if (options.recordRoundEnds) {
+        game.on(EventName.OnPhaseEndedCleanup, (event: { phase?: PhaseName }) => {
+            if (event?.phase === PhaseName.Action && !game.isSimulating) {
+                roundEnds.push({ round: game.roundNumber, players: game.getPlayers().map(boardOf) });
+            }
+        });
+    }
+    const decisionTimes: ISelfPlayDecisionTimes[] = bots.map(() => ({ decisions: 0, totalMs: 0, slowestMs: 0, actionDecisions: 0, actionTotalMs: 0 }));
 
     let outcome = SelfPlayOutcome.Stalled;
     let nextBot = 0;
+    let firstPlayer: string | null = null;
     while (answers < maxAnswers) {
+        if (!firstPlayer && game.currentPhase === PhaseName.Action) {
+            firstPlayer = game.initiativePlayer?.id ?? null;
+        }
         if (game.isEnded) {
             outcome = SelfPlayOutcome.Ended;
             break;
@@ -185,12 +300,28 @@ export async function runSelfPlayGameAsync(options: ISelfPlayOptions): Promise<I
         // whoever has something to answer, taking turns when several do (setup choices are made by everyone at once)
         let decision: { bot: BotPlayer; choice: IBotChoice } | null = null;
         for (let offset = 0; offset < bots.length && !decision; offset++) {
-            const bot = bots[(nextBot + offset) % bots.length];
-            const choice = bot.decide();
-            if (choice) {
-                decision = { bot, choice };
-                nextBot = (bots.indexOf(bot) + 1) % bots.length;
+            const seat = (nextBot + offset) % bots.length;
+            const bot = bots[seat];
+            const isActionWindow = bot.player.currentPrompt().promptType === PromptType.ActionWindow;
+            const started = performance.now();
+            let choice: IBotChoice | null;
+            try {
+                choice = await bot.decideAsync(selfPlayThinking);
+            } catch (error) {
+                // a bot that fails to decide is a crash too, reported with what led to it
+                recordError(error, 'thrown by the bot');
+                halted = true;
+                break;
             }
+            if (choice) {
+                recordDecisionTime(decisionTimes[seat], performance.now() - started, isActionWindow);
+                decision = { bot, choice };
+                nextBot = (seat + 1) % bots.length;
+            }
+        }
+        if (halted) {
+            outcome = SelfPlayOutcome.Crashed;
+            break;
         }
         if (!decision) {
             outcome = SelfPlayOutcome.Stuck;
@@ -225,8 +356,36 @@ export async function runSelfPlayGameAsync(options: ISelfPlayOptions): Promise<I
         winners: game.winnerNames,
         strategies: strategyNames,
         decks: describeDecks(playerIds, decklists),
+        decisionTimes,
+        firstPlayer,
+        finalBases: game.getPlayers().map((player) => ({
+            hp: player.baseDefeated ? 0 : Math.max(0, player.base.remainingHp),
+            maxHp: player.base.getHp(),
+            eliminated: player.isOutOfTeamGame,
+        })),
         errors,
+        gameLog: options.keepGameLog ? gameLogLines(game) : undefined,
+        roundEnds: options.recordRoundEnds ? roundEnds : undefined,
     };
+}
+
+function boardOf(player: Player): ISelfPlayBoard {
+    return {
+        baseHp: player.baseDefeated ? 0 : Math.max(0, player.base.remainingHp),
+        handSize: player.hand.length,
+        resources: player.resources.length,
+        units: player.getArenaUnits().map((unit) => ({ name: unit.internalName, value: unitValue(unit) })),
+    };
+}
+
+function recordDecisionTime(times: ISelfPlayDecisionTimes, ms: number, isActionWindow: boolean): void {
+    times.decisions++;
+    times.totalMs += ms;
+    times.slowestMs = Math.max(times.slowestMs, ms);
+    if (isActionWindow) {
+        times.actionDecisions++;
+        times.actionTotalMs += ms;
+    }
 }
 
 function describeDecks(playerIds: string[], decklists: ISwuDbFormatDecklist[]): string[] {

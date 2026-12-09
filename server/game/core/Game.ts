@@ -36,6 +36,7 @@ import { cards } from '../cards/Index';
 import {
     AlertType,
     ClaimCounterType,
+    DeckZoneDestination,
     EffectName,
     EventName,
     GameEndReason,
@@ -93,6 +94,7 @@ import { PhaseInitializeMode } from './gameSteps/phases/Phase';
 import { Randomness } from './Randomness';
 import type { IRandomness } from './Randomness';
 import { RollbackEntryPointType, QuickUndoAvailableState } from './snapshot/SnapshotInterfaces';
+import type { ISimulationOptions, ISimulationResult } from './snapshot/SnapshotInterfaces';
 import type {
     IGameState,
     IGetSnapshotSettings,
@@ -455,6 +457,12 @@ export class Game extends EventEmitter {
     private _resumeActionTimerAfterRollback = false;
     private _disposed = false;
 
+    /** Whether the players have action timers, which a simulation would start and stop (see {@link simulate}) */
+    private readonly usesActionTimers: boolean;
+
+    /** The errors the game has reported during the running simulation, or null when none is running */
+    private simulationErrors: Error[] | null = null;
+
     private static readonly MaxRecordedErrors = 5;
 
     /**
@@ -528,6 +536,7 @@ export class Game extends EventEmitter {
         this.playersById = {};
         this.chatMessageOffsets = new Map();
         this.gameChat = new GameChat(details.pushUpdate);
+        this.usesActionTimers = details.useActionTimer ?? false;
         this.animations = new AnimationRecorder(this, buildAnimationDescriptors());
         this.pipeline = new GamePipeline();
         this.id = details.id;
@@ -634,6 +643,12 @@ export class Game extends EventEmitter {
      * Reports errors from the game engine back to the router, optionally halting the game if the error is severe.
      */
     public reportError(error: Error, severity: GameErrorSeverity = GameErrorSeverity.Normal): void {
+        // an error in a simulation is the simulation's (see simulate): it didn't happen in the game
+        if (this.simulationErrors) {
+            this.simulationErrors.push(error);
+            return;
+        }
+
         try {
             this._router.handleError(this, error, severity);
         } finally {
@@ -681,6 +696,11 @@ export class Game extends EventEmitter {
      * Sends an error report and cleans up the game, as the game is now in an invalid state.
      */
     public reportSerializationFailure(error: Error): never {
+        if (this.simulationErrors) {
+            this.simulationErrors.push(error);
+            throw error;
+        }
+
         // if we've already seen a serialization failure, we may be in an infinite loop while try to report it, so just throw
         if (this._serializationFailure) {
             this.recordError(error, GameErrorSeverity.SevereHaltGame);
@@ -1344,6 +1364,12 @@ export class Game extends EventEmitter {
             this.addMessage('{0} has won the game', winners[0]);
         }
         this.finishedAt = new Date();
+        if (this.simulationErrors) {
+            // a game that ends in a simulation (see simulate) hasn't ended: nobody is told. Play stops there, as at the
+            // end of a game in a test, rather than run on with nothing left to prompt anyone
+            this.queueStep(new GameOverPrompt(this));
+            return;
+        }
         this._router.handleGameEnd(this);
         // TODO Tests failed since this._router doesn't exist for them we use an if statement to unblock.
         // TODO maybe later on we could have a check here if the environment test?
@@ -2183,10 +2209,14 @@ export class Game extends EventEmitter {
      * Returns the serialized game state for a specific player/spectator.
      * Tracks message offsets internally per player/spectator for incremental message sync.
      */
-    public getState(notInactivePlayerId: string) {
+    /**
+     * The game as `notInactivePlayerId` sees it: a player, or anyone else as a spectator. `revealHiddenCards` shows a
+     * spectator the cards only their owners see (hands, resources): for the person watching a development game of bots.
+     */
+    public getState(notInactivePlayerId: string, revealHiddenCards = false) {
         const lastMessageOffset = this.chatMessageOffsets.get(notInactivePlayerId) ?? 0;
         try {
-            const activePlayer = this.playersById[notInactivePlayerId] || new AnonymousSpectator();
+            const activePlayer = this.playersById[notInactivePlayerId] || new AnonymousSpectator(revealHiddenCards);
 
             if (this._serializationFailure) {
                 return {
@@ -2337,7 +2367,7 @@ export class Game extends EventEmitter {
      * @return True if the rollback was successful or we prompted the opponent to confirm, false otherwise
      */
     public rollbackToSnapshot(playerId: string, settings: IGetSnapshotSettings): boolean {
-        if (!this.isUndoEnabled || this.isUndoBlockedByGameEnd) {
+        if (!this.isUndoEnabled || this.isUndoBlockedByGameEnd || this.isSimulating) {
             return false;
         }
 
@@ -2627,6 +2657,121 @@ export class Game extends EventEmitter {
         this.pipeline.continue(this);
     }
 
+    /** Whether a simulation is running (see {@link simulate}) */
+    public get isSimulating(): boolean {
+        return this.simulationErrors != null;
+    }
+
+    /**
+     * Whether {@link simulate} can run now: at the start of an action in the action phase, with the active player's
+     * action window open and nothing else waiting (an undo request, say), in a game without action timers.
+     */
+    public canSimulate(): boolean {
+        return !this.isSimulating &&
+          !this.isEnded &&
+          !this._disposed &&
+          !this.usesActionTimers &&
+          !this.undoConfirmationOpen &&
+          this.currentPhase === PhaseName.Action &&
+          this.currentActionWindow != null &&
+          this.getCurrentOpenPrompt() === this.currentActionWindow;
+    }
+
+    /**
+     * Bots (Track B, B4): plays `run` on this game as a "what if", then puts the game back exactly as it was, whatever
+     * the lobby's undo setting. A bot uses it to try an action and see where it leads. Only at the start of an action
+     * ({@link canSimulate}).
+     *
+     * While it runs nobody is sent anything: no chat alert pushes a state, an error is kept for the result rather than
+     * reported, and a game that ends hasn't ended. It never counts as anyone's undo and leaves the undo history as it is.
+     * Its random generator has its own seed and every deck is shuffled with it, so the simulation can't foresee a
+     * shuffle, a random effect or a draw. Afterwards the game objects, the random generator and the chat are as they
+     * were, and the active player's action window is open again, as after an undo: everyone's state is as it was, but
+     * for the uuid of the active player's prompt. All of this holds even when `run` throws.
+     */
+    public simulate<T>(run: () => T, options: ISimulationOptions): ISimulationResult<T> {
+        Contract.assertTrue(this.canSimulate(), 'A simulation can only start at the start of an action, in its action window');
+
+        const activePlayer = this.actionPhaseActivePlayer;
+        const actionNumber = this.actionNumber;
+        const chatLength = this.gameChat.mute();
+        const newlyActive = new Map(this.getPlayers().map((player) => [player, player.promptState.playerIsNewlyActive]));
+        const finishedAt = this.finishedAt;
+        const gameEndReason = this.gameEndReason;
+        const costPaymentRecoveryRollbackCounts = new Map(this.costPaymentRecoveryRollbackCounts);
+        const clientUIProperties = { ...this.clientUIProperties };
+        const playerHasBeenPrompted = new Map(this.playerHasBeenPrompted);
+        const resolvedAbilityThisTimepoint = new Map(this.getPlayers().map((player) => [player, player.hasResolvedAbilityThisTimepoint]));
+
+        this._snapshotManager.beginSimulation();
+        const errors: Error[] = [];
+        this.simulationErrors = errors;
+
+        const result: ISimulationResult<T> = { restored: false };
+        try {
+            this._randomGenerator.reseed(options.seed);
+            const hiddenHands = options.seenBy ? this.handsHiddenFrom(options.seenBy) : [];
+            for (const { cards } of hiddenHands) {
+                for (const card of cards) {
+                    card.moveTo(DeckZoneDestination.DeckBottom);
+                }
+            }
+            for (const player of this.getPlayers()) {
+                player.shuffleDeck();
+            }
+            for (const { player, cards } of hiddenHands) {
+                player.drawCardsToHand(cards.length);
+            }
+            result.value = run();
+        } catch (error) {
+            result.error = error;
+        } finally {
+            this.simulationErrors = null;
+            try {
+                this._snapshotManager.endSimulation();
+                this.finishedAt = finishedAt;
+                this.gameEndReason = gameEndReason;
+                this.clientUIProperties = clientUIProperties;
+                this.playerHasBeenPrompted = playerHasBeenPrompted;
+                for (const [player, resolved] of resolvedAbilityThisTimepoint) {
+                    player.hasResolvedAbilityThisTimepoint = resolved;
+                }
+                this.costPaymentRecoveryRollbackCounts.clear();
+                for (const [key, count] of costPaymentRecoveryRollbackCounts) {
+                    this.costPaymentRecoveryRollbackCounts.set(key, count);
+                }
+
+                // the action window opens again as after an undo; each player is told it's their turn as they were before
+                for (const [player, wasNewlyActive] of newlyActive) {
+                    player.activeForPreviousPrompt = !wasNewlyActive;
+                }
+                this._resumeActionTimerAfterRollback = true;
+                try {
+                    this.postRollbackOperations({ type: RollbackEntryPointType.Round, entryPoint: RollbackRoundEntryPoint.WithinActionPhase });
+                } finally {
+                    this._resumeActionTimerAfterRollback = false;
+                }
+            } finally {
+                this.gameChat.unmute(chatLength);
+            }
+        }
+
+        result.error ??= errors[0];
+        result.restored = this.currentPhase === PhaseName.Action &&
+          this.actionPhaseActivePlayer === activePlayer &&
+          this.actionNumber === actionNumber &&
+          this.currentActionWindow != null &&
+          this.getCurrentOpenPrompt() === this.currentActionWindow;
+        return result;
+    }
+
+    /** The hands `viewer` can't see, each with its owner: every other player's but a teammate's (see {@link simulate}) */
+    private handsHiddenFrom(viewer: Player): { player: Player; cards: Card[] }[] {
+        return this.getPlayers()
+            .filter((player) => player !== viewer && !player.isTeammateOf(viewer))
+            .map((player) => ({ player, cards: [...player.hand] }));
+    }
+
     // TODO: Make a debug object type.
     /**
      * Should only be used for manual testing inside of unit tests, *never* committing any usage into main.
@@ -2656,7 +2801,9 @@ export class Game extends EventEmitter {
     }
 
     /**
-     * Captures the current game state for a bug report
+     * Captures the current game state for a bug report, in the test setup's format: the reporting player is player1 and
+     * the others follow clockwise (Twin Suns: player2 to player4), so that a 2v2 team still sits across (1 and 3).
+     * `'any'` starts from the first seat.
      */
     public captureGameState(reportingPlayer: string): ISerializedGameState {
         if (!this) {
@@ -2665,35 +2812,28 @@ export class Game extends EventEmitter {
             };
         }
         const players = this.getPlayers();
-        if (players.length !== 2) {
+        if (players.length < 2 || players.length > 4) {
             return {
                 error: `invalid number of players: ${players.length}`
             };
         }
-        let player1: Player;
-        let player2: Player;
 
-        switch (reportingPlayer) {
-            case players[0].id:
-                player1 = players[0];
-                player2 = players[1];
-                break;
-            case players[1].id:
-                player1 = players[1];
-                player2 = players[0];
-                break;
-            case 'any':
-                player1 = players[0];
-                player2 = players[1];
-                break;
-            default:
-                Contract.fail(`Reporting player ${reportingPlayer} is not a player in this game`);
+        let firstPlayer: Player;
+        if (reportingPlayer === 'any') {
+            firstPlayer = players[0];
+        } else {
+            firstPlayer = players.find((player) => player.id === reportingPlayer);
+            Contract.assertNotNullLike(firstPlayer, `Reporting player ${reportingPlayer} is not a player in this game`);
         }
 
-        return {
-            phase: this.currentPhase,
-            player1: Helpers.safeSerialize(this, () => player1.capturePlayerState('player1'), null),
-            player2: Helpers.safeSerialize(this, () => player2.capturePlayerState('player2'), null),
-        };
+        const state: ISerializedGameState = { phase: this.currentPhase };
+        this.getPlayersInTurnOrder(firstPlayer).forEach((player, index) => {
+            const key = `player${index + 1}` as const;
+            state[key] = Helpers.safeSerialize(this, () => player.capturePlayerState(key), null);
+        });
+        if (this.isTeamGame) {
+            state.teams = true;
+        }
+        return state;
     }
 }

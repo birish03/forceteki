@@ -139,5 +139,27 @@ describe('Fortune and Glory, Hondo\'s Luxury Yacht', function() {
                 expect(context.wampa).toBeCapturedBy(context.greenSquadronAwing);
             });
         });
+
+        it('captures nothing when the bounty is collected by a player with no unit to capture with', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    groundArena: ['battlefield-marine'],
+                    spaceArena: ['fortune-and-glory#hondos-luxury-yacht'],
+                },
+                player2: {
+                    hand: ['takedown'],
+                    hasInitiative: true,
+                }
+            });
+            const { context } = contextRef;
+
+            context.player2.clickCard(context.takedown);
+            context.player2.clickCard(context.fortuneAndGlory);
+            context.player2.clickPrompt('Trigger');
+
+            expect(context.player1).toBeActivePlayer();
+            expect(context.battlefieldMarine).toBeInZone('groundArena');
+        });
     });
 });

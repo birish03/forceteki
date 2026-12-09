@@ -1,0 +1,5 @@
+{
+  "hardDefault": { "strategy": "hard" },
+  "hardTuned": { "strategy": "hard", "weights": { "rivalBaseDamage": 1.5, "readyAttack": 0.75 } },
+  "hardLookAhead": { "strategy": "hard", "lookAhead": 3 }
+}

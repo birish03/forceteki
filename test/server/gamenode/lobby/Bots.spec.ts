@@ -1,10 +1,13 @@
 import { CardPool, GamesToWinMode, RematchMode, SwuGameFormat } from '../../../../server/game/core/Constants';
 import { PromptType } from '../../../../server/game/core/gameSteps/PromptInterfaces';
 import { LobbyBotDriver } from '../../../../server/game/bots/LobbyBots';
+import { DEFAULT_HARD_MAX_THINK_MS } from '../../../../server/game/bots/strategies/HardStrategy';
+import { BotDeckChangeRefusal } from '../../../../server/gamenode/Lobby';
 import { CommandRejectionReason } from '../../../../server/gamenode/SocketCommands';
+import { DeckValidationFailureReason } from '../../../../server/utils/deck/DeckInterfaces';
 import { serverIntegration } from '../../../helpers/server/ServerIntegrationHelper';
 import type { ServerTestHarness } from '../../../helpers/server/ServerTestHarness';
-import type { TestClient } from '../../../helpers/server/TestClient';
+import type { ITestClientOptions, TestClient } from '../../../helpers/server/TestClient';
 
 const twinSunsBestOfOne = { format: SwuGameFormat.TwinSuns, cardPool: CardPool.Unlimited, gamesToWinMode: GamesToWinMode.BestOfOne };
 
@@ -16,9 +19,9 @@ const twinSunsBestOfOne = { format: SwuGameFormat.TwinSuns, cardPool: CardPool.U
 describe('Bots', function () {
     const twinSunsDeck = (harness: ServerTestHarness) => harness.decklists.validDecklist({ format: SwuGameFormat.TwinSuns, cardPool: CardPool.Unlimited });
 
-    /** A private Twin Suns lobby, with a bot added for each strategy named */
-    async function lobbyWithBotsAsync(harness: ServerTestHarness, ...strategies: string[]): Promise<TestClient> {
-        const owner = await harness.openLobbyAsync({}, { config: twinSunsBestOfOne, deck: twinSunsDeck(harness), isPrivate: true });
+    /** A private Twin Suns lobby, with a bot added for each strategy named; its owner is anonymous unless `ownerOptions` say */
+    async function lobbyWithBotsForAsync(harness: ServerTestHarness, ownerOptions: ITestClientOptions, strategies: string[]): Promise<TestClient> {
+        const owner = await harness.openLobbyAsync(ownerOptions, { config: twinSunsBestOfOne, deck: twinSunsDeck(harness), isPrivate: true });
         for (const strategy of strategies) {
             await owner.addBotAsync(strategy);
         }
@@ -26,13 +29,17 @@ describe('Bots', function () {
         return owner;
     }
 
+    const lobbyWithBotsAsync = (harness: ServerTestHarness, ...strategies: string[]) => lobbyWithBotsForAsync(harness, {}, strategies);
+
     /** That lobby's game, started by its owner */
-    async function gameWithBotsAsync(harness: ServerTestHarness, ...strategies: string[]): Promise<TestClient> {
-        const owner = await lobbyWithBotsAsync(harness, ...strategies);
+    async function gameWithBotsForAsync(harness: ServerTestHarness, ownerOptions: ITestClientOptions, strategies: string[]): Promise<TestClient> {
+        const owner = await lobbyWithBotsForAsync(harness, ownerOptions, strategies);
         await owner.setReadyStatusAsync(true);
         await owner.startGameAsync();
         return owner;
     }
+
+    const gameWithBotsAsync = (harness: ServerTestHarness, ...strategies: string[]) => gameWithBotsForAsync(harness, {}, strategies);
 
     const botsIn = (client: TestClient): any[] => client.lobbyState.users.filter((user) => user.isBot);
 
@@ -43,15 +50,30 @@ describe('Bots', function () {
      * Lets the bots move until none of them has anything to do, a bot move at a time, and returns how many moves they made.
      * Each bot move sends everyone a new state, so a step that sends none means the bots are waiting on a person.
      */
-    async function letBotsPlayAsync(harness: ServerTestHarness, client: TestClient, maxMoves = 300): Promise<number> {
+    async function letBotsPlayAsync(harness: ServerTestHarness, client: TestClient, stepMs = LobbyBotDriver.MoveDelayMs, maxMoves = 300): Promise<number> {
         for (let moves = 0; moves < maxMoves; moves++) {
             const before = statesSent(client);
-            await harness.clock.advanceAsync(LobbyBotDriver.MoveDelayMs);
+            await harness.clock.advanceAsync(stepMs);
             if (statesSent(client) === before) {
                 return moves;
             }
         }
         throw new Error(`the bots were still moving after ${maxMoves} moves`);
+    }
+
+    /**
+     * The person's setup choices (keep the hand, resource two cards), with the bots making theirs in between, until the
+     * person's first action, or until the bots' first actions are done if the initiative is theirs
+     */
+    async function playSetupAsync(harness: ServerTestHarness, owner: TestClient, stepMs = LobbyBotDriver.MoveDelayMs): Promise<void> {
+        await letBotsPlayAsync(harness, owner, stepMs);
+        await owner.clickButtonAsync('Keep');
+        await letBotsPlayAsync(harness, owner, stepMs);
+        for (const card of owner.hand.slice(0, 2)) {
+            await owner.clickCardAsync(card.uuid);
+        }
+        await owner.clickButtonAsync('Confirm Resources');
+        await letBotsPlayAsync(harness, owner, stepMs);
     }
 
     serverIntegration(function (contextRef) {
@@ -111,22 +133,112 @@ describe('Bots', function () {
             await harness.clock.advanceAsync(1);
             expect(statesSent(owner)).toBe(before + 1);
 
-            await letBotsPlayAsync(harness, owner);
-            await owner.clickButtonAsync('Keep');
-            await letBotsPlayAsync(harness, owner);
-            for (const card of owner.hand.slice(0, 2)) {
-                await owner.clickCardAsync(card.uuid);
-            }
-            await owner.clickButtonAsync('Confirm Resources');
-
             // the bots resource their cards, and take their actions when the initiative is theirs, until the person's turn
-            await letBotsPlayAsync(harness, owner);
+            await playSetupAsync(harness, owner);
             expect(owner.gameState.phase).toBe('action');
             expect(owner.prompt.promptType).toBe(PromptType.ActionWindow);
             for (const bot of bots) {
                 expect(owner.gameState.players[bot].cardPiles.resources.length).withContext(bot)
                     .toBe(2);
             }
+        });
+
+        describe('on Hard', function () {
+            // a Hard bot thinks in slices, each a task of the lobby's scheduler, and is done within the time it is given
+            const hardMoveMs = LobbyBotDriver.MoveDelayMs + DEFAULT_HARD_MAX_THINK_MS;
+
+            /** A game with two Hard bots, at the person's first action. The person is signed in, so that they can chat. */
+            async function hardGameAtFirstActionAsync(harness: ServerTestHarness): Promise<TestClient> {
+                const owner = await gameWithBotsForAsync(harness, { authenticated: true }, ['hard', 'hard']);
+                expect(botsIn(owner).map((bot) => bot.botStrategy)).toEqual(['hard', 'hard']);
+                if (owner.prompt.promptType === PromptType.Initiative) {
+                    await owner.clickButtonAsync('Yourself');
+                }
+                await playSetupAsync(harness, owner, hardMoveMs);
+                expect(owner.prompt.promptType).toBe(PromptType.ActionWindow);
+                return owner;
+            }
+
+            /**
+             * The person ends their round by claiming a counter: whichever is left, since a bot that went first may have
+             * claimed one
+             */
+            async function claimACounterAsync(owner: TestClient): Promise<void> {
+                const claim = owner.prompt.buttons.find((button) => button.text.startsWith('Claim') && !button.disabled);
+                expect(claim).toBeDefined();
+                await owner.clickButtonAsync(claim.text);
+            }
+
+            it('think over each action and answer within the time they are given', async function () {
+                const harness = contextRef.harness;
+                const owner = await hardGameAtFirstActionAsync(harness);
+
+                // the person ends their round; the next player is a bot, which thinks over its action and answers in time
+                await claimACounterAsync(owner);
+                const before = statesSent(owner);
+                await harness.clock.advanceAsync(hardMoveMs);
+
+                expect(statesSent(owner)).toBeGreaterThan(before);
+                expect(owner.rejections).toEqual([]);
+            });
+
+            it('let a person\'s message in while they think, and then answer', async function () {
+                const harness = contextRef.harness;
+                const owner = await hardGameAtFirstActionAsync(harness);
+                await claimACounterAsync(owner);
+
+                // the next bot starts thinking once the delay is over, and hasn't answered yet
+                const before = statesSent(owner);
+                await harness.clock.advanceAsync(LobbyBotDriver.MoveDelayMs);
+                expect(statesSent(owner)).toBe(before);
+
+                // the person's message (a click on a card in their hand, which does nothing while it isn't their turn) is
+                // handled at once, between the bot's tries: everyone is sent the state
+                await owner.clickCardAsync(owner.hand[0].uuid);
+                expect(statesSent(owner)).toBe(before + 1);
+
+                // and the bot answers once it is done
+                await harness.clock.advanceAsync(DEFAULT_HARD_MAX_THINK_MS);
+                expect(statesSent(owner)).toBeGreaterThan(before + 1);
+                expect(owner.rejections).toEqual([]);
+            });
+
+            it('play on when the person concedes while they think, and the game ends with the phase', async function () {
+                const harness = contextRef.harness;
+                const owner = await hardGameAtFirstActionAsync(harness);
+                await claimACounterAsync(owner);
+                await harness.clock.advanceAsync(LobbyBotDriver.MoveDelayMs);
+
+                await owner.concedeAsync();
+                await letBotsPlayAsync(harness, owner, hardMoveMs);
+
+                expect(owner.gameState.winners.length).toBeGreaterThan(0);
+                expect(owner.rejections).toEqual([]);
+            });
+
+            it('stop thinking when the last person leaves meanwhile', async function () {
+                const harness = contextRef.harness;
+                const owner = await hardGameAtFirstActionAsync(harness);
+                await claimACounterAsync(owner);
+                await harness.clock.advanceAsync(LobbyBotDriver.MoveDelayMs);
+
+                await owner.manualDisconnectAsync();
+
+                // what no client can see: the lobby has gone, and with it the bot's thinking (the harness also checks no
+                // task of it is left on the clock)
+                expect(harness.server.lobbyCount).toBe(0);
+            });
+
+            it('let the server shut down while they think', async function () {
+                const harness = contextRef.harness;
+                const owner = await hardGameAtFirstActionAsync(harness);
+                await claimACounterAsync(owner);
+                await harness.clock.advanceAsync(LobbyBotDriver.MoveDelayMs);
+
+                // the shutdown doesn't wait for the bot's thinking to end (it never would: its next slice is cancelled), and
+                // leaves no task of it on the clock
+                await expectAsync(harness.shutdownAsync()).toBeResolved();
+            });
         });
 
         it('accept a rematch at once when the person asking for it is the only one at the table', async function () {
@@ -155,6 +267,122 @@ describe('Bots', function () {
             // what no client can see: the server lets the lobby go, with its game and bots, even though bots are still in
             // it (that the bots stop with the game is LobbyBotDriver.spec.ts)
             expect(harness.server.lobbyCount).toBe(0);
+        });
+
+        describe('are given a deck by the lobby\'s owner', function () {
+            const leadersAndBase = (user: any) => [user.deck.leader?.id, user.deck.secondLeader?.id, user.deck.base?.id];
+
+            it('which everyone sees, when it is legal in the lobby', async function () {
+                const harness = contextRef.harness;
+                const owner = await lobbyWithBotsAsync(harness, 'rules');
+                const guest = harness.createClient();
+                await guest.connectAsync({ lobbyId: owner.lobbyId });
+                const ownDeck = leadersAndBase(owner.ownLobbyEntry);
+
+                const response = await owner.changeBotDeckAsync(owner.lobbyId, botsIn(owner)[0].id, twinSunsDeck(harness));
+
+                expect(response.status).toBe(200);
+                for (const client of [owner, guest]) {
+                    expect(leadersAndBase(botsIn(client)[0])).withContext(client.id)
+                        .toEqual(ownDeck);
+                }
+            });
+
+            it('and play it in the next game', async function () {
+                const harness = contextRef.harness;
+                const owner = await lobbyWithBotsAsync(harness, 'rules', 'rules');
+                const botId = botsIn(owner)[0].id;
+                await owner.changeBotDeckAsync(owner.lobbyId, botId, twinSunsDeck(harness));
+                const botDeck = leadersAndBase(botsIn(owner)[0]);
+
+                await owner.setReadyStatusAsync(true);
+                await owner.startGameAsync();
+
+                // the lobby names a deck's cards by set code, the game by their printing
+                const botPlayer = owner.gameState.players[botId];
+                const setCode = (card: any) => `${card.setId.set}_${String(card.setId.number).padStart(3, '0')}`;
+                expect([...botPlayer.leaders.map(setCode), setCode(botPlayer.base)]).toEqual(botDeck);
+            });
+
+            it('but keep the deck they have when the new one is not legal, and the owner is told why', async function () {
+                const harness = contextRef.harness;
+                const owner = await lobbyWithBotsAsync(harness, 'rules');
+                const before = leadersAndBase(botsIn(owner)[0]);
+
+                const response = await owner.changeBotDeckAsync(owner.lobbyId, botsIn(owner)[0].id, harness.decklists.undersizedDecklist({ format: SwuGameFormat.TwinSuns, cardPool: CardPool.Unlimited }));
+
+                expect(response.status).toBe(400);
+                expect(response.body.errorCode).toBe(BotDeckChangeRefusal.IllegalDeck);
+                expect(Object.keys(response.body.importDeckErrors)).toContain(DeckValidationFailureReason.MinDecklistSizeNotMet);
+                expect(leadersAndBase(botsIn(owner)[0])).toEqual(before);
+            });
+
+            describe('only', function () {
+                interface IBotDeckRefusal {
+                    sent: string;
+                    status: number;
+                    errorCode: string;
+                    setUpAsync: (harness: ServerTestHarness) => Promise<{ sender: TestClient; owner: TestClient }>;
+                    botIdOf?: (owner: TestClient) => string;
+                }
+
+                const refusals: IBotDeckRefusal[] = [
+                    {
+                        sent: 'by the lobby\'s owner',
+                        status: 403,
+                        errorCode: BotDeckChangeRefusal.NotLobbyOwner,
+                        setUpAsync: async (harness) => {
+                            const owner = await lobbyWithBotsAsync(harness, 'rules');
+                            const guest = harness.createClient();
+                            await guest.connectAsync({ lobbyId: owner.lobbyId });
+                            return { sender: guest, owner };
+                        },
+                    },
+                    {
+                        sent: 'by a player in the lobby',
+                        status: 403,
+                        errorCode: 'NotLobbyMember',
+                        setUpAsync: async (harness) => {
+                            const owner = await lobbyWithBotsAsync(harness, 'rules');
+                            const outsider = await harness.openLobbyAsync({}, { config: twinSunsBestOfOne, deck: twinSunsDeck(harness), isPrivate: true });
+                            return { sender: outsider, owner };
+                        },
+                    },
+                    {
+                        sent: 'for a bot',
+                        status: 400,
+                        errorCode: BotDeckChangeRefusal.NoSuchBot,
+                        setUpAsync: async (harness) => {
+                            const owner = await lobbyWithBotsAsync(harness, 'rules');
+                            return { sender: owner, owner };
+                        },
+                        botIdOf: (owner) => owner.id,
+                    },
+                    {
+                        sent: 'between games',
+                        status: 400,
+                        errorCode: BotDeckChangeRefusal.GameInProgress,
+                        setUpAsync: async (harness) => {
+                            const owner = await gameWithBotsAsync(harness, 'rules', 'rules');
+                            return { sender: owner, owner };
+                        },
+                    },
+                ];
+
+                for (const refusal of refusals) {
+                    it(refusal.sent, async function () {
+                        const harness = contextRef.harness;
+                        const { sender, owner } = await refusal.setUpAsync(harness);
+                        const before = botsIn(owner).map(leadersAndBase);
+
+                        const response = await sender.changeBotDeckAsync(owner.lobbyId, (refusal.botIdOf ?? ((client) => botsIn(client)[0].id))(owner), twinSunsDeck(harness));
+
+                        expect(response.status).toBe(refusal.status);
+                        expect(response.body.errorCode).toBe(refusal.errorCode);
+                        expect(botsIn(owner).map(leadersAndBase)).toEqual(before);
+                    });
+                }
+            });
         });
 
         describe('are refused', function () {

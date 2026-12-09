@@ -34,6 +34,9 @@ export interface ILeaderUnitCard extends ILeaderCard, IUnitCard {}
 /** Represents a deployable leader in an undeployed state */
 export interface IDeployableLeaderCard extends ILeaderUnitCard {
     get deployed(): boolean;
+
+    /** Not deployed, and its controller hasn't used its deploy epic action this game */
+    get canStillDeploy(): boolean;
     deploy(deployProps: { type: DeployType.LeaderUnit } | { type: DeployType.LeaderUpgrade; parentCard: IUnitCard }): void;
     undeploy(): void;
 }
@@ -55,6 +58,10 @@ export class LeaderUnitCard extends LeaderUnitCardParent implements IDeployableL
 
     public get deployed() {
         return this._deployed;
+    }
+
+    public get canStillDeploy(): boolean {
+        return !this._deployed && !this._deployEpicActionLimit.isAtMax(this.controller);
     }
 
     /**

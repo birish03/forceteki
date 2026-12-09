@@ -296,6 +296,27 @@ export class TestClient {
     }
 
     /**
+     * Development: starts a game of bots, a seat playing each strategy, for this client to watch as a spectator, as the
+     * client's Test tab does. On success the body carries the lobby's id.
+     */
+    public async startBotGameAsync(strategies: string[], teams = false): Promise<SupertestResponse> {
+        return await this.withAuthCookie(this.harness.api.post('/api/start-bot-game')).send({
+            ...this.identityFields(),
+            strategies,
+            teams,
+        });
+    }
+
+    /** Track B: the lobby's owner gives the bot with this player id a deck, as the client's bot seat does (`LobbyBotSeats`). */
+    public async changeBotDeckAsync(lobbyId: string, botId: string, deck: ISwuDbFormatDecklist): Promise<SupertestResponse> {
+        return await this.withAuthCookie(this.harness.api.post(`/api/lobby/${lobbyId}/change-bot-deck`)).send({
+            botId,
+            deck,
+            ...this.identityFields(),
+        });
+    }
+
+    /**
      * Saves preferences for the authenticated caller. Like the real client, a
      * logged-in client sends just the preferences and its session, so the server looks the account up.
      */
@@ -463,6 +484,16 @@ export class TestClient {
     /** `addBot`: the owner fills an empty seat with a bot playing this strategy, on a server with bots (`LobbyBotSeats`). */
     public async addBotAsync(strategy: string): Promise<void> {
         await this.sendLobbyMessageAsync(LobbyCommand.AddBot, strategy);
+    }
+
+    /** `setBotWatch`: the watcher of a game of bots changes how they play (`BotWatchPanel`). */
+    public async setBotWatchAsync(change: Record<string, unknown>): Promise<void> {
+        await this.sendLobbyMessageAsync(LobbyCommand.SetBotWatch, change);
+    }
+
+    /** `stepBots`: while the bots of a watched game are paused, one makes its move (`BotWatchPanel`). */
+    public async stepBotsAsync(): Promise<void> {
+        await this.sendLobbyMessageAsync(LobbyCommand.StepBots);
     }
 
     /** `removeBot`: the owner takes the bot with this player id out of the lobby (`LobbyBotSeats`). */

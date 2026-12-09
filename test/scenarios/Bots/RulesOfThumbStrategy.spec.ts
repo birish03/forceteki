@@ -180,6 +180,96 @@ describe('Rules-of-thumb bot', function () {
             expect(choice.label).toMatch(/^Claim /);
         });
 
+        describe('resources the way a player does:', function () {
+            /**
+             * Passes to the regroup phase, where everyone draws two cards and then resources, lets player1's bot
+             * resource (and the other players resource nothing), and returns the names of the cards it resourced
+             */
+            const resourceWithBot = () => {
+                const { context } = contextRef;
+                context.moveToRegroupPhase();
+                const before = new Set(context.player1.player.resources.map((card) => card.uuid));
+                playTurn(botFor(context.player1.player.id));
+
+                // the cards chosen go into the resources once everyone has chosen
+                context.player2.clickDone();
+                context.player3.clickDone();
+                return context.player1.player.resources.filter((card) => !before.has(card.uuid)).map((card) => card.internalName);
+            };
+
+            it('early on, a card it can\'t play for several rounds', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { hand: ['death-star-stormtrooper', 'wampa', 'atst', 'open-fire'], deck: ['tieln-fighter', 'tieln-fighter', 'tieln-fighter'], resources: 2 },
+                    player2: {},
+                    player3: {},
+                });
+
+                expect(resourceWithBot()).toEqual(['atst']);
+            });
+
+            it('early on, with nothing that dear, an event rather than a unit', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { hand: ['death-star-stormtrooper', 'wampa', 'open-fire'], deck: ['tieln-fighter', 'tieln-fighter', 'tieln-fighter'], resources: 2 },
+                    player2: {},
+                    player3: {},
+                });
+
+                expect(resourceWithBot()).toEqual(['open-fire']);
+            });
+
+            it('in mid game, with many units in play, a unit, keeping the events they can use', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        groundArena: ['wampa', 'wampa', 'death-star-stormtrooper'],
+                        hand: ['open-fire', 'tieln-fighter'],
+                        deck: ['force-choke', 'force-choke', 'force-choke'],
+                        resources: 5,
+                    },
+                    player2: {},
+                    player3: {},
+                });
+
+                expect(resourceWithBot()).toEqual(['tieln-fighter']);
+            });
+
+            it('in mid game, with no units in play, an event, keeping its units for the board', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { hand: ['wampa', 'open-fire'], deck: ['tieln-fighter', 'tieln-fighter', 'tieln-fighter'], resources: 5 },
+                    player2: {},
+                    player3: {},
+                });
+
+                expect(resourceWithBot()).toEqual(['open-fire']);
+            });
+
+            it('late, a little unit, keeping its big ones', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { groundArena: ['wampa'], hand: ['death-star-stormtrooper', 'atst'], deck: ['wampa', 'wampa', 'wampa'], resources: 8 },
+                    player2: {},
+                    player3: {},
+                });
+
+                expect(resourceWithBot()).toEqual(['death-star-stormtrooper']);
+            });
+
+            it('late, with no units in play, a card it couldn\'t play next round, keeping one it can', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { hand: ['death-star-stormtrooper', 'avenger#hunting-star-destroyer'], deck: ['wampa', 'wampa', 'wampa'], resources: 7 },
+                    player2: {},
+                    player3: {},
+                });
+
+                // Avenger costs 9, and 2 more for the Vigilance its leader and base lack
+                expect(resourceWithBot()).toEqual(['avenger#hunting-star-destroyer']);
+            });
+        });
+
         it('sees only what a player at the table could see', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',

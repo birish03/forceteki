@@ -27,8 +27,23 @@ export class GameChat {
 
     private readonly pushUpdate: () => void;
 
+    /** While muted (a simulation, see `Game.simulate`), an alert sends nobody an update */
+    private muted = false;
+
     public constructor(pushUpdate: () => void) {
         this.pushUpdate = pushUpdate;
+    }
+
+    /** Stops alerts sending updates until {@link unmute}, and returns how many messages there are now, to give it */
+    public mute(): number {
+        this.muted = true;
+        return this.messages.length;
+    }
+
+    /** Removes every message added since {@link mute} returned `messageCount`, and lets alerts send updates again */
+    public unmute(messageCount: number): void {
+        this.messages.length = Math.min(this.messages.length, messageCount);
+        this.muted = false;
     }
 
     public addChatMessage(player: any, message: any): void {
@@ -49,7 +64,9 @@ export class GameChat {
     public addAlert(type: string, message: string, ...args: MsgArg[]): void {
         const formattedMessage = this.formatMessage(message, args);
         this.messages.push({ date: new Date(), message: { alert: { type: type, message: formattedMessage } } });
-        this.pushUpdate();
+        if (!this.muted) {
+            this.pushUpdate();
+        }
     }
 
     public setTypingState(userId: string, isTyping: boolean): void {

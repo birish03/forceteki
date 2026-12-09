@@ -14,9 +14,11 @@ export enum LobbyCommand {
     RetransmitGameMessages = 'retransmitGameMessages',
     SendChatMessage = 'sendChatMessage',
     SetCosmetics = 'setCosmetics',
+    SetBotWatch = 'setBotWatch',
     SetReadyStatus = 'setReadyStatus',
     SetTeam = 'setTeam',
     StartGameAsync = 'startGameAsync',
+    StepBots = 'stepBots',
     SubmitReport = 'submitReport',
     TypingState = 'typingState',
     UpdateDeck = 'updateDeck',
@@ -69,6 +71,10 @@ export enum LobbySettingKeys {
  */
 export const spectatorCommands: ReadonlyMap<string, string> = new Map<LobbyCommand, string>([
     [LobbyCommand.RetransmitGameMessages, 'retransmitGameMessagesToSpectator'],
+
+    // development: the person watching a game of bots (`POST /api/start-bot-game`), and only them, controls its bots
+    [LobbyCommand.SetBotWatch, 'setBotWatch'],
+    [LobbyCommand.StepBots, 'stepBots'],
 ]);
 
 /** The event a client is sent when the server refuses one of its commands. It carries an {@link ICommandRejection}. */

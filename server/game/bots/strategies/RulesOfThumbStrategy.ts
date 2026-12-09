@@ -19,6 +19,7 @@ import {
     judgeAttack,
     keepValue,
     readEffect,
+    resourcePreference,
     threatValue,
     unitValue,
 } from './BotEvaluation';
@@ -27,19 +28,20 @@ import type { IBotDecisionContext, IBotStrategy } from './IBotStrategy';
 import { RandomStrategy } from './RandomStrategy';
 
 /** What the bot set out to do with the card it clicked in its action window */
-enum IntentKind {
+export enum IntentKind {
     Attack = 'attack',
     Play = 'play',
     Deploy = 'deploy',
     Ability = 'ability',
 }
 
-interface IIntent {
+export interface IIntent {
     kind: IntentKind;
     card: Card;
 }
 
-interface IScoredChoice {
+/** A choice and how the bot rates it: in its action window, an action and what it sets out to do with it */
+export interface IScoredChoice {
     choice: IBotChoice;
     score: number;
     intent?: IIntent;
@@ -86,11 +88,7 @@ export class RulesOfThumbStrategy implements IBotStrategy {
     private intent: IIntent | null = null;
 
     public choose(choices: IBotChoice[], context: IBotDecisionContext): IBotChoice {
-        if (context.game.roundNumber !== this.memoryRound) {
-            this.memoryRound = context.game.roundNumber;
-            this.avoided.clear();
-            this.picksThisRound.clear();
-        }
+        this.refreshMemory(context.game.roundNumber);
 
         const view = new BotBoardView(context.game, context.player);
         const prompt = context.player.currentPrompt();
@@ -155,23 +153,62 @@ export class RulesOfThumbStrategy implements IBotStrategy {
           null;
     }
 
+    /** A copy with the same memory of this round (what it set out to do, what it gave up on), to play on in a simulation */
+    public fork(): RulesOfThumbStrategy {
+        const copy = new RulesOfThumbStrategy();
+        copy.memoryRound = this.memoryRound;
+        this.avoided.forEach((uuid) => copy.avoided.add(uuid));
+        this.picksThisRound.forEach((picks, uuid) => copy.picksThisRound.set(uuid, picks));
+        copy.intent = this.intent;
+        return copy;
+    }
+
+    /**
+     * The actions in the bot's action window, best first, as this strategy rates them (the first is the one it would
+     * choose). The Hard bot tries them in this order.
+     */
+    public rankActions(choices: IBotChoice[], view: BotBoardView): IScoredChoice[] {
+        this.refreshMemory(view.game.roundNumber);
+        const scored = choices.map((choice) => this.scoreActionChoice(choice, view));
+        // best first; equal scores keep the order of the choices, as choosing the first best one does
+        return scored
+            .map((entry, index) => ({ entry, index }))
+            .sort((a, b) => b.entry.score - a.entry.score || a.index - b.index)
+            .map(({ entry }) => entry);
+    }
+
+    /**
+     * Takes up an action as if this strategy had chosen it, so that it answers the action's follow-up prompts as meant
+     * (the Hard bot chooses the action, and has this strategy carry it out)
+     */
+    public commitAction(action: IScoredChoice): void {
+        this.intent = action.intent ?? null;
+        if (action.choice.cardUuid) {
+            const picks = (this.picksThisRound.get(action.choice.cardUuid) ?? 0) + 1;
+            this.picksThisRound.set(action.choice.cardUuid, picks);
+            if (picks >= PICKS_PER_CARD_PER_ROUND) {
+                this.avoided.add(action.choice.cardUuid);
+            }
+        }
+    }
+
+    /** Its memories last a round */
+    private refreshMemory(roundNumber: number): void {
+        if (roundNumber !== this.memoryRound) {
+            this.memoryRound = roundNumber;
+            this.avoided.clear();
+            this.picksThisRound.clear();
+        }
+    }
+
     // ---------------------------------------------------------------- the action window
 
     private chooseAction(choices: IBotChoice[], view: BotBoardView): IBotChoice | null {
-        const scored = choices.map((choice) => this.scoreActionChoice(choice, view));
-        const best = scored.reduce<IScoredChoice | null>((top, next) => (!top || next.score > top.score ? next : top), null);
+        const best = this.rankActions(choices, view)[0];
         if (!best) {
             return null;
         }
-
-        this.intent = best.intent ?? null;
-        if (best.choice.cardUuid) {
-            const picks = (this.picksThisRound.get(best.choice.cardUuid) ?? 0) + 1;
-            this.picksThisRound.set(best.choice.cardUuid, picks);
-            if (picks >= PICKS_PER_CARD_PER_ROUND) {
-                this.avoided.add(best.choice.cardUuid);
-            }
-        }
+        this.commitAction(best);
         return best.choice;
     }
 
@@ -306,8 +343,9 @@ export class RulesOfThumbStrategy implements IBotStrategy {
         if (highlighted?.isUnit()) {
             return highlighted;
         }
+        // a unit it chose that has left play since (defeated, say) attacks nothing: this prompt is for some other attack
         const card = this.intent?.kind === IntentKind.Attack ? this.intent.card : null;
-        return card?.isUnit() && (/\btarget for attack\b/i).test(text) ? card : null;
+        return card?.isUnit() && view.isInArena(card) && (/\btarget for attack\b/i).test(text) ? card : null;
     }
 
     private chooseAttackTarget(choices: IBotChoice[], attacker: IUnitCard, view: BotBoardView): IBotChoice | null {
@@ -562,7 +600,7 @@ export class RulesOfThumbStrategy implements IBotStrategy {
                 .filter((choice) => choice.kind === BotChoiceKind.Card && !selected.has(choice.cardUuid))
                 .map((choice) => ({ choice, card: view.visibleCard(choice.cardUuid) }))
                 .filter((entry) => entry.card)
-                .sort((a, b) => keepValue(a.card, view) - keepValue(b.card, view));
+                .sort((a, b) => resourcePreference(b.card, view) - resourcePreference(a.card, view));
             if (candidates.length > 0) {
                 return candidates[0].choice;
             }

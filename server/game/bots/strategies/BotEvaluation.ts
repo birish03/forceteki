@@ -1,4 +1,5 @@
 import type { Card } from '../../core/card/Card';
+import type { IDeployableLeaderCard } from '../../core/card/LeaderUnitCard';
 import type { IUnitCard } from '../../core/card/propertyMixins/UnitProperties';
 import type { Player } from '../../core/Player';
 import { KeywordName } from '../../core/Constants';
@@ -31,6 +32,11 @@ export function unitValue(unit: IUnitCard): number {
     value += unit.getNumericKeywordTotal(KeywordName.Raid) ?? 0;
     value += unit.getNumericKeywordTotal(KeywordName.Restore) ?? 0;
     return value;
+}
+
+/** What a leader that hasn't deployed would be worth once it does, by {@link unitValue}'s measure of its printed stats */
+export function leaderUnitValue(leader: IDeployableLeaderCard): number {
+    return Math.max(0, leader.getPrintedPower()) * 2 + Math.max(0, leader.getPrintedHp()) + 3;
 }
 
 /** What any visible card is worth: a unit in play by {@link unitValue}, anything else by its cost */
@@ -279,6 +285,76 @@ export function readEffect(text: string): IEffectReading {
 /** Whether an ability's text has its own player damage their own base, which in Twin Suns is points lost (e.g. Satine Kryze's leader ability) */
 export function harmsOwnBase(text: string): boolean {
     return (/\bdeal\b[^.]*\bdamage to your base\b/i).test(text);
+}
+
+/** When in a game a player is, by how many resources they have, for choosing what to resource */
+export enum GameStage {
+
+    /** The setup and the first two rounds: up to 3 resources */
+    Early = 'early',
+
+    /** 4 to 6 resources */
+    Mid = 'mid',
+
+    /** 7 resources or more */
+    Late = 'late',
+}
+
+export function gameStageOf(resources: number): GameStage {
+    if (resources <= 3) {
+        return GameStage.Early;
+    }
+    return resources <= 6 ? GameStage.Mid : GameStage.Late;
+}
+
+/** A card this dear is a resource early on: it can't be played for several rounds */
+const BIG_CARD_COST = 6;
+
+/** With this many units of its own in play, the bot can spare units for resources and keeps its events and upgrades for them */
+const MANY_UNITS = 3;
+
+/** With this few units of its own in play, the bot keeps its units to put on the board */
+const FEW_UNITS = 1;
+
+/**
+ * How much the bot would rather resource a card from its hand than keep it, the way a player chooses (TRACK-B-BOTS.md,
+ * "How a player resources"): the higher, the sooner it goes.
+ * - Early, the cards it can't play for several rounds (cost 6 or more); failing those, events and upgrades. Units are
+ *   what the first rounds need.
+ * - Mid game, with many units in play, units, keeping the events and upgrades those units can use; with few or none,
+ *   events and upgrades, keeping units to put on the board. Either way, sooner what is still out of reach.
+ * - Late, the little cards, keeping the big units; but with no units in play, what it couldn't play in the coming
+ *   round, so that it has something to play rather than nothing.
+ */
+export function resourcePreference(card: Card, view: BotBoardView): number {
+    const cost = view.effectiveCost(card);
+    const resources = view.me.resources.length;
+    const isUnit = card.isUnit();
+    const unitsInPlay = view.unitsOf(view.me).length;
+
+    switch (gameStageOf(resources)) {
+        case GameStage.Early:
+            if (cost >= BIG_CARD_COST) {
+                return 100 + cost;
+            }
+            return (isUnit ? 20 : 60) + cost;
+        case GameStage.Mid: {
+            const outOfReach = Math.max(0, cost - (resources + 2));
+            let spare = true;
+            if (unitsInPlay >= MANY_UNITS) {
+                spare = isUnit;
+            } else if (unitsInPlay <= FEW_UNITS) {
+                spare = !isUnit;
+            }
+            return (spare ? 60 : 20) + 10 * outOfReach;
+        }
+        case GameStage.Late:
+            // the card resourced now is not there to pay with: next round there is one more resource than now
+            if (unitsInPlay === 0 && cost > resources + 1) {
+                return 100 + cost;
+            }
+            return (isUnit ? 50 : 45) - cost;
+    }
 }
 
 /** How much the bot would like to keep a card in its hand rather than resource or discard it: more for what it can play soon */

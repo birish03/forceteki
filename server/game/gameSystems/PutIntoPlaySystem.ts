@@ -171,7 +171,9 @@ export class PutIntoPlaySystem<TContext extends AbilityContext = AbilityContext>
             const card: Card = event.card;
             if (card.canRegisterPreEnterPlayAbilities()) {
                 for (const ability of card.getPreEnterPlayAbilities()) {
-                    const preEnterPlayContext = ability.createContext(context.player, event);
+                    // a unit put into play by the rules (rescued when its captor leaves play) has no player putting it into
+                    // play: it enters play for its owner
+                    const preEnterPlayContext = ability.createContext(this.getPutIntoPlayPlayer(context, card), event);
 
                     preEnterPlayContext.costs = { ...context.costs };
 

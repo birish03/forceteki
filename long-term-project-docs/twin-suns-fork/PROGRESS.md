@@ -16,6 +16,186 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-09 — Session 16: Hard looks ahead by default (Track B, B4.5)
+
+The user ran b11 overnight (1,800 games, seated fairly) and sent its results. Details in `TRACK-B-BOTS.md`,
+2026-12-09.
+
+### Done
+- **Looking ahead is on by default** (`DEFAULT_HARD_LOOK_AHEAD` 3): against Hard not looking ahead it won 10.9 points
+  more (±3.0), +2.1 standing (±0.6), and was eliminated in 24% of its games rather than 34%, for a quarter more
+  thinking time.
+- **The tuned weights wait:** +3.8 (±3.0) without looking ahead, but `rivalBaseDamage` 1.5 fails two test positions
+  (a healthy base over a free trade). b12 tests them with looking ahead, and `readyAttack` 0.75 alone
+  (`tools/bot-benchmarks/b12-variants.json`).
+
+- **Pull requests to merge it all into `main`:** forceteki #11 and forceteki-client #8 (B3.5, B4 and B4.5), for the
+  group's server and a playtest of Hard.
+
+### Checked
+- Every bot spec (110) and the test positions pass with looking ahead on; the lobby specs (213) and the whole non-game
+  suite (1,483) pass; eslint on the bots and scripts.
+- Before the pull requests, everything CI runs: eslint, validate-cards, validate-specs, `capture-states --check`,
+  test-parallel (11,319 specs) and test-parallel-undo (9,637), all with 0 failures; the client's lint, build and 142
+  tests, against the branch's states.
+
+### Next
+- **b12** on the user's desktop overnight (command in `TRACK-B-BOTS.md`), then adopt the weights that win clearly
+  and pass the test positions.
+- **What the score counts:** units valued by their text, not only their stats.
+- **Playtest Hard** with the group (now looking ahead) once the pull requests are merged and deployed; the odd moves
+  they find become test positions.
+
+---
+
+## 2026-12-08 — Session 15: the overnight tuning, and who sits after whom (Track B, B4.5)
+
+The user ran the weight tuner overnight on their desktop and sent its results. Details in `TRACK-B-BOTS.md`,
+2026-12-08.
+
+### Done
+- **Read the night's run** (38 rounds, 7,600 games): it changed `rivalBaseDamage` to 1.5 and `readyAttack` to 0.75,
+  but the weights as they were won 27 of 38 rounds, suspiciously often.
+- **Found why: who sits after whom.** Self-play rotated a lineup through the seats but never changed its order round
+  the table, and the seat right after a Hard bot is a poor one. Three identical Hard bots, 200 games: 34.0% from the
+  seat after the Normal, 22.5% and 20.9% from the others. Every Hard-against-Hard comparison was tilted: the tuner's
+  towards the weights as they were, the look-ahead benchmarks towards plain Hard. Hard against Normals only (B4, the
+  standing score) wasn't.
+- **Fixed self-play:** each deal seats the strategies in the next of every order round the table (`--fixed-order`
+  keeps the old way). The tuner needs a gain to be twice its standard error as well as the margin, and its rounds
+  default to 12 deals. A game with a Hard bot gets 30 minutes before it's taken for stuck, not 2.
+- **The weights stay as they are.** With the seats allowed for, no weight raised or lowered by a fifth to a half made
+  a difference the night's rounds could see: a plateau. More tuning isn't where Hard gets stronger.
+- **Look-ahead is open again:** allowing for the seats, its benchmarks look better (roughly −4 to +19 rather than
+  −7 to +8). Still off by default until a fair benchmark.
+
+### Next
+- **b11, a fairly seated benchmark:** Hard as it is, with the tuned weights, and looking 3 ahead, with a Normal
+  (`tools/bot-benchmarks/b11-variants.json`). The 192 games here (seed `b11-cloud`): the tuned weights −2.2 (±9.3)
+  against Hard as it is, looking ahead +8.2 (±8.6), eliminated less, for a quarter more thinking time. 1,800 on the
+  user's desktop overnight (seed `b11-ffa4`, command in `TRACK-B-BOTS.md`) decide. Adopt what wins clearly; nothing
+  else.
+- **What the score counts:** units are valued by stats and a few keywords, never by their text. Hand-written values
+  for the abilities that matter most is the likeliest next gain for Hard.
+- **Playtest Hard** with the group, test positions from the group, and PRs (on the user's go-ahead), as before.
+
+---
+
+## 2026-12-07 — Session 14: watching bots, and a stronger Hard (Track B, B4.5)
+
+After B4 the user asked how free-for-all wins are counted, asked for a way to watch games of bots, and chose four
+ways to make Hard stronger without an LLM. Details and measurements in `TRACK-B-BOTS.md`, 2026-12-07 "B4 continued";
+the plan item is `ROADMAP.md` B4.5.
+
+### Done
+- **Free-for-all wins are counted right** (12.7.1: the most base HP left wins, ties share), checked on 40 games.
+- **Watching a game of bots** (development only): the client's Test tab, **Watch Bots**. Every hand and resource is
+  shown to the watcher; the panel pauses, steps, and sets the bots' wait, Hard's thinking time, tries and look-ahead
+  (`POST /api/start-bot-game`, `setBotWatch`, `stepBots`; `BotWatch.ts`, `BotWatchPanel`). A spectator's game log now
+  names every seat, not just two.
+- **The standing score:** in free for all Hard weighs each rival's base by how they stand. 38.6% of wins against
+  three Normals over 200 games, up from 33.6%.
+- **Looking further ahead** (`lookAhead`, off by default): Hard plays its best actions on through everyone else's
+  next action. Over three benchmarks (720 games) it won about as often as without it (+7.5, +5.9, −6.8), so it stays
+  an option and a slider when watching. I made it the default for a while on a misread benchmark and took it back.
+  Simulations now deal the other players' hands again from what the bot can't see. Two blind spots it showed are
+  fixed: lines played to different lengths, and an opponent's leader yet to deploy counting for nothing
+  (`leaderInReserve`, opponents' only: counting the bot's own made Hard put off deploying and win less).
+- **Weight tuning by self-play:** `npm run bot-tune`, demonstrated on one round; a real run is a night's work.
+- **Learned unit values:** `scripts/bot-learn-unit-values.js` and self-play's `--round-ends`. Too noisy from 1,500
+  games to use, and the script now says so and won't write them.
+- **Fixes:** Fortune and Glory's bounty crashed when its collector had no unit to capture with.
+
+### Checked
+- eslint, validate-cards, validate-specs and `capture-states --check` pass.
+- test-parallel: 11,319 specs, 0 failures once a watch spec that assumed how far random bots get was fixed.
+  jasmine-undo-parallel: 9,637 specs, 0 failures. Non-game: 1,483 specs, 0 failures.
+- The client: lint and 142 tests pass; the panel checked in a browser (`GALLERY.md`).
+
+### Next
+- **Playtest Hard** with the group (still to do from B4): one Hard bot on a team, then two, and in free for all.
+- **The tuning run** the user started on their desktop overnight (2026-12-07): benchmark the weights it finds
+  against the defaults before changing any (`TRACK-B-BOTS.md`, "Tuning the weights by self-play").
+- **Test positions from the group** for `HardPositions.spec.ts`, as before.
+- **PRs** for this branch (both repos) wait for the user's go-ahead.
+
+---
+
+## 2026-12-07 — Session 13: Hard bots (Track B, B4)
+
+The B4 handoff (`B4-HARD-BOTS-HANDOFF.md`), all five steps. Hard is a new bot level beside Easy and Normal: at each
+of its actions it plays its actions out in a simulation of the game, scores the boards they lead to and takes the best.
+Details and measurements in `TRACK-B-BOTS.md`, 2026-12-07 "B4: Hard bots".
+
+### Done
+- **Measured first:** 11 test positions with a known right answer (Normal gets 7, Hard all 11); time per decision in the
+  self-play summary; the seat-1 advantage seen in B2 doesn't show with the bots' decks (200 free-for-all and 120 2v2
+  games, all Normal). That run found a Normal crash (an attacker that left play before its target was chosen), fixed.
+- **The sandbox:** `game.simulate` plays a "what if" on the live game and puts it back exactly, quietly, whatever the
+  lobby's undo mode, and leaves the undo history alone. Bug reports from games of three and four players now carry the
+  board.
+- **The board score** (`BoardScorer`): the base race, units, what the bot's side can still do this phase, hand sizes,
+  the initiative and the threats against it, in Normal's points.
+- **The Hard bot** (`HardStrategy`), within 40 tries or 3 s an action. In a lobby it thinks in slices, so other lobbies
+  and players' messages go on meanwhile.
+- **The client** offers Hard in the add-bot control.
+- **Result:** in 2v2 self-play with the precons, Hard and Normal beat two Normals in 95 of 120 games (79%, ±7; a fair
+  share is 50%), from every seat and with every precon. It takes 0.8 s per action on average. Two variants of the score
+  made no difference these runs can see. In free for all it is no clear gain yet (40 four-player games: 20% against a
+  fair 25%; 30 three-player games: 43% against 33%).
+- **Fixes found on the way:** Normal crashed on an attacker that left play before its target was chosen; a rescued
+  unit's pre-enter-play ability had no player (Fives, I Have Proof); a lobby could hang on shutdown while a bot thought
+  (caught by a spec before it shipped).
+- `BotDecks.spec.ts` (B3.5) failed validate-specs, a game-group spec with no game harness: it is now exempt, like the
+  self-play spec.
+
+### Checked
+- eslint, validate-cards, validate-specs and `capture-states --check` pass (no capture changed).
+- test-parallel: 11,298 specs, 0 failures. jasmine-undo-parallel: 9,630 specs, 0 failures. test-nongame: 1,469 specs,
+  0 failures (its first run caught a Hard lobby spec that depended on who went first: fixed).
+- Self-play: 360 2v2 games and 70 free-for-all games with Hard, all ended; the one error (the rescue) is fixed.
+- The client: lint, build and 136 tests pass.
+
+### Next
+- **Playtest Hard** with the group, when they can: one Hard bot on a team, then two.
+- **Free for all:** weigh an opponent's base damage by how they stand (only standing against the best rival wins), and
+  measure with a few hundred games (`TRACK-B-BOTS.md`, "Step 5: results").
+- **Test positions from the group:** situations they remember a bot (or a person) getting wrong make good positions for
+  `HardPositions.spec.ts`.
+- **PRs** for this branch (both repos) wait for the user's go-ahead, as do the B3.5 ones.
+
+---
+
+## 2026-12-07 — Session 12: better bots (Track B, B3.5)
+
+The group played 2v2 with one Normal bot: combos resolved fine, but the bot hardly ever played a card and resourced units
+it could have played. The user asked for bots to play the four 2026 Twin Suns precons (decklists to come from the user),
+a way for the host to give a bot a deck by link, and resourcing by their rundown. Details and measurements in
+`TRACK-B-BOTS.md`, 2026-12-07; the plan for Hard bots is `ROADMAP.md` B4.
+
+### Done
+- **Decks that fit:** a lobby bot now gets a deck built around its leaders and base, with no aspect penalty, only
+  implemented cards and a cost curve, or one of the four 2026 Twin Suns precons when one is legal, a different one per
+  bot (`chooseBotDecklist`, `TwinSunsPrecons.ts`, from the swudb.com links the user sent).
+- **A deck for a bot:** the lobby's owner pastes a deck link (or JSON) on a bot's seat, between games
+  (`POST /api/lobby/:lobbyId/change-bot-deck`). The server takes only a deck legal as it stands.
+- **Resourcing** by the user's rundown, by stage of the game (`resourcePreference`).
+- The aspect-penalty matching moved from `Player` into `Helpers.getPenaltyAspects`, which the deck builder shares.
+- Result: a Normal bot plays 1.33 cards a round rather than 1.18, and a card in 86% of its first rounds rather than 78%.
+  With the precons: 1.45 cards a round, and a card in 89% of first rounds.
+
+### Checked
+- eslint, validate-cards, validate-specs and `capture-states --check` pass (no capture changed).
+- test-parallel: 11,245 specs, 0 failures. jasmine-undo-parallel: 9,583 specs, 0 failures. test-nongame: 1,464 specs,
+  0 failures.
+- Self-play: 16 2v2 games with `--decks bot` before the precons and 16 with them, all ended, no errors.
+- The client: lint, build and 135 tests pass, 5 of them new (the bot's deck box and the request it sends).
+
+### Next
+- **Playtest:** the group with a bot on its new deck, and one given a deck by link.
+- Then **B4, Hard bots**: start from `B4-HARD-BOTS-HANDOFF.md`, step 1 (measure first). The user can't playtest for a
+  while, and is holding the PRs for this branch.
+
 ## 2026-12-06 — Session 11: 2v2 Twin Suns, the card sweep, a defeated base plays on, and bots on teams
 
 The user asked for the card sweep (Crucible named as important), bots on teams (the user's group of three needs at least one bot to play 2v2), and a change to how a 2v2 game ends: a player whose base is defeated keeps playing, and both players are out only when both of their team's bases are defeated. The user decided:

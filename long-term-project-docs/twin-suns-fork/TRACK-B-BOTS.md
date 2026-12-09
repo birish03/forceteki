@@ -17,6 +17,627 @@ npm run bot-selfplay -- --games 12 --players 4
 
 ---
 
+## 2026-12-09 — The fairly seated benchmark: Hard looks ahead
+
+The user ran b11 overnight on their desktop: Hard as it was, Hard with the tuned weights, and Hard looking 3 ahead, with
+a Normal, 1,800 four-player games (450 deals, 75 in each seating order; seed `b11-ffa4`, 16 at once, 3.9 hours, no
+errors):
+
+| | Won | Standing | Eliminated | ms an action |
+|---|---|---|---|---|
+| Hard as it was | 21.9% | −6.02 | 34.4% | 1,031 |
+| tuned weights | 25.7% | −5.16 | 29.7% | 1,048 |
+| looking 3 ahead | 32.9% | −3.95 | 24.0% | 1,289 |
+| Normal | 19.5% | −6.33 | 35.7% | |
+
+Deal by deal, against Hard as it was:
+
+| | Won | Standing |
+|---|---|---|
+| tuned weights | +3.8 (±3.0) | +0.9 (±0.6) |
+| looking 3 ahead | **+10.9 (±3.0)** | **+2.1 (±0.6)** |
+
+With the 192 games played here (seed `b11-cloud`) the same: +3.2 (±2.9) and +10.7 (±2.9).
+
+**Looking ahead is on by default now** (`DEFAULT_HARD_LOOK_AHEAD` 3). It wins 11 points more often, is eliminated in a
+quarter of its games rather than a third, and takes a quarter more thinking time (in a lobby the 3-second budget still
+caps it). Every bot spec and test position passes with it.
+
+**The tuned weights wait for one more benchmark.** They gain a little (+3.8, ±3.0), but:
+
+- they were measured without looking ahead, and nothing says the gain survives it;
+- with `rivalBaseDamage` at 1.5, Hard fails two of the twelve test positions, both the same way: it hits a rival's
+  healthy base rather than take a trade that defeats a unit and survives. (`readyAttack` 0.75 alone fails none.)
+
+So b12 plays Hard as it is now (looking ahead), with both tuned weights, and with `readyAttack` 0.75 alone, with a
+Normal (`tools/bot-benchmarks/b12-variants.json`):
+
+```bash
+node scripts/bot-selfplay.js --players 4 --games 1800 --strategies hardDefault,hardTuned,hardReadyAttack,rules --decks bot --seed b12-ffa4 --parallel 16 --variants long-term-project-docs/twin-suns-fork/tools/bot-benchmarks/b12-variants.json --json b12.json
+```
+
+If a version wins clearly and passes the test positions, its weights become the defaults. If only the version that
+fails them wins, the positions get a second look: a trade over a healthy base is a judgment call in free for all.
+
+Hard as it was beat the Normal at these tables by only 2.5 (±2.7): three Hards at one table wear each other down. Against
+three Normals Hard wins 38.6% (the standing score's runs), and now looks ahead as well.
+
+---
+
+## 2026-12-08 — The overnight tuning, and who sits after whom
+
+The user ran `bot-tune` overnight on their desktop (12 cores, `--deals 50 --margin 0.06 --parallel 16`, Hard at the
+tuner's 15 tries): 38 rounds, 7,600 games, 8.3 hours. It changed two weights, `rivalBaseDamage` 1 → 1.5 (round 10) and
+`readyAttack` 0.5 → 0.75 (round 15), and kept the rest.
+
+### Who sits after whom
+
+The weights as they were won 27 of the 38 rounds: 29.0% of their games on average, against 25.9% for the weight raised
+and 23.4% for it lowered. And a weight lowered by a fifth (rounds 27–38) did exactly as badly as one lowered by a third
+(23.3% both), which isn't how weights near their best behave: a small change should cost much less than a big one.
+
+The gap came from where they sat. Self-play rotated a lineup through the seats, so each version played every seat with
+the same decks, but the order round the table never changed: the current weights always sat right after the Normal,
+the raised version after them, and the lowered version after that. And sitting right after a Hard bot costs a player
+wins. In the 800 games of the standing-score runs (one Hard and three Normals), the Normal right after Hard won 18.9%,
+the other two 23.3% and 23.0%.
+
+To measure it, three identical Hard bots (A, B and C, then a Normal: the tuner's order, at its 15 tries) played 200
+games (seed `null1-ffa4`). A, right after the Normal, won 34.0%; B 22.5%; C 20.9%; the Normal 22.6%. Deal by deal, A
+won 11.5 points more than B (±8.9) and 13.1 more than C (±9.8): the same bot wins 11 to 13 points more from the seat
+after the Normal, give or take 9.
+
+So every self-play comparison of Hard against Hard was tilted towards the version sitting after the Normal: the tuner's,
+and the look-ahead benchmarks below, where plain Hard always sat there. Self-play now seats each deal in another order
+round the table, going through every order in turn (`bot-selfplay.js`; 6 orders for four different strategies, 3 for
+`a,b,rules,rules`), so a run whose deals are a multiple of that count gives every version every neighbour equally.
+`--fixed-order` replays an older run as it was. A Hard against Normals only (B4's and the standing score's runs) was
+never tilted: its neighbours were alike.
+
+Why the seat after Hard is a poor one isn't known yet. Nothing in Hard's score depends on the turn order; it may be
+that Hard's actions leave the player next to act the worst board to act on.
+
+### What the run found, seats evened out
+
+In this run the seats and the weights can't be told apart. Taken as all seat, the run's own gaps (3.0 points for a
+weight raised, 5.6 lowered, over 7,600 games) are at the low end of what the identical bots showed; taking the
+identical bots' 11 to 13 points instead, nearly every change won its round (32 of 38), which isn't believable either.
+Either way the rounds spread, round to round, as much as chance alone spreads 200 games (a standard deviation of 4.3
+to 5.1 points, against 5.2 for chance): no weight raised or lowered by a fifth to a half made a difference these
+rounds can see.
+
+The two changes kept are the likeliest gains, having won from the worse seats: `rivalBaseDamage` 1.5 won round 10 by
+9.3 points and `readyAttack` 0.75 round 15 by 8.2. But the old values, tried again later from the worst seat (rounds
+22, 27 and 34), did at least as well as the new ones once the seat is allowed for. So `DEFAULT_BOARD_SCORE_WEIGHTS`
+stays as it is until a fairly seated benchmark (below) says otherwise. The plateau is the finding: within a half of
+their values the weights matter little, so tuning them isn't where Hard's strength is. What the score counts matters
+more than how much it counts it, above all units valued by their stats alone, never by what their text does.
+
+### The tuner now
+
+- It seats each deal in another order (above), and its default is 12 deals a round (a multiple of 6).
+- A version replaces the current weights only if it beats them by `--margin` and by at least twice the gain's standard
+  error, taken deal by deal. With the seats evened out, 200 games a round, a 6-point margin alone would let chance
+  change a weight about one round in five.
+- Self-play run on its own now gives a game with a Hard bot 30 minutes before taking it for stuck, not 2 (the tuner
+  always allowed 15): a game of three Hards with others running at once could pass 2 minutes and drop out of the
+  results.
+
+### The look-ahead benchmarks, seats again
+
+All three look-ahead benchmarks (2026-12-07, below) sat plain Hard right after a Normal and the version looking ahead
+after a Hard, the same tilt. Allowing for it as measured here (roughly: those games had Hard at 40 tries, not 15), b8's
+look-ahead (`hardRL3`, third seat) goes from +5.9 to about +11 to +19; b10's `hardL3` (second seat) from −6.8 to about
+−4 to +5, and `hardOL3` (third seat) from −4.3 to about +1 to +9. b7 had two Normals, so these numbers don't carry over,
+but it was tilted the same way, and looking ahead won it by 7.5 regardless. So looking ahead may well help after all,
+and counting the bot's own leader in reserve (`hardR`, second seat in b8, −6.7) may not have hurt. Look-ahead stays off
+until a fair benchmark says otherwise.
+
+### Next: a fairly seated benchmark (b11)
+
+Hard as it is, Hard with the tuned weights and Hard looking 3 ahead, with a Normal, in every seating order in turn
+(`tools/bot-benchmarks/b11-variants.json`): 192 games here (seed `b11-cloud`), and 1,800 on the user's desktop
+overnight (seed `b11-ffa4`, about 5 to 6 hours with 16 at once):
+
+```bash
+node scripts/bot-selfplay.js --players 4 --games 1800 --strategies hardDefault,hardTuned,hardLookAhead,rules --decks bot --seed b11-ffa4 --parallel 16 --variants long-term-project-docs/twin-suns-fork/tools/bot-benchmarks/b11-variants.json --json b11.json
+```
+
+The 192 games here (48 deals, 8 in each seating order; 72 minutes on four cores):
+
+| | Won | Standing | Eliminated | ms an action |
+|---|---|---|---|---|
+| Hard as it is | 23.3% | −5.36 | 66 of 192 | 744 |
+| tuned weights | 21.1% | −5.03 | 59 | 761 |
+| looking 3 ahead | 31.4% | −4.03 | 47 | 927 |
+| Normal | 24.2% | −5.68 | 68 | |
+
+Deal by deal, against Hard as it is: the tuned weights −2.2 (±9.3) won, +0.3 (±1.7) standing; looking ahead +8.2
+(±8.6) won, +1.3 (±1.5) standing, and eliminated in a quarter of its games rather than a third. So the tuned weights
+gain nothing here, as the plateau suggests, and looking ahead looks like a real gain for a quarter more thinking time,
+just short of certain. The 1,800 games decide.
+
+At a table of three Hards, Hard as it is did no better than the Normal (−1.0, ±9.5): with one Hard and three Normals it
+wins 38.6% (the standing score's runs). Three Hards seem to wear each other down, which suits the Normal.
+
+---
+
+## 2026-12-07 — B4 continued: watching bots, and four ways to make Hard stronger
+
+After B4 the user asked how free-for-all wins are counted (correctly: `Game.endTwinSunsGame` follows 12.7.1, checked on
+40 games), asked for a way to watch games of bots, and chose four improvements to Hard that need no LLM: a free-for-all
+standing score, tuning the weights by self-play, looking further ahead, and learning what units are worth.
+
+### Watching a game of bots (development only)
+
+A dev user (signed in as Order66 or ThisIsTheWay, with `ENVIRONMENT=development`) starts one from the client's Test tab,
+**Watch Bots**: three or four seats, Easy, Normal or Hard each, 2v2 with four. `POST /api/start-bot-game` makes a
+private Twin Suns lobby of bots only, with the dev user as its one watcher, a spectator (`BotWatch.ts`,
+`Lobby.startBotGameAsync`):
+
+- The watcher sees every hand and resource (`game.getState(id, true)`); any other spectator sees what a spectator
+  always does. The game log names the seats `Player 1` to `Player 4`, as for every spectator.
+- A panel on the board (`BotWatchPanel`): **Pause** holds the next move (a bot already thinking finishes); **Step**,
+  while paused, has the next bot make its move at once; sliders for the wait before each move (0–5 s; the lobby's own
+  is 0.8 s), Hard's thinking time (up to 30 s), Hard's most tries (up to 400) and Hard's look-ahead (0–5, below),
+  which apply from the next move. It shows which bot is thinking, and each seat's hand and resources.
+- The bots wait for the watcher to arrive before their first move, and the lobby goes when the watcher leaves, or 20 s
+  after they lose their connection.
+- Lobby commands `setBotWatch` (`{ paused?, moveDelayMs?, maxThinkMs?, maxTries?, lookAhead? }`, each checked against
+  `BotWatchLimits`) and `stepBots`, from the watcher only; anyone else is refused `NotAllowed`.
+
+The spectator's game log used to name only two seats (`Player 1`, `Player 2`) and every other `Unknown Player`; it now
+names every seat as the server does.
+
+#### Specs
+
+- `BotWatch.spec.ts` (server, 11): seats and defaults; 2v2; the watcher sees hands and resources and another spectator
+  doesn't; waiting for the watcher; pause, step and resume; the move delay and Hard's budget; the thinking seat;
+  refused settings and steps; a non-watcher refused; a bad request and an anonymous caller refused; the lobby goes with
+  its watcher. The route is in `RouteAuthManifest.ts` (signed in, development only).
+- Client: `watchBots.test.tsx` (the request, starting and opening the board, the panel's messages and status) and
+  `SpectatorChat.test.tsx` (every seat named in a four-player log).
+
+### The free-for-all standing score
+
+The game ends after the first elimination and the most base HP wins (12.7.1), so only Hard's standing against its best
+rival decides it. The board score used to count a point of damage to any opponent's base as a point. It now weighs
+each rival's base by how they stand (`rivalBaseDamage`, `rivalFocus` in `BoardScore.ts`): a softmax over the rivals'
+base HP, so the leader's base counts most and one far behind little (6 HP behind is about a third of the leader's
+share; near the end, 2 HP). In all it is worth a point a rival, as before, only aimed at the leaders. 2v2 and games of
+two are scored as before.
+
+200 four-player games each, Hard against three Normals, the same 50 deals (seed `b6-ffa4`, `--decks bot`), each deal
+with Hard in every seat. "Standing" is Hard's base HP at the end less the most any other player has left; the
+differences are paired by deal, with 95% margins:
+
+| Hard | Won | Standing | Eliminated | Against before, won | Standing |
+|---|---|---|---|---|---|
+| before: a point a point | 33.6% | −4.38 | 22.5% | | |
+| ⅓ a rival in all | 30.2% | −5.88 | 31.0% | −3.4 (±8.6) | −1.5 (±1.5) |
+| **1 a rival (now)** | **38.6%** | −3.20 | 26.0% | +5.0 (±7.4) | +1.2 (±1.2) |
+| 4/3 a rival | 37.0% | −2.84 | 22.5% | +3.4 (±8.8) | +1.5 (±1.7) |
+
+So aiming at the leaders helps, and less damage in all hurts. Normal won 20–23% of its seats in the same games; a fair
+share is 25%. No difference is certain on its own at this size, but the two settings at or above a point a rival both
+beat the old score on every count, so the default is 1. A test position whose two rivals' bases differed by 5 HP now
+has them level: with one ahead, Hard brings that one down with its big unit rather than trade (which is fair play in
+free for all).
+
+The first run (`b6-ffa4`, the old score) also shows the earlier "no clear gain in free for all" (40 games) was noise:
+over 200 games Hard won 33.6% against a fair 25%, and was eliminated less often than Normal (22.5% against 30.5%).
+
+Self-play's summary now gives each strategy's mean standing at the end, and `--variants` runs strategies with settings
+of their own (`{ "hardS3": { "strategy": "hard", "weights": { "rivalBaseDamage": 1 } } }`), `--logs` each game's log.
+
+### Looking further ahead: no clear gain, off by default
+
+(2026-12-09: every benchmark in this section sat plain Hard in the better seat, so they understated looking ahead (see
+"Who sits after whom" above). Seated fairly, it won 10.9 points more over 1,800 games, and it is on by default now.)
+
+Hard scores each action at its end, before anyone answers it. With `lookAhead` (`HardStrategy`, off by default; a
+`--variants` setting, and a slider when watching), once it has tried its actions it plays its best few on through
+every other player's next action, each answered by Normal, and takes the best of those instead. The look-ahead's
+tries come out of the same budget: with 40 tries and a look-ahead of 3, 37 tries for the actions, then 3 played on;
+in a lobby, 60% of the time for the first and the rest for the second.
+
+A simulation now deals the other players' hands again from what the bot can't see (`game.simulate`'s `seenBy`):
+their hand cards go to the bottom of their decks, every deck is shuffled, and they draw as many again. So Hard can't
+see a card in an opponent's hand, and plays their replies against what they might hold.
+
+The first benchmark: 200 four-player games, Hard against Hard with a look-ahead of 3 at the same table, with two
+Normals (seed `b7-ffa4`, every deal from every seat; self-play thinks by tries, so it doesn't depend on the machine):
+
+| Hard | Won | Standing | Eliminated |
+|---|---|---|---|
+| without look-ahead | 27.5% | −4.95 | 28.5% |
+| look-ahead 3 | 35.0% | −3.28 | 20.0% |
+| difference, paired by deal | +7.5 (±10.0) | +1.67 (±1.86) | |
+
+It takes 1.15 s per action rather than 0.94 s (on a loaded machine).
+
+Looking ahead also showed two blind spots, each of which the test positions caught with a look-ahead of 3 (Hard got 4
+of the 11 wrong):
+
+- **Lines played to different lengths.** A pass for the phase was played on to the phase's end, since the bot's next
+  action never came, while any other action stopped after one reply each. Seeing further made passing look better
+  whenever rivals had units to trade with each other. Every line now stops once everyone else has had an action.
+- **A leader yet to deploy was worth nothing.** So an opponent who deployed theirs in reply seemed to gain a whole
+  unit from nothing, and whatever made them deploy (clearing their board, say) looked bad, though their leader would
+  deploy soon anyway. An opponent's leader that can still deploy, and that they can afford, now counts half its value
+  as a unit (`leaderInReserve`), so deploying gains them the other half. At first every leader counted so, the bot's
+  own too; Hard then put off deploying its own leader and won less (below), so only opponents' count.
+
+With both fixed, one position still went the other way with a look-ahead: Hard defeated a Battlefield Marine with
+Vanquish rather than the AT-ST beside it, because then the AT-ST's owner attacked the third player rather than deploy
+their leader. That's a fair reading of free for all one action ahead, so the position is now two-player, where the
+AT-ST can only threaten the bot (Hard and Normal both defeat it).
+
+The second benchmark, with both fixes: Hard as before, Hard with every leader in reserve counted (`hardR`), and that
+with a look-ahead of 3 (`hardRL3`), at one table with a Normal; 320 four-player games, 80 deals (seeds `b8-ffa4`,
+`b8b-ffa4`). Paired by deal, win share:
+
+| | Won | Against Hard as before | Against `hardR` |
+|---|---|---|---|
+| Hard as before | 27.2% | | |
+| `hardR` | 20.5% | −6.7 (±6.5) | |
+| `hardRL3` | 33.1% | +5.9 (±7.6) | **+12.7 (±7.5)** |
+| Normal | 19.2% | −8.0 (±6.8) | |
+
+Counting the bot's own leader in reserve held Hard back (−6.7), which is why only opponents' count now. Looking ahead
+beat Hard held back the same way by 12.7, and I first read that as a clear gain and made it the default; but against
+plain Hard it was +5.9 (±7.6), not certain.
+
+The third benchmark decided it: Hard as before (no leaders in reserve, no look-ahead), Hard looking 3 ahead
+(`hardL3`), and that with opponents' leaders in reserve (`hardOL3`), at one table with a Normal; 200 four-player
+games, 50 deals (seed `b10-ffa4`):
+
+| | Won | Won, against Hard as before | Standing | Standing, against Hard as before | Eliminated | ms an action |
+|---|---|---|---|---|---|---|
+| Hard as before | 31.2% | | −5.55 | | 33.0% | 750 |
+| `hardL3` | 24.3% | −6.8 (±8.1) | −5.53 | +0.02 (±1.64) | 30.0% | 886 |
+| `hardOL3` | 26.8% | −4.3 (±7.8) | −4.61 | +0.94 (±1.78) | 25.5% | 884 |
+| Normal | 17.7% | | −6.81 | | 35.5% | |
+
+(`hardOL3` against `hardL3`: +2.5 (±6.7) won, so counting opponents' leaders in reserve doesn't hurt.)
+
+Over the three benchmarks, looking ahead wins about as often as not (+7.5, +5.9, −6.8), is eliminated a little less,
+and thinks about a fifth longer. So it is off by default, and stays an option to try (the watching panel's slider is
+the quickest way to see what it does). Why it gains so little is an open question: one reply each may be too short a
+horizon to judge by, the replies are Normal's (a person or Hard answers differently), and its extra tries come out of
+the same budget. A look-ahead that pays would likely need the board score to see further on its own (what an
+exhausted unit will do next round, what a hand of cards is likely to hold) rather than more play-outs.
+
+Hard by default is now Hard as before with opponents' leaders in reserve counted. Without a look-ahead that almost
+never changes a choice: the reserve is the same after every action the bot can take, unless the action changes an
+opponent's resources or whether their leader can still deploy.
+
+### Tuning the weights by self-play
+
+(2026-12-08: the first night's run and what it found are in "The overnight tuning" above; the tuner now seats each
+deal in another order and needs a gain to beat chance.)
+
+`npm run bot-tune` (`scripts/bot-tune.js`) tunes the board score's weights one at a time: Hard as it is, Hard with
+the weight raised and Hard with it lowered (by `--step`, 1.5 to start) play at the same four-player table, with a
+Normal in the fourth seat, every deal once from each seat. The version that wins most replaces the current weights if
+it beats them by `--margin` (4 points of win share); after a pass over every weight with no change, the step shrinks to
+its square root. `--out` keeps the weights reached and every round's result, so a run stopped part way goes on from
+there; each round's games are in `<out>-rounds/`.
+
+```bash
+npm run build
+```
+
+```bash
+npm run bot-tune -- --out tune.json --deals 50 --parallel 4 --weights handCard,readyAttack,threat,initiative
+```
+
+It needs a lot of games. A round of 50 deals is 200 games; with Hard at 15 tries an action (`--hard`, smaller than a
+lobby's 40 so a round doesn't take all day) that is roughly 30–45 minutes on four free cores, and a pass over every
+weight most of a night. Below about 200 games a round, a 4-point margin is within the noise: the demo run here
+(10 deals, 40 games) kept `handCard` at 2 (38% of the wins, against 22% at 3 and 29% at 1.33), which shows the tool
+working, not that 2 is right. The first proper run is one for a machine left running overnight; the weights it finds
+go into `DEFAULT_BOARD_SCORE_WEIGHTS` by hand, after a benchmark against the old ones (as below).
+
+### Learned unit values: tried, not reliable enough to use
+
+The board score values a unit in play by its power, HP and a few keywords, never by what its text does. To learn what
+each unit is worth beyond that, `scripts/bot-learn-unit-values.js` fits a ridge regression to self-play recorded with
+`--round-ends` (self-play now records every player's board at the end of every round: base HP, hand, resources and
+units). Each player at each round's end is a sample; it predicts how the player's game ended (their final base HP less
+the others' mean) from their base HP, their units' stats value, hand and resources (each against the others' mean),
+their deck, and a count for each unit. A unit's learned value is its own term over the stats' term, in the board
+score's points; the board score adds it to the unit's value, times the weight `learnedUnitValue`.
+
+From 1,500 four-player games of Normal (`--decks bot`, seed `units1`; 46,656 samples, 190 units seen 40 times or more):
+
+- The outcome is mostly base HP: its term is 0.81 a point; a card in hand is worth 0.22, a resource 0.14, and a point of
+  stats value only 0.03 (a unit of stats value 6 is about 0.2 HP at the end).
+- The units' own terms add almost nothing on games kept out of the fit: 22.9% of the outcome explained without them,
+  23.2% at best (pulled hardest towards 0).
+- Fitted on the odd games and on the even games apart, the two halves agree on the units' values by a correlation of
+  only 0.27 to 0.31, however hard they are pulled towards 0. Mostly noise, then: and since a point of stats is worth so
+  little, dividing by it blows the noise up to values such as +31.7 for Lom Pyke and −17 for Anakin Skywalker.
+
+So `learnedUnitValue` stays 0 and `LearnedUnitValues.ts` empty. The script now reports the halves' agreement and writes
+the values only when it is at least 0.6 (`--force` overrides). By the usual estimate (Spearman–Brown) that takes about
+four times the games, some 6,000, which is a few hours of Normal self-play on a free machine:
+
+```bash
+node scripts/bot-selfplay.js --players 4 --games 6000 --strategies rules --decks bot --round-ends --json units.json
+```
+
+```bash
+node scripts/bot-learn-unit-values.js --from units.json --write
+```
+
+Even then, values learned from Normal's games say what a unit was worth to Normal, and a linear model can't see that a
+unit is worth more next to another or late in the game. That, and that the user's own point stands (hundreds of cards,
+all contextual), is why this is the least promising of the four.
+
+### A crash self-play found
+
+Fortune and Glory's bounty ("a friendly unit captures a non-leader unit"), collected by a player with no unit, checked
+the capture with no captor and threw (game `b6-ffa4-18`). A capture without a captor now captures nothing
+(`CaptureSystem`), with a Fortune and Glory spec.
+
+---
+
+## 2026-12-07 — B4: Hard bots
+
+A third level beside Easy and Normal (`BotStrategyName.Hard = 'hard'`, `HardStrategy.ts`). At the start of each of its
+actions Hard plays its actions out in a simulation of the game, scores the board each one leads to, and takes the best.
+Everywhere else (follow-up prompts, resourcing, mulligan, setup) it answers as Normal does. The handoff was
+`B4-HARD-BOTS-HANDOFF.md`; all five of its steps are done.
+
+### How Hard chooses (step 4)
+
+1. It lists its actions (cards, abilities, attacks, claims) and orders them as Normal ranks them (`rankActions`).
+2. It plays each out with `Game.simulate`: Normal answers everything that follows, its own follow-up prompts and the
+   other players', until the next action window opens or the phase ends. Then it scores the board (`BoardScorer`), and
+   the simulation puts the game back.
+3. Once every action has had a try, it tries other answers to the first follow-up prompts of the best actions so far
+   (which unit to attack, which arena, which target): up to 6 other answers at a prompt, 3 answers deep.
+4. It stops after 40 tries or 3 s of thinking, whichever comes first, and takes the best score. A tie goes to Normal's
+   order.
+
+It sees no more than a player. A simulation reseeds the game's randomness and shuffles every deck, so it can't foresee a
+draw or a random effect, and the board score counts the cards in a hand, not what they are. Every try of one decision
+gets the same seed, so luck doesn't decide between them.
+
+In a lobby it thinks in slices, one try per task of the lobby's scheduler (`LobbyBotDriver`), so the server gets on with
+other lobbies and other players' messages in between. A new state sent meanwhile waits until the bot is done. If the
+game moves on while it thinks (a concession, an undo, someone leaving), it drops what it found and looks again. When
+the lobby goes or the server shuts down, it stops: its next slice is cancelled, and the move with it, rather than hold
+either up. A game with action timers can't be simulated, so there Hard plays as
+Normal (bots only sit in private lobbies, which have no timers).
+
+### Step 1: measuring
+
+- **Test positions** (`HardPositions.spec.ts`): 11 boards with a known right answer for the bot's next action. Normal
+  gets 7 right. It deploys its leader instead of claiming Blast to defeat both enemy bases and win; plays Superlaser
+  Blast though it costs it four units for one; aims Bombing Run at the first arena offered, whoever's units are there;
+  and plays Repair with nothing to repair. Hard gets all 11 right.
+- **Time per decision**: the self-play summary gives each strategy's mean time to decide, the mean over its action
+  windows, and the slowest answer.
+- **The seat-1 advantage** seen in B2 doesn't show with the bots' decks and the fixed Normal. All four seats Normal,
+  `--decks bot`:
+  - 4 players, free for all, 200 games (seed `b4-seat-4p`): wins by seat 48.5, 48.5, 58.0 and 43.0 of 198; by place
+    in the first round's turn order 46.0, 50.7, 39.5 and 61.8. Neither is far from even (p ≈ 0.5 by seat, ≈ 0.15 by
+    place).
+  - 2v2, 120 games (seed `b4-seat-2v2`): the team of seats 1 and 3 won 58, the other 62; the team with the initiative in
+    the first round won 65 of 120.
+  - The 4-player run found a crash (seeds `b4-seat-4p-26` and `-52`): Normal took the attack-target prompt for the unit
+    it had chosen to attack with after that unit had left play (Obi-Wan defeated, then Depa Billaba's Ambush). Fixed. A
+    bot that throws now ends its self-play game as crashed, with the error, rather than killing the run.
+
+### Step 2: the sandbox
+
+`game.simulate(run, { seed })` plays a "what if" on the live game and puts it back. It takes a snapshot of its own
+whatever the lobby's undo mode, runs `run`, rolls the game back and reopens the active player's action window, as after
+an undo. While it runs, no chat line or alert pushes a state, no animation is recorded, an error the game reports is
+kept for the result rather than sent on, and a game that ends hasn't ended (play stops there, as at a game's end). No
+snapshot is taken or rolled back to, so the undo history and everyone's undo stay as they were. Afterwards the random
+generator, the chat, the last played card, the client's UI properties and who has been prompted are as they were. It
+only starts at the start of an action, in its action window, never inside another simulation.
+
+Bug reports from a game of three or four players now carry the board: capturing it refused any game without exactly two
+players (the "invalid number of players: 4" in the rollback log).
+
+### Step 3: the board score
+
+`BoardScorer` scores a board for the bot's side, in Normal's points (about one point per point of base damage), against
+the board it is choosing on. Its parts:
+
+| Part | Counts | Weight |
+|---|---|---|
+| outcome | the game won or lost (a shared win half) | 100 |
+| bases | damage dealt to opponents' bases; damage taken by the bot's side's | 1 a point early on; once the end is near, Normal's weights (who is ahead, whose base is lowest). Own side ×1.5 on the lower base in 2v2 near the end |
+| | a base defeated | an opponent's as Normal values it; the bot's side's −30 |
+| units | each unit in play by Normal's `unitValue`, the bot's side's for it, opponents' against | 1 |
+| | a non-token upgrade | 1 |
+| potential | a ready unit's power, the bot's side, while its player can still act this phase | 0.5 |
+| | a ready resource of the bot's, while it can still act | 0.3 |
+| | a card in the bot's hand / a teammate's / an opponent's (against) | 2 / 1 / 1 |
+| counters | the initiative | 4 |
+| threats | an opponent's ready power that can still reach the bot's side this phase (free for all, the bot's share) | −1 |
+
+Early on a point of base damage is a point: Normal's weights would rate base damage above trading units, which matters
+more then. An action that ends the action phase is scored as the phase ends, before the regroup phase draws and readies.
+
+### Step 5: results
+
+Self-play with the bots' decks (`--decks bot`: the four Twin Suns precons, one per seat), each deal played once with
+Hard in every seat. In self-play Hard's budget is its 40 tries only (its clock stands still), so a game replays exactly.
+
+**2v2, Hard and Normal against two Normals** (a fair share is 50%):
+
+| Run (seed `b5-base`, the same 30 deals each) | Games | Hard's team won |
+|---|---|---|
+| the weights above, before the phase-end fix | 120 | **96 = 80.0%** (±7.2) |
+| with the phase-end fix (committed) | 120 | 95 = 79.2% (±7.3) |
+| a card in hand worth 1 point rather than 2, with the fix | 120 | 95 = 79.2% (±7.3) |
+
+The phase-end fix changed the outcome of one deal in 120: an action that ends the phase is rarely Hard's best. Hard's
+team won 23 to 25 of 30 from each seat, and with each precon: 30 of 30 with Master and Apprentice, 27 with Aggressive
+Negotiations, 20 with Against the Odds and 19 with Blood Brothers.
+
+Valuing a card in hand at 1 point rather than 2, to make Hard readier to play cards, changed the outcome of 10 deals,
+5 each way: no difference these runs can see, so the weights stay as they are. Telling apart variants a few points
+apart would take several hundred games each.
+
+**Claims and cards played** (the B3.5 playtest's complaint about Normal), counted by a scratch script over the first 8
+of these games: Hard claimed a counter with a playable card in hand in 1.5% of its action windows (Normal 0.5%), and
+never at its first action of the game (0 of 8; Normal 0 of 24). It plays 1.25 cards from hand a round, Normal 1.41.
+
+**Free for all, Hard against Normals** (with the fix), too few games to tell:
+
+| Run | Games | Hard won | Fair share |
+|---|---|---|---|
+| 4 players (seed `b5-ffa4`) | 40 | 8 = 20.0% (±12.4) | 25% |
+| 3 players (seed `b5-ffa3`) | 30 | 13 = 43.3% (±17.7) | 33.3% |
+
+So Hard is no clear gain in free for all yet, probably because of how the score weighs bases there. The game ends after
+the first elimination and most base HP wins (12.7.1), so only the bot's standing against its best rival counts, and
+damage to one opponent helps the others as much. Early on the score counts every point of damage to any opponent as a
+point, the same as a point of its own base. Weighing an opponent's base by how they stand (as Normal does near the end)
+is the next thing to try, with runs of a few hundred games.
+
+**Time to decide** (2v2 baseline): Hard 0.79 s per action on average (4,309 actions), 0.31 s per answer over all its
+answers, slowest 4.4 s with four games at once on four cores. In a lobby the 3 s budget caps it. Normal: 0.37 ms per
+action.
+
+**A crash it found:** in game `b5-base-11` Fives, I Have Proof was rescued when its captor was defeated, and its
+pre-enter-play ability threw (no player: a rescue by the rules runs in the game's own context). It now resolves for the
+unit's owner (`PutIntoPlaySystem`, with a Fives spec).
+
+### Running the benchmark
+
+```bash
+npm run build
+npm run bot-selfplay -- --teams --games 120 --strategies hard,rules,rules,rules --decks bot --seed b5-base --parallel 4 --game-timeout 900 --json hard.json
+npm run bot-selfplay -- --players 4 --games 40 --strategies hard,rules,rules,rules --decks bot --seed b5-ffa4 --parallel 4 --game-timeout 900
+```
+
+About 18 minutes for the 120 games on four cores. `--replay b5-base-11 --strategies hard,rules,rules,rules --teams
+--decks bot` replays one game.
+
+### Specs
+
+- `HardPositions.spec.ts`: the 11 positions (Hard).
+- `GameSimulation.spec.ts`: the board, the chat and every player's state come back exactly (2 players, free for all,
+  2v2); nothing is sent while it runs; an error is kept; a throw is put back; a game that ends in it hasn't ended, and
+  play stops there; it can't foresee a shuffle; it only starts in an action window, never nested; undo history and undo
+  by request are untouched.
+- `BoardScore.spec.ts`: obvious changes score the right way round (a unit defeated, lost, damaged; base damage early and
+  near the end; 2v2 bases and the win; hand sizes; ready units only while they can still act, and not once the phase is
+  over; threats; the initiative).
+- `HardStrategy.spec.ts`: the board is unchanged after thinking and its answer can be sent; nothing is pushed while it
+  thinks; it thinks in slices with the board as it was at each; it gives up when the game moves on; it stops at its time
+  and at its most tries; outside its action window it answers as Normal.
+- `LobbyBotDriver.spec.ts` and `Bots.spec.ts` (server), on the virtual clock: two Hard bots answer within their time; a
+  person's message gets in while one thinks; a concession while it thinks, and the game ends with the phase; the last
+  person leaving meanwhile; the server shutting down meanwhile.
+- `BugReportSerialization.spec.ts`: games of three and four players, and 2v2.
+- Client: `botSeats.test.tsx` offers Hard and shows a Hard bot's seat.
+
+---
+
+## 2026-12-07 — B3.5: decks that fit, a deck for a bot, and resourcing like a player
+
+The fixes for what the 2v2 playtest showed (`ROADMAP.md` B3.5).
+
+- **Decks that fit.** `buildTestDecklist` takes `fitToLeaders`: deck cards only from what the leaders and base cover (no
+  aspect penalty) and whose abilities are implemented, about 65% units, 20% events and 15% upgrades, spread over a
+  cost curve of mostly 2 to 4 (`fittedCostCurve`). Over 20 Twin Suns decks no card carries a penalty, and 56% cost 3 or
+  less, against 30% with random picks. `chooseBotDecklist` (`game/bots/BotDecks.ts`) gives a lobby bot a ready-made
+  deck when one is legal in the lobby, a different one from the other bots while there is one, and otherwise a deck
+  built this way. The ready-made decks, `readyMadeBotDecks`, are the four 2026 Twin Suns precons (Aggressive
+  Negotiations, Master and Apprentice, Blood Brothers, Against the Odds), copied from the swudb.com lists the user sent
+  (`TwinSunsPrecons.ts`, which links them). Each is legal in Twin Suns and Faux Suns in every card pool, and every card
+  in them is implemented. swudb writes some set codes with two digits (`TS26_02`); they are stored padded (`TS26_002`),
+  as the validator would make them.
+- **A deck for a bot.** `POST /api/lobby/:lobbyId/change-bot-deck` (`Lobby.changeBotDeck`): the lobby's owner gives a bot
+  a decklist or a deck link, between games. Only a deck legal as it stands is taken, since a bot can't fix one. In the
+  client a bot's seat has a Deck button for the owner, which takes a link from any site the deck import takes, or JSON.
+- **Resourcing** (`resourcePreference`), by the user's rundown below.
+- **Self-play** `--decks bot` deals the decks a bot gets in a lobby. The default, `random`, still deals random decks:
+  they bring more different cards into play, which is what a crash hunt wants.
+
+### How a player resources
+
+The user's rundown (2026-12-07), which the bot now follows (`GameStage`: early is up to 3 resources, mid 4 to 6, late 7
+or more):
+
+1. **Early:** resource the big cards you can't play for several turns (cost 6 or more). If everything is low (4 or
+   less), resource events or upgrades. Units are the main priority.
+2. **Mid game:** with a lot of units on the board, keep more events and upgrades; with very few or none, prioritise
+   units. It depends a lot on the cards' text (the bot doesn't read that yet).
+3. **Late:** keep the bigger units and resource the little ones. But with no units on the board, keep a card you can
+   play this turn rather than one too big to play, so you have something to do.
+
+### Results
+
+16 self-play 2v2 games each, all four seats Normal, measured by a scratch script on the bot's choices:
+
+| | before (old code, random decks) | after (bot decks, new resourcing) |
+|---|---|---|
+| cards played from hand per bot per round | 1.18 | 1.33 |
+| rounds in which the bot played a card | 90% | 92% |
+| first rounds in which it played a card | 78% | 86% |
+| claimed a counter with a playable card in hand | 2% of action windows | 2% |
+
+With the precons (added after the user sent them; 16 more games, the four precons dealt in each): 1.45 cards a
+round, a card in 92% of rounds and 89% of first rounds, a claim with a playable card in 1% of windows.
+
+On the same hands, the old rule and the new one compared: early on, the new one resources a unit it could play next
+round 3% of the time, the old one 7%. Mid and late game it resources more playable units than the old rule did (62% of
+mid-game picks, 97% late), which is the rundown: spare units when the board has many, and the little units late.
+
+A 16-game crash check with `--decks bot` (Normal against Easy, rotated): all ended, no errors, Normal's team won all 16.
+
+### Specs
+
+- `BotDecks.spec.ts`: the precons are legal, 80 cards each and fully implemented, and four bots get four different
+  ones; decks built for a bot are legal, cost no aspect penalty, use only implemented cards, and have the mix;
+  ready-made decks are used when legal, passed over when not, and shared only when there are too few.
+- `TestDecklistBuilder.spec.ts`: a deck built around its leaders is legal in every format and card pool the client
+  offers.
+- `RulesOfThumbStrategy.spec.ts`: one spec per stage of the rundown.
+- `Bots.spec.ts` (server): the owner gives a bot a deck, which everyone sees and the bot plays next game; an illegal
+  deck is refused and the bot keeps its own; only the owner, a player in the lobby, for a bot, between games.
+- `SelfPlay.spec.ts`: a game with the bots' decks. Client: `botSeats.test.tsx`.
+
+---
+
+## 2026-12-07 — The 2v2 playtest, and scoping Hard bots
+
+The group played a few 2v2 games, three people and one Normal bot, and long combos resolved without a problem. Their
+verdict on the bot: it attacks decently, but hardly ever plays a card. On turn one it claimed a counter with a card in
+hand. It also resources units it could have played. They are happy for a bot to think up to about 4 seconds, and want
+Hard as a new level beside Easy and Normal. The plan is in `ROADMAP.md`, B3.5 and B4. These measurements are from
+scratch scripts, not committed:
+
+- **The bots' decks.** A bot in a lobby gets `buildTestDecklist` with random picks: random leaders, base and cards, with
+  no regard to aspects. Over 40 such Twin Suns decks, 58% of the cards carry an aspect penalty, +1.4 cost on average,
+  and only 32% cost 3 or less after it. A teammate sees the bot's hand at its printed costs, but the bot pays the
+  penalty, so on turn one it often has nothing it can afford.
+- **Normal plays what it can afford.** In 8 self-play 2v2 games (1,251 action windows), a bot claimed a counter with an
+  affordable card in hand 12 times in 680 turns. Each time it had picked the card, found no target worth it (Shoot Down,
+  Follow Me, Unleash Rage) and backed out, after which it skips the card for the round, or the card was an upgrade with
+  no unit to go on.
+- **Random answers are rare.** Over 16 self-play 2v2 games (6,083 decisions), Normal fell back to a random answer 18
+  times (0.3%), on a few deck-search prompts (`perCardButton`) and "Choose an option from the list". Its weak play is
+  judgement, not prompts it can't read.
+- **Lookahead is affordable.** Mid-game 2v2 boards at round 5 (three games): the bot had 8–11 actions to choose from.
+  Playing one out took 7–90 ms and rolling it back with the undo machinery 15–50 ms, so 0.3–0.8 s for all of them.
+  After a rollback the board is exactly as before. The differences are one extra chat line, the undo's own message,
+  and a prompt flag. Rollback restarts the pipeline at the start of an action and rebuilds the action window with a
+  new prompt id, so a choice is found again by its card or button after each one. The rollback log entry can't capture a
+  4-player game's state ("invalid number of players: 4").
+
+---
+
 ## 2026-12-06 — Bots on 2v2 teams
 
 The group is three, so a 2v2 game needs one bot (ROADMAP 8a). A lobby could already seat bots on teams (step 5), but a

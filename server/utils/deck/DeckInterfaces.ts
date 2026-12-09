@@ -4,7 +4,7 @@ import type { Card } from '../../game/core/card/Card';
 import type { ILeaderCard } from '../../game/core/card/propertyMixins/LeaderProperties';
 import type { ITokenCard } from '../../game/core/card/propertyMixins/Token';
 import type { GameObjectId } from '../../game/core/GameObjectUtils';
-import type { CardPool, SwuGameFormat } from '../../game/core/Constants';
+import type { Aspect, CardPool, CardType, SwuGameFormat } from '../../game/core/Constants';
 
 export interface ISwuDbFormatCardEntry {
     id: string;
@@ -112,6 +112,16 @@ export interface IDeckbuildingCandidates {
 
     /** Units, events and upgrades: the cards that go in the deck or the sideboard. */
     deckCards: string[];
+}
+
+/** What a deck builder needs to know about a candidate card (see `DeckValidator.getDeckbuildingCardInfo`). */
+export interface IDeckbuildingCardInfo {
+    type: CardType;
+    aspects: Aspect[];
+
+    /** The printed cost, before any aspect penalty; 0 for a card with none. */
+    cost: number;
+    implemented: boolean;
 }
 
 export enum DecklistLocation {

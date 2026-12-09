@@ -19,7 +19,9 @@ import {
 } from 'perf_hooks';
 import { jsonOnlyLogger, logger } from '../logger';
 import type { IScriptedGameOptions } from './Lobby';
-import { Lobby, MatchmakingType } from './Lobby';
+import { BotDeckChangeRefusal, Lobby, MatchmakingType } from './Lobby';
+import type { IBotGameRequest } from './BotWatch';
+import { parseBotGameRequest } from './BotWatch';
 import Socket from '../socket';
 import type { AuthenticatedUser, User } from '../utils/user/User';
 import * as env from '../env';
@@ -1676,22 +1678,12 @@ export class GameServer {
         // The caller must be a Player currently in `:lobbyId`.
         app.post('/api/lobby/:lobbyId/change-deck', this.buildAuthMiddleware('lobby-change-deck'), async (req, res, next) => {
             try {
-                const { lobbyId } = req.params;
                 const { deck, swudbLink } = req.body;
                 const user = req.user as User;
 
-                const mapping = this.userLobbyMap.get(user.getId());
-                if (!mapping || mapping.lobbyId !== lobbyId || mapping.role !== UserRole.Player || this.isAnonymousUserClaimingAuthenticatedId(user)) {
-                    return res.status(403).json({
-                        success: false,
-                        error: 'Not a player in this lobby',
-                        errorCode: 'NotLobbyMember',
-                    });
-                }
-
-                const lobby = this.lobbies.get(lobbyId);
+                const lobby = this.findLobbyOfPlayer(user, req.params.lobbyId, res);
                 if (!lobby) {
-                    return res.status(404).json({ success: false, error: 'Lobby not found' });
+                    return;
                 }
 
                 const resolvedDeck = await this.resolveDeckInputAsync({ deck, swudbLink }, res);
@@ -1709,6 +1701,48 @@ export class GameServer {
                 }
             } catch (err) {
                 logger.error('GameServer (lobby-change-deck) Server error :', err);
+                next(err);
+            }
+        });
+
+        // Track B: the lobby's owner gives a bot a deck, as `change-deck` gives a player theirs: a decklist, or a
+        // supported deck link to be fetched server-side (see Lobby.changeBotDeck)
+        app.post('/api/lobby/:lobbyId/change-bot-deck', this.buildAuthMiddleware('lobby-change-bot-deck'), async (req, res, next) => {
+            try {
+                const { botId, deck, swudbLink } = req.body;
+                const user = req.user as User;
+
+                const lobby = this.findLobbyOfPlayer(user, req.params.lobbyId, res);
+                if (!lobby) {
+                    return;
+                }
+                if (typeof botId !== 'string') {
+                    return res.status(400).json({ success: false, error: 'No bot id provided', errorCode: BotDeckChangeRefusal.NoSuchBot });
+                }
+
+                const resolvedDeck = await this.resolveDeckInputAsync({ deck, swudbLink }, res);
+                if (!resolvedDeck) {
+                    return;
+                }
+
+                const { refusal, importDeckErrors } = lobby.changeBotDeck(user.getId(), botId, resolvedDeck);
+                switch (refusal) {
+                    case undefined:
+                        lobby.sendLobbyState();
+                        return res.status(200).json({ success: true });
+                    case BotDeckChangeRefusal.NotLobbyOwner:
+                        return res.status(403).json({ success: false, error: 'Only the lobby\'s owner may change a bot\'s deck', errorCode: refusal });
+                    case BotDeckChangeRefusal.NoSuchBot:
+                        return res.status(400).json({ success: false, error: 'No bot in this lobby has that id', errorCode: refusal });
+                    case BotDeckChangeRefusal.GameInProgress:
+                        return res.status(400).json({ success: false, error: 'A bot\'s deck is changed between games', errorCode: refusal });
+                    case BotDeckChangeRefusal.IllegalDeck:
+                        return res.status(400).json({ success: false, error: 'The deck is not legal in this lobby', errorCode: refusal, importDeckErrors });
+                    default:
+                        Contract.fail(`Unknown bot deck change refusal: ${refusal}`);
+                }
+            } catch (err) {
+                logger.error('GameServer (lobby-change-bot-deck) Server error :', err);
                 next(err);
             }
         });
@@ -2709,6 +2743,29 @@ export class GameServer {
             }
         });
 
+        // a game of bots for the signed-in user to watch, seeing every hand (see BotWatch.ts)
+        app.post('/api/start-bot-game', authMiddleware(this, 'start-bot-game', undefined, true), async (req, res, next) => {
+            try {
+                if (!this.areGamesEnabled()) {
+                    return this.sendGamesDisabledResponse(res);
+                }
+                const request = parseBotGameRequest(req.body);
+                if (!request) {
+                    return res.status(400).json({ success: false, message: 'Expected three or four bot strategies, and teams only with four' });
+                }
+                const user = req.user as User;
+                if (!this.canUserJoinNewLobby(user)) {
+                    return res.status(403).json({ success: false, message: 'User is already in a game' });
+                }
+
+                const lobby = await this.startBotGameAsync(user, request);
+                return res.status(200).json({ success: true, lobbyId: lobby.id });
+            } catch (err) {
+                logger.error('GameServer: Error in start-bot-game:', err);
+                next(err);
+            }
+        });
+
         // deletes all cosmetics from the database
         app.delete('/api/cosmetics', this.buildAuthMiddleware('clear-all-cosmetics', ServerRole.Admin), async (req, res, next) => {
             try {
@@ -2929,6 +2986,30 @@ export class GameServer {
 
     public getUserLobbyId(userId: string): string | undefined {
         return this.userLobbyMap.get(userId)?.lobbyId;
+    }
+
+    /**
+     * The lobby `lobbyId`, for a route only a player in it may use. When the caller is not a player there, or there is
+     * no such lobby, writes the error response to `res` and returns `null` so the caller can short-circuit.
+     */
+    private findLobbyOfPlayer(user: User, lobbyId: string, res: express.Response): Lobby | null {
+        const mapping = this.userLobbyMap.get(user.getId());
+        if (!mapping || mapping.lobbyId !== lobbyId || mapping.role !== UserRole.Player || this.isAnonymousUserClaimingAuthenticatedId(user)) {
+            res.status(403).json({
+                success: false,
+                error: 'Not a player in this lobby',
+                errorCode: 'NotLobbyMember',
+            });
+            return null;
+        }
+
+        const lobby = this.lobbies.get(lobbyId);
+        if (!lobby) {
+            res.status(404).json({ success: false, error: 'Lobby not found' });
+            return null;
+        }
+
+        return lobby;
     }
 
     private fetchDeckLinkAsync(deckLink: string): Promise<ISwuDbFormatDecklist> {
@@ -3170,6 +3251,33 @@ export class GameServer {
         this.lobbies.set(lobby.id, lobby);
         this.setUserLobbyMapping(player1, lobby.id, UserRole.Player);
         this.setUserLobbyMapping(player2, lobby.id, UserRole.Player);
+        return lobby;
+    }
+
+    /** Development: a private Twin Suns lobby whose game of bots `watcher` watches as a spectator ({@link Lobby.startBotGameAsync}) */
+    private async startBotGameAsync(watcher: User, request: IBotGameRequest): Promise<Lobby> {
+        const lobby = new Lobby(
+            'Bot Game',
+            MatchmakingType.PrivateLobby,
+            SwuGameFormat.TwinSuns,
+            GamesToWinMode.BestOfOne,
+            CardPool.Unlimited,
+            this.cardDataGetter,
+            this.deckValidator,
+            this,
+            this.discordDispatcher,
+            this.scheduler,
+            this.config,
+            this.testGameBuilder
+        );
+        try {
+            await lobby.startBotGameAsync(watcher, request.strategies, request.teams);
+        } catch (error) {
+            lobby.cleanLobby();
+            throw error;
+        }
+        this.lobbies.set(lobby.id, lobby);
+        this.setUserLobbyMapping(watcher, lobby.id, UserRole.Spectator);
         return lobby;
     }
 
