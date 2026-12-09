@@ -39,10 +39,8 @@ describe('Test decklists', function () {
         });
 
         it(`are legal for ${format} with the ${cardPool} card pool when built around their leaders`, function () {
-            try {
-                DeckValidator.getLegalSets(format, cardPool);
-            } catch (error) {
-                pending(`the set catalog has no ${format}/${cardPool} card pool right now: ${error.message}`);
+            if (!hasTestDecklistLeadersAndBase(validator, format, cardPool)) {
+                pending(`the ${format}/${cardPool} card pool has no legal leader and base right now`);
             }
 
             const decklist = buildTestDecklist(validator, { format, cardPool, fitToLeaders: true, randomness: new Randomness(format) });
