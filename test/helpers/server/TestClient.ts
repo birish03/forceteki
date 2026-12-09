@@ -107,6 +107,9 @@ export interface IHandCard {
     uuid: string;
     name: string;
 
+    /** Whether the card can be chosen in the prompt the player is answering. */
+    selectable?: boolean;
+
     /** Whether the player has the card selected in the prompt they are answering, where it can be selected. */
     selected?: boolean;
 }
