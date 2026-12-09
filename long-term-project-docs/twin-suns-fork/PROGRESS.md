@@ -16,6 +16,31 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-09 — Session 17: the tuned weights are the defaults (Track B, B4.5)
+
+The user ran b12 overnight (1,800 games, Hard looking ahead) and sent its results; the pull requests from Session 16
+(forceteki #11, forceteki-client #8) were merged, so both branches restarted from `main`. Details in
+`TRACK-B-BOTS.md`, 2026-12-09, "b12".
+
+### Done
+- **The tuned weights are the defaults** (`rivalBaseDamage` 1.5, `readyAttack` 0.75): with looking ahead they won
+  5.4 points more (±3.1) than Hard as it was, +1.2 standing (±0.6), for the same thinking time. `readyAttack` 0.75
+  alone gained no more than chance (+1.1, ±3.1), so the gain is `rivalBaseDamage`'s.
+- **Two test positions are two-player now:** with a third player, Hard at 1.5 hits a rival's healthy base rather than
+  take a free trade, the choice that won more in self-play. In a game of two it still takes the trade.
+- The board score spec checks a rival's base by the weight, not by its old value.
+
+### Checked
+- Every bot spec (110) and the test positions pass; the whole non-game suite (1,483) passes; eslint on the bots and
+  their specs; validate-specs.
+
+### Next
+- **A pull request** to bring these weights into `main` (the user's call).
+- **Playtest Hard** with the group; the odd moves they find become test positions.
+- **What the score counts:** units valued by their text, not only their stats.
+
+---
+
 ## 2026-12-09 — Session 16: Hard looks ahead by default (Track B, B4.5)
 
 The user ran b11 overnight (1,800 games, seated fairly) and sent its results. Details in `TRACK-B-BOTS.md`,

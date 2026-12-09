@@ -17,6 +17,42 @@ npm run bot-selfplay -- --games 12 --players 4
 
 ---
 
+## 2026-12-09 — b12: the tuned weights, looking ahead
+
+The user ran b12 overnight on their desktop: Hard as it is now (looking 3 ahead), with both tuned weights
+(`rivalBaseDamage` 1.5, `readyAttack` 0.75), and with `readyAttack` 0.75 alone, with a Normal; 1,800 four-player games
+(450 deals, 75 in each seating order; seed `b12-ffa4`, 16 at once, about 4 hours, every game ended, no errors):
+
+| | Won | Standing | Eliminated | ms an action |
+|---|---|---|---|---|
+| Hard looking ahead | 25.9% | −5.27 | 29.6% | 1,378 |
+| both tuned weights | **31.3%** | **−4.07** | 26.2% | 1,387 |
+| `readyAttack` 0.75 alone | 27.0% | −5.25 | 30.3% | 1,378 |
+| Normal | 15.8% | −7.36 | 39.8% | |
+
+Deal by deal:
+
+| | Won | Standing |
+|---|---|---|
+| both tuned weights, against Hard looking ahead | **+5.4 (±3.1)** | **+1.2 (±0.6)** |
+| `readyAttack` 0.75 alone, against Hard looking ahead | +1.1 (±3.1) | +0.0 (±0.6) |
+| both tuned weights, against `readyAttack` 0.75 alone | +4.3 (±3.3) | +1.2 (±0.6) |
+
+**Both tuned weights are the defaults now** (`DEFAULT_BOARD_SCORE_WEIGHTS`). The gain survives looking ahead, and
+is larger than without it (+3.8 in b11), and it comes from `rivalBaseDamage`: `readyAttack` 0.75 alone is
+indistinguishable from Hard as it was. The thinking time is the same. With all three Hards looking ahead, the Normal
+fell to 15.8% (19.5% in b11).
+
+**The two test positions it failed are two-player now.** In both, Hard had a free trade (a unit that defeats its
+defender and survives) or a rival's healthy base to attack, with a third player at the table, and with
+`rivalBaseDamage` 1.5 it took the base. In a game of two the trade is still right, and Hard still takes it; with
+rivals to bring down, how much a point on a rival's base is worth against a unit is exactly what the weight measures,
+and over 1,800 games the version that hits the base more won more. So those two positions now test the trade in a game
+of two, and the free-for-all choice is left to self-play. The board score spec checks a rival's base by the weight
+rather than by its old value.
+
+---
+
 ## 2026-12-09 — The fairly seated benchmark: Hard looks ahead
 
 The user ran b11 overnight on their desktop: Hard as it was, Hard with the tuned weights, and Hard looking 3 ahead, with
@@ -43,7 +79,8 @@ With the 192 games played here (seed `b11-cloud`) the same: +3.2 (±2.9) and +10
 quarter of its games rather than a third, and takes a quarter more thinking time (in a lobby the 3-second budget still
 caps it). Every bot spec and test position passes with it.
 
-**The tuned weights wait for one more benchmark.** They gain a little (+3.8, ±3.0), but:
+**The tuned weights wait for one more benchmark** (b12, above: they won it, and are the defaults now). They gain a
+little (+3.8, ±3.0), but:
 
 - they were measured without looking ahead, and nothing says the gain survives it;
 - with `rivalBaseDamage` at 1.5, Hard fails two of the twelve test positions, both the same way: it hits a rival's
