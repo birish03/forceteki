@@ -29,16 +29,22 @@ The user ran b11 overnight (1,800 games, seated fairly) and sent its results. De
   (a healthy base over a free trade). b12 tests them with looking ahead, and `readyAttack` 0.75 alone
   (`tools/bot-benchmarks/b12-variants.json`).
 
+- **Pull requests to merge it all into `main`:** forceteki #11 and forceteki-client #8 (B3.5, B4 and B4.5), for the
+  group's server and a playtest of Hard.
+
 ### Checked
 - Every bot spec (110) and the test positions pass with looking ahead on; the lobby specs (213) and the whole non-game
   suite (1,483) pass; eslint on the bots and scripts.
+- Before the pull requests, everything CI runs: eslint, validate-cards, validate-specs, `capture-states --check`,
+  test-parallel (11,319 specs) and test-parallel-undo (9,637), all with 0 failures; the client's lint, build and 142
+  tests, against the branch's states.
 
 ### Next
 - **b12** on the user's desktop overnight (command in `TRACK-B-BOTS.md`), then adopt the weights that win clearly
   and pass the test positions.
 - **What the score counts:** units valued by their text, not only their stats.
-- **Playtest Hard** with the group (now looking ahead), test positions from the group, and PRs (on the user's
-  go-ahead), as before.
+- **Playtest Hard** with the group (now looking ahead) once the pull requests are merged and deployed; the odd moves
+  they find become test positions.
 
 ---
 
