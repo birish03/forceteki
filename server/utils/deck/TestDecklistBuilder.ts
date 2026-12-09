@@ -3,8 +3,8 @@ import type { Aspect, CardPool, SwuGameFormat } from '../../game/core/Constants'
 import { Contract } from '../../game/core/utils/Contract';
 import type { IDeckbuildingCandidates, IDeckbuildingCardInfo, IDeckValidationFailures, ISwuDbFormatCardEntry, ISwuDbFormatDecklist } from './DeckInterfaces';
 import type { DeckValidator } from './DeckValidator';
-import { formatRules } from './SwuSetData';
 import type { IFormatRules } from './SwuSetData';
+import { formatRules } from './SwuSetData';
 import type { IRandomness } from '../../game/core/Randomness';
 import { Helpers } from '../../game/core/utils/Helpers';
 
@@ -50,6 +50,27 @@ const fittedTypeShares = new Map<CardType, number>([
  */
 const fittedCostCurve = [0.04, 0.08, 0.2, 0.22, 0.18, 0.12, 0.09, 0.07];
 
+/** Whether the candidates hold the leaders and the base a decklist in this format needs. */
+function hasLeadersAndBase(candidates: IDeckbuildingCandidates, rules: IFormatRules): boolean {
+    return candidates.leaders.length >= rules.leaderCount && candidates.bases.length > 0;
+}
+
+/**
+ * Whether {@link buildTestDecklist} has the leaders and the base it needs for this format and card pool. A pool with no
+ * set at all (Limited's next-set pool outside a preview) has none, and neither does a set in preview before its first
+ * base is revealed.
+ */
+export function hasTestDecklistLeadersAndBase(deckValidator: DeckValidator, format: SwuGameFormat, cardPool: CardPool): boolean {
+    const rules = formatRules.get(format);
+    Contract.assertNotNullLike(rules, `No format rules found for format '${format}'`);
+
+    try {
+        return hasLeadersAndBase(deckValidator.getDeckbuildingCandidates(format, cardPool), rules);
+    } catch {
+        return false;
+    }
+}
+
 /**
  * Builds a legal decklist for a format and card pool from the cards the server knows, for local testing: the
  * development-only `/api/test-deck` route and the server specs' deck fixtures. The cards come from
@@ -63,13 +84,14 @@ export function buildTestDecklist(deckValidator: DeckValidator, options: ITestDe
     Contract.assertNotNullLike(rules, `No format rules found for format '${format}'`);
 
     const candidates = deckValidator.getDeckbuildingCandidates(format, cardPool);
+    if (!hasLeadersAndBase(candidates, rules)) {
+        throw new Error(`No legal leader or base for ${format}/${cardPool}`);
+    }
+
     const pick = (setCodes: string[]) => (options.randomness ? Helpers.shuffle(setCodes, options.randomness) : setCodes);
     const leaders = pick(candidates.leaders);
     const bases = pick(candidates.bases);
     const deckCards = pick(candidates.deckCards);
-    if (leaders.length < rules.leaderCount || bases.length === 0) {
-        throw new Error(`No legal leader or base for ${format}/${cardPool}`);
-    }
 
     if (options.fitToLeaders) {
         return buildFittedDecklist(deckValidator, options, rules, { leaders, bases, deckCards });
