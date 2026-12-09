@@ -17,6 +17,53 @@ npm run bot-selfplay -- --games 12 --players 4
 
 ---
 
+## 2026-12-09 — The fairly seated benchmark: Hard looks ahead
+
+The user ran b11 overnight on their desktop: Hard as it was, Hard with the tuned weights, and Hard looking 3 ahead, with
+a Normal, 1,800 four-player games (450 deals, 75 in each seating order; seed `b11-ffa4`, 16 at once, 3.9 hours, no
+errors):
+
+| | Won | Standing | Eliminated | ms an action |
+|---|---|---|---|---|
+| Hard as it was | 21.9% | −6.02 | 34.4% | 1,031 |
+| tuned weights | 25.7% | −5.16 | 29.7% | 1,048 |
+| looking 3 ahead | 32.9% | −3.95 | 24.0% | 1,289 |
+| Normal | 19.5% | −6.33 | 35.7% | |
+
+Deal by deal, against Hard as it was:
+
+| | Won | Standing |
+|---|---|---|
+| tuned weights | +3.8 (±3.0) | +0.9 (±0.6) |
+| looking 3 ahead | **+10.9 (±3.0)** | **+2.1 (±0.6)** |
+
+With the 192 games played here (seed `b11-cloud`) the same: +3.2 (±2.9) and +10.7 (±2.9).
+
+**Looking ahead is on by default now** (`DEFAULT_HARD_LOOK_AHEAD` 3). It wins 11 points more often, is eliminated in a
+quarter of its games rather than a third, and takes a quarter more thinking time (in a lobby the 3-second budget still
+caps it). Every bot spec and test position passes with it.
+
+**The tuned weights wait for one more benchmark.** They gain a little (+3.8, ±3.0), but:
+
+- they were measured without looking ahead, and nothing says the gain survives it;
+- with `rivalBaseDamage` at 1.5, Hard fails two of the twelve test positions, both the same way: it hits a rival's
+  healthy base rather than take a trade that defeats a unit and survives. (`readyAttack` 0.75 alone fails none.)
+
+So b12 plays Hard as it is now (looking ahead), with both tuned weights, and with `readyAttack` 0.75 alone, with a
+Normal (`tools/bot-benchmarks/b12-variants.json`):
+
+```bash
+node scripts/bot-selfplay.js --players 4 --games 1800 --strategies hardDefault,hardTuned,hardReadyAttack,rules --decks bot --seed b12-ffa4 --parallel 16 --variants long-term-project-docs/twin-suns-fork/tools/bot-benchmarks/b12-variants.json --json b12.json
+```
+
+If a version wins clearly and passes the test positions, its weights become the defaults. If only the version that
+fails them wins, the positions get a second look: a trade over a healthy base is a judgment call in free for all.
+
+Hard as it was beat the Normal at these tables by only 2.5 (±2.7): three Hards at one table wear each other down. Against
+three Normals Hard wins 38.6% (the standing score's runs), and now looks ahead as well.
+
+---
+
 ## 2026-12-08 — The overnight tuning, and who sits after whom
 
 The user ran `bot-tune` overnight on their desktop (12 cores, `--deals 50 --margin 0.06 --parallel 16`, Hard at the
@@ -185,8 +232,8 @@ of their own (`{ "hardS3": { "strategy": "hard", "weights": { "rivalBaseDamage":
 
 ### Looking further ahead: no clear gain, off by default
 
-(2026-12-08: every benchmark in this section sat plain Hard in the better seat, so they understate looking ahead: see
-"Who sits after whom" above. It stays off until a fairly seated benchmark.)
+(2026-12-09: every benchmark in this section sat plain Hard in the better seat, so they understated looking ahead (see
+"Who sits after whom" above). Seated fairly, it won 10.9 points more over 1,800 games, and it is on by default now.)
 
 Hard scores each action at its end, before anyone answers it. With `lookAhead` (`HardStrategy`, off by default; a
 `--variants` setting, and a slider when watching), once it has tried its actions it plays its best few on through

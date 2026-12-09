@@ -38,8 +38,11 @@ export const DEFAULT_HARD_MAX_TRIES = 40;
 /** The table is happy to wait up to about 4 seconds for a bot's action (B4's limit): this keeps a margin */
 export const DEFAULT_HARD_MAX_THINK_MS = 3000;
 
-/** Off: over three self-play benchmarks, looking 3 ahead won about as often as not looking ahead (TRACK-B-BOTS.md) */
-export const DEFAULT_HARD_LOOK_AHEAD = 0;
+/**
+ * Seated fairly round the table, over 1,800 four-player self-play games, Hard looking 3 ahead won 10.9 points more
+ * (±3.0) than Hard not looking ahead, for about a quarter more thinking time (TRACK-B-BOTS.md, 2026-12-09)
+ */
+export const DEFAULT_HARD_LOOK_AHEAD = 3;
 
 /** When it looks ahead, the share of its thinking time for trying actions: the rest is for playing the best on */
 const TRYING_SHARE = 0.6;

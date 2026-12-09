@@ -16,6 +16,32 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-09 — Session 16: Hard looks ahead by default (Track B, B4.5)
+
+The user ran b11 overnight (1,800 games, seated fairly) and sent its results. Details in `TRACK-B-BOTS.md`,
+2026-12-09.
+
+### Done
+- **Looking ahead is on by default** (`DEFAULT_HARD_LOOK_AHEAD` 3): against Hard not looking ahead it won 10.9 points
+  more (±3.0), +2.1 standing (±0.6), and was eliminated in 24% of its games rather than 34%, for a quarter more
+  thinking time.
+- **The tuned weights wait:** +3.8 (±3.0) without looking ahead, but `rivalBaseDamage` 1.5 fails two test positions
+  (a healthy base over a free trade). b12 tests them with looking ahead, and `readyAttack` 0.75 alone
+  (`tools/bot-benchmarks/b12-variants.json`).
+
+### Checked
+- Every bot spec (110) and the test positions pass with looking ahead on; the lobby specs (213) and the whole non-game
+  suite (1,483) pass; eslint on the bots and scripts.
+
+### Next
+- **b12** on the user's desktop overnight (command in `TRACK-B-BOTS.md`), then adopt the weights that win clearly
+  and pass the test positions.
+- **What the score counts:** units valued by their text, not only their stats.
+- **Playtest Hard** with the group (now looking ahead), test positions from the group, and PRs (on the user's
+  go-ahead), as before.
+
+---
+
 ## 2026-12-08 — Session 15: the overnight tuning, and who sits after whom (Track B, B4.5)
 
 The user ran the weight tuner overnight on their desktop and sent its results. Details in `TRACK-B-BOTS.md`,

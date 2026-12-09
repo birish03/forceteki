@@ -360,13 +360,14 @@ Bots fill empty seats and give solo practice. Neither we nor Karabast have any y
   - **Free-for-all standing score:** Hard weighs each rival's base by how they stand (a softmax over their base HP).
     Over 200 four-player games Hard won 38.6% against three Normals (a fair share is 25%; 33.6% before).
   - **Looking further ahead:** Hard can play its best actions on through everyone else's next action before it
-    chooses, against hands dealt again from what it can't see. Off by default (an option, and a slider when watching):
-    its three benchmarks showed no clear gain, but each sat plain Hard in the better seat (below), so a fairly seated
-    benchmark (b11) decides.
+    chooses, against hands dealt again from what it can't see. **On by default** (3; a slider when watching): seated
+    fairly, over 1,800 games, it won 10.9 points more often (±3.0) than Hard not looking ahead, for a quarter more
+    thinking time. Its first three benchmarks had sat plain Hard in the better seat (below).
   - **Tuning the weights by self-play:** `npm run bot-tune`. A night's run on the user's desktop (7,600 games, 2026-12-08)
     found the weights on a plateau: raised or lowered by a fifth to a half, none made a difference its rounds could
-    see. The weights stay as they are unless b11 says otherwise; the next gains are in what the score counts (units
-    valued by their text, not only their stats), not in its weights.
+    see. The two changes it kept won 3.8 more (±3.0) in b11, but without looking ahead and at the cost of two test
+    positions, so they wait for b12; the next gains are in what the score counts (units valued by their text, not
+    only their stats), not in its weights.
   - **Who sits after whom:** self-play kept a lineup's order round the table, and the seat right after a Hard bot is
     a poor one (an identical Hard won 11 to 13 points more from the seat after the Normal). Every Hard-against-Hard
     comparison was tilted; self-play now seats each deal in another order, and the tuner needs a gain to beat chance.
