@@ -107,6 +107,9 @@ export interface IHandCard {
     uuid: string;
     name: string;
 
+    /** Whether the card can be chosen in the prompt the player is answering. */
+    selectable?: boolean;
+
     /** Whether the player has the card selected in the prompt they are answering, where it can be selected. */
     selected?: boolean;
 }
@@ -804,6 +807,11 @@ export class TestClient {
      */
     public get gameChat(): IChatEntry[] {
         return this.receivedEvents('gamestate').flatMap((e) => toChatEntries(e.args[0]?.newMessages));
+    }
+
+    /** The game chat lines this client has been sent again on request ({@link retransmitGameMessagesAsync}), in order. */
+    public get resentGameChat(): IChatEntry[] {
+        return this.receivedEvents('retransmitResponse').flatMap((e) => toChatEntries(e.args[0]?.messages));
     }
 
     /** What `sender` has said in the lobby chat, as this client sees it. */

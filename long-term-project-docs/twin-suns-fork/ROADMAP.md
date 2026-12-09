@@ -365,9 +365,10 @@ Bots fill empty seats and give solo practice. Neither we nor Karabast have any y
     thinking time. Its first three benchmarks had sat plain Hard in the better seat (below).
   - **Tuning the weights by self-play:** `npm run bot-tune`. A night's run on the user's desktop (7,600 games, 2026-12-08)
     found the weights on a plateau: raised or lowered by a fifth to a half, none made a difference its rounds could
-    see. The two changes it kept won 3.8 more (±3.0) in b11, but without looking ahead and at the cost of two test
-    positions, so they wait for b12; the next gains are in what the score counts (units valued by their text, not
-    only their stats), not in its weights.
+    see. The two changes it kept (`rivalBaseDamage` 1.5, `readyAttack` 0.75) won 3.8 more (±3.0) in b11, and 5.4 more
+    (±3.1) looking ahead in b12, and are the defaults now; two test positions that preferred a free trade to a rival's
+    base in free for all became two-player. The next gains are in what the score counts (units valued by their text,
+    not only their stats), not in its weights.
   - **Who sits after whom:** self-play kept a lineup's order round the table, and the seat right after a Hard bot is
     a poor one (an identical Hard won 11 to 13 points more from the seat after the Normal). Every Hard-against-Hard
     comparison was tilted; self-play now seats each deal in another order, and the tuner needs a gain to beat chance.

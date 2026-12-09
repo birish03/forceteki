@@ -8,7 +8,7 @@ import { CommandRejectedError, CommandRejectionReason, commandRejectedEvent, Gam
 import { logger } from '../logger';
 import { GameChat } from '../game/core/chat/GameChat';
 import { SpectatorView } from './SpectatorView';
-import type { ISpectatorGameState, ISpectatorLobbyState } from './SpectatorView';
+import type { ISpectatorGameState, ISpectatorLobbyState, ISpectatorMessage } from './SpectatorView';
 import type { IChatPlayer } from '../game/core/chat/GameChat';
 import { AnonymousUser } from '../utils/user/User';
 import type { User } from '../utils/user/User';
@@ -63,6 +63,7 @@ import type { IGameNodeConfig } from './GameNodeConfig';
 import { PlayerReportType, ReportType } from '../game/Interfaces';
 import type { IStatsMessageFormat } from '../utils/stats/statsMessages';
 import { ReportDimensionsSchema } from '../services/DynamoDBInterfaceSchemas';
+import { SlidingWindowRateLimiter } from '../utils/SlidingWindowRateLimiter';
 import {
     createStatsMessage,
     StatsMessageKey,
@@ -242,6 +243,13 @@ export class Lobby {
      */
     public static readonly SpectatorSummaryPushIntervalMs = 2000;
 
+    /**
+     * How often each player or spectator may ask for game log entries again (`retransmitGameMessages`): at most
+     * `perWindow` times within any `windowMs`. The client asks once whenever it finds entries missing from its copy of
+     * the log, as it does after a reload, so this leaves room for many reloads a minute.
+     */
+    public static readonly GameMessageResendLimit = { perWindow: 10, windowMs: 60 * 1000 };
+
     private readonly _id: string;
     private readonly _lobbyName: string;
     public readonly isPrivate: boolean;
@@ -303,6 +311,9 @@ export class Lobby {
     /** Development: whether the watcher has arrived: the bots wait for them before their first move */
     private botWatcherArrived = false;
 
+    /** Each participant's requests for game log entries again, by user id ({@link GameMessageResendLimit}). */
+    private readonly gameMessageResends: SlidingWindowRateLimiter;
+
     /**
      * How spectators see the players of the lobby's latest game, by seat. Kept after the game is gone, so a spectator
      * sent the lobby state between games is told the score by the same seats it watched.
@@ -329,6 +340,7 @@ export class Lobby {
         );
         this.scheduler = scheduler;
         this.config = config;
+        this.gameMessageResends = new SlidingWindowRateLimiter(Lobby.GameMessageResendLimit.windowMs, scheduler);
         this.lobbyCreateTime = scheduler.currentDate();
         this._id = uuid();
         this._lobbyName = lobbyName || `Game #${this._id.substring(0, 6)}`;
@@ -372,6 +384,20 @@ export class Lobby {
 
     public get spectationAllowed(): boolean {
         return this.allowSpectators;
+    }
+
+    /**
+     * Whether someone not already watching may start to: the lobby allows spectators and its game is being played. A game
+     * that has ended takes no new spectators, nor does a lobby between games; those already watching stay. An undo that
+     * takes the game back into play opens it again, since whether it has ended follows the game's state.
+     */
+    public get isOpenToNewSpectators(): boolean {
+        return this.allowSpectators && this.game != null && !this.game.isEnded;
+    }
+
+    /** Whether `userId` is one of the lobby's spectators, including one inside the reconnect grace window. */
+    public hasSpectator(userId: string): boolean {
+        return this.spectators.some((spectator) => spectator.id === userId);
     }
 
     public get gamesToWinMode(): GamesToWinMode {
@@ -722,6 +748,12 @@ export class Lobby {
                 user: socket.user,
                 state: 'connected'
             });
+
+            // a spectator joining a game under way sees only the end of its log; one returning inside the grace window
+            // keeps where theirs started
+            if (this.game) {
+                this.game.startMessageLogAt(user.getId(), SpectatorView.logStartForJoiningSpectator(this.game.messages));
+            }
         } else {
             existingSpectator.state = 'connected';
             this.checkUpdateSocket(existingSpectator, socket);
@@ -1533,6 +1565,11 @@ export class Lobby {
         this.game = game;
         if (game) {
             this.spectatorView = SpectatorView.of(game);
+
+            // whoever is already watching when a game begins sees all of it
+            for (const spectator of this.spectators) {
+                game.startMessageLogAt(spectator.id, 0);
+            }
         }
     }
 
@@ -2828,33 +2865,38 @@ export class Lobby {
         this.sendRetransmitResponse(socket, startIndex, endIndex, (messages) => this.getSpectatorView().messages(messages));
     }
 
-    /** Sends the game messages from `startIndex` up to `endIndex`, as `view` shows them to the client asking. */
-    private sendRetransmitResponse(
+    /**
+     * Sends the game messages from `startIndex` up to `endIndex`, as `view` shows them to the client asking. The indices
+     * are in the client's own numbering of the log, which for a spectator starts where they joined
+     * ({@link Game.startMessageLogAt}), and are kept within it. Answers each client at most as often as
+     * {@link GameMessageResendLimit} allows.
+     */
+    private sendRetransmitResponse<T extends ISpectatorMessage>(
         socket: Socket,
         startIndex: number,
         endIndex: number,
-        view: (messages: ISerializedMessage[]) => ISerializedMessage[]
+        view: (messages: ISerializedMessage[]) => T[]
     ): void {
         rejectCommandUnless(this.game != null, CommandRejectionReason.NoGame, 'the lobby has no game');
         rejectCommandUnless(Number.isInteger(startIndex) && Number.isInteger(endIndex), CommandRejectionReason.InvalidArguments, 'the indices are not whole numbers');
 
-        const allMessages = this.game.messages;
-        const totalCount = allMessages.length;
-
-        // Clamp indices to valid range
-        const safeStart = Math.max(0, Math.min(startIndex, totalCount));
-        const safeEnd = Math.max(safeStart, Math.min(endIndex, totalCount));
-
         const userId = socket.user.getId();
-        const requestedMessages = view(allMessages.slice(safeStart, safeEnd));
+        rejectCommandUnless(
+            this.gameMessageResends.msUntilAllowed(userId, Lobby.GameMessageResendLimit.perWindow) === 0,
+            CommandRejectionReason.RateLimited,
+            'game messages were asked for again too often'
+        );
 
-        logger.warn('Lobby: retransmitting game messages', { lobbyId: this.id, userId, requestedStart: startIndex, requestedEnd: endIndex, lastMessageOffset: this.game.getChatMessageOffset(userId) });
+        const range = this.game.getMessageRange(userId, startIndex, endIndex);
+
+        logger.warn('Lobby: retransmitting game messages', { lobbyId: this.id, userId, requestedStart: startIndex, requestedEnd: endIndex, sentStart: range.startIndex, totalCount: range.totalCount });
 
         socket.send('retransmitResponse', {
-            messages: requestedMessages,
-            startIndex: safeStart,
-            totalCount: totalCount
+            messages: view(range.messages),
+            startIndex: range.startIndex,
+            totalCount: range.totalCount
         });
+        this.gameMessageResends.record(userId);
     }
 
     public sendLobbyState(forceSend = false): void {

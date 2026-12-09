@@ -6,6 +6,8 @@ import type { IScheduler } from '../../utils/IScheduler';
 import { ByoyomiTimer } from './actionTimer/ByoyomiTimer';
 import { GameChat } from './chat/GameChat';
 import type { MsgArg } from './chat/GameChat';
+import { MessageLogPositions } from './chat/MessageLogPositions';
+import type { IParticipantMessageRange } from './chat/MessageLogPositions';
 import { OngoingEffectEngine } from './ongoingEffect/OngoingEffectEngine';
 import { Player } from './Player';
 import { AnonymousSpectator } from '../../AnonymousSpectator';
@@ -424,8 +426,10 @@ export class Game extends EventEmitter {
 
     /** Whether this is a 2v2 Twin Suns game, with two teams of two (RULES.md "2v2 Twin Suns"); otherwise each player is a team of one */
     public readonly isTeamGame: boolean;
-    public chatMessageOffsets: Map<string, number>;
     public gameChat: GameChat;
+
+    /** Where each player and spectator stands in the game log (see {@link startMessageLogAt}). */
+    private readonly messageLogPositions: MessageLogPositions;
 
     /** 2v2 Twin Suns: each team's own chat, by team id (see {@link teamChat}) */
     private readonly teamChats = new Map<number, GameChat>();
@@ -534,9 +538,13 @@ export class Game extends EventEmitter {
         this.abilityHelper = getAbilityHelper(this);
 
         this.playersById = {};
-        this.chatMessageOffsets = new Map();
         this.gameChat = new GameChat(details.pushUpdate);
         this.usesActionTimers = details.useActionTimer ?? false;
+        this.messageLogPositions = new MessageLogPositions(
+            () => this.gameChat.messages,
+            // a player sees the whole log; anyone else not started by the lobby sees nothing logged before they are first sent a state
+            (participantId) => (this.playersById[participantId] ? 0 : this.gameChat.messages.length)
+        );
         this.animations = new AnimationRecorder(this, buildAnimationDescriptors());
         this.pipeline = new GamePipeline();
         this.id = details.id;
@@ -745,8 +753,18 @@ export class Game extends EventEmitter {
         };
     }
 
-    public getChatMessageOffset(participantId: string): number {
-        return this.chatMessageOffsets.get(participantId) ?? 0;
+    /**
+     * Starts the participant's copy of the game log at entry `index`, with nothing sent yet: they are sent nothing logged
+     * before it, and number the log from it, so that entry is their entry 0. A player's copy starts at 0. Anyone else's
+     * starts here, or failing that at the end of the log the first time they are sent a state.
+     */
+    public startMessageLogAt(participantId: string, index: number): void {
+        this.messageLogPositions.startAt(participantId, index);
+    }
+
+    /** The game log entries from `startIndex` up to `endIndex`, sent again on request, in the participant's numbering. */
+    public getMessageRange(participantId: string, startIndex: number, endIndex: number): IParticipantMessageRange {
+        return this.messageLogPositions.range(participantId, startIndex, endIndex);
     }
 
     /**
@@ -2207,22 +2225,23 @@ export class Game extends EventEmitter {
 
     /**
      * Returns the serialized game state for a specific player/spectator.
-     * Tracks message offsets internally per player/spectator for incremental message sync.
+     * Sends each player/spectator the game log entries they have not been sent yet, in their own numbering of the log
+     * (see {@link startMessageLogAt}).
      */
     /**
      * The game as `notInactivePlayerId` sees it: a player, or anyone else as a spectator. `revealHiddenCards` shows a
      * spectator the cards only their owners see (hands, resources): for the person watching a development game of bots.
      */
     public getState(notInactivePlayerId: string, revealHiddenCards = false) {
-        const lastMessageOffset = this.chatMessageOffsets.get(notInactivePlayerId) ?? 0;
+        const messages = this.messageLogPositions.unsentFor(notInactivePlayerId);
         try {
             const activePlayer = this.playersById[notInactivePlayerId] || new AnonymousSpectator(revealHiddenCards);
 
             if (this._serializationFailure) {
                 return {
                     newMessages: [`A severe server error has occurred and made this game unplayable. This incident has been reported to the dev team. Please feel free to reach out in the Karabast discord to provide additional details so we can resolve this faster (game id ${this.id}).`],
-                    messageOffset: lastMessageOffset,
-                    totalMessages: lastMessageOffset + 1,
+                    messageOffset: messages.messageOffset,
+                    totalMessages: messages.messageOffset + 1,
                     playerUpdate: activePlayer.name,
                     id: this.id,
                     owner: this.owner,
@@ -2243,9 +2262,6 @@ export class Game extends EventEmitter {
                 }
 
                 const ongoingEffects = this.ongoingEffectEngine.summarizeOngoingEffectsForState(this.isPlayer(activePlayer) ? activePlayer : null);
-                const allMessages = this.gameChat.messages;
-                const totalMessages = allMessages.length;
-                const newMessages = allMessages.slice(lastMessageOffset);
 
                 const gameState = {
                     playerUpdate: activePlayer.name,
@@ -2260,9 +2276,9 @@ export class Game extends EventEmitter {
                     // in 2v2 Twin Suns, the messages of the player's team chat, which only the team sees
                     teamChat: this.isTeamGame && this.isPlayer(activePlayer) ? this.teamChatOf(activePlayer).messages : undefined,
                     phase: this.currentPhase,
-                    newMessages: newMessages,
-                    messageOffset: lastMessageOffset,
-                    totalMessages: totalMessages,
+                    newMessages: messages.newMessages,
+                    messageOffset: messages.messageOffset,
+                    totalMessages: messages.totalMessages,
                     initiativeClaimed: this.isInitiativeClaimed,
                     clientUIProperties: this.clientUIProperties,
                     // the engine does not track spectators (the Lobby does), but the client still tests membership in this field
@@ -2276,8 +2292,7 @@ export class Game extends EventEmitter {
                     ...this.animations.readFor(notInactivePlayerId, this.isPlayer(activePlayer) ? activePlayer : null),
                 };
 
-                // Advance the offset for this participant
-                this.chatMessageOffsets.set(notInactivePlayerId, totalMessages);
+                this.messageLogPositions.markSent(notInactivePlayerId, messages);
 
                 // Convert nulls to undefined so JSON.stringify strips them (reduces payload size)
                 Helpers.convertNullToUndefinedRecursiveInPlace(gameState);

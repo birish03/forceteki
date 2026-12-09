@@ -1,7 +1,7 @@
 import { BotBoardView } from '../../../server/game/bots/BotBoardView';
 import type { IBoardScore, IBoardScoreWeights } from '../../../server/game/bots/strategies/BoardScore';
 import type { IDeployableLeaderCard } from '../../../server/game/core/card/LeaderUnitCard';
-import { BoardScorer } from '../../../server/game/bots/strategies/BoardScore';
+import { BoardScorer, DEFAULT_BOARD_SCORE_WEIGHTS } from '../../../server/game/bots/strategies/BoardScore';
 import { EventName } from '../../../server/game/core/Constants';
 
 // Bots (roadmap Track B, B4 step 3): the board score the Hard bot compares the boards its actions lead to by. These check
@@ -147,8 +147,8 @@ describe('Bot board score', function () {
             expect(onTrailing).toBeGreaterThan(0);
             expect(onMiddle).toBeGreaterThan(onTrailing);
             expect(onLeader).toBeGreaterThan(onMiddle);
-            // as much as a point a rival, in all, as it would be with the rivals level
-            expect((onLeader + onMiddle + onTrailing) / 2).toBeCloseTo(3);
+            // in all, rivalBaseDamage a point a rival, as it would be with the rivals level
+            expect((onLeader + onMiddle + onTrailing) / 2).toBeCloseTo(3 * DEFAULT_BOARD_SCORE_WEIGHTS.rivalBaseDamage);
             expect(withDamage(context.p1Base, 1)).toBe(-1);
         });
 

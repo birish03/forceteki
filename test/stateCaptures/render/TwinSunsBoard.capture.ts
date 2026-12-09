@@ -35,7 +35,8 @@ describe('Render captures: Twin Suns board', function() {
                 },
                 player4: {
                     hand: ['pyke-sentinel', 'superlaser-blast', 'takedown'],
-                    groundArena: ['death-star-stormtrooper'],
+                    // two identical tokens, which the client stacks, and a third that the damage sets apart
+                    groundArena: ['death-star-stormtrooper', 'clone-trooper', 'clone-trooper', { card: 'clone-trooper', damage: 1 }],
                     base: { card: 'echo-base', damage: 12 },
                     resources: 5,
                 },

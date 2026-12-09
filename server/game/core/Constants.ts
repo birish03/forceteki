@@ -424,6 +424,7 @@ export enum Aspect {
 
 export enum KeywordName {
     Ambush = 'ambush',
+    Bolster = 'bolster',
     Bounty = 'bounty',
     Coordinate = 'coordinate',
     Exploit = 'exploit',
