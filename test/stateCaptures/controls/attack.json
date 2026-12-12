@@ -1051,14 +1051,24 @@
         "ongoingEffects": [],
         "newAnimations": [
           {
+            "kind": "attack",
+            "attackerId": "Card-wampa-1",
+            "targetIds": [
+              "Card-battlefield-marine-1"
+            ],
+            "batch": 1,
+            "seq": 0
+          },
+          {
             "kind": "damage",
             "cardId": "Card-battlefield-marine-1",
             "sourceCardIds": [
               "Card-wampa-1"
             ],
             "amount": 3,
-            "batch": 1,
-            "seq": 0
+            "damageType": "combat",
+            "batch": 2,
+            "seq": 1
           },
           {
             "kind": "damage",
@@ -1067,8 +1077,9 @@
               "Card-battlefield-marine-1"
             ],
             "amount": 3,
-            "batch": 1,
-            "seq": 1
+            "damageType": "combat",
+            "batch": 2,
+            "seq": 2
           },
           {
             "kind": "damage",
@@ -1077,18 +1088,19 @@
               "Card-wampa-1"
             ],
             "amount": 1,
-            "batch": 1,
-            "seq": 2
+            "damageType": "overwhelm",
+            "batch": 2,
+            "seq": 3
           },
           {
             "kind": "defeat",
             "cardId": "Card-battlefield-marine-1",
-            "batch": 2,
-            "seq": 3
+            "batch": 3,
+            "seq": 4
           }
         ],
         "animationOffset": 0,
-        "totalAnimations": 4,
+        "totalAnimations": 5,
         "animationEpoch": 0,
         "animationsTruncated": false
       },

@@ -14,6 +14,7 @@ export const damageAnimation: IAnimationDescriptor = {
         cardId: event.card.uuid,
         sourceCardIds: DamageSystem.getDamageSourceCards(event).map((card) => card.uuid),
         amount: event.damageDealt,
+        damageType: event.type,
     }),
     summarizeFor: (record) => record,
 };

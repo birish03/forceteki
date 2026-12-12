@@ -43,6 +43,16 @@ export class AnimationRecorder {
         return this.log.retainedRecords;
     }
 
+    /** seq the next record will take: what is recorded from now on is {@link recordsSince} it */
+    public get head(): number {
+        return this.log.head;
+    }
+
+    /** The retained records from seq `seq` on, oldest first (what something done since {@link head} was `seq` recorded) */
+    public recordsSince(seq: number): AnimationRecord[] {
+        return this.log.retainedRecords.filter((record) => record.seq >= seq);
+    }
+
     /** Builds one participant's animation payload and advances their cursor. */
     public readFor(participantId: string, viewer: Player | null): IAnimationStatePayload {
         return this.log.readFor(participantId, viewer, (record, forViewer) => this.summarizeFor(record, forViewer));
