@@ -19,6 +19,7 @@ import { FakeIoSocket } from './FakeIoSocket';
 import type { RouteMethod } from './RouteRecorder';
 import type { ITestUserPayload, ServerTestHarness } from './ServerTestHarness';
 import { isSuccessfulSocketAuth } from '../../../server/gamenode/GameServer';
+import type { SlowModeChange } from '../../../server/gamenode/SlowMode';
 import type { ICommandRejection, LobbySettingKeys } from '../../../server/gamenode/SocketCommands';
 import { commandRejectedEvent, GameCommand, LobbyCommand } from '../../../server/gamenode/SocketCommands';
 import type { ISpectatorSeat } from '../../../server/gamenode/SpectatorView';
@@ -467,7 +468,7 @@ export class TestClient {
     }
 
     /** `updateSetting`: one of the owner's lobby settings, such as `requestUndo` or the house rules (`DeckSelectionCard`). */
-    public async updateSettingAsync(settingName: LobbySettingKeys, value: boolean | number): Promise<void> {
+    public async updateSettingAsync(settingName: LobbySettingKeys, value: boolean | number | SlowModeChange): Promise<void> {
         await this.sendLobbyMessageAsync(LobbyCommand.UpdateSetting, settingName, value);
     }
 

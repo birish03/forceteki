@@ -1,8 +1,9 @@
 import { RematchMode } from '../../../../server/game/core/Constants';
 import type { ICommandRejection } from '../../../../server/gamenode/SocketCommands';
 import { CommandRejectionReason, GameCommand, LobbyCommand, LobbySettingKeys, spectatorCommands } from '../../../../server/gamenode/SocketCommands';
+import { SlowModeLimits } from '../../../../server/gamenode/SlowMode';
 import { DecklistSection } from '../../../../server/utils/deck/DeckInterfaces';
-import { premierBestOfThree } from '../../../helpers/server/MatchConfigs';
+import { premierBestOfThree, twinSunsBestOfOne } from '../../../helpers/server/MatchConfigs';
 import { serverIntegration } from '../../../helpers/server/ServerIntegrationHelper';
 import type { IServerLogWatch } from '../../../helpers/server/ServerLog';
 import { watchServerLog } from '../../../helpers/server/ServerLog';
@@ -57,6 +58,12 @@ async function privateLobbyAsync(harness: ServerTestHarness): Promise<IPlayers> 
     return await harness.createLobbyWithGuestAsync({}, {}, { isPrivate: true });
 }
 
+/** A private Twin Suns lobby before its first game, where the owner may turn on the slow mode. The guest has no deck yet. */
+async function privateTwinSunsLobbyAsync(harness: ServerTestHarness): Promise<IPlayers> {
+    const deck = harness.decklists.validDecklist({ format: twinSunsBestOfOne.format, cardPool: twinSunsBestOfOne.cardPool });
+    return await harness.createLobbyWithGuestAsync({}, {}, { isPrivate: true, config: twinSunsBestOfOne, deck });
+}
+
 /** A private best-of-three lobby before its first game. */
 async function bestOfThreeLobbyAsync(harness: ServerTestHarness): Promise<IPlayers> {
     return await harness.createLobbyWithGuestAsync({}, {}, { isPrivate: true, config: premierBestOfThree });
@@ -84,7 +91,7 @@ async function endedGameAsync(harness: ServerTestHarness): Promise<IPlayers> {
  * change of their own (their ready status), which sends everyone the lobby state again: what a spec reads next is then
  * the server's state, not the last one it happened to send. During or after a game the specs read what they are sent.
  */
-const beforeAnyGame = new Set([privateLobbyAsync, bestOfThreeLobbyAsync, publicLobbyAsync]);
+const beforeAnyGame = new Set([privateLobbyAsync, privateTwinSunsLobbyAsync, bestOfThreeLobbyAsync, publicLobbyAsync]);
 
 const refusedCommands: IRefusedCommand[] = [
     {
@@ -191,6 +198,47 @@ const refusedCommands: IRefusedCommand[] = [
         setUpAsync: privateLobbyAsync,
         sendAsync: (sender) => sender.updateSettingAsync(LobbySettingKeys.Teams, true),
         read: ({ guest }) => guest.lobbyState.settings,
+    },
+    {
+        sent: 'updateSetting turning on the slow mode in a Premier lobby',
+        command: LobbyCommand.UpdateSetting,
+        reason: CommandRejectionReason.NotAllowed,
+        setUpAsync: privateLobbyAsync,
+        sendAsync: (sender) => sender.updateSettingAsync(LobbySettingKeys.SlowMode, { enabled: true }),
+        read: ({ guest }) => guest.lobbyState.settings,
+    },
+    {
+        sent: 'updateSetting changing the slow mode with a field it does not have',
+        command: LobbyCommand.UpdateSetting,
+        reason: CommandRejectionReason.InvalidArguments,
+        setUpAsync: privateTwinSunsLobbyAsync,
+        sendAsync: (sender) => sender.sendLobbyMessageAsync(LobbyCommand.UpdateSetting, LobbySettingKeys.SlowMode, { enabled: true, spotlight: true }),
+        read: ({ guest }) => guest.lobbyState.settings,
+    },
+    {
+        sent: 'updateSetting with a slow mode that is not an object',
+        command: LobbyCommand.UpdateSetting,
+        reason: CommandRejectionReason.InvalidArguments,
+        setUpAsync: privateTwinSunsLobbyAsync,
+        sendAsync: (sender) => sender.sendLobbyMessageAsync(LobbyCommand.UpdateSetting, LobbySettingKeys.SlowMode, true),
+        read: ({ guest }) => guest.lobbyState.settings,
+    },
+    {
+        sent: 'updateSetting having the bots wait longer than a host may',
+        command: LobbyCommand.UpdateSetting,
+        reason: CommandRejectionReason.InvalidArguments,
+        setUpAsync: privateTwinSunsLobbyAsync,
+        sendAsync: (sender) => sender.updateSettingAsync(LobbySettingKeys.SlowMode, { waitMs: SlowModeLimits.waitMs.max + 1 }),
+        read: ({ guest }) => guest.lobbyState.settings,
+    },
+    {
+        sent: 'updateSetting turning on the slow mode from the player who does not own the lobby',
+        command: LobbyCommand.UpdateSetting,
+        reason: CommandRejectionReason.NotAllowed,
+        setUpAsync: privateTwinSunsLobbyAsync,
+        sender: ({ guest }) => guest,
+        sendAsync: (sender) => sender.updateSettingAsync(LobbySettingKeys.SlowMode, { enabled: true }),
+        read: ({ owner }) => owner.lobbyState.settings,
     },
     {
         sent: 'setTeam naming a team other than 1 or 2',

@@ -1,6 +1,7 @@
 import { isBotStrategyName } from '../game/bots/strategies/BotStrategies';
 import type { BotStrategyName } from '../game/bots/strategies/BotStrategyName';
 import type { IBotThinkingBudget } from '../game/bots/strategies/IBotStrategy';
+import { parsePartialSettings } from './PartialSettings';
 
 // Development only: a game of bots that one person watches as a spectator (`POST /api/start-bot-game`), seeing every
 // hand and resource, with controls to pause the bots, step through their moves, and change how fast they move, how
@@ -21,8 +22,6 @@ export const BotWatchLimits = {
     /** How many of its best tries Hard plays on through everyone else's next action */
     lookAhead: { min: 0, max: 10 },
 } as const;
-
-type BotWatchNumber = keyof typeof BotWatchLimits;
 
 /** A change to how the bots of a watched game play, as the `setBotWatch` command sends it: each field is optional */
 export interface IBotWatchChange {
@@ -72,27 +71,7 @@ export interface IBotGameRequest {
 
 /** A `setBotWatch` command's argument, or null if it is not one: an object with only known fields, each in range */
 export function parseBotWatchChange(value: unknown): IBotWatchChange | null {
-    if (value == null || typeof value !== 'object' || Array.isArray(value)) {
-        return null;
-    }
-    const change: IBotWatchChange = {};
-    for (const [field, fieldValue] of Object.entries(value)) {
-        if (field === 'paused') {
-            if (typeof fieldValue !== 'boolean') {
-                return null;
-            }
-            change.paused = fieldValue;
-        } else if (field in BotWatchLimits) {
-            const limits = BotWatchLimits[field as BotWatchNumber];
-            if (!Number.isInteger(fieldValue) || fieldValue < limits.min || fieldValue > limits.max) {
-                return null;
-            }
-            change[field as BotWatchNumber] = fieldValue;
-        } else {
-            return null;
-        }
-    }
-    return Object.keys(change).length > 0 ? change : null;
+    return parsePartialSettings<IBotWatchChange>(value, ['paused'], BotWatchLimits);
 }
 
 /** A `POST /api/start-bot-game` body, or null if it is not one */

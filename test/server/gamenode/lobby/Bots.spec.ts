@@ -1,15 +1,15 @@
-import { CardPool, GamesToWinMode, RematchMode, SwuGameFormat } from '../../../../server/game/core/Constants';
+import { CardPool, RematchMode, SwuGameFormat } from '../../../../server/game/core/Constants';
 import { PromptType } from '../../../../server/game/core/gameSteps/PromptInterfaces';
 import { LobbyBotDriver } from '../../../../server/game/bots/LobbyBots';
 import { DEFAULT_HARD_MAX_THINK_MS } from '../../../../server/game/bots/strategies/HardStrategy';
 import { BotDeckChangeRefusal } from '../../../../server/gamenode/Lobby';
-import { CommandRejectionReason } from '../../../../server/gamenode/SocketCommands';
+import { CommandRejectionReason, LobbySettingKeys } from '../../../../server/gamenode/SocketCommands';
+import { InOrderStepMs } from '../../../../server/gamenode/SlowMode';
 import { DeckValidationFailureReason } from '../../../../server/utils/deck/DeckInterfaces';
+import { twinSunsBestOfOne } from '../../../helpers/server/MatchConfigs';
 import { serverIntegration } from '../../../helpers/server/ServerIntegrationHelper';
 import type { ServerTestHarness } from '../../../helpers/server/ServerTestHarness';
 import type { ITestClientOptions, TestClient } from '../../../helpers/server/TestClient';
-
-const twinSunsBestOfOne = { format: SwuGameFormat.TwinSuns, cardPool: CardPool.Unlimited, gamesToWinMode: GamesToWinMode.BestOfOne };
 
 /**
  * Track B, B3: on a server with bots (`BOTS_ENABLED`), the owner of a private Twin Suns lobby fills empty seats with
@@ -238,6 +238,96 @@ describe('Bots', function () {
                 // the shutdown doesn't wait for the bot's thinking to end (it never would: its next slice is cancelled), and
                 // leaves no task of it on the clock
                 await expectAsync(harness.shutdownAsync()).toBeResolved();
+            });
+        });
+
+        describe('with the lobby\'s slow mode on', function () {
+            /** The owner's game with two bots and the slow mode on, waiting as long as asked, with the first bot move due */
+            async function slowGameAsync(harness: ServerTestHarness, waitMs: number): Promise<TestClient> {
+                const owner = await lobbyWithBotsAsync(harness, 'rules', 'random');
+                await owner.updateSettingAsync(LobbySettingKeys.SlowMode, { enabled: true, waitMs });
+                await owner.setReadyStatusAsync(true);
+                await owner.startGameAsync();
+                if (owner.prompt.promptType === PromptType.Initiative) {
+                    await owner.clickButtonAsync('Yourself');
+                }
+                return owner;
+            }
+
+            /** Expects the next bot move exactly `waitMs` from now */
+            async function expectNextMoveInAsync(harness: ServerTestHarness, owner: TestClient, waitMs: number): Promise<void> {
+                const before = statesSent(owner);
+                await harness.clock.advanceAsync(waitMs - 1);
+                expect(statesSent(owner)).toBe(before);
+                await harness.clock.advanceAsync(1);
+                expect(statesSent(owner)).toBe(before + 1);
+            }
+
+            it('wait as long before each move as the owner sets', async function () {
+                const harness = contextRef.harness;
+                const owner = await slowGameAsync(harness, 1500);
+
+                // each bot has its mulligan to answer, which deals no damage: each waits the time set
+                await expectNextMoveInAsync(harness, owner, 1500);
+                await expectNextMoveInAsync(harness, owner, 1500);
+                expect(owner.rejections).toEqual([]);
+            });
+
+            it('wait the new time from the move that is due when the owner changes it during the game, and as usual once it is off', async function () {
+                const harness = contextRef.harness;
+                const owner = await slowGameAsync(harness, 1500);
+
+                await owner.updateSettingAsync(LobbySettingKeys.SlowMode, { waitMs: 400 });
+                await expectNextMoveInAsync(harness, owner, 400);
+
+                await owner.updateSettingAsync(LobbySettingKeys.SlowMode, { enabled: false });
+                await expectNextMoveInAsync(harness, owner, LobbyBotDriver.MoveDelayMs);
+                expect(owner.gameChat.map((entry) => entry.text)).toContain(`${owner.username} has turned slow mode off`);
+            });
+
+            it('show everyone the cards the bots click that are on the board, in the game state', async function () {
+                const harness = contextRef.harness;
+                const owner = await slowGameAsync(harness, 1000);
+                await playSetupAsync(harness, owner, 1000 + 750 + 4 * InOrderStepMs);
+                const bots = new Set(botsIn(owner).map((bot) => bot.id));
+
+                expect(owner.gameState.clarity.slowMode).toEqual({ botPicks: true, numbers: true, inOrder: true, inOrderStepMs: InOrderStepMs });
+
+                // whatever the bots did, each card picked was on the board and was picked by a bot in the action under way
+                // or the one before
+                for (const { args: [state] } of owner.receivedEvents('gamestate')) {
+                    const picks = state.clarity?.botPicks;
+                    if (!picks) {
+                        continue;
+                    }
+                    expect(state.clarity.actionNumber - picks.actionNumber).toBeLessThanOrEqual(1);
+                    const onTheBoard = new Set(Object.values<any>(state.players).flatMap((player) => [
+                        ...player.cardPiles.groundArena ?? [],
+                        ...player.cardPiles.spaceArena ?? [],
+                        ...player.leaders ?? [],
+                        player.base,
+                    ])
+                        .filter((card) => card != null)
+                        .map((card) => card.uuid));
+                    for (const pick of picks.picks) {
+                        expect(bots.has(pick.playerId)).withContext(pick.playerId)
+                            .toBeTrue();
+                        expect(onTheBoard.has(pick.uuid) || state.clarity.actionNumber > picks.actionNumber).withContext(pick.uuid)
+                            .toBeTrue();
+                    }
+                }
+            });
+
+            it('are not shown when the owner turns the bots\' picks off', async function () {
+                const harness = contextRef.harness;
+                const owner = await slowGameAsync(harness, 1000);
+                await owner.updateSettingAsync(LobbySettingKeys.SlowMode, { botPicks: false });
+                await playSetupAsync(harness, owner, 1000 + 750 + 4 * InOrderStepMs);
+
+                expect(owner.gameState.clarity.slowMode.botPicks).toBeFalse();
+                for (const { args: [state] } of owner.receivedEvents('gamestate')) {
+                    expect(state.clarity.botPicks).toBeNull();
+                }
             });
         });
 

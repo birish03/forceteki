@@ -2,6 +2,7 @@ import { RematchMode } from '../../../../server/game/core/Constants';
 import { Game } from '../../../../server/game/core/Game';
 import { Lobby } from '../../../../server/gamenode/Lobby';
 import { GameCommand, LobbyCommand, LobbySettingKeys, spectatorCommands } from '../../../../server/gamenode/SocketCommands';
+import { defaultSlowModeSettings } from '../../../../server/gamenode/SlowMode';
 import { DecklistSection } from '../../../../server/utils/deck/DeckInterfaces';
 import { premierBestOfThree } from '../../../helpers/server/MatchConfigs';
 import type { IServerIntegrationContextRef } from '../../../helpers/server/ServerIntegrationHelper';
@@ -145,6 +146,7 @@ const lobbyCommands: Record<LobbyCommand, CommandEntry> = {
                 extraBaseHp: 10,
                 creditCounter: false,
                 restoreCounter: false,
+                slowMode: defaultSlowModeSettings(),
             });
         },
     },

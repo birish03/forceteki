@@ -1,10 +1,9 @@
-import { CardPool, GamesToWinMode, SwuGameFormat } from '../../../../server/game/core/Constants';
+import { CardPool, SwuGameFormat } from '../../../../server/game/core/Constants';
 import { LobbySettingKeys } from '../../../../server/gamenode/SocketCommands';
+import { twinSunsBestOfOne } from '../../../helpers/server/MatchConfigs';
 import { serverIntegration } from '../../../helpers/server/ServerIntegrationHelper';
 import type { ServerTestHarness } from '../../../helpers/server/ServerTestHarness';
 import type { TestClient } from '../../../helpers/server/TestClient';
-
-const twinSunsBestOfOne = { format: SwuGameFormat.TwinSuns, cardPool: CardPool.Unlimited, gamesToWinMode: GamesToWinMode.BestOfOne };
 
 /**
  * The house rules the owner of a private lobby may add to its games: extra HP for every base, and in Twin Suns and Faux

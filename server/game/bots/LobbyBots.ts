@@ -24,6 +24,12 @@ export interface ILobbyBotHandlers {
 
     /** Called when a bot starts thinking about a move and when it stops ({@link LobbyBotDriver.thinkingPlayerId}) */
     onThinkingChanged?(): void;
+
+    /**
+     * Called just before a bot's move is applied. The function it returns is called once the move has been applied, and
+     * returns how much longer than usual the next move waits, in milliseconds (the slow mode's pause after damage)
+     */
+    watchMove?(playerId: string, command: IBotCommand): () => number;
 }
 
 export interface ILobbyBotDriverOptions {
@@ -91,6 +97,9 @@ export class LobbyBotDriver {
 
     private moveDelayMs = LobbyBotDriver.MoveDelayMs;
 
+    /** How much longer than {@link moveDelayMs} the move after the last one waits ({@link ILobbyBotHandlers.watchMove}) */
+    private extraDelayMs = 0;
+
     /** The bot whose move is being decided, while it thinks (Hard) */
     private _thinkingPlayerId: string | null = null;
 
@@ -116,6 +125,9 @@ export class LobbyBotDriver {
 
     /** Called whenever the lobby has sent a new game state: a bot moves after {@link MoveDelayMs} if one has something to do */
     public onStateChanged(): void {
+        // what the last move did lengthens only the wait for the move after it
+        const extraDelayMs = this.extraDelayMs;
+        this.extraDelayMs = 0;
         if (this.thinking) {
             this.stateChangedWhileThinking = true;
             return;
@@ -128,7 +140,7 @@ export class LobbyBotDriver {
             return;
         }
 
-        this.scheduleMove(this.moveDelayMs);
+        this.scheduleMove(this.moveDelayMs + extraDelayMs);
     }
 
     public get isPaused(): boolean {
@@ -329,6 +341,7 @@ export class LobbyBotDriver {
     }
 
     private send(bot: BotPlayer, command: IBotCommand): void {
+        const moveApplied = this.watching(() => this.handlers.watchMove?.(bot.playerId, command));
         try {
             bot.sendCommand(command);
         } catch (error) {
@@ -336,6 +349,17 @@ export class LobbyBotDriver {
             this.handlers.onError(error);
             return;
         }
+        this.extraDelayMs = (moveApplied && this.watching(moveApplied)) ?? 0;
         this.handlers.afterMove();
+    }
+
+    /** Runs what watches a move ({@link ILobbyBotHandlers.watchMove}): if it throws, the error is recorded and the move goes on unwatched */
+    private watching<T>(watch: () => T): T | undefined {
+        try {
+            return watch();
+        } catch (error) {
+            this.handlers.onError(error);
+            return undefined;
+        }
     }
 }

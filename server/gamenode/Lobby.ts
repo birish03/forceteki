@@ -38,6 +38,9 @@ import { LobbyTeams, seatTeams, teamsAreFull, teamsByUser } from './LobbyTeams';
 import type { BotStrategyName } from '../game/bots/strategies/BotStrategyName';
 import type { IBotWatchState } from './BotWatch';
 import { BotWatchLimits, parseBotWatchChange } from './BotWatch';
+import type { IClarityState, ISlowModeSettings } from './SlowMode';
+import { buildClarityState, defaultSlowModeSettings, parseSlowModeChange, slowModeExtraWaitMs } from './SlowMode';
+import { BotMoveWatch } from '../game/bots/BotMoveWatch';
 import { Randomness } from '../game/core/Randomness';
 import { chooseBotDecklist } from '../game/bots/BotDecks';
 import {
@@ -297,6 +300,12 @@ export class Lobby {
     /** Track B: plays the bot seats of the current game, if it has any */
     private botDriver?: LobbyBotDriver;
 
+    /** Clarity: what the current game's bots click, for the slow mode to show, if it has bots */
+    private botMoveWatch?: BotMoveWatch;
+
+    /** Clarity: the slow mode the owner of a private Twin Suns lobby may turn on ({@link slowModeAllowed}) */
+    private slowMode: Readonly<ISlowModeSettings> = defaultSlowModeSettings();
+
     /** Development: the person watching this lobby's game of bots, a spectator who sees every hand ({@link watchBotGame}) */
     private botWatcherId: string | null = null;
 
@@ -498,6 +507,7 @@ export class Lobby {
             sideboardTimeoutStatus: this.bo3LobbyReadyTimer?.timeRemainingStatus,
             botsAllowed: this.botsAllowed,
             teamsAllowed: this.teamsAllowed,
+            slowModeAllowed: this.slowModeAllowed,
             settings: {
                 teams: this.teamsEnabled,
                 requestUndo: this.undoMode === UndoMode.Request,
@@ -505,6 +515,7 @@ export class Lobby {
                 extraBaseHp: this.houseRules.extraBaseHp,
                 creditCounter: this.houseRules.creditCounter,
                 restoreCounter: this.houseRules.restoreCounter,
+                slowMode: this.slowMode,
             },
         };
     }
@@ -1529,6 +1540,7 @@ export class Lobby {
             // Track B: the old game's bots stop with it
             this.botDriver?.dispose();
             this.botDriver = undefined;
+            this.botMoveWatch = undefined;
         }
         this.game = game;
         if (game) {
@@ -2466,17 +2478,29 @@ export class Lobby {
 
     /** What the lobby sends as `gamestate` to one player: the engine's state for them, plus who is watching. */
     private buildGameState(game: Game, participantId: string, spectatorSummary: ISpectatorSummary) {
-        return { ...game.getState(participantId), spectatorSummary };
+        return { ...game.getState(participantId), ...this.clarityOf(game), spectatorSummary };
     }
 
     /** What the lobby sends as `gamestate` to one spectator: as for a player, but seen through {@link SpectatorView}. */
     private buildSpectatorGameState(game: Game, spectatorId: string, spectatorSummary: ISpectatorSummary): ISpectatorGameState & { spectatorSummary: ISpectatorSummary; botWatch?: IBotWatchState } {
         // development: the watcher of a game of bots sees every hand and resource, and how the bots are set to play
         const isBotWatcher = spectatorId === this.botWatcherId;
-        const state = this.getSpectatorView().gameState(game.getState(spectatorId, isBotWatcher));
+        // the clarity names bots by account id, which the spectator view replaces by seat, as it does in the players' states
+        const state = this.getSpectatorView().gameState({ ...game.getState(spectatorId, isBotWatcher), ...this.clarityOf(game) });
         return isBotWatcher
             ? { ...state, spectatorSummary, botWatch: this.botWatchState(game) }
             : { ...state, spectatorSummary };
+    }
+
+    /**
+     * Clarity: what a Twin Suns game's clients are told to show what happens at the table (the action number, the slow
+     * mode and what the bots have picked), as `clarity` in the state of each player and spectator. Nothing for other games.
+     */
+    private clarityOf(game: Game): { clarity?: IClarityState } {
+        if (!formatUsesElimination(game.format)) {
+            return {};
+        }
+        return { clarity: buildClarityState(game.actionNumber, this.activeSlowMode, this.botMoveWatch?.picks ?? null) };
     }
 
     /** What the lobby sends as `lobbystate` to a spectator: only what its client reads, seen through {@link SpectatorView}. */
@@ -2913,11 +2937,56 @@ export class Lobby {
                 this.teamsByUserId.clear();
                 this.gameChat.addAlert(AlertType.Warning, `{0} has ${settingValue ? 'turned on' : 'turned off'} 2v2 teams`, this.lobbyChatPlayer(user));
                 break;
+            case LobbySettingKeys.SlowMode:
+                this.changeSlowMode(user, settingValue);
+                break;
             default:
                 throw new CommandRejectedError(CommandRejectionReason.InvalidArguments, 'not a lobby setting');
         }
 
         this.sendLobbyState();
+    }
+
+    /** Clarity: whether the owner may turn on the slow mode: in a private Twin Suns lobby */
+    private get slowModeAllowed(): boolean {
+        return this.isPrivate && formatUsesElimination(this.gameFormat);
+    }
+
+    /** Clarity: the slow mode, while it is on (in a lobby where it is allowed) */
+    private get activeSlowMode(): Readonly<ISlowModeSettings> | null {
+        return this.slowModeAllowed && this.slowMode.enabled ? this.slowMode : null;
+    }
+
+    /**
+     * Clarity: the owner changes the slow mode, between games or during one: the bots wait as it says from their next
+     * move, and everyone's next game state shows what it shows. Only turning it on or off is told in the chat.
+     */
+    private changeSlowMode(user: LobbyUserWrapper, value: unknown): void {
+        rejectCommandUnless(this.slowModeAllowed, CommandRejectionReason.NotAllowed, 'the slow mode is only for a private Twin Suns lobby');
+        const change = parseSlowModeChange(value);
+        rejectCommandUnless(change != null, CommandRejectionReason.InvalidArguments, 'not a change to the slow mode');
+
+        const wasEnabled = this.slowMode.enabled;
+        this.slowMode = { ...this.slowMode, ...change };
+        if (this.slowMode.enabled !== wasEnabled) {
+            // during a game, in the game log, which is what the players read then
+            const alert = `{0} has turned slow mode ${this.slowMode.enabled ? 'on' : 'off'}`;
+            if (this.game) {
+                this.game.addAlert(AlertType.Warning, alert, this.game.getPlayerById(user.id));
+            } else {
+                this.gameChat.addAlert(AlertType.Warning, alert, this.lobbyChatPlayer(user));
+            }
+        }
+
+        this.applySlowModeToBots();
+        if (this.game) {
+            this.sendGameState(this.game);
+        }
+    }
+
+    /** Clarity: has the bots wait before each move as long as the slow mode says, or as usual when it is off */
+    private applySlowModeToBots(): void {
+        this.botDriver?.setMoveDelay(this.activeSlowMode?.waitMs ?? LobbyBotDriver.MoveDelayMs);
     }
 
     /** 2v2 Twin Suns: whether the owner may turn on teams: in a private best-of-one Twin Suns lobby */
@@ -3201,6 +3270,8 @@ export class Lobby {
             return;
         }
 
+        const botMoveWatch = new BotMoveWatch(game);
+        this.botMoveWatch = botMoveWatch;
         this.botDriver = new LobbyBotDriver(game, seats, this.scheduler, {
             afterMove: () => this.sendGameState(game),
             onError: (error) => {
@@ -3208,7 +3279,18 @@ export class Lobby {
                 game.recordError(error);
             },
             onThinkingChanged: () => this.sendBotWatcherState(),
+            watchMove: (playerId, command) => {
+                const moveApplied = botMoveWatch.watch(playerId, command);
+                return () => {
+                    const effect = moveApplied();
+                    const slowMode = this.activeSlowMode;
+                    return slowMode ? slowModeExtraWaitMs(slowMode, effect) : 0;
+                };
+            },
         }, { errorMetadata: { lobbyId: this.id } });
+        if (this.activeSlowMode) {
+            this.applySlowModeToBots();
+        }
 
         // a game of bots waits for the person watching it
         if (this.botWatcherId != null && !this.botWatcherArrived) {

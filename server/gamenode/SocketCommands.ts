@@ -62,6 +62,9 @@ export enum LobbySettingKeys {
 
     /** 2v2 Twin Suns, in a private best-of-one Twin Suns lobby: a boolean, whether the players play in two teams of two */
     Teams = 'teams',
+
+    /** In a private Twin Suns lobby, also during a game: a change to the slow mode (`SlowModeChange`), any of its fields */
+    SlowMode = 'slowMode',
 }
 
 /**

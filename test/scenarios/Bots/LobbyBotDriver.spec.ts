@@ -1,6 +1,7 @@
 import seedrandom from 'seedrandom';
 import type { IBotChoice } from '../../../server/game/bots/BotChoices';
 import { BotChoiceKind, listBotChoices } from '../../../server/game/bots/BotChoices';
+import type { ILobbyBotHandlers } from '../../../server/game/bots/LobbyBots';
 import { LobbyBotDriver } from '../../../server/game/bots/LobbyBots';
 import { createBotStrategy } from '../../../server/game/bots/strategies/BotStrategies';
 import { BotStrategyName } from '../../../server/game/bots/strategies/BotStrategyName';
@@ -46,7 +47,7 @@ const stubbornStrategy: IBotStrategy = {
 describe('Lobby bot driver', function () {
     integration(function (contextRef) {
         /** A driver for the seats named, which, like the lobby, is told of the new state after each move */
-        function startDriver(playerIds: string[], createStrategy = createBotStrategy) {
+        function startDriver(playerIds: string[], createStrategy = createBotStrategy, watchMove?: ILobbyBotHandlers['watchMove']) {
             const scheduler = new StepScheduler();
             const moves: string[] = [];
             const errors: Error[] = [];
@@ -57,6 +58,7 @@ describe('Lobby bot driver', function () {
                     driver.onStateChanged();
                 },
                 onError: (error) => errors.push(error),
+                watchMove,
             }, { random: seedrandom('lobby-bot-driver'), createStrategy });
             return { driver, scheduler, moves, errors };
         }
@@ -99,6 +101,58 @@ describe('Lobby bot driver', function () {
             expect(hasSomethingToDo(context.player1)).toBeTrue();
             expect(hasSomethingToDo(context.player2)).toBeFalse();
             expect(hasSomethingToDo(context.player3)).toBeFalse();
+        });
+
+        it('waits longer before the next move by what its lobby says once it has watched a move, and only for that move', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {},
+                player2: { hasInitiative: true, hand: ['wampa', 'atst'], resources: 10 },
+                player3: {},
+            });
+            const { context } = contextRef;
+            const watched: string[] = [];
+            const { driver, scheduler, errors } = startDriver([context.player2.player.id], createBotStrategy, (playerId, command) => {
+                watched.push(`${playerId} ${command.command}`);
+                return () => (watched.length === 1 ? 500 : 0);
+            });
+
+            driver.onStateChanged();
+            await scheduler.runPendingAsync();
+
+            // the move was watched, and the next waits the 500 ms more the lobby asked for; the one after, as usual
+            expect(watched.length).toBe(1);
+            expect(scheduler.pending.map((task) => task.delayMs)).toEqual([LobbyBotDriver.MoveDelayMs + 500]);
+            driver.onStateChanged();
+            await scheduler.runPendingAsync();
+            if (scheduler.pending.length > 0) {
+                expect(scheduler.pending.map((task) => task.delayMs)).toEqual([LobbyBotDriver.MoveDelayMs]);
+            }
+            expect(errors).toEqual([]);
+        });
+
+        it('makes the move even when what watches it throws, and records the error', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {},
+                player2: { hasInitiative: true, hand: ['wampa'], resources: 10 },
+                player3: {},
+            });
+            const { context } = contextRef;
+            const { driver, scheduler, moves, errors } = startDriver([context.player2.player.id], createBotStrategy, () => () => {
+                throw new Error('watch failed');
+            });
+
+            // every move is made, each waiting as usual, and what watched each is recorded as an error
+            driver.onStateChanged();
+            const delays: number[] = [];
+            for (let runs = 0; scheduler.pending.length > 0 && runs < 50; runs++) {
+                delays.push(...scheduler.pending.map((task) => task.delayMs));
+                await scheduler.runPendingAsync();
+            }
+            expect(moves.length).toBeGreaterThan(0);
+            expect(errors.map((error) => error.message)).toEqual(moves.map(() => 'watch failed'));
+            expect(new Set(delays)).toEqual(new Set([LobbyBotDriver.MoveDelayMs]));
         });
 
         it('stops once disposed: the move it had scheduled is cancelled', async function () {
