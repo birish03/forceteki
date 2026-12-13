@@ -410,7 +410,8 @@ and with people only (bots don't negotiate with each other).
 - **L2. Model bake-off** (desktop). **Done 2026-12-13:** Gemma 4 12B with thinking off, about 4.4 s a plan and 3.1 s a reply.
 - **L3. Silent strategist** (desktop). **Done 2026-12-13:** the model's plan biases Hard. Level with Hard in 600 games of
   self-play (31.4% to 31.0%), and no move waits on the model. The plans don't make it stronger than Hard yet.
-- **L4. Table talk.** Chat, deals, broken promises, and the personas' betrayal rules.
+- **L4. Table talk** (desktop). **Built 2026-12-13:** the Diplomats answer the chat, make deals and offers, hold grudges, and
+  the engine keeps them to their word as each persona would. Still to play: a live game with people.
 - **L5. Lobby and deploy.** The level in the lobby while the PC answers (over Tailscale), and Hard when it doesn't.
 - **L6. Playtest and tune.**
 

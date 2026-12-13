@@ -43,9 +43,9 @@ what the user asked to avoid.
 ```
 
 - **Diplomat** (the model's side) asks for a new plan after every action at the table, one question at a time, until
-  its bot has passed for the phase. Chat lines will wake it too (L4). It updates two things:
+  its bot has passed for the phase. Chat lines come first: an answer goes before any plan. It updates two things:
   - **the stance:** how hard to press each player, which units to protect or go after, and which hand cards to play or hold;
-  - **the deal ledger:** the deals it has agreed to (L4).
+  - **the deal ledger:** the deals it has agreed to.
 - **DiplomatStrategy** (the moving side) is Hard. The stance shifts its board score, by the weights in `Stance.ts`. A choice that would break one of
   its deals is left out while another legal choice remains; the persona's betrayal rule decides when it may break one.
   It uses whatever plan is current, even one a few actions old. A plan is dropped once a whole round has gone by without a
@@ -70,12 +70,15 @@ Two prompts, both built only from what the bot's seat can see (`BotBoardView`):
   - a reply in character, of at most 200 characters.
 
   Each deal term is one promise the engine can check (L4):
-  - `noAttack`: a player won't attack a player or one unit;
+  - `noAttack`: a player won't attack a player or one unit, nor remove a unit of theirs with a card;
   - `attack`: a player will attack a player or one unit;
+  - `defeat`: a player will go for the kill on one unit;
+  - `give`: a player will give another a token unit, a Credit, a Shield, Experience, a heal or a card;
   - `choosePlayer`: when a player has an effect that chooses a player or an opponent, they choose a named one. Examples
     are Count Dooku, Offering Aid; Arms Deal; Coruscanti Spy; Kouhun Assassination; and the Credit-token cards.
 
-  Each term lasts until the end of the phase, the end of the round, or the next round.
+  Each term lasts until the end of the phase, the end of the round, or the next round. A promise can also wait for the
+  other side's gift (`afterGift`): "if I shield you, will you kill it?"
 
 The prompt names everything by handle:
 - players P1 to P4;
@@ -104,7 +107,7 @@ Steps 1 to 3 don't change during a game, so they go first, where the model serve
 | **L1 Foundations** | cloud | Model client, table describer, card text, personas, precon dossiers, the bake-off prompt set and runner | Spec: the describer shows no hidden card | **Done 2026-12-13** |
 | **L2 Model bake-off** | desktop | Install a model server; run 2–3 models on the prompt set for speed, answers in shape, and judgement; pick one | Results logged here | **Done 2026-12-13**: Gemma 4 12B, thinking off |
 | **L3 Silent strategist** | desktop | Stance, `DiplomatStrategy`, background planning in the lobby driver, the stance and deals in Watch Bots | Overnight self-play: Diplomat ≥ Hard (each with 2 Normals, 4 players, seated fairly); no move waits on the model | **Done 2026-12-13**: level with Hard (31.4% to 31.0% of 600 games), so the plans don't make it stronger yet |
-| **L4 Table talk** | desktop | Chat in and out, `DealLedger`, `PromiseWatcher`, negotiation and proposals, the personas' betrayal rules, a rate limit and the profanity filter | Specs with `FakeLlmClient`: K-2SO never breaks a deal; IG-88 only for a win or a big gain. A live game of 3 people and 1 Diplomat | |
+| **L4 Table talk** | desktop | Chat in and out, the deal ledger and what judges it, negotiation and proposals, grudges, the personas' betrayal rules, a rate limit and the profanity filter | Specs with `FakeLlmClient`: K-2SO never breaks a deal; IG-88 only for a win or a big gain. A live game of 3 people and 1 Diplomat | **Built 2026-12-13**, the specs pass. The live game with people is still to play |
 | **L5 Lobby and deploy** | either | The level in the lobby and client, shown only while the model server answers; the droplet reaches the PC over Tailscale (`HOSTING.md`); the fallback to Hard | `Bots.spec.ts`: chat to and from a Diplomat; with the model down, it plays as Hard | |
 | **L6 Playtest and tune** | ongoing | Group games, logging every model call, prompt tuning; a LoRA fine-tune only if prompting falls short | The group's verdict | |
 
@@ -114,17 +117,20 @@ Steps 1 to 3 don't change during a game, so they go first, where the model serve
 |---|---|
 | `Stance.ts` (built) | The plan in a form the engine uses: a stance per player, units to protect and to focus, hand cards to play or hold, all by id rather than by handle. Unknown handles are dropped. `DEFAULT_STANCE_WEIGHTS` says what each is worth: ally 0.6, neutral 1, rival 1.2, target 1.5; 1.5 points for a unit to protect or focus; +1 for playing a card to play, −1.5 for one to hold. |
 | `strategies/BoardScore.ts`, `HardStrategy.ts`, `BotBias.ts` (built) | An optional bias: a weight per opponent on what damage to their base and their units count for, scaled to 1 on average so that it only moves weight between them; points per unit; and points for playing a hand card first. Without one, nothing changes. |
-| `DealLedger.ts`, `PromiseWatcher.ts` | Deals the bot agreed to, each with its terms, expiry and status (proposed, active, kept, broken, expired). The watcher reads attack declarations and choose-player answers. When a person breaks a term, it marks the breach and lowers that player's trust. |
-| `Diplomat.ts` (planning built) | One per seat. `planAsync`; in L4, `negotiateAsync` (a chat line in, a reply and terms out) and `proposeAsync`. Debounced; cancelled on undo, at the game's end, or when the lobby goes. Never runs inside `game.simulate`. `SelfPlayDiplomat.ts` wraps it for self-play, where the game waits for each plan. |
-| `strategies/DiplomatStrategy.ts` (stance built) | Hard plus the stance and, in L4, the deal constraints. For a persona that may betray, it compares Hard's best try that keeps the deal with its best try that breaks it, and breaks the deal only when the rule allows. `BotStrategyName.Diplomat`. |
-| `LobbyBots.ts`, `Lobby.ts` (planning and Watch Bots built) | The driver plans on each state change. Still to come: chat lines reach it (`onChat`), and a bot's line goes out through `game.chat`. `llmBotsAvailable` goes in the lobby state, and `addBot diplomat <persona>` works only while the model is up. The protocol specs follow. |
+| `Deeds.ts`, `Deals.ts`, `DealLedger.ts` (built) | `DeedLog` notes what each player does to and for the others, from the engine's events: attacks, units removed, base damage, gifts, players chosen. `Deals.ts` judges a deal's terms from those deeds alone, so an undo takes a breach back too. The ledger holds each bot's deals and offers, and how each came out. |
+| `DealKeeper.ts` (built) | Holds the bot's moves to its deals, as its persona's betrayal rule says. |
+| `Grudges.ts`, `Threats.ts` (built) | What the others did to the bot and for it, as a weight per player and as lines for the prompt; and the units to fear, with who could kill each in one attack. |
+| `TableTalk.ts`, `ChatLines.ts` (built) | Who a chat line is said to, when the bot answers, its offers and remarks, the limits, and making the model's line fit to send. |
+| `Diplomat.ts` (built) | One per seat: its plans, and its `TableTalk`. Debounced; cancelled on undo, at the game's end, or when the lobby goes. Never runs inside `game.simulate`. `SelfPlayDiplomat.ts` wraps it for self-play, where the game waits for each plan. |
+| `strategies/DiplomatStrategy.ts` (built) | Hard plus the stance, the grudges and the deals. For a persona that may betray, it compares Hard's best try that keeps the deal with its best try that breaks it, and breaks the deal only when the rule allows. `BotStrategyName.Diplomat`. |
+| `LobbyBots.ts`, `Lobby.ts` (chat and Watch Bots built) | The driver plans on each state change, and hands each chat line a person says to the Diplomat it is for. `addBot diplomat <persona>` works on a server that has a model set up. Still to come (L5): `llmBotsAvailable` in the lobby state, so that the level shows only while the model answers. |
 | Configuration | `LLM_BOT_ENDPOINT`, `LLM_BOT_MODEL`, `LLM_BOT_TIMEOUT_MS`, `LLM_BOT_REASONING_EFFORT`, `LLM_BOT_API_KEY`, in `GameNodeConfig` (built; one `LlmClient` a server), and still to add to `selfhost/docker-compose.yml`. |
 | Client | Watch Bots offers `diplomat` and shows `botWatch.seats[].diplomat` (`IDiplomatWatch`), which the server already sends. `LobbyBotSeats.tsx` lists the personas after Hard, each with its one-line tagline, only while `llmBotsAvailable`. `BotWatchPanel` shows the stances and deals. |
 
 ## L4: what a Diplomat should grasp at the table
 
-The examples are the user's (2026-12-13); what each one needs is Claude's proposal, to settle when L4 starts. Each needs the
-engine to notice something and tell the model, which can't be relied on to work it out from the table.
+The examples are the user's (2026-12-13), and all five are built (see the L4 log for how). Each needs the engine to notice
+something and tell the model, which can't be relied on to work it out from the table.
 
 | The user's example | What it needs |
 |---|---|
@@ -238,6 +244,63 @@ for the amount of thinking with `reasoning_effort` (`LLM_BOT_REASONING_EFFORT`, 
 
 ## Log
 
+### 2026-12-13 — L4: table talk (on the desktop)
+
+#### Done
+
+- **A Diplomat answers the table chat.** It hears lines said to it by name or nickname ("k2", "ig", "l3"), and a nameless "ok,
+  deal" from whoever it was just talking to. It ignores other bots. An answer comes before any plan in the model's queue.
+- **It makes deals**, from a person's line or an offer of its own, and its chat line ends with what it wrote down:
+  `[Deal, to the end of round 4: K-2SO won't attack Alice; Alice won't attack K-2SO]`. So everyone can see what was understood.
+- **The engine keeps the deals, not the model.** `DealKeeper` leaves out the moves that break one:
+
+  | | Breaks a deal | With someone who broke one |
+  |---|---|---|
+  | **K-2SO** | never | no more deals for the rest of the game, and it goes for them |
+  | **IG-88** | for the win, or a gain of 12 points on Hard's board score: a free kill of a big unit, not of a 4-cost one | refuses after a second broken deal |
+  | **L3-37** | only with whoever leads by 3 base HP or more, and it says so first | refuses after a second broken deal |
+
+- **The user's five examples work:** gifts as terms, promises that wait for a gift, "only you can kill it" checked by the
+  engine before the model answers, the biggest threats named in the prompt, and a memory of who did what.
+- **Grudges** weigh on whom it presses, fade round by round, and differ by persona. IG-88 holds none for harm.
+- **Limits per minute:** 6 answers to one person, 3 lines not said to it, 8 lines in all, 2 of its own accord. Every line
+  goes through the profanity filter, and the names of cards in its hand are taken out.
+
+#### The gate
+
+- **K-2SO never breaks a deal; IG-88 only for a win or a big gain: passed**, in specs that need no model
+  (`DealKeeping.spec.ts`), and for K-2SO and L3-37 in a stress test: 27 games with truces struck at random moments, on a
+  processor kept busy. Of 596 deals the bot broke none. (Before the fixes below, K-2SO broke some in two of the first six such games.)
+  IG-88 was not in that test, as it may break one.
+- **A live game of 3 people and 1 Diplomat: not played yet.** It needs the group.
+- **Games with the real model** and scripted "people" (Normal bots that chat): six games,
+  with one Diplomat or all three, no errors and no failed request. An answer came 4 to 9 s after the line on average, and a plan
+  took 6 to 8 s with one Diplomat and 18 to 19 s with three.
+- **The real server:** a script in a browser's place made a private lobby, added K-2SO and IG-88, and had a truce with K-2SO
+  7 s after asking for it.
+- **The prompt set** (60 prompts, seed `l4-prompts`): every answer in shape, 98% of the checks passed. All 16 deals had the right
+  terms. A plan took 5.7 s and a reply 3.6 s, with self-play running on the same PC.
+- **Grudges cost no strength that shows:** @@GRUDGES@@
+
+#### Found
+
+- **K-2SO did break deals, until a game with the real model showed it.** The specs had missed it. Hard tries moves until its
+  time is up, and on a busy processor it managed four to six. When all of those broke the deal, it took one of them. The
+  droplet is slower than this PC, so it would have happened there. Now the search answers its own prompts honestly by
+  default, and goes on past its time until it has a move that keeps the deal.
+- **What counts as going after someone needed two rules.** A unit's "when defeated" ability that goes off in someone else's
+  action breaks nothing, and neither does an attack already under way when the deal is struck.
+- **Token units of one name count as one unit in a deal.** Gemma listed "my Battle Droid" four times, which left no room for
+  the Credit she had offered.
+- **"L3" is also the handle of the third leader.** "L3-37's Gauntlet" came out as "Padmé Amidala-37's Gauntlet".
+- **A lead of one or two base HP is no lead.** L3-37 dropped a deal one second after making it.
+- **Gemma still goes wrong at times:** a deal with one side missing, or a line about two other players taken as said to it. The
+  text in brackets shows it, and the person can say no.
+
+#### Next
+
+A play test with people, then L5: the level in the client's menu, shown only while the model answers.
+
 ### 2026-12-13 — The user's notes: a deck guide, and what L4 should grasp
 
 #### Done
@@ -284,7 +347,7 @@ combo wins more games, without the GPU if it is done in the engine.
   driver makes a Diplomat for each such seat, tells it of every new state, and drops it when the game goes.
 - **Watch Bots** (`POST /api/start-bot-game`) takes `diplomat`. Its Diplomats are K-2SO, IG-88 and L3-37 in turn, under
   those names. The watcher's state has each one's plan, whether it is planning, and why its model last failed
-  (`botWatch.seats[].diplomat`). **The client doesn't show it yet.** `addBot` refuses a Diplomat until L5.
+  (`botWatch.seats[].diplomat`). **The client doesn't show it yet.** (`addBot` refused a Diplomat until L4.)
 - **Self-play** (`bot-selfplay.js`): the strategy `diplomat`, and variants with their own persona, planning and weights.
   There the game waits for each plan, by default one before its first action of each round.
 
