@@ -183,12 +183,13 @@ describe('Bot test positions', function () {
             expect(context.ambitionsReward).toBeInZone('hand');
         });
 
+        // two players, as is the next: free for all, Hard weighs a rival's base above a point of damage (rivalBaseDamage
+        // 1.5) and takes the healthy base first, which won more often in self-play there (TRACK-B-BOTS.md, b12)
         it('takes a trade that defeats a unit and survives, over an attack on a healthy base', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',
                 player1: { groundArena: ['consular-security-force'], resources: 0, hasInitiative: true },
                 player2: { groundArena: ['death-star-stormtrooper'] },
-                player3: {},
             });
             const { context } = contextRef;
 
@@ -203,11 +204,8 @@ describe('Bot test positions', function () {
                 phase: 'action',
                 player1: { groundArena: ['battlefield-marine', 'academy-defense-walker'], resources: 0, hasInitiative: true },
                 player2: { groundArena: ['snowtrooper'] },
-                player3: {},
             });
             const { context } = contextRef;
-            // the rivals level: with one ahead, Hard would rather bring that one down with the walker
-            setBaseHp(context.p2Base, context.p3Base.remainingHp);
 
             takeAction(botFor(context.player1.player.id));
 

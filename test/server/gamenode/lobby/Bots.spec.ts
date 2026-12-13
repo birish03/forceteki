@@ -119,7 +119,6 @@ describe('Bots', function () {
         it('play their seats in the lobby\'s game, a move at a time and a moment apart, until the person has something to do', async function () {
             const harness = contextRef.harness;
             const owner = await gameWithBotsAsync(harness, 'rules', 'random');
-            const bots = botsIn(owner).map((bot) => bot.id);
 
             // the initiative is chosen by one player; when that is a bot, it is the bots' first move
             if (owner.prompt.promptType === PromptType.Initiative) {
@@ -137,9 +136,11 @@ describe('Bots', function () {
             await playSetupAsync(harness, owner);
             expect(owner.gameState.phase).toBe('action');
             expect(owner.prompt.promptType).toBe(PromptType.ActionWindow);
-            for (const bot of bots) {
-                expect(owner.gameState.players[bot].cardPiles.resources.length).withContext(bot)
-                    .toBe(2);
+            // each resourced two cards in setup (counted from the log: a card played since may have added a resource, as
+            // Galactic Escalation does for everyone)
+            for (const bot of botsIn(owner)) {
+                expect(owner.gameChat.map((entry) => entry.text)).withContext(bot.username)
+                    .toContain(`${bot.username} has resourced 2 cards from hand`);
             }
         });
 
@@ -147,26 +148,53 @@ describe('Bots', function () {
             // a Hard bot thinks in slices, each a task of the lobby's scheduler, and is done within the time it is given
             const hardMoveMs = LobbyBotDriver.MoveDelayMs + DEFAULT_HARD_MAX_THINK_MS;
 
-            /** A game with two Hard bots, at the person's first action. The person is signed in, so that they can chat. */
+            /**
+             * Whether a bot is still in the round: it has claimed no counter, so it takes another action after the person.
+             * (Holding the initiative from setup is not a claim; `initiativeClaimed` says someone claimed it this round.)
+             */
+            const aBotIsStillInTheRound = (owner: TestClient): boolean => botsIn(owner).some((bot) => {
+                const player = owner.gameState.players[bot.id];
+                return !player.hasClaimedPlan && !player.hasClaimedBlast && !(owner.gameState.initiativeClaimed && player.hasInitiative);
+            });
+
+            /**
+             * A game with two Hard bots, at the person's first action, with a bot still to act after them. The person is
+             * signed in, so that they can chat. When the bots went first and both claimed a counter, the person's claim would
+             * end the round with no bot left to think, so another game is started (the games are dealt at random).
+             */
             async function hardGameAtFirstActionAsync(harness: ServerTestHarness): Promise<TestClient> {
-                const owner = await gameWithBotsForAsync(harness, { authenticated: true }, ['hard', 'hard']);
-                expect(botsIn(owner).map((bot) => bot.botStrategy)).toEqual(['hard', 'hard']);
-                if (owner.prompt.promptType === PromptType.Initiative) {
-                    await owner.clickButtonAsync('Yourself');
+                for (let attempt = 0; attempt < 5; attempt++) {
+                    const owner = await gameWithBotsForAsync(harness, { authenticated: true }, ['hard', 'hard']);
+                    expect(botsIn(owner).map((bot) => bot.botStrategy)).toEqual(['hard', 'hard']);
+                    if (owner.prompt.promptType === PromptType.Initiative) {
+                        await owner.clickButtonAsync('Yourself');
+                    }
+                    await playSetupAsync(harness, owner, hardMoveMs);
+                    expect(owner.prompt.promptType).toBe(PromptType.ActionWindow);
+                    if (aBotIsStillInTheRound(owner)) {
+                        return owner;
+                    }
                 }
-                await playSetupAsync(harness, owner, hardMoveMs);
-                expect(owner.prompt.promptType).toBe(PromptType.ActionWindow);
-                return owner;
+                throw new Error('both bots had claimed a counter before the person\'s first action in every game');
             }
 
             /**
              * The person ends their round by claiming a counter: whichever is left, since a bot that went first may have
-             * claimed one
+             * claimed one. Plan has them put a card from their hand on the bottom of their deck before the turn passes to
+             * the next bot.
              */
             async function claimACounterAsync(owner: TestClient): Promise<void> {
                 const claim = owner.prompt.buttons.find((button) => button.text.startsWith('Claim') && !button.disabled);
                 expect(claim).toBeDefined();
                 await owner.clickButtonAsync(claim.text);
+
+                const toPutOnTheBottom = owner.hand.find((card) => card.selectable);
+                if (toPutOnTheBottom) {
+                    await owner.clickCardAsync(toPutOnTheBottom.uuid);
+                }
+                expect(owner.gameState.phase).toBe('action');
+                expect(owner.hand.some((card) => card.selectable)).toBeFalse();
+                expect(owner.prompt.promptType).not.toBe(PromptType.ActionWindow);
             }
 
             it('think over each action and answer within the time they are given', async function () {

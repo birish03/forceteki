@@ -16,6 +16,52 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-09 — Session 17: the tuned weights are the defaults, and Karabast's latest (Track B, B4.5)
+
+The user ran b12 overnight (1,800 games, Hard looking ahead) and sent its results; the pull requests from Session 16
+(forceteki #11, forceteki-client #8) were merged, so both branches restarted from `main`. Details in
+`TRACK-B-BOTS.md`, 2026-12-09, "b12".
+
+### Done
+- **The tuned weights are the defaults** (`rivalBaseDamage` 1.5, `readyAttack` 0.75): with looking ahead they won
+  5.4 points more (±3.1) than Hard as it was, +1.2 standing (±0.6), for the same thinking time. `readyAttack` 0.75
+  alone gained no more than chance (+1.1, ±3.1), so the gain is `rivalBaseDamage`'s.
+- **Two test positions are two-player now:** with a third player, Hard at 1.5 hits a rival's healthy base rather than
+  take a free trade, the choice that won more in self-play. In a game of two it still takes the trade.
+- The board score spec checks a rival's base by the weight, not by its old value.
+- **Karabast's `main` merged into both repos** (the first time since 2026-12-03), at the user's request after they saw
+  token units stacked on karabast.net:
+  - client, 8 commits: identical token units stack on the board under a ×N count (#863); spectators are told they
+    can't chat or see the players' chat; admins grant roles and feature flags from the mod page; a terms update.
+    Conflicts in `UnitsBoard` (kept our `unitsInArena`), `ChatCard`, `constants.ts` and the test setup.
+  - engine, 16 commits: the SKY set's data and first cards, the players' chat redacted in everything a spectator is
+    sent, new spectation rules, the LKI codemod and its lint rule, the card image tool. Conflicts in `Game` (the game
+    log moves to upstream's `MessageLogPositions`; our seat order, teams and team chat stay), `Lobby` (bot driver and
+    watcher beside the resend limiter), `TestDecklistBuilder` and `.gitignore`. It needs `npm run get-cards`.
+- **Token stacks at the Twin Suns table too:** the grouping moved into the client's `unitStacking.ts`, shared by the
+  two-player board and `SeatArena`, where a stack takes the room of one unit. The four-player render board gives
+  player4 three Clone Troopers, one damaged, so the client tests a stack of two beside the one that differs.
+  Screenshots in `GALLERY.md`, 2026-12-09.
+- **Two flaky bot lobby specs fixed** (`Bots.spec`, from B4), which failed about one run in ten because lobby games are
+  dealt at random: a bot that played Galactic Escalation had three resources after setup, not two (now read from the
+  game log), and the Hard specs could leave no bot to think after the person's claim (Plan still asks for a card, and
+  when both bots had claimed, the claim ended the round). The helper answers Plan and starts another game when both
+  bots are out of the round.
+
+### Checked
+- Every bot spec (110) and the test positions pass with the new weights.
+- After the merge from Karabast, everything CI runs: eslint, validate-cards, validate-specs, `capture-states --check`,
+  test-parallel (11,624 specs) and test-parallel-undo (9,683), all with 0 failures; the bot lobby spec 40 times in
+  random order with 0 failures. The client's lint, build and 148 tests, against this branch's states.
+
+### Next
+- **The pull requests** (bot weights, the merge from Karabast, stacks at the table) are merged, then deployed
+  (`selfhost/deploy.sh` downloads the card data each time, so the new set needs nothing more).
+- **Playtest Hard** with the group; the odd moves they find become test positions.
+- **What the score counts:** units valued by their text, not only their stats.
+
+---
+
 ## 2026-12-09 — Session 16: Hard looks ahead by default (Track B, B4.5)
 
 The user ran b11 overnight (1,800 games, seated fairly) and sent its results. Details in `TRACK-B-BOTS.md`,

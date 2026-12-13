@@ -9,6 +9,21 @@ Phases 1–4 are engine and server work: they have no new visuals, and their pro
 
 ---
 
+## 2026-12-09 — Token stacks at the Twin Suns table
+
+Folder: [`screenshots/2026-12-09-token-stacks/`](screenshots/2026-12-09-token-stacks/)
+
+Karabast's token stacks (#863, merged from their `main` this session), which the fork extends from the two-player board
+to the Twin Suns table. A game of bots watched as the dev user Order66, against the local engine and client, at
+1600×900. Details are in `PROGRESS.md`, Session 17.
+
+| | |
+|---|---|
+| ![The table](screenshots/2026-12-09-token-stacks/01-board.jpg) | **1. Round 4 of a four-player game of bots, paused.** Player 2 (top left) has two Battle Droids, drawn as one stack. Player 3's Battle Droid (top right) is another player's, so it stands on its own, as does Player 4's Clone Trooper. |
+| ![The stack](screenshots/2026-12-09-token-stacks/02-stack.jpg) | **2. The stack, closer:** one card with a second peeking out behind it, and the ×2 count. A token that differs (damaged, exhausted, upgraded, chosen alone) splits off, and the stack takes the room of one unit, so the units around it stay larger. |
+
+---
+
 ## 2026-12-07 — Watching a game of bots (development only)
 
 Folder: [`screenshots/2026-12-07-watch-bots/`](screenshots/2026-12-07-watch-bots/)

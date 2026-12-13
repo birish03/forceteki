@@ -36,3 +36,6 @@ selfhost/cosmetics-build/
 
 # Self-hosted server: the alternate card art selfhost/deploy.sh downloads and converts
 selfhost/card-art-build/
+
+# The card image tool's local working folder (npm run card-images)
+card-images/

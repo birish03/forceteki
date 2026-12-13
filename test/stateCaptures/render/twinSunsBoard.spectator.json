@@ -1160,6 +1160,81 @@
             "cannotBeAttacked": false,
             "isAttacker": false,
             "isDefender": false
+          },
+          {
+            "id": "3941784506",
+            "setId": {
+              "set": "TWI"
+            },
+            "controllerId": "player-4",
+            "ownerId": "player-4",
+            "aspects": [
+              "heroism"
+            ],
+            "zone": "groundArena",
+            "name": "Clone Trooper",
+            "power": 2,
+            "hp": 2,
+            "type": "tokenUnit",
+            "uuid": "Card-clone-trooper-1",
+            "printedType": "tokenUnit",
+            "isBlanked": false,
+            "exhausted": false,
+            "damage": 0,
+            "sentinel": false,
+            "cannotBeAttacked": false,
+            "isAttacker": false,
+            "isDefender": false
+          },
+          {
+            "id": "3941784506",
+            "setId": {
+              "set": "TWI"
+            },
+            "controllerId": "player-4",
+            "ownerId": "player-4",
+            "aspects": [
+              "heroism"
+            ],
+            "zone": "groundArena",
+            "name": "Clone Trooper",
+            "power": 2,
+            "hp": 2,
+            "type": "tokenUnit",
+            "uuid": "Card-clone-trooper-2",
+            "printedType": "tokenUnit",
+            "isBlanked": false,
+            "exhausted": false,
+            "damage": 0,
+            "sentinel": false,
+            "cannotBeAttacked": false,
+            "isAttacker": false,
+            "isDefender": false
+          },
+          {
+            "id": "3941784506",
+            "setId": {
+              "set": "TWI"
+            },
+            "controllerId": "player-4",
+            "ownerId": "player-4",
+            "aspects": [
+              "heroism"
+            ],
+            "zone": "groundArena",
+            "name": "Clone Trooper",
+            "power": 2,
+            "hp": 2,
+            "type": "tokenUnit",
+            "uuid": "Card-clone-trooper-3",
+            "printedType": "tokenUnit",
+            "isBlanked": false,
+            "exhausted": false,
+            "damage": 1,
+            "sentinel": false,
+            "cannotBeAttacked": false,
+            "isAttacker": false,
+            "isDefender": false
           }
         ],
         "spaceArena": [],
