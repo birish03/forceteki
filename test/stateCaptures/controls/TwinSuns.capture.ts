@@ -75,5 +75,43 @@ describe('Control captures: Twin Suns', function() {
             chain.step('player1');
             chain.save();
         });
+
+        it('defeating a Credit token can choose any player\'s, which is in their seat', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['arvel-skeen#win-and-walk-away'],
+                    resources: 7,
+                    hasInitiative: true,
+                },
+                player2: {
+                    resources: 0,
+                },
+                player3: {
+                    resources: 0,
+                    credits: 2,
+                },
+                player4: {
+                    resources: 0,
+                },
+            });
+            const { context } = contextRef;
+            const [player3Credit] = context.player3.findCardsByName('credit');
+
+            const chain = captureChain(context.game, 'twin-suns-defeat-credit');
+
+            chain.step('player1');
+            context.player1.clickCard(context.arvelSkeen);
+
+            // the Credit tokens to choose from are in their owners' seats
+            chain.step('player1');
+            context.player1.clickCard(player3Credit);
+
+            chain.step('player1');
+            context.player1.clickCard(context.p3Base);
+
+            chain.step('player1');
+            chain.save();
+        });
     });
 });
