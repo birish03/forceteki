@@ -49,7 +49,9 @@ export interface IBoardScoreWeights {
      * against its best rival decides the game, so damage to a rival is worth most when that rival leads, and little
      * when they are far behind. At 1 it is worth as much in all as a point a rival, as in a game of two, but aimed at
      * the leaders. 0 weighs each opponent's base as in a game of two: a point a point early on, by Normal's weights near
-     * the end. In four-player self-play 1 won more than 0 or 1/3, and about as much as 4/3 (TRACK-B-BOTS.md).
+     * the end. In four-player self-play 1 won more than 0 or 1/3, and about as much as 4/3. Then the weight tuner raised
+     * it to 1.5, and with {@link readyAttack} at 0.75 Hard looking ahead won 5.4 points more (±3.1) over 1,800 fairly
+     * seated games, where 0.75 alone gained no more than chance (TRACK-B-BOTS.md, 2026-12-09, b12).
      */
     rivalBaseDamage: number;
 
@@ -80,14 +82,14 @@ export const DEFAULT_BOARD_SCORE_WEIGHTS: Readonly<IBoardScoreWeights> = {
     gameOver: 100,
     ownBaseHp: 1,
     ownBaseDefeated: 30,
-    readyAttack: 0.5,
+    readyAttack: 0.75,
     readyResource: 0.3,
     handCard: 2,
     otherHandCard: 1,
     upgrade: 1,
     initiative: 4,
     threat: 1,
-    rivalBaseDamage: 1,
+    rivalBaseDamage: 1.5,
     rivalFocus: 6,
     learnedUnitValue: 0,
     leaderInReserve: 0.5,

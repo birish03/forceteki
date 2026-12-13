@@ -15,7 +15,7 @@ Folder: [`screenshots/2026-12-13-player-prompts/`](screenshots/2026-12-13-player
 
 Two bugs the group found, fixed. Drawn by the client's development-only /BoardPreview page from the engine's control
 captures (`twin-suns-defeat-credit`, `twin-suns-choose-players`). Source: `tools/twin-suns-prompts-preview.js`. Details
-are in `PROGRESS.md`, session 18.
+are in `PROGRESS.md`, session 19.
 
 | | |
 |---|---|
@@ -31,7 +31,7 @@ are in `PROGRESS.md`, session 18.
 Folder: [`screenshots/2026-12-12-slow-mode/`](screenshots/2026-12-12-slow-mode/)
 
 Phase 6, against the engine with bots and the self-hosted client: Han hosts three Hard bots with the slow mode on at its
-defaults. Source: `tools/twin-suns-slow-mode.js`. Details are in `PROGRESS.md`, session 17.
+defaults. Source: `tools/twin-suns-slow-mode.js`. Details are in `PROGRESS.md`, session 18.
 
 | | |
 |---|---|
@@ -42,6 +42,21 @@ defaults. Source: `tools/twin-suns-slow-mode.js`. Details are in `PROGRESS.md`, 
 | ![An ability's arrow](screenshots/2026-12-12-slow-mode/05-ability-arrow.jpg) | **5. An ability's arrow** (Han's own choice): R5-D4's bot used Maul (Using) on Bo-Katan Kryze (Target). The dashed arrow goes from the card whose ability dealt the damage to the card it damaged. |
 | ![In-game settings](screenshots/2026-12-12-slow-mode/06-in-game-settings.jpg) | **6. The slow mode in the in-game settings,** Current Game tab, for the host to change during a game. Everyone else at the table sees it greyed out. |
 | ![Accessibility](screenshots/2026-12-12-slow-mode/07-accessibility.jpg) | **7. The Accessibility tab,** new in the settings: the arrows are each player's own choice, kept on their device and off until they turn them on. |
+
+---
+
+## 2026-12-09 — Token stacks at the Twin Suns table
+
+Folder: [`screenshots/2026-12-09-token-stacks/`](screenshots/2026-12-09-token-stacks/)
+
+Karabast's token stacks (#863, merged from their `main` this session), which the fork extends from the two-player board
+to the Twin Suns table. A game of bots watched as the dev user Order66, against the local engine and client, at
+1600×900. Details are in `PROGRESS.md`, Session 17.
+
+| | |
+|---|---|
+| ![The table](screenshots/2026-12-09-token-stacks/01-board.jpg) | **1. Round 4 of a four-player game of bots, paused.** Player 2 (top left) has two Battle Droids, drawn as one stack. Player 3's Battle Droid (top right) is another player's, so it stands on its own, as does Player 4's Clone Trooper. |
+| ![The stack](screenshots/2026-12-09-token-stacks/02-stack.jpg) | **2. The stack, closer:** one card with a second peeking out behind it, and the ×2 count. A token that differs (damaged, exhausted, upgraded, chosen alone) splits off, and the stack takes the room of one unit, so the units around it stay larger. |
 
 ---
 
