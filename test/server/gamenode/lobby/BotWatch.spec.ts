@@ -254,7 +254,6 @@ describe('BotWatch', function () {
             focus: [],
             play: [],
             hold: [],
-            proposal: { to: 'P2', say: 'Together?' },
         };
 
         /** Lets the bots play until the model has been asked this many times */
@@ -267,11 +266,11 @@ describe('BotWatch', function () {
         };
 
         serverIntegration(function (contextRef) {
-            it('shows the watcher each Diplomat\'s plan: players by seat, and whom it would make an offer', async function () {
+            it('shows the watcher each Diplomat\'s plan, with players by seat', async function () {
                 const harness = contextRef.harness;
                 answerWith(harness, plan);
                 const watcher = await watchAsync(harness, ['diplomat', 'rules', 'rules']);
-                expect(watcher.gameState.botWatch.seats[0].diplomat).toEqual({ persona: 'k2so', planning: false, failure: null, plan: null });
+                expect(watcher.gameState.botWatch.seats[0].diplomat).toEqual({ persona: 'k2so', planning: false, failure: null, plan: null, deals: [] });
 
                 await playUntilAskedAsync(harness, 1);
 
@@ -285,8 +284,10 @@ describe('BotWatch', function () {
                         read: 'Player 3 is ahead.',
                         players: [{ seatId: 'player-2', stance: 'ally', why: 'Weakest.' }, { seatId: 'player-3', stance: 'target', why: 'Leads.' }],
                         focus: [],
-                        proposal: { seatId: 'player-2', say: 'Together?' },
+                        // there is nobody to make a deal with in a game of bots
+                        proposal: null,
                     }),
+                    deals: [],
                 });
                 expect(others.map((seat) => seat.diplomat)).toEqual([undefined, undefined]);
             });

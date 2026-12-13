@@ -41,6 +41,7 @@ import {
     DeckZoneDestination,
     EffectName,
     EventName,
+    GameNotification,
     GameEndReason,
     GameErrorSeverity,
     PhaseName,
@@ -2662,6 +2663,7 @@ export class Game extends EventEmitter {
     }
 
     public postRollbackOperations(entryPoint: IRollbackSetupEntryPoint | IRollbackRoundEntryPoint): void {
+        this.emit(GameNotification.RolledBack);
         this.pipeline.clearSteps();
         this.initializeCurrentlyResolving();
         if (entryPoint.type === RollbackEntryPointType.Setup) {

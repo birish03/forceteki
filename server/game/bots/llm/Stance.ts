@@ -36,8 +36,8 @@ export interface IStance {
     play: ReadonlySet<string>;
     hold: ReadonlySet<string>;
 
-    /** A deal to offer in the chat: to whom (a player's id), and the line to say */
-    proposal: { to: string; say: string } | null;
+    /** Something to say in the chat: a deal to offer a player (by id), or a word to the whole table (null) */
+    proposal: { to: string | null; say: string } | null;
 }
 
 /** How far each part of a stance leans Hard's choices, in the points of its board score (BoardScore.ts) */
@@ -89,9 +89,7 @@ export function buildStance(answer: IPlanAnswer, table: ITableDescription, game:
         play,
         // a card in both lists is one to play
         hold: new Set([...uuids(answer.hold)].filter((uuid) => !play.has(uuid))),
-        proposal: answer.proposal && players.has(answer.proposal.to)
-            ? { to: players.get(answer.proposal.to).id, say: answer.proposal.say }
-            : null,
+        proposal: answer.proposal ? { to: players.get(answer.proposal.to)?.id ?? null, say: answer.proposal.say } : null,
     };
 }
 

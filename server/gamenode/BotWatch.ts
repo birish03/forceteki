@@ -64,6 +64,9 @@ export interface IDiplomatWatch {
 
     /** The plan it plays by: null while it has none, and plays as Hard */
     plan: IDiplomatPlanWatch | null;
+
+    /** The deals it has made that still hold, and those it has offered, in words */
+    deals: string[];
 }
 
 export interface IDiplomatPlanWatch {
@@ -79,7 +82,9 @@ export interface IDiplomatPlanWatch {
     focus: string[];
     play: string[];
     hold: string[];
-    proposal: { seatId: string; say: string } | null;
+
+    /** Something it thought of saying: to one seat, or to the whole table (null) */
+    proposal: { seatId: string | null; say: string } | null;
 }
 
 /** A Diplomat as its watcher sees it, with players by seat and cards by name */
@@ -99,8 +104,9 @@ export function diplomatWatch(diplomat: Diplomat, game: Game, seatOf: (playerId:
             focus: names(stance.focus),
             play: names(stance.play),
             hold: names(stance.hold),
-            proposal: stance.proposal && { seatId: seatOf(stance.proposal.to), say: stance.proposal.say },
+            proposal: stance.proposal && { seatId: stance.proposal.to && seatOf(stance.proposal.to), say: stance.proposal.say },
         },
+        deals: diplomat.talk.dealsInWords,
     };
 }
 

@@ -50,7 +50,7 @@ describe('Diplomat bot', function () {
                     focus: [handleOf(table, context.battlefieldMarine), 'U9'],
                     play: [handleOf(table, context.atst)],
                     hold: [handleOf(table, context.vanquish), handleOf(table, context.atst)],
-                    proposal: { to: 'P3', say: 'Deal?' },
+                    proposal: { to: 'P3', say: 'Deal?', terms: [] },
                 }), table, context.game);
 
                 expect([...stance.players].map(([id, { stance: towards }]) => [id, towards])).toEqual([

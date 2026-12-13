@@ -13,6 +13,15 @@ export function gameLogLines(game: Game): string[] {
     });
 }
 
+/** A chat message may be of any length: a model reads this much of it, so that one can't push the table out of its sight */
+const MAX_CHAT_LINE_READ = 300;
+
+/** A chat message as a model reads it: on one line, and not longer than anyone needs */
+export function readableChatText(text: string): string {
+    const oneLine = text.replace(/\s+/g, ' ').trim();
+    return oneLine.length > MAX_CHAT_LINE_READ ? `${oneLine.slice(0, MAX_CHAT_LINE_READ)}…` : oneLine;
+}
+
 /**
  * The players' own chat messages as plain text, one line a message: `Name: message`. Every player at the table sees
  * these, so a bot may read them (the LLM bots, Track L).
@@ -20,7 +29,7 @@ export function gameLogLines(game: Game): string[] {
 export function chatLines(game: Game): string[] {
     return game.gameChat.getPlayerChatMessages().map((entry) => {
         const [sender, ...message] = Array.isArray(entry.message) ? entry.message : [entry.message];
-        return `${textOf(sender)}:${textOf(message)}`;
+        return `${textOf(sender)}: ${readableChatText(textOf(message))}`;
     });
 }
 

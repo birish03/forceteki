@@ -486,8 +486,8 @@ export class TestClient {
     }
 
     /** `addBot`: the owner fills an empty seat with a bot playing this strategy, on a server with bots (`LobbyBotSeats`). */
-    public async addBotAsync(strategy: string): Promise<void> {
-        await this.sendLobbyMessageAsync(LobbyCommand.AddBot, strategy);
+    public async addBotAsync(strategy: string, ...persona: string[]): Promise<void> {
+        await this.sendLobbyMessageAsync(LobbyCommand.AddBot, strategy, ...persona);
     }
 
     /** `setBotWatch`: the watcher of a game of bots changes how they play (`BotWatchPanel`). */

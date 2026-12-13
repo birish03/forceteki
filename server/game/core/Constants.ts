@@ -368,6 +368,13 @@ export enum EventName {
     OnUseWhenPlayed = 'onUseWhenPlayed',
 }
 
+/** What a game tells whoever follows it from outside, beyond its {@link EventName | events}: no ability triggers on these */
+export enum GameNotification {
+
+    /** The game's state has gone back to an earlier one (an undo, or the end of a simulation), and play is about to go on from it */
+    RolledBack = 'gameRolledBack',
+}
+
 /**
  * Meta-events are infrastructure events that exist to facilitate game events.
  * Abilities cannot trigger on them because they don't exist in the SWU rules, they're just

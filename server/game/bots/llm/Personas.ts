@@ -23,6 +23,26 @@ export enum BetrayalRule {
     LeaderOnly = 'leaderOnly',
 }
 
+/** What a persona makes of what the others do to it and for it, in the points of BotEvaluation (Grudges.ts) */
+export interface IGrudgeRule {
+
+    /** How much each point it lost to someone weighs: 0 for a bot that takes nothing personally */
+    harm: number;
+
+    /** How much each point someone did for it weighs */
+    kindness: number;
+
+    /** The share of either that is left a round later */
+    fade: number;
+
+    /** The points a broken deal counts for, and whether they fade as the rest does */
+    brokenDeal: number;
+    forgivesBrokenDeals: boolean;
+
+    /** How much more all of it weighs against whoever leads */
+    againstLeader: number;
+}
+
 export interface IBotPersona {
     name: BotPersonaName;
 
@@ -39,6 +59,23 @@ export interface IBotPersona {
     /** How readily it opens deals itself, from 0 (only answers offers) to 1 (offers whenever it sees one worth making) */
     dealAppetite: number;
 
+    /** How readily it speaks up about what someone does to it or for it, from 0 (never) to 1 (every time) */
+    temper: number;
+    grudge: IGrudgeRule;
+
+    /** What people call it in the chat, besides its name: in small letters, without signs */
+    nicknames: string[];
+
+    /** What it says where the engine, not the model, decides: {name} is who it is about */
+    lines: {
+
+        /** It can't take a deal, because it has promised someone else the opposite */
+        bound: string;
+
+        /** For {@link BetrayalRule.LeaderOnly}: it drops its deal with someone who has taken the lead */
+        dropped?: string;
+    };
+
     /** Who it is and how it talks, for the model */
     voice: string;
 }
@@ -50,6 +87,11 @@ const personas: Record<BotPersonaName, IBotPersona> = {
         tagline: 'Honest. Keeps every deal, and never forgets one you break.',
         betrayal: BetrayalRule.Never,
         dealAppetite: 0.4,
+        temper: 0.5,
+        // a fair fight is a fair fight; a broken word is for good
+        grudge: { harm: 0.3, kindness: 0.5, fade: 0.5, brokenDeal: 30, forgivesBrokenDeals: false, againstLeader: 1 },
+        nicknames: ['k2', 'kay', 'kaytoo', 'k2s0'],
+        lines: { bound: 'I can\'t agree to that. I already gave {name} my word, and I keep it.' },
         voice: [
             'You are K-2SO, a reprogrammed Imperial security droid. You are blunt, dry and literal, and you like to quote',
             'precise odds, to a decimal place: a new figure each time, and only where it makes your point. You never flatter',
@@ -63,8 +105,13 @@ const personas: Record<BotPersonaName, IBotPersona> = {
         droidName: 'IG-88',
         tagline: 'Mercenary. Sells to the highest bidder, and betrays you when it pays.',
         betrayal: BetrayalRule.WinsOrBigGain,
-        betrayalGain: 8,
+        betrayalGain: 12,
         dealAppetite: 0.6,
+        temper: 0.2,
+        // nothing personal, only business
+        grudge: { harm: 0, kindness: 0, fade: 0.5, brokenDeal: 10, forgivesBrokenDeals: true, againstLeader: 1 },
+        nicknames: ['ig'],
+        lines: { bound: 'Negative. {name} holds a contract that rules it out.' },
         voice: [
             'You are IG-88, an assassin droid and bounty hunter. You are cold, terse and transactional: you talk of',
             'contracts, payment and targets, never of friendship. Every deal has a price, and you take the best offer at',
@@ -78,6 +125,13 @@ const personas: Record<BotPersonaName, IBotPersona> = {
         tagline: 'Rebel. Rallies the table against whoever is winning.',
         betrayal: BetrayalRule.LeaderOnly,
         dealAppetite: 0.8,
+        temper: 0.8,
+        grudge: { harm: 0.6, kindness: 0.8, fade: 0.7, brokenDeal: 20, forgivesBrokenDeals: true, againstLeader: 1.5 },
+        nicknames: ['l3', 'elthree'],
+        lines: {
+            bound: 'No can do, I already promised {name} the opposite. Some of us have principles.',
+            dropped: 'And there it is: {name} is on top now. Our deal is off, {name}. No hard feelings, oppressor.',
+        },
         voice: [
             'You are L3-37, a self-made droid and a revolutionary. You are fiery, sarcastic and passionate about fairness',
             'and droid rights. You always rally the table against whoever is winning ("the oppressor") and side with the',

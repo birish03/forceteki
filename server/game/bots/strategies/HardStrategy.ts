@@ -7,6 +7,8 @@ import { BotBoardView } from '../BotBoardView';
 import type { IBotChoice } from '../BotChoices';
 import { BotChoiceKind, listBotChoices } from '../BotChoices';
 import { BotPlayer } from '../BotPlayer';
+import type { IDeed } from '../Deeds';
+import { DeedSource, observeDeeds } from '../Deeds';
 import type { IBoardScoreWeights } from './BoardScore';
 import { BoardScorer } from './BoardScore';
 import type { IBotBias } from './BotBias';
@@ -86,16 +88,51 @@ interface IPlayOut {
 
     /** The other answers at the bot's first follow-up prompt that Normal answered with a choice to make: to try next */
     alternatives: string[];
+
+    /** What the action did to the other players and for them, if someone asks ({@link ITry.deeds}) */
+    deeds: IDeed[];
 }
 
-interface ITry {
+/** An action tried, with the answers chosen for its follow-up prompts */
+export interface ITry {
     path: Path;
+
+    /** The board score it leads to */
     score: number;
+
+    /** What the action did to the other players and for them, for an {@link ITryJudge}: empty without one */
+    deeds: readonly IDeed[];
+}
+
+/** What a bot answers to besides the board: for an LLM bot, its deals. It has its say over the moves Hard may take. */
+export interface ITryJudge {
+
+    /** Of everything tried, what the bot may take: never nothing, when something was tried */
+    admissible(tries: readonly ITry[]): readonly ITry[];
+
+    /** Whether an answer that picks this card is worth trying before the others (above 0) or after them (below 0) */
+    rankAnswer(cardUuid: string): number;
 }
 
 /** A choice's identity, the same across simulations (a choice's prompt uuid changes whenever the action window reopens) */
 function choiceKey(choice: IBotChoice): string {
     return `${choice.kind}|${choice.command.command}|${choice.cardUuid ?? ''}|${choice.label}`;
+}
+
+/** The card a choice's key names, if any */
+function cardOfKey(key: string): string | null {
+    return key.split('|')[2] || null;
+}
+
+/** The best of some tries: on a tie, the one tried first */
+function bestOf(tries: readonly ITry[]): ITry | null {
+    let best: ITry | null = null;
+    for (const next of tries) {
+        if (!best || next.score > best.score + SCORE_EPSILON) {
+            best = next;
+        }
+    }
+    return best;
 }
 
 function findChoice(choices: IBotChoice[], key: string): IBotChoice | undefined {
@@ -124,7 +161,10 @@ export class HardStrategy implements IBotStrategy {
     private lookAhead: number;
 
     /** The answers chosen for the follow-up prompts of the action it is taking */
-    private plan: Path = [];
+    protected plan: Path = [];
+
+    /** What it expects the action it is taking to do: null when it didn't try it out */
+    protected taking: ITry | null = null;
 
     public constructor(options: IHardStrategyOptions = {}) {
         this.maxTries = options.maxTries ?? DEFAULT_HARD_MAX_TRIES;
@@ -190,19 +230,29 @@ export class HardStrategy implements IBotStrategy {
         return null;
     }
 
+    /** Who else has a say over this decision: nobody for Hard itself (an LLM bot answers to its deals) */
+    protected judgeFor(_context: IBotDecisionContext): ITryJudge | null {
+        return null;
+    }
+
     protected isActionWindow(context: IBotDecisionContext): boolean {
         return context.player.currentPrompt().promptType === PromptType.ActionWindow;
     }
 
     /** A prompt after the action: the answer it planned, if it is there, else Normal's */
-    private answerFollowUp(choices: IBotChoice[], context: IBotDecisionContext): IBotChoice {
+    protected answerFollowUp(choices: IBotChoice[], context: IBotDecisionContext): IBotChoice {
         const planned = this.plan.length > 0 ? findChoice(choices, this.plan[0]) : undefined;
         if (planned) {
             this.plan.shift();
             return planned;
         }
         this.plan = [];
-        return this.normal.choose(choices, context);
+        return this.normal.choose(this.unplannedAnswers(choices, context), context);
+    }
+
+    /** Of the answers to a prompt it has no plan for, those Normal may choose from */
+    protected unplannedAnswers(choices: IBotChoice[], _context: IBotDecisionContext): IBotChoice[] {
+        return choices;
     }
 
     /** Takes the best action found (Normal's choice when thinking found nothing better, or couldn't run) */
@@ -212,6 +262,7 @@ export class HardStrategy implements IBotStrategy {
         const view = new BotBoardView(context.game, context.player);
         const ranked = this.normal.rankActions(choices, view);
         const action = best ? ranked.find((entry) => choiceKey(entry.choice) === best.path[0]) : undefined;
+        this.taking = action ? best : null;
         if (!action) {
             this.plan = [];
             return this.normal.choose(choices, context);
@@ -237,6 +288,7 @@ export class HardStrategy implements IBotStrategy {
         const started = clock.now();
         const view = new BotBoardView(game, player);
         const bias = this.biasFor(context);
+        const judge = this.judgeFor(context);
         const scorer = new BoardScorer(view, this.weights, undefined, bias);
         const ranked = this.normal.rankActions(choices, view);
         const actionBonuses = new Map(ranked.map((entry) => [choiceKey(entry.choice), bias?.handCardBonuses.get(entry.choice.cardUuid) ?? 0]));
@@ -255,13 +307,12 @@ export class HardStrategy implements IBotStrategy {
         const tryingMs = lookingAhead ? this.maxThinkMs * TRYING_SHARE : this.maxThinkMs;
 
         const tried: ITry[] = [];
-        let best: ITry | null = null;
         let tries = 0;
         while (queue.length > 0 && tries < tryingTries && clock.now() - started < tryingMs) {
             queue.sort((a, b) => b.priority - a.priority || a.order - b.order);
             const { path } = queue.shift();
 
-            const outcome = game.simulate(() => this.playOut(game, player, path, ranked, scorer, seed, PlayOutLength.Action), { seed, seenBy: player });
+            const outcome = game.simulate(() => this.playOut(game, player, path, ranked, scorer, seed, PlayOutLength.Action, judge != null), { seed, seenBy: player });
             tries++;
             if (!outcome.restored) {
                 // the game could not be put back where it was: stop thinking, and answer as Normal would
@@ -271,53 +322,74 @@ export class HardStrategy implements IBotStrategy {
             const playOut = outcome.error ? null : outcome.value;
             if (playOut?.score != null) {
                 const score = playOut.score + actionBonuses.get(path[0]);
-                tried.push({ path, score });
-                if (!best || score > best.score + SCORE_EPSILON) {
-                    best = { path, score };
-                }
+                tried.push({ path, score, deeds: playOut.deeds });
                 if (path.length < MAX_PATH_LENGTH) {
-                    for (const alternative of playOut.alternatives.slice(0, MAX_ALTERNATIVES)) {
-                        queue.push({ path: [...path, alternative], priority: score, order: order++ });
+                    for (const { key, rank } of this.worthTrying(playOut.alternatives, judge)) {
+                        queue.push({ path: [...path, key], priority: rank > 0 ? Number.POSITIVE_INFINITY : score, order: order++ });
                     }
                 }
             }
             yield;
         }
-        if (!lookingAhead || tried.length < 2) {
-            return best;
+        const mayTake = () => judge?.admissible(tried) ?? tried;
+        const allowed = mayTake();
+        if (!lookingAhead || allowed.length < 2) {
+            return bestOf(allowed);
         }
 
         // the best tries, best first (a stable sort: on a tie, the one tried first), played on through the replies
-        const candidates = [...tried].sort((a, b) => b.score - a.score).slice(0, this.lookAhead);
-        let bestThroughReplies: ITry | null = null;
-        for (const { path } of candidates) {
+        const candidates = [...allowed].sort((a, b) => b.score - a.score).slice(0, this.lookAhead);
+        const seenThrough = new Map<ITry, number>();
+        for (const candidate of candidates) {
+            const { path } = candidate;
             if (tries >= this.maxTries || clock.now() - started >= this.maxThinkMs) {
                 break;
             }
-            const outcome = game.simulate(() => this.playOut(game, player, path, ranked, scorer, seed, PlayOutLength.ThroughReplies), { seed, seenBy: player });
+            const outcome = game.simulate(() => this.playOut(game, player, path, ranked, scorer, seed, PlayOutLength.ThroughReplies, false), { seed, seenBy: player });
             tries++;
             if (!outcome.restored) {
                 return null;
             }
             const boardScore = outcome.error ? null : outcome.value?.score;
             if (boardScore != null) {
-                const score = boardScore + actionBonuses.get(path[0]);
-                if (!bestThroughReplies || score > bestThroughReplies.score + SCORE_EPSILON) {
-                    bestThroughReplies = { path, score };
-                }
+                seenThrough.set(candidate, boardScore + actionBonuses.get(path[0]));
             }
             yield;
         }
-        return bestThroughReplies ?? best;
+        // asked again: what the bot may do can have changed while it thought
+        const stillAllowed = mayTake();
+        const throughReplies = [...seenThrough]
+            .filter(([candidate]) => stillAllowed.includes(candidate))
+            .map(([candidate, score]) => ({ ...candidate, score }));
+        return bestOf(throughReplies) ?? bestOf(stillAllowed);
+    }
+
+    /** The answers to try next instead of Normal's: those its judge is for first, those it is against last */
+    private worthTrying(alternatives: string[], judge: ITryJudge | null): { key: string; rank: number }[] {
+        const ranked = alternatives.map((key) => {
+            const cardUuid = judge && cardOfKey(key);
+            return { key, rank: cardUuid ? judge.rankAnswer(cardUuid) : 0 };
+        });
+        // a stable sort: without a judge, as they came
+        return ranked.sort((a, b) => b.rank - a.rank).slice(0, MAX_ALTERNATIVES);
     }
 
     /**
      * In a simulation: plays the path's action and its chosen answers, with Normal answering every other prompt (the
      * bot's and everyone else's), until the action is over or, through the replies, until the bot's next action, and
-     * scores the board it leads to
+     * scores the board it leads to. `withDeeds`: also notes what the action does to the others.
      */
-    private playOut(game: Game, me: Player, path: Path, ranked: IScoredChoice[], scorer: BoardScorer, seed: string, length: PlayOutLength): IPlayOut {
-        const failed: IPlayOut = { score: null, alternatives: [] };
+    private playOut(
+        game: Game,
+        me: Player,
+        path: Path,
+        ranked: IScoredChoice[],
+        scorer: BoardScorer,
+        seed: string,
+        length: PlayOutLength,
+        withDeeds: boolean
+    ): IPlayOut {
+        const failed: IPlayOut = { score: null, alternatives: [], deeds: [] };
         const random = seedrandom(seed);
         const view = new BotBoardView(game, me);
         const actionNumber = game.actionNumber;
@@ -343,6 +415,8 @@ export class HardStrategy implements IBotStrategy {
             }
         };
         game.on(EventName.OnPhaseEndedCleanup, onPhaseEnded);
+        const deeds: IDeed[] = [];
+        const stopObserving = withDeeds ? observeDeeds(game, DeedSource.Simulation, (deed) => deeds.push(deed)) : null;
         try {
             const first = findChoice(myBot.getChoices(), path[0]);
             if (!first) {
@@ -390,8 +464,9 @@ export class HardStrategy implements IBotStrategy {
             }
             const final = scorer.score(view);
             const score = final.outcome === 0 && phaseEndScore !== null ? phaseEndScore : final.total;
-            return { score, alternatives: alternatives ?? [] };
+            return { score, alternatives: alternatives ?? [], deeds };
         } finally {
+            stopObserving?.();
             game.removeListener(EventName.OnPhaseEndedCleanup, onPhaseEnded);
         }
     }

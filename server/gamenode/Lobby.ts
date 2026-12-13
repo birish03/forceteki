@@ -37,7 +37,7 @@ import type { LobbyTeam } from './LobbyTeams';
 import { LobbyTeams, seatTeams, teamsAreFull, teamsByUser } from './LobbyTeams';
 import { BotStrategyName } from '../game/bots/strategies/BotStrategyName';
 import type { BotPersonaName } from '../game/bots/llm/Personas';
-import { allBotPersonas } from '../game/bots/llm/Personas';
+import { allBotPersonas, isBotPersonaName } from '../game/bots/llm/Personas';
 import type { IBotWatchState } from './BotWatch';
 import { BotWatchLimits, diplomatWatch, parseBotWatchChange } from './BotWatch';
 import type { IClarityState, ISlowModeSettings } from './SlowMode';
@@ -2049,6 +2049,11 @@ export class Lobby {
 
             this.sendGameState(this.game);
 
+            // Track L: a bot that talks may answer it
+            if (command === GameCommand.Chat) {
+                this.botDriver?.onChatLine(socket.user.getId(), args[0]);
+            }
+
             const end = process.hrtime.bigint();
             const durationMs = Number(end - start) / 1e6;
 
@@ -3112,24 +3117,35 @@ export class Lobby {
     /**
      * Track B: the host fills an empty seat with a bot playing the strategy named, between games. The bot plays a deck
      * from {@link chooseBotDecklist}, is always ready, and goes by a droid's name with "(bot)" after it.
+     *
+     * Track L: a Diplomat, which talks and makes deals, needs a server with a model to ask. The host may name its persona
+     * (default: the first that isn't at the table yet).
      */
     private addBot(socket: Socket, ...args: unknown[]): void {
         rejectCommandUnless(this.config.botsEnabled, CommandRejectionReason.NotAllowed, 'bots are not enabled on this server');
         rejectCommandUnless(
-            args.length === 1 && typeof args[0] === 'string' && isBotStrategyName(args[0]),
+            args.length >= 1 && typeof args[0] === 'string' && isBotStrategyName(args[0]),
             CommandRejectionReason.InvalidArguments,
             'not a bot strategy'
         );
         const strategy = args[0] as BotStrategyName;
-        // Track L: they come to the lobby with table talk and the personas to choose from (L5); until then, only to watch
-        rejectCommandUnless(strategy !== BotStrategyName.Diplomat, CommandRejectionReason.NotAllowed, 'a Diplomat bot cannot join a lobby yet');
+        const isDiplomat = strategy === BotStrategyName.Diplomat;
+        rejectCommandUnless(args.length === 1 || (args.length === 2 && isDiplomat && isBotPersonaName(args[1])), CommandRejectionReason.InvalidArguments, 'not a persona');
+        rejectCommandUnless(!isDiplomat || this.server.llmClient != null, CommandRejectionReason.NotAllowed, 'this server has no language model for a Diplomat bot');
         const owner = this.getUser(socket.user.getId());
         rejectCommandUnless(owner.id === this.lobbyOwnerId, CommandRejectionReason.NotAllowed, 'only the lobby\'s owner may add a bot');
         rejectCommandUnless(this.botsAllowed, CommandRejectionReason.NotAllowed, 'bots are only for a private Twin Suns lobby');
         rejectCommandUnless(!this.game, CommandRejectionReason.NotAllowed, 'bots are added between games');
         rejectCommandUnless(!this.isFilled(), CommandRejectionReason.NotAllowed, 'the lobby has no empty seat');
 
-        const bot = this.addBotSeat(strategy);
+        const seated = this.users.map((user) => user.bot?.persona);
+        const persona = isDiplomat
+            ? args[1] as BotPersonaName ?? allBotPersonas.map(({ name }) => name).find((name) => !seated.includes(name))
+            : undefined;
+        rejectCommandUnless(!isDiplomat || (persona != null && !seated.includes(persona)), CommandRejectionReason.NotAllowed, 'that Diplomat is at the table already');
+
+        // where there are Diplomats, no other bot goes by one of their names
+        const bot = this.addBotSeat(strategy, persona, this.server.llmClient ? allBotPersonas.map(({ name }) => personaBotName(name)) : []);
         logger.info(`Lobby: added bot ${bot.username} (${strategy}), id: ${bot.id} (${this.users.length} user(s))`, { lobbyId: this.id, userId: owner.id });
     }
 
@@ -3335,6 +3351,16 @@ export class Lobby {
                 game.recordError(error);
             },
             onThinkingChanged: () => this.sendBotWatcherState(),
+            say: (playerId, text) => {
+                if (this.checkUserCanChat(playerId, 'bot chat message')) {
+                    game.chat(playerId, text);
+                    this.sendGameState(game);
+                }
+            },
+            onTypingChanged: (playerId, isTyping) => {
+                this.gameChat.setTypingState(playerId, isTyping);
+                this.sendLobbyState();
+            },
             onPlanChanged: (diplomat) => {
                 // once for each time the model goes away: it is asked again after every action
                 if (!diplomat.isPlanning && diplomat.failuresInARow === 1) {

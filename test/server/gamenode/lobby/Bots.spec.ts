@@ -116,7 +116,7 @@ describe('Bots', function () {
             expect(botsIn(owner).map((bot) => bot.username)).toEqual(['4-LOM (bot)', 'IG-88 (bot)']);
         });
 
-        it('are no Diplomats yet: those come to a lobby once they can talk', async function () {
+        it('are no Diplomats on a server without a language model for them', async function () {
             const owner = await lobbyWithBotsAsync(contextRef.harness);
 
             await owner.addBotAsync('diplomat');
@@ -612,4 +612,74 @@ describe('Bots', function () {
             }
         });
     }, { config: { botsEnabled: true } });
+
+    // Track L, L4: Diplomats talk and make deals, on a server with a language model for them
+    describe('with a language model', function () {
+        const llmBots = { endpoint: 'http://model.test/v1', model: 'some-model', timeoutMs: 30000 };
+
+        serverIntegration(function (contextRef) {
+            /** The model answers every question with this line of chat (which is no plan: the bots play on without one) */
+            const modelSays = (harness: ServerTestHarness, reply: string) => harness.statsHttpClient.setResponse('model.test', {
+                status: 200,
+                body: { choices: [{ message: { content: JSON.stringify({ understood: 'A line.', from: 'P1', to: 'P1', decision: 'talk', terms: [], reply }) } }] },
+            });
+            const questions = (harness: ServerTestHarness) => harness.statsHttpClient.requestsTo('model.test').map(({ body }) => body);
+
+            it('are Diplomats by name, the first one free or the one the owner asks for, whose names no other bot takes', async function () {
+                const owner = await lobbyWithBotsAsync(contextRef.harness, 'rules');
+                await owner.addBotAsync('diplomat', 'ig88');
+                await owner.addBotAsync('diplomat');
+
+                expect(botsIn(owner).map((bot) => [bot.username, bot.botStrategy])).toEqual([
+                    ['4-LOM (bot)', 'rules'], ['IG-88 (bot)', 'diplomat'], ['K-2SO (bot)', 'diplomat'],
+                ]);
+                expect(owner.rejections).toEqual([]);
+            });
+
+            it('are each Diplomat once, and only one there is', async function () {
+                const owner = await lobbyWithBotsAsync(contextRef.harness, 'diplomat');
+                await owner.addBotAsync('diplomat', 'k2so');
+                await owner.addBotAsync('diplomat', 'c3po');
+                await owner.addBotAsync('rules', 'ig88');
+
+                expect(owner.rejections.map(({ reason }) => reason)).toEqual([
+                    CommandRejectionReason.NotAllowed, CommandRejectionReason.InvalidArguments, CommandRejectionReason.InvalidArguments,
+                ]);
+                expect(botsIn(owner).map((bot) => bot.username)).toEqual(['K-2SO (bot)']);
+            });
+
+            it('answer in the table\'s chat what a person says to them there, and show everyone that they are writing', async function () {
+                const harness = contextRef.harness;
+                modelSays(harness, 'Better than you, 73.2% of the time.');
+                const owner = await gameWithBotsForAsync(harness, { authenticated: true }, ['diplomat', 'rules']);
+                const [k2so] = botsIn(owner);
+                const saidByBots = () => owner.gameChat.filter((entry) => entry.senderId === k2so.id).map((entry) => entry.text);
+
+                await owner.sendGameChatAsync('K-2SO, are you any good at this?');
+                await harness.clock.advanceAsync(1);
+
+                expect(questions(harness).filter((body) => body.includes('are you any good at this?')).length).toBe(1);
+                expect(saidByBots()).toEqual(['Better than you, 73.2% of the time.']);
+                const typing = owner.receivedEvents('lobbystate').map(({ args }) => !!args[0].gameChat?.typingState?.[k2so.id]);
+                expect(typing).toContain(true);
+                expect(typing[typing.length - 1]).toBeFalse();
+            });
+
+            it('say nothing while the model is away, and play on', async function () {
+                const harness = contextRef.harness;
+                harness.statsHttpClient.setResponse('model.test', { networkError: true });
+                const owner = await gameWithBotsForAsync(harness, { authenticated: true }, ['diplomat', 'rules']);
+
+                await owner.sendGameChatAsync('K-2SO, truce?');
+                await harness.clock.advanceAsync(1);
+
+                expect(owner.gameChat.filter((entry) => entry.senderId === botsIn(owner)[0].id)).toEqual([]);
+                if (owner.prompt.promptType === PromptType.Initiative) {
+                    await owner.clickButtonAsync('Yourself');
+                }
+                await playSetupAsync(harness, owner);
+                expect(owner.gameState.phase).toBe('action');
+            });
+        }, { config: { botsEnabled: true, llmBots } });
+    });
 });

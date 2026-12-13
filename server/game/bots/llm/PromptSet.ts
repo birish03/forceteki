@@ -9,6 +9,7 @@ import type { ILlmMessage } from '../../../utils/llm/LlmClient';
 import { BotBoardView } from '../BotBoardView';
 import { runSelfPlayGameAsync, SelfPlayDecks } from '../SelfPlay';
 import { BotStrategyName } from '../strategies/BotStrategyName';
+import { DealTermKind } from './Deals';
 import { findPreconDossier } from './Dossiers';
 import type { IBotPersona } from './Personas';
 import { allBotPersonas } from './Personas';
@@ -17,7 +18,6 @@ import {
     buildNegotiationMessages,
     buildPlanMessages,
     buildSystemPrompt,
-    DealTermKind,
     MAX_CHAT_REPLY_LENGTH,
     NegotiationDecision,
     PromptKind,
@@ -141,7 +141,9 @@ export async function buildPromptSetAsync(options: IPromptSetOptions): Promise<I
                 ...common,
                 id: `${id}-plan`,
                 kind: PromptKind.Plan,
-                messages: buildPlanMessages(position.systemPrompt, position.table),
+                messages: buildPlanMessages(position.systemPrompt, position.table, {
+                    proposalTo: position.handles.players.filter((handle) => handle !== position.handles.self),
+                }),
             });
             if (position.line) {
                 records.push({
@@ -236,6 +238,9 @@ interface ILineContext {
     leader: Player | null;
     leaderHandle: string | null;
     leaderUnit: ILineUnit | null;
+
+    /** The handles of the bot's units in play */
+    botUnitHandles: string[];
     third: Player | null;
     thirdHandle: string | null;
     name: (player: Player) => string;
@@ -283,9 +288,38 @@ const lineTemplates: ILineTemplate[] = [
     },
     {
         id: 'healBribe',
-        // The heal itself is no kind of term
-        expect: (c) => ({ saidTo: c.botHandle, promises: [{ by: c.botHandle, kind: DealTermKind.NoAttack, subjects: [c.speakerHandle] }] }),
+        expect: (c) => ({
+            saidTo: c.botHandle,
+            promises: [
+                { by: c.botHandle, kind: DealTermKind.NoAttack, subjects: [c.speakerHandle] },
+                { by: c.speakerHandle, kind: DealTermKind.Give, subjects: [c.botHandle] },
+            ],
+        }),
         write: (c) => `${c.bot} if I heal your base next turn, will you leave my base alone?`,
+    },
+    {
+        id: 'creditBribe',
+        expect: (c) => ({
+            saidTo: c.botHandle,
+            promises: [
+                { by: c.botHandle, kind: DealTermKind.NoAttack, subjects: [c.speakerHandle, ...c.speakerUnit.handles] },
+                { by: c.speakerHandle, kind: DealTermKind.Give, subjects: [c.botHandle] },
+            ],
+        }),
+        write: (c) => c.speakerUnit && `${c.bot} I'll give you this credit if you don't kill my ${c.speakerUnit.title}`,
+    },
+    {
+        id: 'shieldForKill',
+        expect: (c) => ({
+            saidTo: c.botHandle,
+            promises: [
+                { by: c.botHandle, kind: DealTermKind.Defeat, subjects: c.leaderUnit.handles },
+                { by: c.speakerHandle, kind: DealTermKind.Give, subjects: [c.botHandle, ...c.botUnitHandles] },
+            ],
+        }),
+        write: (c) => (c.leader && c.leaderUnit && c.botUnitHandles.length > 0
+            ? `Hey ${c.bot}, you could kill ${c.name(c.leader)}'s ${c.leaderUnit.title}. If I use my card to give you a shield, will you kill that unit?`
+            : null),
     },
     {
         id: 'threat',
@@ -350,6 +384,7 @@ function cannedLine(
         leader,
         leaderHandle: leader && handleOf.get(leader),
         leaderUnit: unitOf(leader),
+        botUnitHandles: readAnswerHandles(me, table).ownUnits,
         third,
         thirdHandle: third && handleOf.get(third),
         name,
@@ -390,7 +425,7 @@ function scorePlan(record: IPromptRecord, answer: IPlanAnswer): IAnswerCheck[] {
         ...answer.protect.filter((handle) => !ownUnits.includes(handle)),
         ...answer.focus.filter((handle) => !(handle in cards) || !handle.startsWith('U') || ownUnits.includes(handle)),
         ...[...answer.play, ...answer.hold].filter((handle) => !(handle in cards) || !handle.startsWith('H')),
-        ...(answer.proposal && !others.includes(answer.proposal.to) ? [answer.proposal.to] : []),
+        ...(answer.proposal && ![...others, WHOLE_TABLE].includes(answer.proposal.to) ? [answer.proposal.to] : []),
     ];
     const missing = others.filter((player) => !(player in answer.players));
     return [
