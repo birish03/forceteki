@@ -49,8 +49,8 @@ const counterNames: Record<ClaimCounterType, string> = {
 const arenaNames: [ZoneName, string][] = [[ZoneName.GroundArena, 'Ground arena'], [ZoneName.SpaceArena, 'Space arena']];
 
 /**
- * Describes the table to the bot whose view it is: the round and who acts, the counters, each player in seat order
- * (base, resources, hand and deck sizes, Credit tokens, leaders), every unit in play with its stats, damage, upgrades
+ * Describes the table to the bot whose view it is: the round and who acts, the counters, who leads, each player in seat
+ * order (base, resources, hand and deck sizes, Credit tokens, leaders), every unit in play with its stats, damage, upgrades
  * and card text, the bot's own hand with what each card costs it, and the end of the game log and the chat.
  */
 export function describeTable(view: BotBoardView, options: ITableDescriberOptions = {}): ITableDescription {
@@ -62,6 +62,7 @@ export function describeTable(view: BotBoardView, options: ITableDescriberOption
 
     const lines: string[] = [];
     lines.push(...describeTurn(view, name));
+    lines.push(...describeStanding(view, name));
     lines.push('');
     lines.push('PLAYERS');
     let leaderNumber = 0;
@@ -116,7 +117,10 @@ export function describeTable(view: BotBoardView, options: ITableDescriberOption
     };
 }
 
-/** The card's rules text as printed, for the side it is on now, on one line (empty for a vanilla unit) */
+/**
+ * The card's rules text as printed, for the side it is on now, on one line (empty for a vanilla unit). Separate printed
+ * lines (abilities, keywords, the options of a "Choose one") stay apart with " / ".
+ */
 export function rulesText(card: Card): string {
     const printed = card.printedText;
     let parts: (string | undefined)[];
@@ -135,9 +139,21 @@ export function rulesText(card: Card): string {
         default:
             parts = [printed.text, printed.epicAction];
     }
-    return parts.filter((part) => !!part).join(' ')
-        .replace(/\s+/g, ' ')
+    return parts.filter((part) => !!part).map(printedLines)
+        .join(' ')
         .trim();
+}
+
+/** Printed text on one line, without the card data's markup: `<uq>` is the unique symbol, `<bullet>` wraps a list */
+function printedLines(text: string): string {
+    return text
+        .replace(/<uq>(\s*\(unique\))?/g, 'unique')
+        .replace(/<\/?[a-z]+>/g, '')
+        .split('\n')
+        .map((line) => line.replace(/\s+/g, ' ').trim())
+        .filter((line) => line.length > 0)
+        .join(' / ')
+        .replace(/: \/ /g, ': ');
 }
 
 function describeTurn(view: BotBoardView, name: (player: Player) => string): string[] {
@@ -173,6 +189,25 @@ function describeTurn(view: BotBoardView, name: (player: Player) => string): str
         lines.push('A player has been eliminated: the game ends when this phase ends, and the most base HP wins.');
     }
     return lines;
+}
+
+/**
+ * Who leads, worked out for the model: every model of the L2 bake-off misread it from the players' own lines, taking the
+ * biggest board for the lead. Nothing in a team game, which isn't won on base HP.
+ */
+function describeStanding(view: BotBoardView, name: (player: Player) => string): string[] {
+    const standing = [...view.activePlayers].sort((a, b) => view.baseHp(b) - view.baseHp(a));
+    if (view.isTeamGame || standing.length < 2) {
+        return [];
+    }
+
+    const who = (player: Player) => (player === view.me ? 'you' : name(player));
+    const leaders = standing.filter((player) => view.baseHp(player) === view.baseHp(standing[0]));
+    if (leaders.length === standing.length) {
+        return [`Standing: every base is level at ${view.baseHp(standing[0])} HP, so nobody leads.`];
+    }
+    const result = leaders.length === 1 ? `${who(leaders[0])} would win` : `${leaders.map(who).join(' and ')} would share the win`;
+    return [`Standing, most base HP first: ${standing.map((player) => `${who(player)} ${view.baseHp(player)}`).join(', ')}. If the game ended now, ${result}.`];
 }
 
 function describePlayer(

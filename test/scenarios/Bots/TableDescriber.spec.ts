@@ -62,6 +62,38 @@ describe('Table describer', function () {
             expect(handles.players.get('P3')).toBe(context.player3.player);
         });
 
+        it('says who leads on base HP, and who would win if the game ended now', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { base: { card: 'echo-base', damage: 9 }, hasInitiative: true },
+                player2: { base: { card: 'echo-base', damage: 20 } },
+                player3: { base: { card: 'echo-base', damage: 4 } },
+            });
+            const { context } = contextRef;
+            const [hp1, hp2, hp3] = [context.player1, context.player2, context.player3].map((player) => player.player.base.remainingHp);
+
+            expect(describeFor(context.player1).text).toContain(
+                `Standing, most base HP first: P3 ${context.player3.player.name} ${hp3}, you ${hp1}, P2 ${context.player2.player.name} ${hp2}. ` +
+                `If the game ended now, P3 ${context.player3.player.name} would win.`
+            );
+            expect(describeFor(context.player3).text).toContain('If the game ended now, you would win.');
+        });
+
+        it('says when nobody leads, and when a win would be shared', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { base: 'echo-base', hasInitiative: true },
+                player2: { base: 'echo-base' },
+                player3: { base: 'echo-base' },
+            });
+            const { context } = contextRef;
+
+            expect(describeFor(context.player1).text).toContain(`Standing: every base is level at ${context.player1.player.base.remainingHp} HP, so nobody leads.`);
+
+            context.player2.player.base.damage = 3;
+            expect(describeFor(context.player1).text).toContain(`If the game ended now, you and P3 ${context.player3.player.name} would share the win.`);
+        });
+
         it('describes each unit in play with a handle, its stats, damage, keywords, upgrades and card text', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',
@@ -79,7 +111,7 @@ describe('Table describer', function () {
             const wampaHandle = [...handles.cards].find(([, card]) => card === context.wampa)?.[0];
             expect(wampaHandle).toMatch(/^U\d+$/);
             expect(text).toContain(`${wampaHandle} P2 ${context.player2.player.name}'s Wampa — 6/7 · 2 damage (5 HP left) · ready · Overwhelm · upgrades: Shield, Experience ×2`);
-            expect(text).toMatch(/Coruscanti Spy — 0\/2 · ready · Raid 2\n\s+Raid 2 \(This unit gets \+2\/\+0 while attacking\.\) When Played: Heal 2 damage from each of any number of bases\./);
+            expect(text).toMatch(/Coruscanti Spy — 0\/2 · ready · Raid 2\n\s+Raid 2 \(This unit gets \+2\/\+0 while attacking\.\) \/ When Played: Heal 2 damage from each of any number of bases\./);
             expect(text).toMatch(/Space arena:\n\s+U\d+ P2 [^\n]*Alliance X-Wing — 2\/3 · exhausted/);
         });
 
@@ -123,6 +155,26 @@ describe('Table describer', function () {
             expect(text).toMatch(/H2 Take Action — event, costs (you )?\d+[^\n]*: This event costs 1 resource less/);
             expect(handles.cards.get('H1')).toBe(context.coruscantiSpy);
             expect(text).toContain(`TABLE CHAT (oldest first)\n  ${context.player2.player.name}: Bot, leave my base alone and I leave yours. Deal?`);
+        });
+
+        it('keeps a card\'s separate printed lines apart, and leaves out the card data\'s markup', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    leader: 'savage-opress#you-must-have-your-revenge',
+                    hand: ['manufactured-soldiers', 'separatist-council#quarrelsome-holdouts', 'always-two', 'alexsandr-kallus#with-new-purpose'],
+                    hasInitiative: true,
+                },
+                player2: {},
+                player3: {},
+            });
+            const { context } = contextRef;
+
+            expect(rulesText(context.manufacturedSoldiers)).toBe('Choose one: Create 2 Clone Trooper tokens. / Create 3 Battle Droid tokens.');
+            expect(rulesText(context.separatistCouncil)).toBe('When Played/On Attack: Choose one: Create a Battle Droid token. / Give 2 Experience tokens to a Battle Droid token.');
+            expect(rulesText(context.savageOpress)).toContain('Overwhelm / Each other friendly unit gains Overwhelm.');
+            expect(rulesText(context.alwaysTwo)).toContain('Choose 2 friendly unique Sith units.');
+            expect(rulesText(context.alexsandrKallus)).toContain('each other friendly unique unit gains Raid 2. / When Played:');
         });
 
         it('reads the client\'s icon tokens in the game log as words', function () {

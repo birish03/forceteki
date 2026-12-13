@@ -6,17 +6,24 @@
 //   node scripts/llm-bot-prompts.js write [--out llm-bakeoff] [--games 5] [--per-game 3] [--seed llm-prompts]
 //   node scripts/llm-bot-prompts.js run [--in llm-bakeoff] [--endpoint <url>] [--model <name>] [--label <name>]
 //                                       [--timeout 60000] [--max-tokens 800] [--temperature 0.4] [--limit <n>]
+//                                       [--reasoning-effort none|low|medium|high]
 //
 // write: plays --games self-play games between Normal bots with the four precons and reads up to --per-game positions
-// from the first seat's view (its first action of a round, from round 2). For each it writes a plan prompt and an
-// answer to a canned chat line naming real units on that board: llm-bakeoff/prompts.jsonl, one prompt a line, and
-// llm-bakeoff/prompts/<id>.txt, each as the model reads it.
+// from the first seat's view (its first action of a round, spread evenly from round 2 to the game's last round). For each
+// it writes a plan prompt and one for an answer to a canned chat line naming real units on that board, taking the 8 lines
+// in turn: llm-bakeoff/prompts.jsonl, one prompt a line, and llm-bakeoff/prompts/<id>.txt, each as the model reads it.
 //
 // run: sends every prompt in turn to an OpenAI-compatible server (Ollama: http://localhost:11434/v1; llama.cpp's
 // llama-server: http://localhost:8080/v1), asking for JSON of the prompt's schema, after one untimed request that loads
 // the model. --endpoint and --model default to LLM_BOT_ENDPOINT and LLM_BOT_MODEL; a server that wants a key gets
-// LLM_BOT_API_KEY. It writes results-<label>.jsonl (every answer and its checks) and results-<label>.md (a summary table,
-// then each answer), and prints the summary. --label defaults to the model's name.
+// LLM_BOT_API_KEY. The plans go first and then the negotiations: one straight after the plan for the same table would find
+// nearly its whole prompt in the server's cache, and look faster than it is in a game. It writes results-<label>.jsonl
+// (every answer and its checks) and results-<label>.md (a summary table, then each answer), and prints the summary.
+// --label defaults to the model's name, and the reasoning effort if one is given.
+//
+// --reasoning-effort (or LLM_BOT_REASONING_EFFORT) is for a model that can think before it answers: none turns thinking
+// off. Ollama lets such a model think unless told otherwise, and what it thinks counts towards --max-tokens, so give a
+// run with thinking more of them (4000) and a longer --timeout.
 const fs = require('fs');
 const path = require('path');
 
@@ -62,10 +69,10 @@ async function writeAsync() {
 }
 
 async function runAsync() {
-    const { LlmClient, LlmRequestPriority, buildLlmClientConfigFromEnvironment } = require(path.join(buildRoot, 'utils/llm/LlmClient'));
+    const { LlmClient, LlmRequestPriority, isLlmReasoningEffort, buildLlmClientConfigFromEnvironment } = require(path.join(buildRoot, 'utils/llm/LlmClient'));
     const { RealHttpClient } = require(path.join(buildRoot, 'utils/RealHttpClient'));
     const { RealScheduler } = require(path.join(buildRoot, 'utils/RealScheduler'));
-    const { answerSchemas } = require(path.join(buildRoot, 'game/bots/llm/Prompts'));
+    const { buildAnswerSchema } = require(path.join(buildRoot, 'game/bots/llm/Prompts'));
     const { scoreAnswer } = require(path.join(buildRoot, 'game/bots/llm/PromptSet'));
 
     const dir = option('in', 'llm-bakeoff');
@@ -76,12 +83,19 @@ async function runAsync() {
         console.error('Give --endpoint and --model (or set LLM_BOT_ENDPOINT and LLM_BOT_MODEL)');
         process.exit(2);
     }
-    const label = option('label', model).replace(/[^\w.-]+/g, '_');
+    const reasoningEffort = option('reasoning-effort', fromEnvironment.reasoningEffort);
+    if (reasoningEffort && !isLlmReasoningEffort(reasoningEffort)) {
+        console.error(`--reasoning-effort is none, low, medium or high, not ${reasoningEffort}`);
+        process.exit(2);
+    }
+    const name = reasoningEffort ? `${model} (reasoning effort ${reasoningEffort})` : model;
+    const label = option('label', reasoningEffort ? `${model}-${reasoningEffort}` : model).replace(/[^\w.-]+/g, '_');
     const config = {
         endpoint,
         model,
         timeoutMs: Number(option('timeout', 60000)),
         ...(process.env.LLM_BOT_API_KEY && { apiKey: process.env.LLM_BOT_API_KEY }),
+        ...(reasoningEffort && { reasoningEffort }),
     };
     const client = new LlmClient(config, new RealHttpClient(), new RealScheduler());
     if (!await client.checkHealthAsync()) {
@@ -94,12 +108,13 @@ async function runAsync() {
         .split('\n')
         .filter((line) => line.trim())
         .map((line) => JSON.parse(line))
+        .sort((a, b) => Number(a.kind === 'negotiation') - Number(b.kind === 'negotiation'))
         .slice(0, limit);
 
     const request = (record) => ({
         messages: record.messages,
         schemaName: record.kind,
-        schema: answerSchemas[record.kind],
+        schema: buildAnswerSchema(record.kind, record.handles),
         priority: LlmRequestPriority.Plan,
         maxTokens: Number(option('max-tokens', 800)),
         temperature: Number(option('temperature', 0.4)),
@@ -124,7 +139,7 @@ async function runAsync() {
     }
 
     fs.writeFileSync(path.join(dir, `results-${label}.jsonl`), results.map((entry) => JSON.stringify(entry)).join('\n') + '\n');
-    const summary = summarise(results, model, endpoint);
+    const summary = summarise(results, name, endpoint);
     fs.writeFileSync(path.join(dir, `results-${label}.md`), summary + '\n\n' + answersMarkdown(results));
     console.log('\n' + summary);
 }

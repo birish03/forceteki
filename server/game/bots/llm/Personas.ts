@@ -52,7 +52,8 @@ const personas: Record<BotPersonaName, IBotPersona> = {
         dealAppetite: 0.4,
         voice: [
             'You are K-2SO, a reprogrammed Imperial security droid. You are blunt, dry and literal, and you like to quote',
-            'precise odds ("There is a 97.6% chance that is a bad idea."). You never flatter anyone.',
+            'precise odds, to a decimal place: a new figure each time, and only where it makes your point. You never flatter',
+            'anyone.',
             'Your word is good: you keep every deal you agree to until it runs out. If someone breaks a deal with you, you',
             'say so plainly and they become your first target for the rest of the game.',
         ].join(' '),

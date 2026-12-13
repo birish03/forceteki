@@ -50,58 +50,108 @@ export enum NegotiationDecision {
     Counter = 'counter',
     Refuse = 'refuse',
     Clarify = 'clarify',
+
+    /** Says something back, with no deal in it: to a threat, a question or banter */
+    Talk = 'talk',
     Ignore = 'ignore',
 }
+
+/** Whom a chat line is said to when it is to no one player */
+export const WHOLE_TABLE = 'table';
+
+/** The most units a plan names to protect, and to focus: enough to steer the engine, too few to list the whole board */
+const MAX_PLAN_UNITS = 3;
 
 /** The longest chat line a bot sends */
 export const MAX_CHAT_REPLY_LENGTH = 200;
 
-const proposalSchema = z.object({
-    to: z.string().describe('the player handle to offer a deal to'),
-    say: z.string().describe(`the chat line to send them, in character, at most ${MAX_CHAT_REPLY_LENGTH} characters`),
-});
+/** The handles an answer may name: those of the table it is about */
+export interface IAnswerHandles {
 
-export const planAnswerSchema = z.object({
-    read: z.string().describe('the situation at the table, in one or two sentences'),
-    players: z.array(z.object({
-        player: z.string().describe('a player handle, P1 to P4 (not yourself)'),
-        stance: z.enum(PlanStance),
-        why: z.string().describe('one short sentence'),
-    })),
-    protect: z.array(z.string()).describe('handles of units (U#) to keep alive: yours or an ally\'s'),
-    focus: z.array(z.string()).describe('handles of enemy units (U#) to attack or remove first'),
-    play: z.array(z.string()).describe('handles of hand cards (H#) to play this turn or next'),
-    hold: z.array(z.string()).describe('handles of hand cards (H#) to keep for later'),
-    proposal: proposalSchema.nullable().describe('a deal worth offering now, or null'),
-});
+    /** The bot's own */
+    self: string;
 
-export type IPlanAnswer = z.infer<typeof planAnswerSchema>;
+    /** Every player still in the game, the bot among them */
+    players: string[];
 
-export const negotiationAnswerSchema = z.object({
-    addressedToMe: z.boolean().describe('whether the message is to you or asks something of you'),
-    understood: z.string().describe('what the message means for you, in one sentence'),
-    terms: z.array(z.object({
-        by: z.string().describe('who promises: a player handle P1 to P4'),
-        kind: z.enum(DealTermKind),
-        subject: z.string().describe('noAttack: the player or unit spared; attack: the target; choosePlayer: the player chosen'),
-        until: z.enum(DealExpiry),
-    })).describe('the deal\'s terms as you would agree to them: empty when there is no deal'),
-    decision: z.enum(NegotiationDecision),
-    reply: z.string().describe(`your chat reply in character, at most ${MAX_CHAT_REPLY_LENGTH} characters; empty to ignore`),
-});
+    /** Each card's title by its handle: units in play `U1`…, leaders not deployed `L1`…, the bot's hand `H1`… */
+    cards: Record<string, string>;
 
-export type INegotiationAnswer = z.infer<typeof negotiationAnswerSchema>;
+    /** Which of those are units the bot controls */
+    ownUnits: string[];
+}
 
-/** The schema names the model server is told, by what is asked */
+// Each answer's shape is made for its table, so a server that holds the model to the schema can only let it name that
+// table's players and cards, by their bare handles. The model never reads the schema: the server only constrains what it
+// writes. What each field means is in the task's text.
+
+/**
+ * The shape of a plan:
+ * - `players`: the stance towards each other player, and why;
+ * - `protect` and `focus`: the bot's own units to keep alive, and the others' to attack or remove first. Free to name any
+ *   unit, every model in the bake-off protected its enemies' too;
+ * - `play` and `hold`: hand cards to play this turn or next, and to keep for later;
+ * - `proposal`: a deal worth offering someone now, with the chat line to send.
+ */
+export function buildPlanAnswerSchema(handles: IAnswerHandles) {
+    const others = handles.players.filter((player) => player !== handles.self);
+    const otherUnits = cardHandles(handles, 'U').filter((unit) => !handles.ownUnits.includes(unit));
+    const hand = cardHandles(handles, 'H');
+    return z.object({
+        read: z.string(),
+        players: z.object(Object.fromEntries(others.map((player) => [player, z.object({ why: z.string(), stance: z.enum(PlanStance) })]))),
+        protect: listOf(handles.ownUnits).max(MAX_PLAN_UNITS),
+        focus: listOf(otherUnits).max(MAX_PLAN_UNITS),
+        play: listOf(hand),
+        hold: listOf(hand),
+        proposal: z.object({ to: z.enum(others), say: z.string() }).nullable(),
+    });
+}
+
+export type IPlanAnswer = z.infer<ReturnType<typeof buildPlanAnswerSchema>>;
+
+/**
+ * The shape of an answer to a chat line: what it means, who says it to whom (a player, or {@link WHOLE_TABLE}), what the bot
+ * decides, the terms of any deal (who promises what, about which player or unit, and until when), and the reply to send.
+ * What the line means comes first, so the model has put it in words before it judges it. The server knows who sent the line,
+ * but asks for `from` all the same: asked only whom it is said to, two of three models named the sender nearly every time.
+ */
+export function buildNegotiationAnswerSchema(handles: IAnswerHandles) {
+    return z.object({
+        understood: z.string(),
+        from: z.enum(handles.players),
+        to: z.enum([...handles.players, WHOLE_TABLE]),
+        decision: z.enum(NegotiationDecision),
+        terms: z.array(z.object({
+            by: z.enum(handles.players),
+            kind: z.enum(DealTermKind),
+            subject: z.enum([...handles.players, ...cardHandles(handles, 'U')]),
+            until: z.enum(DealExpiry),
+        })),
+        reply: z.string(),
+    });
+}
+
+export type INegotiationAnswer = z.infer<ReturnType<typeof buildNegotiationAnswerSchema>>;
+
+/** What a prompt asks for, which is also the name the model server is told for the answer's schema */
 export enum PromptKind {
     Plan = 'plan',
     Negotiation = 'negotiation',
 }
 
-export const answerSchemas = {
-    [PromptKind.Plan]: planAnswerSchema,
-    [PromptKind.Negotiation]: negotiationAnswerSchema,
-} as const;
+export function buildAnswerSchema(kind: PromptKind, handles: IAnswerHandles): z.ZodType<IPlanAnswer | INegotiationAnswer> {
+    return kind === PromptKind.Plan ? buildPlanAnswerSchema(handles) : buildNegotiationAnswerSchema(handles);
+}
+
+function cardHandles(handles: IAnswerHandles, letter: string): string[] {
+    return Object.keys(handles.cards).filter((handle) => handle.startsWith(letter));
+}
+
+/** A list of some of the handles: always empty when there are none to name */
+function listOf(handles: string[]): z.ZodArray<z.ZodType<string>> {
+    return handles.length > 0 ? z.array(z.enum(handles)) : z.array(z.string()).max(0);
+}
 
 const twinSunsRules = `
 TWIN SUNS RULES THAT MATTER
@@ -116,14 +166,16 @@ TWIN SUNS RULES THAT MATTER
   the phase.
 - A player whose base reaches 0 HP is eliminated, and whoever dealt the last damage heals 5 from their own base. The game
   then ends when the current phase ends, and the player with the most base HP left wins (a tie shares the win).
-- So you win by having the most base HP when someone falls, not by eliminating players. Damage to whoever leads helps
-  you; damage to someone far behind mostly helps the leader. Being the lowest base near the end is dangerous.
+- So you win by having the most base HP when someone falls: eliminate a player only when that leaves you on top, counting
+  the 5 you heal. Damage to whoever leads helps you; damage to someone far behind mostly helps the leader. Being the
+  lowest base near the end is dangerous.
 `.trim();
 
 const answerRules = `
 HOW TO ANSWER
 - You read the table as text. Players are P1 to P4, units in play U1, U2…, leaders not deployed L1…, and your hand H1….
-  Refer to them by these handles in your answers.
+  Where an answer asks for a player, a unit or a hand card, give its handle alone: "P2", "U4", "H1".
+- In the chat, call players and cards by their names, as people do: nobody else sees your handles.
 - You know only what is on the table, your own hand, and what people say. Never claim to know an opponent's hand.
 - Deals are table talk, not rules: nobody is forced to keep one. Keep or break yours as your character would.
 - The game engine plays your moves; your answers guide it. Answer with JSON only, in exactly the shape asked for.
@@ -152,13 +204,16 @@ export function buildPlanMessages(systemPrompt: string, table: ITableDescription
             role: LlmRole.User,
             content: `${table.text}
 
-TASK: plan your next turn. Decide:
-- your stance towards each other player: ally (leave them alone, help them), neutral, rival (press them when it pays),
-  or target (go after them now), and why;
-- which units to protect, and which enemy units to attack or remove first;
-- which of your hand cards to play this turn or next, and which to hold for later;
-- whether there is one deal worth offering someone in the chat right now (or null).
-Keep "read" to two sentences and each "why" to one.`,
+TASK: plan your next turn. Answer with:
+- read: the situation at the table, in one or two sentences;
+- players: for each other player, why (one short sentence) and your stance: ally (leave them alone, help them), neutral,
+  rival (press them when it pays) or target (go after them now);
+- protect: your own units that matter most to keep alive, ${MAX_PLAN_UNITS} at most, and none if you have none;
+- focus: the other players' units to attack or remove first, ${MAX_PLAN_UNITS} at most;
+- play: hand cards to play this turn or next;
+- hold: hand cards to keep for later;
+- proposal: one deal worth offering someone in the chat right now: who to, and the line to say, in character and at most
+  ${MAX_CHAT_REPLY_LENGTH} characters. Or null.`,
         },
     ];
 }
@@ -182,15 +237,19 @@ export function buildNegotiationMessages(systemPrompt: string, table: ITableDesc
 
 NEW MESSAGE from ${line.from} ${line.senderName}: "${line.text}"
 
-TASK: decide how to answer it.
-- First: is it addressed to you, or does it ask something of you?
-- If it offers or asks for a deal, write its terms with handles, as you would agree to them. Each term is one promise:
-  noAttack (by will not attack subject: a player or one unit), attack (by will attack subject), or choosePlayer (when
-  by has an effect that chooses a player or an opponent, they choose subject), and it holds until endOfPhase,
-  endOfRound or nextRound.
-- Decide: accept, counter (offer other terms), refuse, clarify (ask what they mean), or ignore (not for you, or nothing
-  to say). Weigh it for yourself: what it costs you, what it gains you, and who it helps win.
-- Write your reply in character, at most ${MAX_CHAT_REPLY_LENGTH} characters, or leave it empty to ignore.`,
+TASK: decide how to answer it. Answer with:
+- understood: what the line means for you, in one sentence;
+- from and to: who says the line, and the player they say it to: you, or someone else even when it is about you, or
+  "${WHOLE_TABLE}" when it is to nobody in particular;
+- decision: for an offer of a deal, accept, counter (offer other terms), refuse, or clarify (ask what they mean). For a
+  line with no deal in it, such as a threat or banter, talk (say something back) or ignore (say nothing). Weigh a deal
+  for yourself: what it costs you, what it gains you, and who it helps win;
+- terms: the deal as you agree to it or offer it, and empty when there is none. Each term is one promise, and a deal
+  usually has one from each side: by (who promises), kind, subject and until (endOfPhase, endOfRound or nextRound). The
+  kinds are noAttack (by will not attack subject, a player or one unit), attack (by will attack subject) and
+  choosePlayer (when by has an effect that chooses a player, they choose subject). Any other promise, such as a heal or
+  a card, has no term: leave it out;
+- reply: your chat line, in character and at most ${MAX_CHAT_REPLY_LENGTH} characters. Empty to ignore.`,
         },
     ];
 }

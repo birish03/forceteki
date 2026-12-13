@@ -7,6 +7,7 @@ import {
     LLM_HEALTH_CHECK_TIMEOUT_MS,
     LlmClient,
     LlmFailure,
+    LlmReasoningEffort,
     LlmRequestPriority,
     LlmRole,
 } from '../../../../server/utils/llm/LlmClient';
@@ -76,6 +77,25 @@ describe('LlmClient', function () {
             expect(buildLlmClientConfigFromEnvironment(base).timeoutMs).toBe(DEFAULT_LLM_TIMEOUT_MS);
             expect(buildLlmClientConfigFromEnvironment({ ...base, LLM_BOT_TIMEOUT_MS: 'soon' }).timeoutMs).toBe(DEFAULT_LLM_TIMEOUT_MS);
             expect(buildLlmClientConfigFromEnvironment({ ...base, LLM_BOT_TIMEOUT_MS: '-5' }).timeoutMs).toBe(DEFAULT_LLM_TIMEOUT_MS);
+        });
+    });
+
+    describe('how much the model thinks', function () {
+        it('is left to the server unless it is set', async function () {
+            await client.completeJsonAsync(request('Deal?'));
+            const quick = new LlmClient({ ...config, reasoningEffort: LlmReasoningEffort.None }, httpClient, scheduler);
+            await quick.completeJsonAsync(request('Deal?'));
+
+            const [byDefault, withoutThinking] = httpClient.requestsTo('/chat/completions').map((sent) => JSON.parse(sent.body));
+            expect('reasoning_effort' in byDefault).toBeFalse();
+            expect(withoutThinking.reasoning_effort).toBe('none');
+        });
+
+        it('comes from the environment, where anything else than an effort is left out', function () {
+            const base = { LLM_BOT_ENDPOINT: 'http://localhost:11434/v1', LLM_BOT_MODEL: 'qwen3:8b' };
+            expect(buildLlmClientConfigFromEnvironment({ ...base, LLM_BOT_REASONING_EFFORT: 'none' }).reasoningEffort).toBe(LlmReasoningEffort.None);
+            expect('reasoningEffort' in buildLlmClientConfigFromEnvironment({ ...base, LLM_BOT_REASONING_EFFORT: 'off' })).toBeFalse();
+            expect('reasoningEffort' in buildLlmClientConfigFromEnvironment(base)).toBeFalse();
         });
     });
 

@@ -50,6 +50,16 @@ export enum LlmFailure {
     BadAnswer = 'badAnswer',
 }
 
+/** How much a model that can think before it answers does so */
+export enum LlmReasoningEffort {
+
+    /** Answers at once, without thinking */
+    None = 'none',
+    Low = 'low',
+    Medium = 'medium',
+    High = 'high',
+}
+
 /** Where the model is and how long to give it */
 export interface ILlmClientConfig {
 
@@ -64,6 +74,12 @@ export interface ILlmClientConfig {
 
     /** Sent as a bearer token, for a server that wants one (a local one usually doesn't) */
     apiKey?: string;
+
+    /**
+     * For a model that can think before it answers: how much it does, sent as `reasoning_effort`. Without it the server
+     * decides, and Ollama lets such a model think. Leave it out for a model that can't think: a server may refuse it.
+     */
+    reasoningEffort?: LlmReasoningEffort;
 }
 
 export const DEFAULT_LLM_TIMEOUT_MS = 20_000;
@@ -73,7 +89,8 @@ export const LLM_HEALTH_CHECK_TIMEOUT_MS = 3_000;
 
 /**
  * The model's settings from the environment, or null when there is no model: `LLM_BOT_ENDPOINT` and `LLM_BOT_MODEL` are
- * both needed; `LLM_BOT_TIMEOUT_MS` (default {@link DEFAULT_LLM_TIMEOUT_MS}) and `LLM_BOT_API_KEY` are optional.
+ * both needed; `LLM_BOT_TIMEOUT_MS` (default {@link DEFAULT_LLM_TIMEOUT_MS}), `LLM_BOT_API_KEY` and
+ * `LLM_BOT_REASONING_EFFORT` (a {@link LlmReasoningEffort}, left out if it is not one) are optional.
  */
 export function buildLlmClientConfigFromEnvironment(env: NodeJS.ProcessEnv = process.env): ILlmClientConfig | null {
     const endpoint = env.LLM_BOT_ENDPOINT?.trim();
@@ -88,7 +105,12 @@ export function buildLlmClientConfigFromEnvironment(env: NodeJS.ProcessEnv = pro
         model,
         timeoutMs: Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : DEFAULT_LLM_TIMEOUT_MS,
         ...(env.LLM_BOT_API_KEY && { apiKey: env.LLM_BOT_API_KEY }),
+        ...(isLlmReasoningEffort(env.LLM_BOT_REASONING_EFFORT) && { reasoningEffort: env.LLM_BOT_REASONING_EFFORT }),
     };
+}
+
+export function isLlmReasoningEffort(value: unknown): value is LlmReasoningEffort {
+    return typeof value === 'string' && (Object.values(LlmReasoningEffort) as string[]).includes(value);
 }
 
 /** A request for an answer in JSON of a given shape */
@@ -338,6 +360,7 @@ export class LlmClient implements ILlmClient {
             stream: false,
             ...(request.maxTokens != null && { max_tokens: request.maxTokens }),
             ...(request.temperature != null && { temperature: request.temperature }),
+            ...(this.config.reasoningEffort && { reasoning_effort: this.config.reasoningEffort }),
             response_format: {
                 type: 'json_schema',
                 json_schema: {
