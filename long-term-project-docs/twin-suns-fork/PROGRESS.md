@@ -43,9 +43,11 @@ On the user's desktop. The design, the gate and what went wrong on the way are i
 
 ### Next
 1. **Play test with people** (L4's gate), on the desktop (set up, see the track document) or the droplet.
-2. **Track L, L5:** the Diplomats in the client's menu only while the model answers, and the droplet reaching the PC.
-3. Set aside by the user for now: the leader combo of Aggressive Negotiations. The voices may get lines from the films later.
-4. The group plays with the slow mode on (session 18's Next) and tries session 19's fixes.
+2. **Track L, L4b** (the user's direction, 2026-12-13): one Diplomat with the model to itself, sent updates instead of the whole
+   table, and planning as the round goes on. First a check that the model keeps track of the table from updates alone.
+3. **Track L, L5:** the Diplomats in the client's menu only while the model answers, and the droplet reaching the PC.
+4. Set aside by the user for now: the leader combo of Aggressive Negotiations. The voices may get lines from the films later.
+5. The group plays with the slow mode on (session 18's Next) and tries session 19's fixes.
 
 ---
 

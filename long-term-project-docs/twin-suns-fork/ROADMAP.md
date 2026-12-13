@@ -412,7 +412,12 @@ and with people only (bots don't negotiate with each other).
   self-play (31.4% to 31.0%), and no move waits on the model. The plans don't make it stronger than Hard yet.
 - **L4. Table talk** (desktop). **Built 2026-12-13:** the Diplomats answer the chat, make deals and offers, hold grudges, and
   the engine keeps them to their word as each persona would. Still to play: a live game with people.
-- **L5. Lobby and deploy.** The level in the lobby while the PC answers (over Tailscale), and Hard when it doesn't.
+- **L4b. One bot, one running conversation** (desktop, next after the play test). The user's direction: one Diplomat with the
+  model to itself, told what changes instead of sent the whole table each time, and adjusting its plan while the others
+  play. Measured: rereading the table costs 1.7 s of a 5.4 s plan, and an update would cost 0.3 s. Faster and more up to
+  date, but not stronger by itself.
+- **L5. Lobby and deploy.** The level in the lobby while the PC answers (over Tailscale) and no other table has the Diplomat,
+  and Hard when it doesn't.
 - **L6. Playtest and tune.**
 
 ## Beyond the private site — under discussion (started 2026-12-08)

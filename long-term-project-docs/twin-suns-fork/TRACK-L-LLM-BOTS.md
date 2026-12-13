@@ -27,6 +27,11 @@ ROADMAP's Track L points here. Newest log entry first, at the end.
   The names and voices (`server/game/bots/llm/Personas.ts`) are a first draft for the user to change.
 - **Table chat only** at first. Private whispers can come later, on the 2v2 team-chat pattern.
 - **Bots negotiate with people only.** A Diplomat ignores other bots' chat.
+- **One Diplomat, one model** (added after L4). The table never needs more than one, so it gets the whole model to itself. Other
+  seats can still be Easy, Normal or Hard bots.
+- **Hard keeps making the moves** (confirmed after L4): it saves the time the model would need to think each one through.
+- **The model should follow the game as it goes** (added after L4): short updates and constant planning between its turns,
+  rather than the whole table sent again each time. See L4b.
 - **Where:** L1 in a cloud session (done); L2 onward in a Claude Code session on the user's desktop, where the GPU is.
 
 ## The design: the LLM advises, Hard moves
@@ -98,7 +103,8 @@ A prompt is about 4,000 tokens (about 14,700 characters). It runs in this order:
    12 chat lines;
 5. the task.
 
-Steps 1 to 3 don't change during a game, so they go first, where the model server can keep them cached.
+Steps 1 to 3 don't change during a game, so they go first, where the model server could keep them cached. **Measured after L4,
+it doesn't:** Gemma in Ollama reads the whole prompt again every time (see L4b).
 
 ## Phases
 
@@ -108,7 +114,8 @@ Steps 1 to 3 don't change during a game, so they go first, where the model serve
 | **L2 Model bake-off** | desktop | Install a model server; run 2–3 models on the prompt set for speed, answers in shape, and judgement; pick one | Results logged here | **Done 2026-12-13**: Gemma 4 12B, thinking off |
 | **L3 Silent strategist** | desktop | Stance, `DiplomatStrategy`, background planning in the lobby driver, the stance and deals in Watch Bots | Overnight self-play: Diplomat ≥ Hard (each with 2 Normals, 4 players, seated fairly); no move waits on the model | **Done 2026-12-13**: level with Hard (31.4% to 31.0% of 600 games), so the plans don't make it stronger yet |
 | **L4 Table talk** | desktop | Chat in and out, the deal ledger and what judges it, negotiation and proposals, grudges, the personas' betrayal rules, a rate limit and the profanity filter | Specs with `FakeLlmClient`: K-2SO never breaks a deal; IG-88 only for a win or a big gain. A live game of 3 people and 1 Diplomat | **Built 2026-12-13**, the specs pass. The live game with people is still to play |
-| **L5 Lobby and deploy** | either | The level in the lobby and client, shown only while the model server answers; the droplet reaches the PC over Tailscale (`HOSTING.md`); the fallback to Hard | `Bots.spec.ts`: chat to and from a Diplomat; with the model down, it plays as Hard | |
+| **L4b One bot, one running conversation** | desktop | One Diplomat at a time; the model gets updates instead of the whole table, and changes its plan as the round goes on | See "L4b" below | Next, after the play test |
+| **L5 Lobby and deploy** | either | The level in the lobby and client, shown only while the model server answers and has no other Diplomat; the droplet reaches the PC over Tailscale (`HOSTING.md`); the fallback to Hard | `Bots.spec.ts`: chat to and from a Diplomat; with the model down, it plays as Hard | |
 | **L6 Playtest and tune** | ongoing | Group games, logging every model call, prompt tuning; a LoRA fine-tune only if prompting falls short | The group's verdict | |
 
 ### The parts of L3 to L5
@@ -147,6 +154,61 @@ grudge that doesn't pay, and L3-37 holds hers longest against whoever leads.
 The personas' voices stay as they are for now. The user may bring lines from the films and series later. The best use for
 them is a few short ones per character as examples of how it talks, told apart from what it should say: given one exact
 figure, K-2SO repeated it every time (see the L2 log).
+
+## L4b: one bot, one running conversation
+
+The user's direction (2026-12-13), after hearing how three Diplomats share the model: one bot with the model to itself, told
+of changes as they happen, and planning while it waits for its turn.
+
+**What it does today.** It already plans while the others play: after every action at the table it asks for a new plan, one
+question at a time. But each question is the whole prompt again, about 4,500 tokens, and each answer is a whole plan.
+
+**Where the time goes** (Gemma 4 12B on the desktop, Ollama 0.40.22, three tries of each):
+
+| The model is sent | Tokens it has to read | Reading takes |
+|---|---|---|
+| Another bot's prompt | all, about 4,400 | 1.7 s |
+| The same bot's, with a new table (today) | all, about 4,600 | 1.8 s |
+| The same conversation, with only what has changed | about 420 to 470, its own last plan included | 0.3 s |
+
+The model server reuses what it has read only when the new prompt starts with all of the last one. Any change in the middle,
+such as a new table, and it reads everything again. Writing is the larger part: about 3.5 s for a plan of 380 tokens, at
+roughly 100 a second. So updates alone would take a plan from about 5.4 s to 4 s, and **shorter answers matter more**.
+
+**The plan:**
+1. **One Diplomat at a time** for each model: in a lobby, and on the server. A second table is told that the Diplomat is taken,
+   and offered a Hard bot.
+2. **A conversation for each round.** It opens with the whole table and a full plan, during the regroup phase. Each action
+   after that adds a few lines (what was done, and what it changed), and the model answers only with what changes in its
+   plan, or that nothing does.
+3. **Chat lines join the same conversation,** so a reply needs no second reading of the table either.
+4. **What to do with news while it is thinking.** It can't be told anything until it has finished. Either it finishes and gets
+   the news next, or it is stopped and starts again with it, which now costs 0.3 s. Stop it for a chat line, an undo, a broken
+   deal or a lost unit; let it finish for the rest.
+5. **Start again from the whole table** each new round, after an undo, when the conversation is full, or when the server has
+   unloaded the model. So the engine must always be able to write the whole table, as now.
+
+**Limits:**
+- **Room.** The context is 8,192 tokens, and the opening takes about 4,900 with its plan. A round has 16 to 19 actions, so an
+  update with its answer has about 170 tokens to spend. Answers must be short, or the conversation starts again halfway
+  through a round. A longer context takes more of the 12 GB, which is nearly full.
+- **Mistakes pile up.** From updates, the model has to keep the table in its head, which small models do badly. The fresh
+  start each round limits that, and the engine goes on checking every unit, player and deal it names.
+- **Faster plans are not better plans.** In L3 the bot had a fresh plan at the start of each round and played level with Hard, and random
+  plans did as well. What this buys is a bot that keeps up with the table and answers sooner. To play stronger it needs
+  better plans: the time saved could go to one slower, deeper plan a round, and to L3's two ideas (the engine's own
+  reading of each threat, and a reason to keep its target).
+- **Thinking mode stays a question.** With thinking on, Gemma ran out of room in 26 of 30 answers (L2). One long plan a
+  round, during regroup, is the place to try it again.
+
+**First step, before building it:** replay rounds from self-play both ways, whole table and updates, and compare the plans.
+If the updates lose track of the table, keep the whole table each time and take only the shorter answers.
+
+**Gate:**
+- plans after an update take 3 s or less on average, and replies 2.5 s or less (today 5.4 s and 3.4 s);
+- the prompt set's checks pass as often as today (98%), and at a round's last action the model still names the right leader
+  and only units that are in play;
+- self-play against Hard is no worse than L3's result.
 
 ## L2: the model bake-off, on the desktop
 
@@ -301,12 +363,14 @@ for the amount of thinking with `reasoning_effort` (`LLM_BOT_REASONING_EFFORT`, 
 
 #### Next
 
-A play test with people, then L5: the level in the client's menu, shown only while the model answers.
+A play test with people, then L4b (one bot, one running conversation), then L5: the level in the client's menu, shown only
+while the model answers.
 
 #### Set up for the play test
 
 - **The client is on the desktop** (`C:\karabast\forceteki-client`, branch `diplomats-play-test`, not pushed): K-2SO, IG-88 and
   L3-37 are in the Add bot menu. It shows them on any server, so L5 still has to hide them where there is no model.
+  It also lets a lobby seat all three, which L4b ends.
 - **`C:\karabast\play-test\Start play test.cmd`** loads Gemma, starts the engine from `build/` and the client's production
   build in self-hosted mode (nicknames, private lobbies, chat on), and opens the page. Closing its window stops both. After a
   change to the client, build it again with `NEXT_PUBLIC_SELF_HOSTED=true` and `NEXT_PUBLIC_ROOT_URL=http://localhost:9500`.
