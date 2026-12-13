@@ -121,12 +121,16 @@ Steps 1 to 3 don't change during a game, so they go first, where the model serve
 
 ## L2: the model bake-off, on the desktop
 
-**What we're choosing.** The 4070 has 12 GB of VRAM. Two sizes fit:
+**The desktop** (the user, 2026-12-13): Windows 11, 32 GB of DDR5, an RTX 4070 with 12 GB (not the Super or Ti), and
+an i7-12700KF. The KF has no integrated graphics, so Windows draws its display on the 4070 as well. Expect about
+10–11 GB free for the model, not 12, and more taken while a browser or game is open.
+
+**What we're choosing.** Two sizes fit:
 
 | Model size (4-bit) | VRAM | Room for context |
 |---|---|---|
 | 8B | about 5 GB | 16k tokens or more |
-| 12–14B | about 8–9 GB | about 8k tokens |
+| 12–14B | about 8–9 GB | about 8k tokens, if the display leaves room; otherwise a few layers spill to the CPU and it slows |
 
 Try one or two of each, taking whatever instruct models are current. Today that means Qwen3 8B and 14B, Gemma 3 12B,
 or Llama 3.1 8B.
@@ -193,10 +197,8 @@ time still counts.
 
 ## What we need from the user
 
-- **For L2:**
-  - the desktop's OS (Windows or Linux) and how much RAM it has;
-  - confirmation that the 4070 is the 12 GB desktop card;
-  - Claude Code on the desktop, with both repos cloned.
+- **For L2:** Claude Code on the desktop, with forceteki cloned (the client can wait until L5). The desktop's specs are
+  in "L2: the model bake-off" above.
 - **Before L4:** a read of the four precon dossiers (`server/game/bots/llm/Dossiers.ts`). They were written from the
   card texts, not from playing the decks, and the user knows how the precons really play.
 - **Before L4:** a read of the personas' voices (`server/game/bots/llm/Personas.ts`).
