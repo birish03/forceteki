@@ -31,7 +31,7 @@ On the user's desktop, after the first play test. The numbers are in `TRACK-L-LL
 ### Found
 - **The model follows the board better from updates** than by rereading it: the whole board right in 52 of 69 quizzes, against 40.
 - **The time gained needs a longer context.** At Ollama's 8k a person waits about 4 s for an answer, as before; at 16k about 2 s, for
-  160 MB more graphics memory.
+  160 MB more graphics memory and some 3 to 4 GB more system memory (11 to 14 GB in all).
 - **Bots that save their Credits win more:** 30.0% to 20.0% in 120 games with the Credit counter (± 8.3 points).
 
 ### Checked

@@ -198,7 +198,7 @@ roughly 100 a second. So updates alone would take a plan from about 5.4 s to 4 s
 - **Room.** The context is 8,192 tokens, and the opening takes about 4,900 with its plan. A round has 16 to 19 actions, so an
   update with its answer has about 170 tokens to spend. Answers must be short, or the conversation starts again halfway
   through a round. A longer context was thought to take too much of the 12 GB. **Measured since: 16,384 tokens take only 160 MB
-  more, at the same speed.**
+  more of it, at the same speed, and some 3 to 4 GB more of system memory.**
 - **Mistakes pile up.** From updates, the model has to keep the table in its head, which small models do badly. The fresh
   start each round limits that, and the engine goes on checking every unit, player and deal it names.
 - **Faster plans are not better plans.** In L3 the bot had a fresh plan at the start of each round and played level with Hard, and random
@@ -366,8 +366,12 @@ four games at each context size), against two games of this morning's version on
 
 #### Found
 
-- **A longer context is nearly free.** Gemma takes 10,257 MiB of the graphics memory at 8,192 tokens and 10,415 at 16,384,
+- **A longer context is nearly free in graphics memory, but not in system memory.** Gemma takes 10,257 MiB of the graphics memory at 8,192 tokens and 10,415 at 16,384,
   and writes as fast. It is Ollama's own setting, so it is the user's to change; the bots are told with `LLM_BOT_CONTEXT_TOKENS`.
+  The model itself is wholly on the graphics card (49 of 49 layers). Ollama's server also keeps copies of what the model has
+  read in system memory: up to 8 GB of earlier prompts, and 320 MB for each point it can go back to in the current one. In these
+  games that came to 9 to 11 GB at 8,192 and 11 to 14 GB at 16,384. Saving a copy takes 0.14 s, which the times above include, and
+  all of it is freed once the model has been idle for 5 minutes.
 - **Gemma misread the table's shorthand:** "2/3" as 2 HP, and "owned by P4" as P4's unit. Units now read "4 power, 2 HP left".
 - **In a running conversation the model copies itself.** 38% of K-2SO's five-word runs had been said before, against 7%, and
   L3-37 came to talk like K-2SO. Each question that may end in a chat line now repeats who the bot is and how its last lines
