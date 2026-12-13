@@ -121,6 +121,27 @@ Steps 1 to 3 don't change during a game, so they go first, where the model serve
 | Configuration | `LLM_BOT_ENDPOINT`, `LLM_BOT_MODEL`, `LLM_BOT_TIMEOUT_MS`, `LLM_BOT_REASONING_EFFORT`, `LLM_BOT_API_KEY`, in `GameNodeConfig` (built; one `LlmClient` a server), and still to add to `selfhost/docker-compose.yml`. |
 | Client | Watch Bots offers `diplomat` and shows `botWatch.seats[].diplomat` (`IDiplomatWatch`), which the server already sends. `LobbyBotSeats.tsx` lists the personas after Hard, each with its one-line tagline, only while `llmBotsAvailable`. `BotWatchPanel` shows the stances and deals. |
 
+## L4: what a Diplomat should grasp at the table
+
+The examples are the user's (2026-12-13); what each one needs is Claude's proposal, to settle when L4 starts. Each needs the
+engine to notice something and tell the model, which can't be relied on to work it out from the table.
+
+| The user's example | What it needs |
+|---|---|
+| "I'll give you this credit if you don't kill my guy", or Count Dooku giving a Battle Droid | **A term for a gift:** `give`, with who gives, to whom, and what (a token unit, a Credit, a Shield, Experience, a heal, a card). The engine already has an event for each (`OnTokensCreated`, `OnUpgradeAttached`, `OnDamageHealed`, `OnCardsDrawn`), so the watcher can see it arrive |
+| "If I use my card to give you a shield, will you kill that unit?" | **A term that waits for another:** the bot owes nothing until the gift arrives. Also a kind `defeat` (`by` will remove this unit), kept once it has tried its best attack on it, and not only if the unit dies |
+| "You are the only one with a unit strong enough to kill Player 2's big bad unit" | **The engine checks the claim** before the model answers: which of the bot's units can reach that unit, whether the attack kills it, and whether the attacker lives, with the Shield and without. The bot must not promise what it can't do |
+| A unit loaded with upgrades, "super big and scary" | **The engine names the threats:** the biggest units on the table, what made them big, and what they could do to the bot's base. The bot may make one its focus, or ask the table about it (a proposal to everyone, not only to one player) |
+| Single Reactor Ignition: "whoever played that card just killed all of your units" | **A memory of what each player has done** to the bot and for it: units lost to their cards, damage to its base, deals broken, gifts given. Each entry weighs as much as the bot lost, and fades over the rounds. It goes in the prompt, so the bot can say why it is angry, and in the stance |
+
+Two limits on grudges. They move weight between opponents, as the stance does, so that an angry bot still plays to win.
+And each persona takes them its own way: K-2SO never forgets a broken deal but takes a fair fight calmly, IG-88 holds no
+grudge that doesn't pay, and L3-37 holds hers longest against whoever leads.
+
+The personas' voices stay as they are for now. The user may bring lines from the films and series later. The best use for
+them is a few short ones per character as examples of how it talks, told apart from what it should say: given one exact
+figure, K-2SO repeated it every time (see the L2 log).
+
 ## L2: the model bake-off, on the desktop
 
 **The desktop** (the user, 2026-12-13): Windows 11, 32 GB of DDR5, an RTX 4070 with 12 GB (not the Super or Ti), and
@@ -207,14 +228,44 @@ for the amount of thinking with `reasoning_effort` (`LLM_BOT_REASONING_EFFORT`, 
 
 - **For L2:** Claude Code on the desktop, with forceteki cloned (the client can wait until L5). The desktop's specs are
   in "L2: the model bake-off" above.
-- **Before L4:** a read of the four precon dossiers (`server/game/bots/llm/Dossiers.ts`). They were written from the
-  card texts, not from playing the decks, and the user knows how the precons really play.
-- **Before L4:** a read of the personas' voices (`server/game/bots/llm/Personas.ts`).
+- **The dossiers** (`server/game/bots/llm/Dossiers.ts`): done for Aggressive Negotiations, 2026-12-13. The user hasn't
+  played the others enough to say. Someone in the group who has could still correct them.
+- **The personas' voices** (`server/game/bots/llm/Personas.ts`): fine as they are. Lines from the films and series are
+  welcome later.
 - **At L5:** a free Tailscale account, on the droplet and on the PC.
 
 ---
 
 ## Log
+
+### 2026-12-13 — The user's notes: a deck guide, and what L4 should grasp
+
+#### Done
+
+- **The Aggressive Negotiations guide has the user's notes:** a unit every round, Anakin's Shield before Padmé's attack, a
+  Battle Droid from another player's Count Dooku as the second unit, and both leaders deployed in one phase. Anakin can
+  deploy a round before Padmé (5 resources to her 6), so the guide says to keep him back for that round.
+- **A spec plays the notes out** (`test/scenarios/TwinSuns/AggressiveNegotiations.spec.ts`): both leaders' turn step by step,
+  and the droid that counts.
+- **L4's design has the user's examples** ("L4: what a Diplomat should grasp at the table").
+
+#### Found: the guide alone won't change how the bots play this deck
+
+The model reads the guide, but a plan can only name players, units and hand cards. It has no way to say "keep Anakin back" or
+"his Shield first", and Hard's search seldom finds either by itself. In the gate's 600 games, seat by seat with this deck:
+
+| | Hard | Diplomat | Normal |
+|---|---|---|---|
+| Games with the deck | 150 | 150 | 300 |
+| Both leaders deployed in the same round | 5% | 3% | 6% |
+| Anakin's leader side used, then Anakin deployed in the same round | never | never | never |
+| Rounds that used both leader sides | 112 | 135 | 271 |
+| of those, Anakin's first | 46% | 26% | 100% |
+| Rounds with no unit played | 14% | 13% | 8% |
+
+All three deploy Anakin as soon as they can, in round 4, and Padmé in round 5. So the notes need a way into the engine: leaders in the
+plan's `play` and `hold`, or the deck's own sequences as bonuses on Hard's actions. Self-play can then say whether the
+combo wins more games, without the GPU if it is done in the engine.
 
 ### 2026-12-13 — L3: the silent strategist (on the desktop)
 

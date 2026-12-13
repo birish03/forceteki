@@ -1,8 +1,9 @@
 /* eslint-disable forceteki/no-raw-token-text -- prose for a language model to read, never ability text the client renders */
 // Track L (LLM bots): what a Diplomat bot knows about the four 2026 Twin Suns precons (TwinSunsPrecons.ts), so it plays
 // its own deck to a plan and knows what each deck across the table can do. Written by Claude from the cards' text
-// (2026-12-13), a draft for the group to correct: they know how the decks really play. The model gets its own deck's
-// guide in full and the other decks' threat notes.
+// (2026-12-13), a draft for the group to correct: they know how the decks really play. Aggressive Negotiations has the
+// notes of someone who plays it; the other three are still from the card texts alone. The model gets its own deck's guide
+// in full and the other decks' threat notes.
 
 export interface IPreconDossier {
 
@@ -30,6 +31,14 @@ deal 2 damage to a unit).
 
 PLAN: go wide with Republic clones and tokens, then turn the wide board into attacks. Both leaders want "2 or more
 friendly units entered play this phase": play two cheap units (or a unit that makes tokens) in the same phase.
+- Play a unit every round: two when you can afford two, and never less than one when you have one to play.
+- A Battle Droid that another player's Count Dooku gives you counts as a unit that entered play. With one unit played and
+  a Count Dooku still ready, use your leaders late: the droid may be your second unit, and it is worth asking for.
+- Leader sides, in this order: Anakin first, to Shield a unit that entered play; then Padmé, to attack an enemy unit with
+  that same unit. The Shield stops the damage back, so the attack costs nothing.
+- Deploy both in one phase, rather than Anakin the round before. With 6 resources: play a unit; deploy Padmé (that makes
+  two units); Anakin's leader side Shields her; deploy Anakin, who comes in ready all the same; attack with him, which
+  Shields your other unit or Padmé; attack with Padmé, and when her attack ends Anakin attacks again and gives one more.
 - Early (1-3 resources): cheap bodies. 332nd Stalwart, Echo and Coruscant Guard grow with Coordinate (3+ units).
   Batch Brothers, Outspoken Representative and Yoda make Clone Troopers.
 - Anakin deploys at 5 resources: a Sentinel that shields the units that entered play this phase.
@@ -83,7 +92,8 @@ PLAN: a Separatist droid swarm with heavy control, healing bases to grow Experie
   Legionnaires.
 
 POLITICAL CARDS:
-- Count Dooku's leader action: heal and a Battle Droid for you and one other player. The best ally gift in the deck.
+- Count Dooku's leader action: heal and a Battle Droid for you and one other player. The best ally gift in the deck, and
+  worth most to a player with Anakin and Padmé who has played one unit this phase: the droid turns both leaders on.
 - Lom Pyke: each opponent may heal 5 from their base, and you get 2 Experience tokens for each who does.
 - Kouhun Assassination: an opponent of your choice may discard a card; if they do, a unit gets -8/-8. Ask a rival of
   the target to pay for it.

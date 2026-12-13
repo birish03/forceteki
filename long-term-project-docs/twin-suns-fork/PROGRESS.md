@@ -38,7 +38,9 @@ Overnight on the user's desktop, after session 21. The design, the numbers and t
 - The game suite (9,933 specs) and the non-game suite (1,783), 0 failures; `capture-states --check`, `validate-specs` and eslint.
 
 ### Next
-1. The user reads the dossiers (`Dossiers.ts`) and the personas' voices (`Personas.ts`), then **Track L, L4**, table talk.
+1. **Track L, L4**, table talk. The user has given notes on Aggressive Negotiations and examples of the deals and grudges
+   a Diplomat should grasp; both are in the track doc, and the voices are fine for now.
+   - First, perhaps: let the bots use the leader combo from those notes. The guide alone can't make them (track doc, newest log).
 2. Optional: better plans, so that the Diplomat beats Hard (two ideas in the track doc's L3 log).
 3. The group plays with the slow mode on (session 18's Next) and tries session 19's fixes.
 
