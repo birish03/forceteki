@@ -303,6 +303,22 @@ for the amount of thinking with `reasoning_effort` (`LLM_BOT_REASONING_EFFORT`, 
 
 A play test with people, then L5: the level in the client's menu, shown only while the model answers.
 
+#### Set up for the play test
+
+- **The client is on the desktop** (`C:\karabast\forceteki-client`, branch `diplomats-play-test`, not pushed): K-2SO, IG-88 and
+  L3-37 are in the Add bot menu. It shows them on any server, so L5 still has to hide them where there is no model.
+- **`C:\karabast\play-test\Start play test.cmd`** loads Gemma, starts the engine from `build/` and the client's production
+  build in self-hosted mode (nicknames, private lobbies, chat on), and opens the page. Closing its window stops both. After a
+  change to the client, build it again with `NEXT_PUBLIC_SELF_HOSTED=true` and `NEXT_PUBLIC_ROOT_URL=http://localhost:9500`.
+- **The first games in the real client**, played there by Claude against all three, found four faults in the deals. All are fixed:
+  - Asked for a truce to the end of round 2, K-2SO said yes to round 2 and the deal was written down to round 1. The prompt
+    now says which round each choice means, and a round number in the line beats the model's choice, one round ahead at most.
+  - IG-88 took "a Shield if you attack K-2SO", had nothing to attack with, and called the missing Shield a breach. A reward is
+    now owed only once it is earned, and may come a round later.
+  - L3-37 asked for a Credit for K-2SO's leader. A gift in a deal is now always for the other side of it.
+  - IG-88 promised the whole table to leave two of them alone, which no deal held it to. A word to everyone promises nothing.
+- The 60 prompts score as before (98% of the checks), and Gemma picked the right round in 23 of 24 lines about it.
+
 ### 2026-12-13 — The user's notes: a deck guide, and what L4 should grasp
 
 #### Done

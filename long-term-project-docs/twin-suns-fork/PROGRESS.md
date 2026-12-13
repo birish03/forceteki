@@ -26,21 +26,24 @@ On the user's desktop. The design, the gate and what went wrong on the way are i
 - **The engine holds them to it:** K-2SO never breaks a deal, IG-88 only for the win or a big gain, L3-37 only with the leader.
 - **The user's examples work:** gifts (a Credit, a Shield, Count Dooku's droid), "if I shield you, will you kill it?", the
   biggest threat on the table, and grudges for a board wipe.
-- **The lobby takes a Diplomat** (`addBot diplomat k2so`) on a server with a model. The client has no button for it yet.
+- **The lobby takes a Diplomat** (`addBot diplomat k2so`) on a server with a model. The client's menu has the three
+  on its local branch `diplomats-play-test`.
 
 ### Found
 - **K-2SO broke deals at first**, when the processor was too busy for Hard to look at enough moves. A stress test of truces
   struck at random moments found that and four smaller holes; all are closed.
 - **Grudges don't measurably weaken the bots:** over 480 games L3-37's won 1.8 points more than Hard (±7.1), K-2SO's 3.4
   fewer (±6.3).
+- **The first games in the real client** found four faults in how deals were written down, such as a truce one round too
+  short. All are fixed.
 
 ### Checked
-- The game suite (10,052 specs) and the non-game suite (1,787), 0 failures; `capture-states --check`, `validate-specs`,
+- The game suite (10,063 specs) and the non-game suite (1,787), 0 failures; `capture-states --check`, `validate-specs`,
   `validate-cards` and eslint. Full games with Gemma at real speed: no errors, and no request to the model failed.
 
 ### Next
-1. **Play test with people** (L4's gate), on the desktop or the droplet. The client needs a Diplomat option in "Add bot".
-2. **Track L, L5:** that option for good, shown only while the model answers, and the droplet reaching the PC.
+1. **Play test with people** (L4's gate), on the desktop (set up, see the track document) or the droplet.
+2. **Track L, L5:** the Diplomats in the client's menu only while the model answers, and the droplet reaching the PC.
 3. Set aside by the user for now: the leader combo of Aggressive Negotiations. The voices may get lines from the films later.
 4. The group plays with the slow mode on (session 18's Next) and tries session 19's fixes.
 
