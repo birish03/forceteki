@@ -9,6 +9,23 @@ Phases 1–4 are engine and server work: they have no new visuals, and their pro
 
 ---
 
+## 2026-12-13 — Another player's Credit tokens, and choosing 2 players by name
+
+Folder: [`screenshots/2026-12-13-player-prompts/`](screenshots/2026-12-13-player-prompts/)
+
+Two bugs the group found, fixed. Drawn by the client's development-only /BoardPreview page from the engine's control
+captures (`twin-suns-defeat-credit`, `twin-suns-choose-players`). Source: `tools/twin-suns-prompts-preview.js`. Details
+are in `PROGRESS.md`, session 18.
+
+| | |
+|---|---|
+| ![Credits in a seat](screenshots/2026-12-13-player-prompts/01-credits-selectable-in-a-seat.jpg) | **1. Another player's Credit tokens.** player1 played Arvel Skeen ("defeat a Credit token"). player3's seat had shown its credits only as a count, with nothing to click; it is now a Credits button, lit red while one of those tokens can be chosen. |
+| ![The credits opened](screenshots/2026-12-13-player-prompts/02-credits-opened.jpg) | **2. The button opens that player's Credit tokens,** and the one clicked is defeated. |
+| ![Choose 2 players](screenshots/2026-12-13-player-prompts/03-choose-2-players.jpg) | **3. Choosing 2 players** (Count Dooku, Offering Aid's leader ability; Chio Fain the same) lists "You" and each player by name, in place of one button per pair (six of them with four players). Done stays disabled until exactly 2 are selected. |
+| ![Two selected](screenshots/2026-12-13-player-prompts/04-choose-2-players-selected.jpg) | **4. Each click selects or deselects a player,** marked with a check. With You and player3 selected, Done confirms them. |
+
+---
+
 ## 2026-12-12 — Slow mode (beta): following what the bots do
 
 Folder: [`screenshots/2026-12-12-slow-mode/`](screenshots/2026-12-12-slow-mode/)

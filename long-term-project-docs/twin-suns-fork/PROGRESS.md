@@ -16,6 +16,46 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-13 — Session 18: two bugs, another player's Credit tokens and choosing 2 players
+
+The group reported two bugs. Pictures: `GALLERY.md`, 2026-12-13.
+
+### Done
+- **"Defeat a Credit token" could only take the player's own tokens** (Arvel Skeen). The engine already offered every
+  player's; the Twin Suns seat showed another player's credits only as a count, with nothing to click. The count is now
+  a Credits button that opens that player's tokens (`SeatInfo`, `usePilePopup(..., 'credits')`), lit while one of them
+  can be chosen. A four-player spec for Arvel Skeen, the `twin-suns-defeat-credit` control capture, and a client test.
+- **Choosing 2 players** (Count Dooku, Offering Aid's leader ability, and Chio Fain) offered one button per pair ("You and
+  IG-88 (bot)", ... six with four players). The user asked for each player by name, clicked to select, then a confirm.
+  `IPlayerTargetResolver` has a new `numPlayers` (MultiplePlayers mode): every player still in the game, teammates
+  included, listed as "You" and then by name; Done enabled once exactly that many are selected; Pass (for an optional
+  ability) and Cancel in the same prompt; with no more players than that (1v1), all of them without a prompt, as
+  before. `choicesForEachPairOfPlayers` is gone.
+- **The multi-select menu** (`HandlerMenuMultipleSelectionPrompt`) has a minimum, disables Done while the selection is
+  out of bounds, and takes extra buttons that end it (Pass, Cancel). Fixed on the way: deselecting a choice also dropped
+  every choice selected after it (Yoda, Old Master's prompt had this too).
+- **Bots** select players in such a menu one click at a time and then click Done (`togglePlayers` in
+  `RulesOfThumbStrategy`; Hard asks the same rules for follow-up prompts), rather than clicking the first button until
+  they fall back to random answers.
+- **Client:** a selected choice in a menu shows a check and `aria-pressed`. /BoardPreview can open the connected
+  player's menu prompt (`openPrompt`), for screenshots. The `twin-suns-choose-players` control capture and a client
+  test that walks it.
+
+### Found
+- "Choose any number of players" (Yoda, Old Master: `MultiplePlayers` without `numPlayers`) still lists only the player
+  and their opponents, so in 2v2 a teammate cannot be chosen (rulings R30 says they can). Left as it is; giving it
+  `numPlayers`'s list would change its labels ("Opponent: ...") as well.
+
+### Checked
+- Engine: the whole suite (11,351 specs) and the undo suite (9,654), 0 failures; eslint; validate-cards; validate-specs;
+  `capture-states --check`.
+- Client: lint, build, and 174 tests against this branch's states.
+
+### Next
+1. The group plays with the slow mode on (session 17's Next) and tries the two fixes.
+
+---
+
 ## 2026-12-12 — Session 17: slow mode (beta) for following the bots (Phase 6)
 
 The group found the Hard bots too quick to follow: an IG-88 bot used its Leia leader to attack with two Rebel units,
