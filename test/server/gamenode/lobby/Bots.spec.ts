@@ -3,7 +3,7 @@ import { PromptType } from '../../../../server/game/core/gameSteps/PromptInterfa
 import { LobbyBotDriver } from '../../../../server/game/bots/LobbyBots';
 import { DEFAULT_HARD_MAX_THINK_MS } from '../../../../server/game/bots/strategies/HardStrategy';
 import { BotDeckChangeRefusal } from '../../../../server/gamenode/Lobby';
-import { CommandRejectionReason, LobbySettingKeys } from '../../../../server/gamenode/SocketCommands';
+import { CommandRejectionReason, LobbyCommand, LobbySettingKeys } from '../../../../server/gamenode/SocketCommands';
 import { InOrderStepMs } from '../../../../server/gamenode/SlowMode';
 import { DeckValidationFailureReason } from '../../../../server/utils/deck/DeckInterfaces';
 import { twinSunsBestOfOne } from '../../../helpers/server/MatchConfigs';
@@ -114,6 +114,15 @@ describe('Bots', function () {
             // the next bot takes the first name that is free again
             await owner.addBotAsync('random');
             expect(botsIn(owner).map((bot) => bot.username)).toEqual(['4-LOM (bot)', 'IG-88 (bot)']);
+        });
+
+        it('are no Diplomats yet: those come to a lobby once they can talk', async function () {
+            const owner = await lobbyWithBotsAsync(contextRef.harness);
+
+            await owner.addBotAsync('diplomat');
+
+            expect(owner.rejections).toEqual([{ command: LobbyCommand.AddBot, reason: CommandRejectionReason.NotAllowed }]);
+            expect(botsIn(owner)).toEqual([]);
         });
 
         it('play their seats in the lobby\'s game, a move at a time and a moment apart, until the person has something to do', async function () {

@@ -21,6 +21,7 @@ import {
     MAX_CHAT_REPLY_LENGTH,
     NegotiationDecision,
     PromptKind,
+    readAnswerHandles,
     WHOLE_TABLE,
 } from './Prompts';
 import type { ITableDescription } from './TableDescriber';
@@ -201,22 +202,11 @@ function capture(game: Game, me: Player, persona: IBotPersona, positionIndex: nu
     return {
         round: game.roundNumber,
         table,
-        handles: handlesOf(me, table),
+        handles: readAnswerHandles(me, table),
         persona,
         deck: dossier?.deckName ?? 'other',
         systemPrompt: buildSystemPrompt(persona, dossier),
         line: cannedLine(game, me, persona, table, names, positionIndex, random),
-    };
-}
-
-function handlesOf(me: Player, table: ITableDescription): IAnswerHandles {
-    const players = [...table.handles.players].filter(([, player]) => !player.isEliminated);
-    const units = (me.getArenaUnits() as Card[]);
-    return {
-        self: players.find(([, player]) => player.id === llmSeat)?.[0],
-        players: players.map(([handle]) => handle),
-        cards: Object.fromEntries([...table.handles.cards].map(([handle, card]) => [handle, card.title])),
-        ownUnits: [...table.handles.cards].filter(([, card]) => units.includes(card)).map(([handle]) => handle),
     };
 }
 

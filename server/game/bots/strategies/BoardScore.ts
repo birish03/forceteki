@@ -2,6 +2,7 @@ import { PhaseName } from '../../core/Constants';
 import type { IDeployableLeaderCard } from '../../core/card/LeaderUnitCard';
 import type { Player } from '../../core/Player';
 import type { BotBoardView } from '../BotBoardView';
+import type { IBotBias } from './BotBias';
 import { attackPower, baseDamageWeight, eliminationValue, leaderUnitValue, unitValue } from './BotEvaluation';
 import { LEARNED_UNIT_VALUES } from './LearnedUnitValues';
 
@@ -140,16 +141,26 @@ export class BoardScorer {
 
     private readonly weights: Readonly<IBoardScoreWeights>;
     private readonly learnedUnitValues: Readonly<Record<string, number>>;
+    private readonly bias: IBotBias | null;
 
-    /** `learnedUnitValues` by internal name, for a spec: default those learned from self-play ({@link LEARNED_UNIT_VALUES}) */
+    /** How much each opponent's base and units count ({@link IBotBias.playerWeights}), 1 on average over those still standing */
+    private readonly opponentWeights: ReadonlyMap<Player, number>;
+
+    /**
+     * `learnedUnitValues` by internal name, for a spec: default those learned from self-play ({@link LEARNED_UNIT_VALUES}).
+     * `bias` leans the score towards a plan; without one it is Hard's own.
+     */
     public constructor(
         referenceView: BotBoardView,
         weights: Readonly<Partial<IBoardScoreWeights>> = {},
-        learnedUnitValues: Readonly<Record<string, number>> = LEARNED_UNIT_VALUES
+        learnedUnitValues: Readonly<Record<string, number>> = LEARNED_UNIT_VALUES,
+        bias: IBotBias | null = null
     ) {
         this.weights = { ...DEFAULT_BOARD_SCORE_WEIGHTS, ...weights };
         this.learnedUnitValues = learnedUnitValues;
+        this.bias = bias;
         const view = referenceView;
+        this.opponentWeights = this.weighOpponents(view);
         const rivalShares = this.rivalShares(view);
         for (const player of view.game.getPlayers()) {
             const standing = view.hasStandingBase(player);
@@ -189,7 +200,19 @@ export class BoardScorer {
         if (rivalShares) {
             return this.weights.rivalBaseDamage * (rivalShares.get(player) ?? 0);
         }
-        return view.nearEnd ? baseDamageWeight(player, view) : 1;
+        return (view.nearEnd ? baseDamageWeight(player, view) : 1) * this.opponentWeight(player);
+    }
+
+    private opponentWeight(player: Player): number {
+        return this.opponentWeights.get(player) ?? 1;
+    }
+
+    /** The bias's weights for the opponents still standing, scaled to 1 on average, so they only move weight between them */
+    private weighOpponents(view: BotBoardView): Map<Player, number> {
+        const standing = this.bias ? view.opponents.filter((opponent) => view.hasStandingBase(opponent)) : [];
+        const weights = standing.map((opponent) => Math.max(0, this.bias.playerWeights.get(opponent.id) ?? 1));
+        const total = weights.reduce((sum, weight) => sum + weight, 0);
+        return new Map(total > 0 ? standing.map((opponent, index) => [opponent, (weights[index] / total) * standing.length]) : []);
     }
 
     /**
@@ -205,8 +228,11 @@ export class BoardScorer {
         }
         const focus = Math.max(0.1, view.nearEnd ? this.weights.rivalFocus / 3 : this.weights.rivalFocus);
         const leader = view.highestBaseHp(rivals);
-        const odds = rivals.map((rival) => Math.exp((view.baseHp(rival) - leader) / focus));
+        const odds = rivals.map((rival) => Math.exp((view.baseHp(rival) - leader) / focus) * this.opponentWeight(rival));
         const total = odds.reduce((sum, value) => sum + value, 0);
+        if (total === 0) {
+            return null;
+        }
         return new Map(rivals.map((rival, index) => [rival, (odds[index] / total) * rivals.length]));
     }
 
@@ -262,8 +288,10 @@ export class BoardScorer {
         let score = 0;
         for (const player of view.game.getPlayers()) {
             const sign = view.me.isFriendlyTo(player) ? 1 : -1;
+            const weight = this.opponentWeight(player);
             for (const unit of view.unitsOf(player)) {
-                score += sign * (unitValue(unit) + (this.learnedUnitValues[unit.internalName] ?? 0) * this.weights.learnedUnitValue);
+                score += sign * weight * (unitValue(unit) + (this.learnedUnitValues[unit.internalName] ?? 0) * this.weights.learnedUnitValue);
+                score += sign * (this.bias?.unitBonuses.get(unit.uuid) ?? 0);
                 for (const upgrade of unit.upgrades) {
                     if (!upgrade.isTokenUpgrade()) {
                         score += (view.isFriendly(upgrade) ? 1 : -1) * this.weights.upgrade;
@@ -271,7 +299,7 @@ export class BoardScorer {
                 }
             }
             if (!view.me.isFriendlyTo(player)) {
-                score -= this.leadersInReserve(player, view);
+                score -= this.leadersInReserve(player, view) * this.opponentWeight(player);
             }
         }
         return score;

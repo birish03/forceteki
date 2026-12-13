@@ -2,6 +2,8 @@
 import { z } from 'zod';
 import type { ILlmMessage } from '../../../utils/llm/LlmClient';
 import { LlmRole } from '../../../utils/llm/LlmClient';
+import type { Card } from '../../core/card/Card';
+import type { Player } from '../../core/Player';
 import type { IPreconDossier } from './Dossiers';
 import { preconDossiers } from './Dossiers';
 import type { IBotPersona } from './Personas';
@@ -79,6 +81,19 @@ export interface IAnswerHandles {
 
     /** Which of those are units the bot controls */
     ownUnits: string[];
+}
+
+/** The handles an answer about this table may name. Read them while the table is as described: a player may go out later. */
+export function readAnswerHandles(me: Player, table: ITableDescription): IAnswerHandles {
+    const players = [...table.handles.players].filter(([, player]) => !player.isEliminated);
+    const cards = [...table.handles.cards];
+    const ownUnits: Card[] = me.getArenaUnits();
+    return {
+        self: players.find(([, player]) => player === me)?.[0],
+        players: players.map(([handle]) => handle),
+        cards: Object.fromEntries(cards.map(([handle, card]) => [handle, card.title])),
+        ownUnits: cards.filter(([, card]) => ownUnits.includes(card)).map(([handle]) => handle),
+    };
 }
 
 // Each answer's shape is made for its table, so a server that holds the model to the schema can only let it name that

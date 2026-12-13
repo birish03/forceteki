@@ -3,11 +3,13 @@ import type { IBotChoice } from '../../../server/game/bots/BotChoices';
 import { BotChoiceKind, listBotChoices } from '../../../server/game/bots/BotChoices';
 import type { ILobbyBotHandlers } from '../../../server/game/bots/LobbyBots';
 import { LobbyBotDriver } from '../../../server/game/bots/LobbyBots';
+import { BotPersonaName } from '../../../server/game/bots/llm/Personas';
 import { createBotStrategy } from '../../../server/game/bots/strategies/BotStrategies';
 import { BotStrategyName } from '../../../server/game/bots/strategies/BotStrategyName';
 import type { IBotStrategy } from '../../../server/game/bots/strategies/IBotStrategy';
 import type { ScheduledCallback } from '../../../server/utils/IScheduler';
 import { NoopScheduler } from '../../../server/utils/NoopScheduler';
+import { FakeLlmClient } from '../../helpers/server/FakeLlmClient';
 
 /** A scheduler that runs nothing on its own: the spec runs what the driver schedules, one task at a time */
 class StepScheduler extends NoopScheduler {
@@ -173,6 +175,48 @@ describe('Lobby bot driver', function () {
             driver.onStateChanged();
             expect(scheduler.pending.length).toBe(0);
             expect(moves.length).toBe(0);
+        });
+
+        it('asks a Diplomat\'s model for a plan in the background, and no move waits for it', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {},
+                player2: { hasInitiative: true, hand: ['wampa'], resources: 4 },
+                player3: {},
+            });
+            const { context } = contextRef;
+            const scheduler = new StepScheduler();
+            const llmClient = new FakeLlmClient();
+            const errors: Error[] = [];
+            let moves = 0;
+            let planChanges = 0;
+            const seats = [{ playerId: context.player2.player.id, strategy: BotStrategyName.Diplomat, persona: BotPersonaName.L337 }];
+            const driver: LobbyBotDriver = new LobbyBotDriver(context.game, seats, scheduler, {
+                afterMove: () => {
+                    moves++;
+                    driver.onStateChanged();
+                },
+                onError: (error) => errors.push(error),
+                onPlanChanged: () => planChanges++,
+            }, { random: seedrandom('lobby-bot-driver'), llmClient });
+            driver.setThinkingBudget({ maxTries: 5, maxThinkMs: 1000, lookAhead: 0 });
+
+            driver.onStateChanged();
+            for (let runs = 0; runs < 100 && hasSomethingToDo(context.player2); runs++) {
+                await scheduler.runPendingAsync();
+            }
+
+            // it has played its action while the model still hasn't answered the first question
+            expect(hasSomethingToDo(context.player2)).toBeFalse();
+            expect(moves).toBeGreaterThan(0);
+            expect(llmClient.requests.length).toBe(1);
+            expect(planChanges).toBe(1);
+            expect(driver.diplomats.map((diplomat) => [diplomat.persona.name, diplomat.isPlanning, diplomat.stance])).toEqual([[BotPersonaName.L337, true, null]]);
+            expect(errors).toEqual([]);
+
+            driver.dispose();
+            expect(llmClient.lastRequest.request.signal.aborted).toBeTrue();
+            expect(scheduler.pending.length).toBe(0);
         });
 
         it('has a bot that keeps answering the same prompt without getting anywhere concede, so the table plays on', async function () {

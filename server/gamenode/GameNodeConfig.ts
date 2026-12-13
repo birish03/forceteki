@@ -1,3 +1,6 @@
+import type { ILlmClientConfig } from '../utils/llm/LlmClient';
+import { buildLlmClientConfigFromEnvironment } from '../utils/llm/LlmClient';
+
 export enum MatchmakingCompetitivenessPreferencePolicyKey {
     SamePreferenceOnlyDurationMs = 'samePreferenceOnlyDurationMs',
     NoPreferenceDurationMs = 'noPreferenceDurationMs',
@@ -81,6 +84,9 @@ export interface IGameNodeConfig {
      * engine container has it mounted). Unset, or no file there, and every card shows its standard art.
      */
     cardArtCataloguePath: string | undefined;
+
+    /** Track L (LLM bots): the language model the Diplomat bots ask. Null, and there is none: they play as Hard. */
+    llmBots: ILlmClientConfig | null;
 }
 
 /**
@@ -95,6 +101,7 @@ export interface IGameNodeConfig {
  * - `CLIENT_BASE_URL`: the address of the client, which lobby and spectate links point at (karabast.net otherwise).
  *
  * `BOTS_ENABLED=true` lets the host of a private Twin Suns lobby add bots (Track B, `long-term-project-docs/twin-suns-fork/TRACK-B-BOTS.md`).
+ * `LLM_BOT_ENDPOINT`, `LLM_BOT_MODEL` and the rest name the model its LLM bots ask ({@link buildLlmClientConfigFromEnvironment}).
  * `CARD_ART_CATALOGUE` is the path of the alternate card art catalogue (roadmap Phase 6b.2), for a server that has the arts.
  */
 export function buildGameNodeConfigFromEnvironment(env: NodeJS.ProcessEnv = process.env): IGameNodeConfig {
@@ -115,5 +122,6 @@ export function buildGameNodeConfigFromEnvironment(env: NodeJS.ProcessEnv = proc
         allowAnonymousCosmetics: isSelfHosted,
         botsEnabled: env.BOTS_ENABLED === 'true',
         cardArtCataloguePath: env.CARD_ART_CATALOGUE || undefined,
+        llmBots: buildLlmClientConfigFromEnvironment(env),
     };
 }

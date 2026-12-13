@@ -104,6 +104,8 @@ import { SchedulerTaskScope } from '../utils/SchedulerTaskScope';
 import { SlidingWindowRateLimiter } from '../utils/SlidingWindowRateLimiter';
 import type { IGameNodeConfig } from './GameNodeConfig';
 import type { IHttpClient } from '../utils/IHttpClient';
+import type { ILlmClient } from '../utils/llm/LlmClient';
+import { LlmClient } from '../utils/llm/LlmClient';
 import { RealHttpClient } from '../utils/RealHttpClient';
 import { buildGameNodeConfigFromEnvironment } from './GameNodeConfig';
 
@@ -394,6 +396,12 @@ export class GameServer {
     private readonly taskScope: SchedulerTaskScope;
     protected readonly config: IGameNodeConfig;
     protected readonly httpClient: IHttpClient;
+
+    /**
+     * Track L: the language model every lobby's Diplomat bots ask, one request at a time for the whole server, since there
+     * is one model. Null when the server has none.
+     */
+    public readonly llmClient: ILlmClient | null;
     private readonly queue: QueueHandler;
     private lastCpuUsage: NodeJS.CpuUsage;
     private lastCpuUsageTime: bigint;
@@ -488,6 +496,7 @@ export class GameServer {
         this.scheduler = this.taskScope;
         this.config = config;
         this.httpClient = httpClient;
+        this.llmClient = config.llmBots ? new LlmClient(config.llmBots, httpClient, this.scheduler) : null;
         this.queue = new QueueHandler(this.scheduler, config);
         this.spectatorJoins = new SlidingWindowRateLimiter(spectatorJoinLimit.windowMs, this.scheduler);
         this.spectatingHours = new SlidingWindowRateLimiter(spectatingHoursLimit.windowMs, this.scheduler, { periodMs: spectatingHoursLimit.hourMs });

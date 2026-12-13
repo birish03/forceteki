@@ -30,14 +30,16 @@ import { formatUsesClaimCounters, formatUsesElimination, getFormatPlayerCount } 
 import type { IHouseRules } from '../game/core/HouseRules';
 import { hasAnyHouseRule, isValidExtraBaseHp, MaxExtraBaseHp, NoHouseRules } from '../game/core/HouseRules';
 // Track B (bots)
-import { LobbyBotDriver, nextBotName } from '../game/bots/LobbyBots';
+import { LobbyBotDriver, nextBotName, personaBotName } from '../game/bots/LobbyBots';
 import type { ILobbyBotSeat } from '../game/bots/LobbyBots';
 import { isBotStrategyName } from '../game/bots/strategies/BotStrategies';
 import type { LobbyTeam } from './LobbyTeams';
 import { LobbyTeams, seatTeams, teamsAreFull, teamsByUser } from './LobbyTeams';
-import type { BotStrategyName } from '../game/bots/strategies/BotStrategyName';
+import { BotStrategyName } from '../game/bots/strategies/BotStrategyName';
+import type { BotPersonaName } from '../game/bots/llm/Personas';
+import { allBotPersonas } from '../game/bots/llm/Personas';
 import type { IBotWatchState } from './BotWatch';
-import { BotWatchLimits, parseBotWatchChange } from './BotWatch';
+import { BotWatchLimits, diplomatWatch, parseBotWatchChange } from './BotWatch';
 import type { IClarityState, ISlowModeSettings } from './SlowMode';
 import { buildClarityState, defaultSlowModeSettings, parseSlowModeChange, slowModeExtraWaitMs } from './SlowMode';
 import { BotMoveWatch } from '../game/bots/BotMoveWatch';
@@ -194,7 +196,7 @@ export interface LobbyUserWrapper extends LobbySpectatorWrapper {
     matchmakingSearchContext?: IMatchmakingSearchContext;
 
     /** Track B: set for a seat a bot plays (it has no socket, and is always ready); see {@link Lobby.addBot} */
-    bot?: { strategy: BotStrategyName };
+    bot?: { strategy: BotStrategyName; persona?: BotPersonaName };
 }
 
 export enum MatchmakingType {
@@ -3119,6 +3121,8 @@ export class Lobby {
             'not a bot strategy'
         );
         const strategy = args[0] as BotStrategyName;
+        // Track L: they come to the lobby with table talk and the personas to choose from (L5); until then, only to watch
+        rejectCommandUnless(strategy !== BotStrategyName.Diplomat, CommandRejectionReason.NotAllowed, 'a Diplomat bot cannot join a lobby yet');
         const owner = this.getUser(socket.user.getId());
         rejectCommandUnless(owner.id === this.lobbyOwnerId, CommandRejectionReason.NotAllowed, 'only the lobby\'s owner may add a bot');
         rejectCommandUnless(this.botsAllowed, CommandRejectionReason.NotAllowed, 'bots are only for a private Twin Suns lobby');
@@ -3131,10 +3135,12 @@ export class Lobby {
 
     /**
      * Seats a bot playing the strategy named, with a deck from {@link chooseBotDecklist}: always ready, and named after a
-     * droid with "(bot)" after it
+     * droid with "(bot)" after it, or after its `persona`. It gets none of the `namesToKeep`.
      */
-    private addBotSeat(strategy: BotStrategyName): LobbyUserWrapper {
-        const username = nextBotName(this.users.map((user) => user.username));
+    private addBotSeat(strategy: BotStrategyName, persona?: BotPersonaName, namesToKeep: readonly string[] = []): LobbyUserWrapper {
+        const taken = this.users.map((user) => user.username);
+        const personaName = persona && personaBotName(persona);
+        const username = personaName && !taken.includes(personaName) ? personaName : nextBotName([...taken, ...namesToKeep]);
         const validation: IDeckValidationProperties = { format: this.gameFormat, cardPool: this.cardPool };
         const deck = new Deck(chooseBotDecklist(this.deckValidator, {
             ...validation,
@@ -3151,7 +3157,7 @@ export class Lobby {
             deck,
             deckValidationErrors: this.deckValidator.validateInternalDeck(deck.getDecklist(), validation),
             reportedBugs: 0,
-            bot: { strategy },
+            bot: { strategy, ...(persona && { persona }) },
         };
         this.users.push(bot);
         this.gameChat.addMessage('{0} has joined the lobby', this.lobbyChatPlayer(bot));
@@ -3171,8 +3177,12 @@ export class Lobby {
         this.teamsEnabled = teams;
         // the watcher is a spectator (others may watch too, but they see only what a spectator sees)
         this.allowSpectators = true;
+        // the Diplomats are each persona in turn, under its own name, which no other bot takes
+        const personas = strategies.filter((strategy) => strategy === BotStrategyName.Diplomat)
+            .map((_, index) => allBotPersonas[index % allBotPersonas.length].name);
+        const personaNames = personas.map(personaBotName);
         for (const strategy of strategies) {
-            this.addBotSeat(strategy);
+            this.addBotSeat(strategy, strategy === BotStrategyName.Diplomat ? personas.shift() : undefined, personaNames);
         }
         await this.startGameAsync();
         Contract.assertNotNullLike(this.botDriver, 'Lobby: the game of bots did not start');
@@ -3235,11 +3245,15 @@ export class Lobby {
             moveDelayMs: driver.moveDelay,
             thinkingBudget: driver.thinkingBudget,
             thinkingSeat: driver.thinkingPlayerId ? seatOf(driver.thinkingPlayerId) : null,
-            seats: players.map((player, index) => ({
-                seatId: SpectatorView.seatAt(index).id,
-                name: player.name,
-                strategy: this.users.find((user) => user.id === player.id)?.bot?.strategy,
-            })),
+            seats: players.map((player, index) => {
+                const diplomat = driver.diplomats.find((bot) => bot.playerId === player.id);
+                return {
+                    seatId: SpectatorView.seatAt(index).id,
+                    name: player.name,
+                    strategy: this.users.find((user) => user.id === player.id)?.bot?.strategy,
+                    ...(diplomat && { diplomat: diplomatWatch(diplomat, game, seatOf) }),
+                };
+            }),
             limits: BotWatchLimits,
         };
     }
@@ -3307,7 +3321,7 @@ export class Lobby {
     private startBots(game: Game): void {
         const seats: ILobbyBotSeat[] = this.users
             .filter((user) => user.bot)
-            .map((user) => ({ playerId: user.id, strategy: user.bot.strategy }));
+            .map((user) => ({ playerId: user.id, strategy: user.bot.strategy, persona: user.bot.persona }));
         if (seats.length === 0) {
             return;
         }
@@ -3321,6 +3335,13 @@ export class Lobby {
                 game.recordError(error);
             },
             onThinkingChanged: () => this.sendBotWatcherState(),
+            onPlanChanged: (diplomat) => {
+                // once for each time the model goes away: it is asked again after every action
+                if (!diplomat.isPlanning && diplomat.failuresInARow === 1) {
+                    logger.warn(`Lobby: no plan for ${diplomat.persona.droidName} from its model (${diplomat.lastFailure.failure}): ${diplomat.lastFailure.detail}`, { lobbyId: this.id });
+                }
+                this.sendBotWatcherState();
+            },
             watchMove: (playerId, command) => {
                 const moveApplied = botMoveWatch.watch(playerId, command);
                 return () => {
@@ -3329,7 +3350,7 @@ export class Lobby {
                     return slowMode ? slowModeExtraWaitMs(slowMode, effect) : 0;
                 };
             },
-        }, { errorMetadata: { lobbyId: this.id } });
+        }, { errorMetadata: { lobbyId: this.id }, llmClient: this.server.llmClient });
         if (this.activeSlowMode) {
             this.applySlowModeToBots();
         }

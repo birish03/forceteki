@@ -9,4 +9,7 @@ export enum BotStrategyName {
 
     /** Plays its actions out in simulations and keeps the best (B4) */
     Hard = 'hard',
+
+    /** Hard, leaning towards the plan a language model made (Track L) */
+    Diplomat = 'diplomat',
 }

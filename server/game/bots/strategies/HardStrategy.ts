@@ -9,6 +9,7 @@ import { BotChoiceKind, listBotChoices } from '../BotChoices';
 import { BotPlayer } from '../BotPlayer';
 import type { IBoardScoreWeights } from './BoardScore';
 import { BoardScorer } from './BoardScore';
+import type { IBotBias } from './BotBias';
 import { BotStrategyName } from './BotStrategyName';
 import type { IBotDecisionContext, IBotStrategy, IBotThinking, IBotThinkingBudget } from './IBotStrategy';
 import type { IScoredChoice } from './RulesOfThumbStrategy';
@@ -114,7 +115,7 @@ function findChoice(choices: IBotChoice[], key: string): IBotChoice | undefined 
  * seed, so a draw, a random effect or an opponent's reply in it shows nothing real.
  */
 export class HardStrategy implements IBotStrategy {
-    public readonly name = BotStrategyName.Hard;
+    public readonly name: BotStrategyName = BotStrategyName.Hard;
 
     private readonly normal = new RulesOfThumbStrategy();
     private maxTries: number;
@@ -184,7 +185,12 @@ export class HardStrategy implements IBotStrategy {
         return this.decideAction(choices, context, step.value);
     }
 
-    private isActionWindow(context: IBotDecisionContext): boolean {
+    /** What leans this decision's scores one way: nothing for Hard itself (an LLM bot leans towards its plan) */
+    protected biasFor(_context: IBotDecisionContext): IBotBias | null {
+        return null;
+    }
+
+    protected isActionWindow(context: IBotDecisionContext): boolean {
         return context.player.currentPrompt().promptType === PromptType.ActionWindow;
     }
 
@@ -230,8 +236,10 @@ export class HardStrategy implements IBotStrategy {
 
         const started = clock.now();
         const view = new BotBoardView(game, player);
-        const scorer = new BoardScorer(view, this.weights);
+        const bias = this.biasFor(context);
+        const scorer = new BoardScorer(view, this.weights, undefined, bias);
         const ranked = this.normal.rankActions(choices, view);
+        const actionBonuses = new Map(ranked.map((entry) => [choiceKey(entry.choice), bias?.handCardBonuses.get(entry.choice.cardUuid) ?? 0]));
         // every try of one decision meets the same luck, so that luck doesn't decide between them
         const seed = `hard-${game.roundNumber}-${game.actionNumber}-${player.id}`;
 
@@ -262,13 +270,14 @@ export class HardStrategy implements IBotStrategy {
 
             const playOut = outcome.error ? null : outcome.value;
             if (playOut?.score != null) {
-                tried.push({ path, score: playOut.score });
-                if (!best || playOut.score > best.score + SCORE_EPSILON) {
-                    best = { path, score: playOut.score };
+                const score = playOut.score + actionBonuses.get(path[0]);
+                tried.push({ path, score });
+                if (!best || score > best.score + SCORE_EPSILON) {
+                    best = { path, score };
                 }
                 if (path.length < MAX_PATH_LENGTH) {
                     for (const alternative of playOut.alternatives.slice(0, MAX_ALTERNATIVES)) {
-                        queue.push({ path: [...path, alternative], priority: playOut.score, order: order++ });
+                        queue.push({ path: [...path, alternative], priority: score, order: order++ });
                     }
                 }
             }
@@ -290,9 +299,12 @@ export class HardStrategy implements IBotStrategy {
             if (!outcome.restored) {
                 return null;
             }
-            const score = outcome.error ? null : outcome.value?.score;
-            if (score != null && (!bestThroughReplies || score > bestThroughReplies.score + SCORE_EPSILON)) {
-                bestThroughReplies = { path, score };
+            const boardScore = outcome.error ? null : outcome.value?.score;
+            if (boardScore != null) {
+                const score = boardScore + actionBonuses.get(path[0]);
+                if (!bestThroughReplies || score > bestThroughReplies.score + SCORE_EPSILON) {
+                    bestThroughReplies = { path, score };
+                }
             }
             yield;
         }

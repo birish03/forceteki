@@ -227,5 +227,86 @@ describe('BotWatch', function () {
             // the server's own count: no client can see a lobby that has gone
             expect(harness.server.lobbyCount).toBe(0);
         });
+
+        it('has a Diplomat play as Hard on a server with no model for it', async function () {
+            const harness = contextRef.harness;
+            const watcher = await watchAsync(harness, ['diplomat', 'rules', 'rules']);
+
+            expect(watcher.gameState.botWatch.seats.map((seat) => [seat.name, seat.strategy, seat.diplomat])).toEqual([
+                ['K-2SO (bot)', 'diplomat', undefined], ['IG-88 (bot)', 'rules', undefined], ['4-LOM (bot)', 'rules', undefined],
+            ]);
+        });
+    });
+
+    /** Track L: the Diplomats' model, and what it makes of the table */
+    describe('with a model for the Diplomats', function () {
+        const llmBots = { endpoint: 'http://model.test/v1', model: 'some-model', timeoutMs: 30000 };
+
+        /** The model's answer to every question: the first seat's Diplomat, P1 at its own table, has this plan */
+        const answerWith = (harness: ServerTestHarness, plan: object) => harness.statsHttpClient.setResponse('model.test', {
+            status: 200,
+            body: { choices: [{ message: { content: JSON.stringify(plan) } }] },
+        });
+        const plan = {
+            read: 'Player 3 is ahead.',
+            players: { P2: { why: 'Weakest.', stance: 'ally' }, P3: { why: 'Leads.', stance: 'target' } },
+            protect: [],
+            focus: [],
+            play: [],
+            hold: [],
+            proposal: { to: 'P2', say: 'Together?' },
+        };
+
+        /** Lets the bots play until the model has been asked this many times */
+        const playUntilAskedAsync = async (harness: ServerTestHarness, times: number) => {
+            for (let step = 0; step < 2000 && harness.statsHttpClient.requestsTo('model.test').length < times; step++) {
+                await harness.clock.advanceAsync(100);
+            }
+            expect(harness.statsHttpClient.requestsTo('model.test').length).toBeGreaterThanOrEqual(times);
+            await harness.clock.advanceAsync(1);
+        };
+
+        serverIntegration(function (contextRef) {
+            it('shows the watcher each Diplomat\'s plan: players by seat, and whom it would make an offer', async function () {
+                const harness = contextRef.harness;
+                answerWith(harness, plan);
+                const watcher = await watchAsync(harness, ['diplomat', 'rules', 'rules']);
+                expect(watcher.gameState.botWatch.seats[0].diplomat).toEqual({ persona: 'k2so', planning: false, failure: null, plan: null });
+
+                await playUntilAskedAsync(harness, 1);
+
+                const [diplomat, ...others] = watcher.gameState.botWatch.seats;
+                expect(diplomat.diplomat).toEqual({
+                    persona: 'k2so',
+                    planning: false,
+                    failure: null,
+                    plan: jasmine.objectContaining({
+                        round: 1,
+                        read: 'Player 3 is ahead.',
+                        players: [{ seatId: 'player-2', stance: 'ally', why: 'Weakest.' }, { seatId: 'player-3', stance: 'target', why: 'Leads.' }],
+                        focus: [],
+                        proposal: { seatId: 'player-2', say: 'Together?' },
+                    }),
+                });
+                expect(others.map((seat) => seat.diplomat)).toEqual([undefined, undefined]);
+            });
+
+            it('plays on when the model is away, and tells the watcher why there is no plan', async function () {
+                const harness = contextRef.harness;
+                harness.statsHttpClient.setResponse('model.test', { networkError: true });
+                const watcher = await watchAsync(harness, ['diplomat', 'rules', 'rules']);
+
+                await playUntilAskedAsync(harness, 2);
+
+                expect(watcher.gameState.botWatch.seats[0].diplomat.plan).toBeNull();
+                expect(watcher.gameState.botWatch.seats[0].diplomat.failure).toContain('unreachable');
+            });
+
+            it('seats Diplomats under their personas\' names, which no other bot takes', async function () {
+                const watcher = await watchAsync(contextRef.harness, ['rules', 'diplomat', 'diplomat', 'diplomat']);
+
+                expect(watcher.gameState.botWatch.seats.map((seat) => seat.name)).toEqual(['4-LOM (bot)', 'K-2SO (bot)', 'IG-88 (bot)', 'L3-37 (bot)']);
+            });
+        }, { config: { llmBots } });
     });
 });

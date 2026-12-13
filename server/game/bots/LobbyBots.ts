@@ -1,16 +1,23 @@
 import type { Game } from '../core/Game';
 import { GameCommand } from '../../gamenode/SocketCommands';
 import type { IScheduledTask, IScheduler } from '../../utils/IScheduler';
+import type { ILlmClient } from '../../utils/llm/LlmClient';
 import type { IBotCommand, RandomSource } from './BotChoices';
 import { BotPlayer } from './BotPlayer';
+import { Diplomat } from './llm/Diplomat';
+import type { BotPersonaName } from './llm/Personas';
+import { getBotPersona } from './llm/Personas';
 import { createBotStrategy } from './strategies/BotStrategies';
-import type { BotStrategyName } from './strategies/BotStrategyName';
+import { BotStrategyName } from './strategies/BotStrategyName';
 import type { IBotStrategy, IBotThinking, IBotThinkingBudget } from './strategies/IBotStrategy';
 
 /** A seat a bot plays in a lobby's game (roadmap Track B, B3) */
 export interface ILobbyBotSeat {
     playerId: string;
     strategy: BotStrategyName;
+
+    /** Who a Diplomat is (Track L): it needs one to plan, and plays as Hard without */
+    persona?: BotPersonaName;
 }
 
 /** What the driver needs from the lobby */
@@ -24,6 +31,9 @@ export interface ILobbyBotHandlers {
 
     /** Called when a bot starts thinking about a move and when it stops ({@link LobbyBotDriver.thinkingPlayerId}) */
     onThinkingChanged?(): void;
+
+    /** Called when a Diplomat starts asking its model for a plan, gets one, or fails to ({@link LobbyBotDriver.diplomats}) */
+    onPlanChanged?(diplomat: Diplomat): void;
 
     /**
      * Called just before a bot's move is applied. The function it returns is called once the move has been applied, and
@@ -41,7 +51,10 @@ export interface ILobbyBotDriverOptions {
     errorMetadata?: Record<string, unknown>;
 
     /** Makes each seat's strategy from its name (default {@link createBotStrategy}); a spec may play one of its own */
-    createStrategy?: (name: BotStrategyName) => IBotStrategy;
+    createStrategy?: typeof createBotStrategy;
+
+    /** The language model the Diplomats ask (Track L): without one they play as Hard */
+    llmClient?: ILlmClient | null;
 }
 
 /** The names bots get in a lobby, in order: the first one not taken. Each has " (bot)" after it, so nobody mistakes one for a person. */
@@ -52,6 +65,11 @@ export function nextBotName(takenNames: readonly string[]): string {
     const taken = new Set(takenNames.map((name) => name.toLowerCase()));
     const name = botNames.map((droid) => `${droid} (bot)`).find((candidate) => !taken.has(candidate.toLowerCase()));
     return name ?? `Bot ${takenNames.length + 1} (bot)`;
+}
+
+/** The name of a Diplomat with this persona (Track L): its droid's own */
+export function personaBotName(persona: BotPersonaName): string {
+    return `${getBotPersona(persona).droidName} (bot)`;
 }
 
 /**
@@ -72,6 +90,9 @@ export class LobbyBotDriver {
     private readonly game: Game;
     private readonly bots: BotPlayer[];
     private readonly strategies: IBotStrategy[];
+
+    /** The model's side of each Diplomat seat that has a model to ask (Track L) */
+    public readonly diplomats: readonly Diplomat[];
     private readonly scheduler: IScheduler;
     private readonly handlers: ILobbyBotHandlers;
     private readonly errorMetadata: Record<string, unknown>;
@@ -116,11 +137,23 @@ export class LobbyBotDriver {
         const createStrategy = options.createStrategy ?? createBotStrategy;
         const random = options.random ?? Math.random;
         this.game = game;
-        this.strategies = seats.map((seat) => createStrategy(seat.strategy));
-        this.bots = seats.map((seat, index) => new BotPlayer(game, seat.playerId, this.strategies[index], random));
         this.scheduler = scheduler;
         this.handlers = handlers;
         this.errorMetadata = options.errorMetadata ?? {};
+        this.diplomats = options.llmClient
+            ? seats.filter((seat) => seat.strategy === BotStrategyName.Diplomat && seat.persona)
+                .map((seat) => this.createDiplomat(seat, options.llmClient))
+            : [];
+        this.strategies = seats.map((seat) => createStrategy(seat.strategy, {}, this.diplomats.find((diplomat) => diplomat.playerId === seat.playerId) ?? null));
+        this.bots = seats.map((seat, index) => new BotPlayer(game, seat.playerId, this.strategies[index], random));
+    }
+
+    private createDiplomat(seat: ILobbyBotSeat, llmClient: ILlmClient): Diplomat {
+        const diplomat: Diplomat = new Diplomat(this.game, seat.playerId, getBotPersona(seat.persona), llmClient, this.scheduler, {
+            onChanged: () => this.handlers.onPlanChanged?.(diplomat),
+            onError: (error) => this.handlers.onError(error),
+        }, this.errorMetadata);
+        return diplomat;
     }
 
     /** Called whenever the lobby has sent a new game state: a bot moves after {@link MoveDelayMs} if one has something to do */
@@ -128,6 +161,10 @@ export class LobbyBotDriver {
         // what the last move did lengthens only the wait for the move after it
         const extraDelayMs = this.extraDelayMs;
         this.extraDelayMs = 0;
+        if (!this.disposed) {
+            // each asks its model in the background, whatever the bots' moves are doing: no move waits for a plan
+            this.diplomats.forEach((diplomat) => diplomat.onStateChanged());
+        }
         if (this.thinking) {
             this.stateChangedWhileThinking = true;
             return;
@@ -223,6 +260,7 @@ export class LobbyBotDriver {
     /** Stops the driver: nothing it scheduled runs afterwards */
     public dispose(): void {
         this.disposed = true;
+        this.diplomats.forEach((diplomat) => diplomat.dispose());
         this.task?.cancel();
         this.task = undefined;
         // a bot in the middle of thinking stops there
