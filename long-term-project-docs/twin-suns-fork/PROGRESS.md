@@ -184,6 +184,32 @@ The user ran b11 overnight (1,800 games, seated fairly) and sent its results. De
 
 ---
 
+## 2026-12-08 — Side session: brainstorm, beyond the private site (no code)
+
+The user asked for a planning session only, with no code changes: brainstorm, plan and reality-check the next ideas.
+- **The ideas:** bots in the 1v1 formats; a deck simulator ("Deck Lab"); sealed and draft with packs to open; going
+  public under our own name; paying its way legally.
+- **Where they live:** the new `BRAINSTORM.md`, with a reality check and a rough size for each, a suggested order and
+  the open questions. `ROADMAP.md` has a short pointer to it, "Beyond the private site".
+
+### Found while checking the ideas against the code
+- **1v1 bots.** Bots are kept to Twin Suns by one check, `Lobby.botsAllowed` → `formatUsesElimination`. `BotBoardView`
+  already works from a list of opponents. `SelfPlay` takes a format and a player count, but `scripts/bot-selfplay.js`
+  doesn't pass a format.
+- **Deck Lab.** `SelfPlay` already plays seeded games, rotates seats and reports win rates with an interval. A 1v1 game
+  hasn't been timed yet; the first spike should time one.
+- **Limited.** `SwuGameFormat.Limited` and its deck validation are upstream. Our card data has no rarity
+  (`fetchdata.js` keeps none), so packs need a script of our own that reads it from the card API.
+- **Legal posture.** Karabast's Terms call it "a free, non-commercial, open-source fan project designed for online
+  playtesting". FFG's community IP guidelines PDF couldn't be read: its host (`images-cdn.fantasyflightgames.com`) is
+  blocked here, so the user should read it.
+
+### Next
+- The user answers the open questions in `BRAINSTORM.md`. Ideas they decide on move into `ROADMAP.md` as phases.
+- The suggested first build is idea A (bots in 1v1), then Deck Lab D1 as a command-line tool.
+
+---
+
 ## 2026-12-08 — Session 15: the overnight tuning, and who sits after whom (Track B, B4.5)
 
 The user ran the weight tuner overnight on their desktop and sent its results. Details in `TRACK-B-BOTS.md`,
