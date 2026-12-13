@@ -42,13 +42,14 @@ what the user asked to avoid.
  bot's prompt ─> DiplomatStrategy = Hard's search + stance bias + deal constraints ─> move (≤3 s, never waits on the model)
 ```
 
-- **Diplomat** (the model's side) wakes on other players' actions, chat lines, a new round, and the bot being next to
-  act, and updates two things:
+- **Diplomat** (the model's side) asks for a new plan after every action at the table, one question at a time, until
+  its bot has passed for the phase. Chat lines will wake it too (L4). It updates two things:
   - **the stance:** how hard to press each player, which units to protect or go after, and which hand cards to play or hold;
-  - **the deal ledger:** the deals it has agreed to.
-- **DiplomatStrategy** (the moving side) is Hard. The stance shifts its board score. A choice that would break one of
+  - **the deal ledger:** the deals it has agreed to (L4).
+- **DiplomatStrategy** (the moving side) is Hard. The stance shifts its board score, by the weights in `Stance.ts`. A choice that would break one of
   its deals is left out while another legal choice remains; the persona's betrayal rule decides when it may break one.
-  It uses whatever plan is current, even one a few actions old.
+  It uses whatever plan is current, even one a few actions old. A plan is dropped once a whole round has gone by without a
+  new one, and the bot then plays as Hard.
 - **Reading the cards** reaches play through the stance. For example, "hold Kouhun Assassination for Maul" becomes a
   bonus or a penalty on Hard's root actions; Hard's search still does the tactics.
 - **When the PC is off**, the level is hidden in the lobby, and a Diplomat already seated plays as Hard and says so once.
@@ -102,23 +103,23 @@ Steps 1 to 3 don't change during a game, so they go first, where the model serve
 |---|---|---|---|---|
 | **L1 Foundations** | cloud | Model client, table describer, card text, personas, precon dossiers, the bake-off prompt set and runner | Spec: the describer shows no hidden card | **Done 2026-12-13** |
 | **L2 Model bake-off** | desktop | Install a model server; run 2–3 models on the prompt set for speed, answers in shape, and judgement; pick one | Results logged here | **Done 2026-12-13**: Gemma 4 12B, thinking off |
-| **L3 Silent strategist** | desktop | Stance, `DiplomatStrategy`, background planning in the lobby driver, the stance and deals in Watch Bots | Overnight self-play: Diplomat ≥ Hard (each with 2 Normals, 4 players, seated fairly); no move waits on the model | Next |
+| **L3 Silent strategist** | desktop | Stance, `DiplomatStrategy`, background planning in the lobby driver, the stance and deals in Watch Bots | Overnight self-play: Diplomat ≥ Hard (each with 2 Normals, 4 players, seated fairly); no move waits on the model | **Done 2026-12-13**: level with Hard (31.4% to 31.0% of 600 games), so the plans don't make it stronger yet |
 | **L4 Table talk** | desktop | Chat in and out, `DealLedger`, `PromiseWatcher`, negotiation and proposals, the personas' betrayal rules, a rate limit and the profanity filter | Specs with `FakeLlmClient`: K-2SO never breaks a deal; IG-88 only for a win or a big gain. A live game of 3 people and 1 Diplomat | |
 | **L5 Lobby and deploy** | either | The level in the lobby and client, shown only while the model server answers; the droplet reaches the PC over Tailscale (`HOSTING.md`); the fallback to Hard | `Bots.spec.ts`: chat to and from a Diplomat; with the model down, it plays as Hard | |
 | **L6 Playtest and tune** | ongoing | Group games, logging every model call, prompt tuning; a LoRA fine-tune only if prompting falls short | The group's verdict | |
 
-### The parts still to build (L3–L5)
+### The parts of L3 to L5
 
 | Part | What it does |
 |---|---|
-| `Stance.ts` | The plan in a form the engine uses: a weight per player (0 truce, 1 neutral, 2 focus), units to protect and to focus, hand cards to play or hold. Unknown handles are dropped. |
-| `strategies/BoardScore.ts`, `HardStrategy.ts` | An optional bias: a weight per player on their share of `rivalBaseDamage` and on the value of their units, a bonus per unit, and bonuses on root actions. Without one, nothing changes (the Hard specs stay as they are). |
+| `Stance.ts` (built) | The plan in a form the engine uses: a stance per player, units to protect and to focus, hand cards to play or hold, all by id rather than by handle. Unknown handles are dropped. `DEFAULT_STANCE_WEIGHTS` says what each is worth: ally 0.6, neutral 1, rival 1.2, target 1.5; 1.5 points for a unit to protect or focus; +1 for playing a card to play, −1.5 for one to hold. |
+| `strategies/BoardScore.ts`, `HardStrategy.ts`, `BotBias.ts` (built) | An optional bias: a weight per opponent on what damage to their base and their units count for, scaled to 1 on average so that it only moves weight between them; points per unit; and points for playing a hand card first. Without one, nothing changes. |
 | `DealLedger.ts`, `PromiseWatcher.ts` | Deals the bot agreed to, each with its terms, expiry and status (proposed, active, kept, broken, expired). The watcher reads attack declarations and choose-player answers. When a person breaks a term, it marks the breach and lowers that player's trust. |
-| `Diplomat.ts` | One per seat. `planAsync`, `negotiateAsync` (a chat line in, a reply and terms out) and `proposeAsync`. Debounced; cancelled on undo, at the game's end, or when the lobby goes. Never runs inside `game.simulate`. |
-| `strategies/DiplomatStrategy.ts` | Hard plus the stance and the deal constraints. For a persona that may betray, it compares Hard's best try that keeps the deal with its best try that breaks it, and breaks the deal only when the rule allows. `BotStrategyName.Diplomat`. |
-| `LobbyBots.ts`, `Lobby.ts` | Chat lines reach the driver (`onChat`), it plans on each state change, and a bot's line goes out through `game.chat`. `llmBotsAvailable` goes in the lobby state, and `addBot diplomat <persona>` works only while the model is up. The protocol specs follow. |
-| Configuration | `LLM_BOT_ENDPOINT`, `LLM_BOT_MODEL`, `LLM_BOT_TIMEOUT_MS`, `LLM_BOT_REASONING_EFFORT`, `LLM_BOT_API_KEY` (already read by `buildLlmClientConfigFromEnvironment`), in `GameNodeConfig` and `selfhost/docker-compose.yml`. |
-| Client | `LobbyBotSeats.tsx` lists the personas after Hard, each with its one-line tagline, only while `llmBotsAvailable`. `BotWatchPanel` shows the stances and deals. |
+| `Diplomat.ts` (planning built) | One per seat. `planAsync`; in L4, `negotiateAsync` (a chat line in, a reply and terms out) and `proposeAsync`. Debounced; cancelled on undo, at the game's end, or when the lobby goes. Never runs inside `game.simulate`. `SelfPlayDiplomat.ts` wraps it for self-play, where the game waits for each plan. |
+| `strategies/DiplomatStrategy.ts` (stance built) | Hard plus the stance and, in L4, the deal constraints. For a persona that may betray, it compares Hard's best try that keeps the deal with its best try that breaks it, and breaks the deal only when the rule allows. `BotStrategyName.Diplomat`. |
+| `LobbyBots.ts`, `Lobby.ts` (planning and Watch Bots built) | The driver plans on each state change. Still to come: chat lines reach it (`onChat`), and a bot's line goes out through `game.chat`. `llmBotsAvailable` goes in the lobby state, and `addBot diplomat <persona>` works only while the model is up. The protocol specs follow. |
+| Configuration | `LLM_BOT_ENDPOINT`, `LLM_BOT_MODEL`, `LLM_BOT_TIMEOUT_MS`, `LLM_BOT_REASONING_EFFORT`, `LLM_BOT_API_KEY`, in `GameNodeConfig` (built; one `LlmClient` a server), and still to add to `selfhost/docker-compose.yml`. |
+| Client | Watch Bots offers `diplomat` and shows `botWatch.seats[].diplomat` (`IDiplomatWatch`), which the server already sends. `LobbyBotSeats.tsx` lists the personas after Hard, each with its one-line tagline, only while `llmBotsAvailable`. `BotWatchPanel` shows the stances and deals. |
 
 ## L2: the model bake-off, on the desktop
 
@@ -214,6 +215,91 @@ for the amount of thinking with `reasoning_effort` (`LLM_BOT_REASONING_EFFORT`, 
 ---
 
 ## Log
+
+### 2026-12-13 — L3: the silent strategist (on the desktop)
+
+#### Done
+
+- **The bias** (`BotBias.ts`, `BoardScore.ts`, `HardStrategy.ts`). Hard can be given weights per opponent, points per
+  unit, and points for playing a hand card first. The opponents' weights are scaled to 1 on average, so they move
+  Hard's attention between players and never make it more or less aggressive overall. Without a bias Hard is unchanged:
+  8 games of Hard and Normal bots played out answer for answer as before.
+- **The stance** (`Stance.ts`): the plan by player id and card uuid, so that it still holds when handles change.
+- **The Diplomat** (`Diplomat.ts`): after each action at the table it asks for a new plan, a moment later and one
+  question at a time, and looks again when the answer comes. An undo drops whatever came after it. When the model fails
+  it keeps the last plan, until a whole round has gone by without a new one; then it plays as Hard.
+- **The strategy** (`DiplomatStrategy.ts`, `BotStrategyName.Diplomat`): Hard with the stance's bias.
+- **The lobby:** one `LlmClient` a server, from `LLM_BOT_ENDPOINT` and `LLM_BOT_MODEL` (`GameNodeConfig.llmBots`). The bot
+  driver makes a Diplomat for each such seat, tells it of every new state, and drops it when the game goes.
+- **Watch Bots** (`POST /api/start-bot-game`) takes `diplomat`. Its Diplomats are K-2SO, IG-88 and L3-37 in turn, under
+  those names. The watcher's state has each one's plan, whether it is planning, and why its model last failed
+  (`botWatch.seats[].diplomat`). **The client doesn't show it yet.** `addBot` refuses a Diplomat until L5.
+- **Self-play** (`bot-selfplay.js`): the strategy `diplomat`, and variants with their own persona, planning and weights.
+  There the game waits for each plan, by default one before its first action of each round.
+
+#### The gate
+
+**No move waits on the model: passed.** In one game at real lobby speed, with three Diplomats sharing the model, a plan
+took 12 s on average and 15 s at most. The longest wait for a bot's move was 2.9 s: the usual pause of 0.8 s and Hard's
+own thinking, at most 2 s. Plans were 7 actions old on average when used, and 15 at most. A spec holds the model's answer
+back for good and sees the bot play on.
+
+**Diplomat ≥ Hard: passed, as level with Hard.** Over 600 games the Diplomat won 31.4% and Hard 31.0%. The interval is ±6
+points, so it could really be up to 6 points better or worse.
+
+Each game seats a Diplomat, a Hard bot and two Normals with the four precons, and every deal is played from every seat.
+"Difference" is the Diplomat's win rate less Hard's, with a 95% interval.
+
+| Plans from | Weights | Games | Diplomat | Hard | Difference |
+|---|---|---|---|---|---|
+| Gemma, first wording | default | 120 | 25.4% | 41.3% | −15.8 ± 13.9 |
+| **Gemma, new wording** | default | 600 | 31.4% | 31.0% | +0.4 ± 6.1 |
+| Control: random | default | 240 | 33.7% | 29.3% | +4.4 ± 9.7 |
+| Control: after the leader | default | 720 | 33.0% | 29.5% | +3.5 ± 5.5 |
+| Control: play one card, hold the rest | default | 240 | 30.9% | 34.0% | −3.1 ± 9.9 |
+| Control: random | × 3 | 240 | 26.6% | 43.1% | −16.5 ± 10.0 |
+| Control: after the leader | × 3 | 240 | 32.8% | 32.6% | +0.3 ± 10.0 |
+
+The controls ask a fake model server that writes its plans by a rule, so they need no GPU. "After the leader" makes the
+player with the most base HP the target and the one with the least an ally, and lists no cards.
+
+#### Found
+
+- **How often a plan changes the action.** Over 250 actions in 8 games, Gemma's plans changed Hard's choice 18% of the time at
+  the default weights and 33% at three times those. The card lists alone changed 12%, and the stances towards players
+  9%. Asked twice about the same board, Hard never chose differently, so all of that is the plan's doing.
+- **"Hold" meant something else to the model.** It named one hand card to play and put nearly all the rest (3 cards on average)
+  under `hold`, as "not this turn". The engine took that as a reason not to play them all round. The prompt now says that
+  holding is saving a card on purpose, and the answer allows two at most. Gemma now holds 1.2.
+- **Raising the weights is a risk.** At three times the default, random plans cost 16 points, while the leader rule stayed
+  level. So a plan's quality starts to matter at that strength.
+- **The plans don't make the bot stronger.** The random plans and the simple leader rule came out level with Hard too, so
+  passing the gate shows only that Gemma's plans do no measurable harm to the win rate, not that they help.
+- **The Diplomat is knocked out more often than Hard:** in 27% of games against 21% (a difference of 6 ± 5 points). The
+  "after the leader" control wasn't (22% against 25%).
+- **The plans don't pick out the dangerous player.** Over 4,152 plans Gemma made the Hard bot its target 25% of the time
+  and a Normal 22%, though Hard won 31% of the games and a Normal 19%. The players it called a target, a rival, neutral and an ally went on
+  to win about equally often (22 to 24%); that is a rough sign only, since being pressed also costs a player wins. In 53% of cases where two plans in a row had a target, it was a different player.
+- **The new wording isn't proven better.** On the 120 deals both wordings played, the gap to Hard narrowed by 12 points, ± 19.
+  Some of the first wording's bad result may have been luck.
+
+#### Checked
+
+- the whole game suite (9,933 specs, 67 pending) and the non-game suite (1,783 specs, 3 pending), 0 failures;
+- `capture-states --check`, `validate-specs`, and eslint with no errors. `validate-cards` wasn't rerun, since no card changed;
+- no plan failed in any of the 720 gate games with Gemma, and no game had an error.
+
+#### Next
+
+1. **L4: table talk.** First, from the user: a read of the dossiers and the personas' voices. Also to settle is how to
+   record a deal to give something (see L2's "Found, for L4").
+2. **Better plans, if the Diplomat should beat Hard.** Two things to try, each measured against the 600 games above:
+   - tell the model what the engine already knows about each player's threat (damage ready on the board, who can finish
+     whom), rather than leave it to work that out;
+   - show it its last plan and ask it to keep the target unless something has changed.
+
+   The weights should stay as they are until a plan proves better than a random one.
+3. **Watch Bots in the client:** offer `diplomat` and show each one's plan. The server already sends it.
 
 ### 2026-12-13 — L2: the model bake-off (on the desktop)
 

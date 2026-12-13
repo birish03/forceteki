@@ -16,6 +16,34 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-13 — Session 22: LLM bots, the silent strategist (Track L, L3)
+
+Overnight on the user's desktop, after session 21. The design, the numbers and the controls are in `TRACK-L-LLM-BOTS.md`.
+
+### Done
+- **The Diplomat plays.** It is Hard, with a plan from Gemma 4 12B that shifts which player it presses, which units it
+  protects or goes after, and which cards it plays or holds. Planning runs in the background after each action, and the
+  bot plays as Hard whenever there is no recent plan.
+- **Watch Bots can seat it** (`POST /api/start-bot-game` with `diplomat`), and the server sends each one's plan. The client
+  doesn't show that yet, and the lobby doesn't offer the level until L5.
+- **Self-play can seat it too** (`bot-selfplay.js --strategies diplomat,hard,rules,rules`).
+
+### Found
+- **It is as strong as Hard, not stronger:** 31.4% of 600 games to Hard's 31.0% (±6 points), and it is knocked out a little
+  more often. Random plans did as well, so the model's plans don't help yet.
+- **No move waits on the model.** In a game at real speed with three Diplomats, plans took 12 s and the longest move 2.9 s.
+- **"Hold" misled the model** into holding nearly its whole hand. The prompt now explains it and allows two cards.
+
+### Checked
+- The game suite (9,933 specs) and the non-game suite (1,783), 0 failures; `capture-states --check`, `validate-specs` and eslint.
+
+### Next
+1. The user reads the dossiers (`Dossiers.ts`) and the personas' voices (`Personas.ts`), then **Track L, L4**, table talk.
+2. Optional: better plans, so that the Diplomat beats Hard (two ideas in the track doc's L3 log).
+3. The group plays with the slow mode on (session 18's Next) and tries session 19's fixes.
+
+---
+
 ## 2026-12-13 — Session 21: LLM bots, the model bake-off (Track L, L2)
 
 On the user's desktop, in Claude Code. The full results and what each model got wrong are in `TRACK-L-LLM-BOTS.md`.
