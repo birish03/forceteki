@@ -389,14 +389,13 @@ Bots fill empty seats and give solo practice. Neither we nor Karabast have any y
     comparison was tilted; self-play now seats each deal in another order, and the tuner needs a gain to beat chance.
   - **Learned unit values:** tried and left off. From 1,500 games the values are mostly noise (two halves of the games
     agree on them by 0.3); about four times the games would be needed, and they would still be Normal's.
-- **B4.6. Credits last** (the user, 2026-12-13, for later). Every bot spends a Credit token as soon as it can. It should pay with
-  resources first, and use Credits only for what those can't cover, so that they pay for a second card or carry over to the
-  next round.
-  - Why: asked "Use 1 Credit" or "Pay costs without Credit tokens", Normal takes the first button. Hard picks the same:
+- **B4.6. Credits last** (the user's request). **Done 2026-12-13.** Every bot but Easy pays with resources first, and uses Credits only for
+  what those can't cover, so that they pay for a second card or carry over to the next round. In 120 games with the Credit
+  counter, the bots that save won 30.0% and the old ones 20.0% (a difference of 10.0 ± 8.3 points).
+  - Why they didn't: asked "Use 1 Credit" or "Pay costs without Credit tokens", Normal takes the first button. Hard picks the same:
     its board score gives a ready resource 0.3 points and a Credit token nothing, so spending the Credit looks like a gain.
-  - Fix: a rule for that prompt in all bots but Easy (no Credits when resources are enough, else the fewest that pay), and a
-    value for a Credit token in Hard's score, so that it also weighs when a card is worth its Credits. Then self-play
-    against today's Hard. Track L's bots get it too, as they play by Hard.
+  - The fix: a rule for that prompt (no Credits when resources are enough, else the fewest that pay), and one point for a Credit
+    token in Hard's score. Track L's bots have it too, as they play by Hard.
 - **B5 became Track L** (below): rather than an LLM choosing every move, a local model advises Hard and does the table
   talk.
 
@@ -420,12 +419,12 @@ and with people only (bots don't negotiate with each other).
   self-play (31.4% to 31.0%), and no move waits on the model. The plans don't make it stronger than Hard yet.
 - **L4. Table talk** (desktop). **Built 2026-12-13:** the Diplomats answer the chat, make deals and offers, hold grudges, and
   the engine keeps them to their word as each persona would. The user's first
-  play test found it offering deals the other side can't keep, and making up dangers: to fix first (the log in
-  `TRACK-L-LLM-BOTS.md`). Still to play: a live game with people.
-- **L4b. One bot, one running conversation** (desktop, next after the play test). The user's direction: one Diplomat with the
+  play test found it offering deals the other side can't keep, and making up dangers; both are fixed. Still to play: a live
+  game with people.
+- **L4b. One bot, one running conversation** (desktop). **Built 2026-12-13.** The user's direction: one Diplomat with the
   model to itself, told what changes instead of sent the whole table each time, and adjusting its plan while the others
-  play. Measured: rereading the table costs 1.7 s of a 5.4 s plan, and an update would cost 0.3 s. Faster and more up to
-  date, but not stronger by itself.
+  play. An update of its plan takes 2.3 s instead of 7, and a reply 2 s, as long as the conversation has room: that needs a context
+  of 16k in Ollama. It keeps track of the board better than by rereading it. Still to run: self-play against Hard.
 - **L5. Lobby and deploy.** The level in the lobby while the PC answers (over Tailscale) and no other table has the Diplomat,
   and Hard when it doesn't.
 - **L6. Playtest and tune.**

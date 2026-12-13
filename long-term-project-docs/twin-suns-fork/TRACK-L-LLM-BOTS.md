@@ -47,8 +47,9 @@ what the user asked to avoid.
  bot's prompt ─> DiplomatStrategy = Hard's search + stance bias + deal constraints ─> move (≤3 s, never waits on the model)
 ```
 
-- **Diplomat** (the model's side) asks for a new plan after every action at the table, one question at a time, until
-  its bot has passed for the phase. Chat lines come first: an answer goes before any plan. It updates two things:
+- **Diplomat** (the model's side) holds one running conversation with the model (L4b). It opens with the whole table and a
+  plan; after each action the model is told what changed and answers with what changes in its plan, one question at a time, until
+  its bot has passed for the phase. Chat lines come first: an answer goes before any plan, and stops one being written. It updates two things:
   - **the stance:** how hard to press each player, which units to protect or go after, and which hand cards to play or hold;
   - **the deal ledger:** the deals it has agreed to.
 - **DiplomatStrategy** (the moving side) is Hard. The stance shifts its board score, by the weights in `Stance.ts`. A choice that would break one of
@@ -61,7 +62,8 @@ what the user asked to avoid.
 
 ### What the model is asked
 
-Two prompts, both built only from what the bot's seat can see (`BotBoardView`):
+Four questions, all built only from what the bot's seat can see (`BotBoardView`): the two below, an **update** of the last
+plan, and a **remark** on something that has just happened.
 - **Plan**, for the bot's next turn, asked during other players' turns. It returns:
   - a read of the table;
   - a stance for each other player (ally, neutral, rival or target), each with a reason;
@@ -95,7 +97,7 @@ The answer is JSON held to a schema (`response_format: json_schema`, strict), ch
 for each prompt, from the handles on that table (`buildAnswerSchema`), so the server cannot let the model name anything
 else. The model never sees the schema, so what each field means must be in the prompt's text.
 
-A prompt is about 4,000 tokens (about 14,700 characters). It runs in this order:
+The first prompt of a conversation is 5,500 to 6,900 tokens, the later the bigger. It runs in this order:
 1. the persona;
 2. a summary of the Twin Suns rules;
 3. the bot's own precon's guide and what to fear from the other three;
@@ -103,8 +105,8 @@ A prompt is about 4,000 tokens (about 14,700 characters). It runs in this order:
    12 chat lines;
 5. the task.
 
-Steps 1 to 3 don't change during a game, so they go first, where the model server could keep them cached. **Measured after L4,
-it doesn't:** Gemma in Ollama reads the whole prompt again every time (see L4b).
+What follows it adds only what has changed and the next question, because Gemma in Ollama reuses what it has read only when a
+prompt starts with all of the last one (see L4b). What each task asks for is explained once, at the end of step 3.
 
 ## Phases
 
@@ -113,8 +115,8 @@ it doesn't:** Gemma in Ollama reads the whole prompt again every time (see L4b).
 | **L1 Foundations** | cloud | Model client, table describer, card text, personas, precon dossiers, the bake-off prompt set and runner | Spec: the describer shows no hidden card | **Done 2026-12-13** |
 | **L2 Model bake-off** | desktop | Install a model server; run 2–3 models on the prompt set for speed, answers in shape, and judgement; pick one | Results logged here | **Done 2026-12-13**: Gemma 4 12B, thinking off |
 | **L3 Silent strategist** | desktop | Stance, `DiplomatStrategy`, background planning in the lobby driver, the stance and deals in Watch Bots | Overnight self-play: Diplomat ≥ Hard (each with 2 Normals, 4 players, seated fairly); no move waits on the model | **Done 2026-12-13**: level with Hard (31.4% to 31.0% of 600 games), so the plans don't make it stronger yet |
-| **L4 Table talk** | desktop | Chat in and out, the deal ledger and what judges it, negotiation and proposals, grudges, the personas' betrayal rules, a rate limit and the profanity filter | Specs with `FakeLlmClient`: K-2SO never breaks a deal; IG-88 only for a win or a big gain. A live game of 3 people and 1 Diplomat | **Built 2026-12-13**, the specs pass. The user has played it alone against bots; its offers need the fixes in the first play test's log. The game with 3 people is still to play |
-| **L4b One bot, one running conversation** | desktop | One Diplomat at a time; the model gets updates instead of the whole table, and changes its plan as the round goes on | See "L4b" below | Next, after the play test |
+| **L4 Table talk** | desktop | Chat in and out, the deal ledger and what judges it, negotiation and proposals, grudges, the personas' betrayal rules, a rate limit and the profanity filter | Specs with `FakeLlmClient`: K-2SO never breaks a deal; IG-88 only for a win or a big gain. A live game of 3 people and 1 Diplomat | **Built 2026-12-13**, the specs pass. The user has played it alone against bots, and the offers that found wrong are fixed. The game with 3 people is still to play |
+| **L4b One bot, one running conversation** | desktop | One Diplomat at a time; the model gets updates instead of the whole table, and changes its plan as the round goes on | See "L4b" below | **Built 2026-12-13**: the speed, the checks and the board all pass; self-play against Hard still to run |
 | **L5 Lobby and deploy** | either | The level in the lobby and client, shown only while the model server answers and has no other Diplomat; the droplet reaches the PC over Tailscale (`HOSTING.md`); the fallback to Hard | `Bots.spec.ts`: chat to and from a Diplomat; with the model down, it plays as Hard | |
 | **L6 Playtest and tune** | ongoing | Group games, logging every model call, prompt tuning; a LoRA fine-tune only if prompting falls short | The group's verdict | |
 
@@ -127,12 +129,14 @@ it doesn't:** Gemma in Ollama reads the whole prompt again every time (see L4b).
 | `Deeds.ts`, `Deals.ts`, `DealLedger.ts` (built) | `DeedLog` notes what each player does to and for the others, from the engine's events: attacks, units removed, base damage, gifts, players chosen. `Deals.ts` judges a deal's terms from those deeds alone, so an undo takes a breach back too. The ledger holds each bot's deals and offers, and how each came out. |
 | `DealKeeper.ts` (built) | Holds the bot's moves to its deals, as its persona's betrayal rule says. |
 | `Grudges.ts`, `Threats.ts` (built) | What the others did to the bot and for it, as a weight per player and as lines for the prompt; and the units to fear, with who could kill each in one attack. |
+| `TableConversation.ts` (built) | The running conversation: what the model has been told, what to tell it next, whose question goes first, and when to start afresh. |
+| `Gifts.ts` (built) | Which gifts a player has a card on the table for. |
 | `TableTalk.ts`, `ChatLines.ts` (built) | Who a chat line is said to, when the bot answers, its offers and remarks, the limits, and making the model's line fit to send. |
 | `Diplomat.ts` (built) | One per seat: its plans, and its `TableTalk`. Debounced; cancelled on undo, at the game's end, or when the lobby goes. Never runs inside `game.simulate`. `SelfPlayDiplomat.ts` wraps it for self-play, where the game waits for each plan. |
 | `strategies/DiplomatStrategy.ts` (built) | Hard plus the stance, the grudges and the deals. For a persona that may betray, it compares Hard's best try that keeps the deal with its best try that breaks it, and breaks the deal only when the rule allows. `BotStrategyName.Diplomat`. |
-| `LobbyBots.ts`, `Lobby.ts` (chat and Watch Bots built) | The driver plans on each state change, and hands each chat line a person says to the Diplomat it is for. `addBot diplomat <persona>` works on a server that has a model set up. Still to come (L5): `llmBotsAvailable` in the lobby state, so that the level shows only while the model answers. |
-| Configuration | `LLM_BOT_ENDPOINT`, `LLM_BOT_MODEL`, `LLM_BOT_TIMEOUT_MS`, `LLM_BOT_REASONING_EFFORT`, `LLM_BOT_API_KEY`, in `GameNodeConfig` (built; one `LlmClient` a server), and still to add to `selfhost/docker-compose.yml`. |
-| Client | Watch Bots offers `diplomat` and shows `botWatch.seats[].diplomat` (`IDiplomatWatch`), which the server already sends. `LobbyBotSeats.tsx` lists the personas after Hard, each with its one-line tagline, only while `llmBotsAvailable`. `BotWatchPanel` shows the stances and deals. |
+| `LobbyBots.ts`, `Lobby.ts` (chat and Watch Bots built) | The driver plans on each state change, and hands each chat line a person says to the Diplomat it is for. `addBot diplomat <persona>` works on a server that has a model set up. The lobby state's `diplomatAllowed` says whether this table may have the model. Still to come (L5): it should also be false while the model doesn't answer. |
+| Configuration | `LLM_BOT_ENDPOINT`, `LLM_BOT_MODEL`, `LLM_BOT_TIMEOUT_MS`, `LLM_BOT_REASONING_EFFORT`, `LLM_BOT_CONTEXT_TOKENS` (what the model server allows, 8,192 unless set), `LLM_BOT_API_KEY`, in `GameNodeConfig` (built; one `LlmClient` a server), and still to add to `selfhost/docker-compose.yml`. |
+| Client | Watch Bots offers `diplomat` and shows `botWatch.seats[].diplomat` (`IDiplomatWatch`), which the server already sends. `LobbyBotSeats.tsx` lists the personas after Hard, only while `diplomatAllowed` (built). `BotWatchPanel` shows the stances and deals. |
 
 ## L4: what a Diplomat should grasp at the table
 
@@ -160,7 +164,9 @@ figure, K-2SO repeated it every time (see the L2 log).
 The user's direction (2026-12-13), after hearing how three Diplomats share the model: one bot with the model to itself, told
 of changes as they happen, and planning while it waits for its turn.
 
-**What it does today.** It already plans while the others play: after every action at the table it asks for a new plan, one
+**Built 2026-12-13; the log has what came of it.** What follows is the plan as it was.
+
+**What it did before.** It already planned while the others play: after every action at the table it asks for a new plan, one
 question at a time. But each question is the whole prompt again, about 4,500 tokens, and each answer is a whole plan.
 
 **Where the time goes** (Gemma 4 12B on the desktop, Ollama 0.40.22, three tries of each):
@@ -191,7 +197,8 @@ roughly 100 a second. So updates alone would take a plan from about 5.4 s to 4 s
 **Limits:**
 - **Room.** The context is 8,192 tokens, and the opening takes about 4,900 with its plan. A round has 16 to 19 actions, so an
   update with its answer has about 170 tokens to spend. Answers must be short, or the conversation starts again halfway
-  through a round. A longer context takes more of the 12 GB, which is nearly full.
+  through a round. A longer context was thought to take too much of the 12 GB. **Measured since: 16,384 tokens take only 160 MB
+  more, at the same speed.**
 - **Mistakes pile up.** From updates, the model has to keep the table in its head, which small models do badly. The fresh
   start each round limits that, and the engine goes on checking every unit, player and deal it names.
 - **Faster plans are not better plans.** In L3 the bot had a fresh plan at the start of each round and played level with Hard, and random
@@ -208,7 +215,7 @@ If the updates lose track of the table, keep the whole table each time and take 
 - plans after an update take 3 s or less on average, and replies 2.5 s or less (today 5.4 s and 3.4 s);
 - the prompt set's checks pass as often as today (98%), and at a round's last action the model still names the right leader
   and only units that are in play;
-- self-play against Hard is no worse than L3's result.
+- self-play against Hard is no worse than L3's result. **Not run yet.**
 
 ## L2: the model bake-off, on the desktop
 
@@ -306,6 +313,80 @@ for the amount of thinking with `reasoning_effort` (`LLM_BOT_REASONING_EFFORT`, 
 
 ## Log
 
+### 2026-12-13 — L4b: one running conversation, and the offers put right (on the desktop)
+
+#### Done
+
+- **The bot asks only for what can be done.** The engine now lists the gifts each player has a card on the table for
+  (`Gifts.ts`), and for each unit who could defeat it in one attack. An answer is checked against that before it is sent: a gift
+  nobody can give, a kill nobody can make, or a card of the bot's own deck that nobody has seen goes back to the model
+  once with the reason. If the second answer is no better, the bot says that it can't be done. These are fixes 1 to 4 from the
+  play test.
+- **One Diplomat at a time for each server.** `addBot diplomat` is refused while another table has it, and the client's menu leaves
+  the three out (`diplomatAllowed`). The development-only Watch Bots can still seat several.
+- **A running conversation** (`TableConversation.ts`). It opens with the whole table; after that the model is told only what
+  changed: players, units, cards, new log and chat lines, and the engine's notes. It starts again for each
+  round, after an undo, when there is no room for the next question, and after a failed request.
+- **It plans while it waits.** After each action it answers with what changes in its plan (`PromptKind.Update`), and during the
+  regroup phase it makes the plan for the next round. A chat line stops a plan being written, which is asked again afterwards. Stopping
+  costs nothing: the model keeps what it has read.
+- **Two checks on what it writes down:** "Agreement accepted" sent as an offer of its own, and a promise in the line that is
+  missing from the terms, both go back to the model once.
+
+#### The gate
+
+Eight games at real speed with Gemma and three scripted people who chat far more than real ones (K-2SO and L3-37, two deals,
+four games at each context size), against two games of this morning's version on the same deals. No error and no failed request in any.
+
+| | Before | Now, context 8,192 | Now, context 16,384 |
+|---|---|---|---|
+| Questions that send the whole table | 100% | 58% | 12% |
+| A reply, all together | 6.5 s | 4.1 s | 2.7 s |
+| A reply, within a conversation | – | 1.9 s | 2.0 s |
+| A plan or an update, all together | 7.0 s | 3.6 s | 2.6 s |
+| An update | – | 2.3 s | 2.3 s |
+| **A line said to the bot by name, to its answer (median)** | **4 s** | **4 s** | **2 s** |
+
+- **An update in 3 s or less: passed** (2.3 s). **A reply in 2.5 s or less: only within a conversation.** Late in a game the
+  opening takes up to 6,900 tokens, which leaves room for one to five questions at 8,192, and then the whole table is sent
+  again. So at 8,192 a person waits as long as before; at 16,384 half as long.
+- **The prompt set: passed.** All 60 answers in shape, and 99% of the checks passed (98% before): every one of the plans', and
+  98% of the negotiations'.
+- **The model keeps track of the board: passed, and better than by rereading it.** Asked 69 times over three games to write down
+  every unit (673 in all) and base:
+
+  | | Told only what changed | Shown the whole table |
+  |---|---|---|
+  | The whole board right | 52 of 69 | 40 of 69 |
+  | Units missing or wrong | 22 | 40 |
+  | Bases wrong | 10 | 9 |
+
+  Neither way named a unit that was gone.
+- **Self-play against Hard: not run on this version.**
+
+#### Found
+
+- **A longer context is nearly free.** Gemma takes 10,257 MiB of the graphics memory at 8,192 tokens and 10,415 at 16,384,
+  and writes as fast. It is Ollama's own setting, so it is the user's to change; the bots are told with `LLM_BOT_CONTEXT_TOKENS`.
+- **Gemma misread the table's shorthand:** "2/3" as 2 HP, and "owned by P4" as P4's unit. Units now read "4 power, 2 HP left".
+- **In a running conversation the model copies itself.** 38% of K-2SO's five-word runs had been said before, against 7%, and
+  L3-37 came to talk like K-2SO. Each question that may end in a chat line now repeats who the bot is and how its last lines
+  began. L3-37 sounds like herself again, and K-2SO's repeats are down to about 15%. (The reminder made one reply in five too long,
+  until the limit of 200 characters stood beside it.)
+- **K-2SO likes a made-up figure.** Its odds are how it talks, but some read like facts ("the probability of a base being
+  eliminated in the next three actions is 42.74%").
+
+#### Checked
+
+- every spec (11,880, 70 pending), 0 failures; `capture-states --check`, `validate-specs`, `validate-cards` and eslint;
+- the client's type check and its lobby tests.
+
+#### Next
+
+1. Raise Ollama's context to 16k (the user's setting), and play a game.
+2. Self-play against Hard, to see that the updated plans do no harm.
+3. L5: the level hidden while the model doesn't answer, and the droplet reaching the PC.
+
 ### 2026-12-13 — The user's first play test
 
 One game on the desktop: the user, K-2SO, a Hard bot and a Normal one. The Hard bot won, after 22 minutes. The user's
@@ -324,7 +405,7 @@ verdict: the one thing wrong with the talk was an offer with two false claims in
 - **No unit could kill Jyn Erso.** The engine tells the model who can defeat the biggest units, and nothing about the others,
   so the model made it up. The odds are K-2SO's way of talking; the claim under them has to be true.
 
-**To fix:**
+**To fix** (done, see the entry above):
 1. In an offer of its own, the bot asks for a gift only if a card of the other player's **on the table** can give it. Otherwise it
    asks for what anyone can do: leave it alone, or attack someone.
 2. The engine lists every unit of theirs that someone could defeat now, and by whom, or says that there is none. The bot may offer
@@ -365,7 +446,7 @@ Specs for each, and the exchange above as a prompt in the prompt set.
 - **A live game of 3 people and 1 Diplomat: not played yet.** It needs the group.
 - **Games with the real model** and scripted "people" (Normal bots that chat): six games,
   with one Diplomat or all three, no errors and no failed request. An answer came 4 to 9 s after the line on average, and a plan
-  took 6 to 8 s with one Diplomat and 18 to 19 s with three.
+  took 6 to 8 s with one Diplomat and 18 to 19 s with three. (A lobby takes one since L4b.)
 - **The real server:** a script in a browser's place made a private lobby, added K-2SO and IG-88, and had a truce with K-2SO
   7 s after asking for it.
 - **The prompt set** (60 prompts, seed `l4-prompts`): every answer in shape, 98% of the checks passed. All 16 deals had the right

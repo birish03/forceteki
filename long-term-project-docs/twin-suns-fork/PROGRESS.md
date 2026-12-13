@@ -16,6 +16,37 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-13 — Session 24: one Diplomat, one running conversation (Track L, L4b), and Credits last
+
+On the user's desktop, after the first play test. The numbers are in `TRACK-L-LLM-BOTS.md`, top of the log.
+
+### Done
+- **K-2SO's offers are put right.** A Diplomat asks only for a gift the other player has a card on the table for, speaks of danger only
+  when the engine sees it, and never names a card of its own deck that nobody has seen.
+- **One Diplomat at a time** for each server, and the client's menu hides the three while one is seated.
+- **The model gets updates instead of the whole table**, adjusts its plan after each action, and plans the next round during the
+  regroup phase.
+- **Bots keep their Credits** until resources can't pay (`ROADMAP.md`, B4.6).
+
+### Found
+- **The model follows the board better from updates** than by rereading it: the whole board right in 52 of 69 quizzes, against 40.
+- **The time gained needs a longer context.** At Ollama's 8k a person waits about 4 s for an answer, as before; at 16k about 2 s, for
+  160 MB more graphics memory.
+- **Bots that save their Credits win more:** 30.0% to 20.0% in 120 games with the Credit counter (± 8.3 points).
+
+### Checked
+- Every spec (11,880), 0 failures; `capture-states --check`, `validate-specs`, `validate-cards` and eslint. Eight full games with
+  Gemma at real speed: no errors, and no request to the model failed.
+
+### Next
+1. **Ollama's context to 16k** (the user's setting), then another play test. After that the one with people (L4's gate).
+2. **Self-play of a Diplomat against Hard** on this version: the last part of L4b's gate.
+3. **Track L, L5:** hide the Diplomats while the model doesn't answer, and the droplet reaching the PC.
+4. Set aside by the user for now: the leader combo of Aggressive Negotiations. The voices may get lines from the films later.
+5. The group plays with the slow mode on (session 18's Next) and tries session 19's fixes.
+
+---
+
 ## 2026-12-13 — Session 23: LLM bots, table talk (Track L, L4)
 
 On the user's desktop. The design, the gate and what went wrong on the way are in `TRACK-L-LLM-BOTS.md`.
