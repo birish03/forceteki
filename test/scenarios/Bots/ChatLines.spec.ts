@@ -1,5 +1,5 @@
 import { BotBoardView } from '../../../server/game/bots/BotBoardView';
-import { addresseeOf, callNames, cleanChatLine, playersNamedIn } from '../../../server/game/bots/llm/ChatLines';
+import { addresseeOf, callNames, cleanChatLine, lastRoundNamedIn, playersNamedIn } from '../../../server/game/bots/llm/ChatLines';
 import { BotPersonaName, getBotPersona } from '../../../server/game/bots/llm/Personas';
 import { MAX_CHAT_REPLY_LENGTH } from '../../../server/game/bots/llm/Prompts';
 import { describeTable } from '../../../server/game/bots/llm/TableDescriber';
@@ -49,6 +49,23 @@ describe('The bots\' chat lines', function () {
         it('everyone they name, in order', function () {
             expect(playersNamedIn('Ben and K-2SO are ganging up on Order66', speakers).map(({ playerId }) => playerId)).toEqual(['ben', 'k2', 'order']);
         });
+    });
+
+    describe('say how long a deal lasts, by the round', function () {
+        const cases: [line: string, round: number | null][] = [
+            ['k2, truce until the end of round 4?', 4],
+            ['We have peace through Round 3.', 3],
+            ['I leave you alone until round 12 is over', 12],
+            // up to it, or to its end: for the model to make out
+            ['truce until round 4', null],
+            ['you hit me in round 2', null],
+            ['truce until the end of the round?', null],
+        ];
+        for (const [line, round] of cases) {
+            it(`${round ?? 'no round given'}: "${line}"`, function () {
+                expect(lastRoundNamedIn(line)).toBe(round);
+            });
+        }
     });
 
     integration(function (contextRef) {

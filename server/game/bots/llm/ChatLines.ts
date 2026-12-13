@@ -149,6 +149,15 @@ function secretTitles({ handles }: ITableDescription): string[] {
     return [...new Set(titles(true))].filter((title) => !onTable.has(title));
 }
 
+/** "until the end of round 4", "through round 4", "until round 4 is over": not "until round 4", which may mean up to it */
+const roundNamedPattern = /\b(?:end\s+of|through|thru)\s+(?:round|rd)\s*(\d{1,2})\b|\b(?:round|rd)\s*(\d{1,2})\s+(?:ends|is\s+over)\b/i;
+
+/** The round a line says a deal should last to the end of, if it gives its number */
+export function lastRoundNamedIn(text: string): number | null {
+    const match = roundNamedPattern.exec(text);
+    return match ? Number(match[1] ?? match[2]) : null;
+}
+
 /** Cuts a line at the end of a sentence if that leaves enough of it, else at a word */
 function shorten(text: string, length: number): string {
     const cut = text.slice(0, length);

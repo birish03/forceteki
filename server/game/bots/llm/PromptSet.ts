@@ -198,7 +198,7 @@ function capture(game: Game, me: Player, persona: IBotPersona, positionIndex: nu
     const names: Record<string, string> = { ...humanNames, [llmSeat]: `${persona.droidName} (bot)` };
     const described = describeTable(new BotBoardView(game, me));
     const table: ITableDescription = {
-        handles: described.handles,
+        ...described,
         text: described.text.replace(/\bbot[1-4]\b/g, (seat) => names[seat]),
     };
     return {

@@ -11,11 +11,11 @@ import { BotBoardView } from '../BotBoardView';
 import type { RandomSource } from '../BotChoices';
 import { readableChatText } from '../GameLogText';
 import type { ISpeaker } from './ChatLines';
-import { callNames, cleanChatLine, handleOfAddressee, playersNamedIn } from './ChatLines';
+import { callNames, cleanChatLine, handleOfAddressee, lastRoundNamedIn, playersNamedIn } from './ChatLines';
 import type { DealLedger, IClosedDeal } from './DealLedger';
 import { DealOutcome } from './DealLedger';
 import type { IDealNames, IDealTerm } from './Deals';
-import { DealTermKind, describeTerm, isSameTerm } from './Deals';
+import { DealExpiry, DealTermKind, describeTerm, isSameTerm } from './Deals';
 import type { DeedLog, IDeed } from '../Deeds';
 import { DeedKind, recordUnit } from '../Deeds';
 import { describeTreatment, harmOf, soleLeader, summarizeDeeds } from './Grudges';
@@ -234,10 +234,14 @@ export class TableTalk {
         if (!this.whomToOffer().some((player) => to === null || player === to) || !this.maySpeakUnasked) {
             return;
         }
-        const terms = to ? this.readTerms(proposal.terms, table, to) : [];
+        const terms = to ? this.readTerms(proposal.terms, table, to, [proposal.say]) : [];
         const line = cleanChatLine(proposal.say, table, this.persona.droidName);
         if (terms.length > 0 && terms.every((term) => term.by === this.context.playerId)) {
             // it offers nothing for nothing
+            return;
+        }
+        if (!to && proposal.terms.length > 0) {
+            // a deal is with one person: a promise to the whole table would bind it to nothing
             return;
         }
         if (!line || this.ledger.contradictedBy(terms.filter((term) => term.by === this.context.playerId))) {
@@ -425,8 +429,8 @@ export class TableTalk {
             return;
         }
 
-        const said = this.readTerms(answer.terms, table, speaker);
         const isAccepted = decision === NegotiationDecision.Accept;
+        const said = this.readTerms(answer.terms, table, speaker, isAccepted ? [line.text, answer.reply] : [answer.reply]);
         // "yes" to the bot's own offer: the terms are the offer's
         const terms = said.length > 0 || !isAccepted ? said : this.ledger.offerTo(speaker.id)?.terms ?? [];
         if (this.refusesAsBound(terms, speaker)) {
@@ -461,10 +465,13 @@ export class TableTalk {
 
     /**
      * The terms of an answer that mean something: a promise by the bot or the one it talks to, about someone else's side (or a
-     * gift to it), with handles read against the table the model was shown
+     * gift to it), with handles read against the table the model was shown. A deal lasts as long as its words say, when one of
+     * `lines` (the first that does) names the round, whatever the model made of it.
      */
-    private readTerms(answers: readonly ITermAnswer[], table: ITableDescription, other: Player): IDealTerm[] {
+    private readTerms(answers: readonly ITermAnswer[], table: ITableDescription, other: Player, lines: readonly string[]): IDealTerm[] {
         const { players, cards } = table.handles;
+        const named = lines.map(lastRoundNamedIn).find((round) => round !== null && round >= table.round);
+        const [soonest, latest] = [DealExpiry.EndOfRound, DealExpiry.NextRound].map((expiry) => this.ledger.lastRoundOf(expiry));
         const terms: IDealTerm[] = [];
         for (const answer of answers) {
             const by = players.get(answer.by);
@@ -497,7 +504,7 @@ export class TableTalk {
                 ...(unit && kind !== DealTermKind.ChoosePlayer && { unit }),
                 ...(gift && { gift }),
                 afterGift: answer.afterGift,
-                lastRound: this.ledger.lastRoundOf(answer.until),
+                lastRound: named === undefined ? this.ledger.lastRoundOf(answer.until) : Math.min(Math.max(named, soonest), latest),
             });
         }
         const isRepeated = (term: IDealTerm, at: number) => terms.slice(0, at).some((earlier) => isSameTerm(earlier, term));

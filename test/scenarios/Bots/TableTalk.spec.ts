@@ -92,6 +92,27 @@ describe('A bot\'s table talk', function () {
                 expect(diplomat.dealKeeper.hasEnough([onWampa as any])).toBeFalse();
             });
 
+            it('holds a deal to the round its words name, one round ahead at most, whatever the model writes down', async function () {
+                await setupTableAsync();
+                const { hear, answerAsync, said, lastAsked } = seatBot();
+                const round = contextRef.context.game.roundNumber;
+
+                hear(`Truce until the end of round ${round + 1}?`);
+                expect(lastAsked()).toContain(`nextRound (to the end of round ${round + 1}, the longest a deal may last)`);
+                await answerAsync(accept);
+                expect(said[0].text).toContain(`[Deal, to the end of round ${round + 1}: `);
+
+                hear(`And until the end of round ${round + 5}?`, 'player3');
+                const withPlayer3 = [term('P1', 'P3'), term('P3', 'P1')];
+                await answerAsync({ from: 'P3', decision: NegotiationDecision.Accept, terms: withPlayer3, reply: 'Very well.' });
+                expect(said[1].text).toContain(`[Deal, to the end of round ${round + 1}: `);
+
+                // its own terms last as long as its own line says
+                hear(`No, until the end of round ${round + 1}`, 'player3');
+                await answerAsync({ from: 'P3', decision: NegotiationDecision.Counter, terms: [term('P1', 'P3', { until: DealExpiry.NextRound })], reply: `Only to the end of round ${round}.` });
+                expect(said[2].text).toContain(`[Offer, to the end of round ${round}: `);
+            });
+
             it('makes an offer of its own, and has a deal when the other says yes to it', async function () {
                 await setupTableAsync();
                 const { hear, answerAsync, said, deals, lastAsked } = seatBot();
@@ -492,6 +513,14 @@ describe('A bot\'s table talk', function () {
                 seat.hear('sure', 'player3');
                 await seat.answerAsync({ from: 'P3', decision: NegotiationDecision.Accept, reply: 'Solidarity!' });
                 expect(seat.deals()).toEqual([jasmine.stringMatching(/^\[Deal, .*player1 won't attack player3; player3 won't attack player1\]$/)]);
+            });
+
+            it('promises nothing to the whole table', async function () {
+                await setupTableAsync();
+                const seat = seatBot(BotPersonaName.L337, { random: () => 0 });
+                await planAsync(seat);
+                await seat.client.lastRequest.answerAsync(plan({ to: WHOLE_TABLE, say: 'I hit nobody who leaves me alone.', terms: [term('P1', 'P3')] }));
+                expect(seat.said).toEqual([]);
             });
 
             it('doesn\'t offer something for nothing', async function () {

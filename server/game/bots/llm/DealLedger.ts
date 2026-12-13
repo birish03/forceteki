@@ -1,7 +1,7 @@
 import { GameNotification, PhaseName } from '../../core/Constants';
 import type { Game } from '../../core/Game';
 import type { Player } from '../../core/Player';
-import { BotBoardView, isActionWindowOpen } from '../BotBoardView';
+import { BotBoardView, isActionWindowOpen, roundAtHand } from '../BotBoardView';
 import { judgeAttack } from '../strategies/BotEvaluation';
 import type { IDealStanding, IDealTerm } from './Deals';
 import { DealExpiry, DealTermKind, isAttempt, isContradiction, isSameTerm, isUnitMeant, judgeDeal, settleTerm, TermState } from './Deals';
@@ -115,8 +115,7 @@ export class DealLedger {
 
     /** The last round a term agreed now holds in: one agreed between two action phases is about the next */
     public lastRoundOf(expiry: DealExpiry): number {
-        const { roundNumber, currentPhase } = this.game;
-        const current = currentPhase === PhaseName.Regroup ? roundNumber + 1 : Math.max(1, roundNumber);
+        const current = roundAtHand(this.game);
         return expiry === DealExpiry.NextRound ? current + 1 : current;
     }
 

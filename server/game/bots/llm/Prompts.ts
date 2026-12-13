@@ -276,7 +276,7 @@ function describeWithNotes(table: ITableDescription, notes: ITableNotes | undefi
 }
 
 /** What a term of a deal is made of, for the model */
-const termsGuide = `Each term is one promise, and a deal usually has one from each side. It has:
+const termsGuide = ({ round }: ITableDescription) => `Each term is one promise, and a deal usually has one from each side. It has:
   by: who promises;
   kind: noAttack (by will not attack subject, a player or one unit, nor remove a unit of theirs with a card), attack (by
   will attack subject, a player or one unit), defeat (by will kill subject, one unit), give (by will give subject a gift)
@@ -286,7 +286,8 @@ const termsGuide = `Each term is one promise, and a deal usually has one from ea
   gift: for give, one of unit (a token unit), credit, shield, experience, heal or card (they draw). Else "${NO_GIFT}";
   afterGift: true on a promise that waits: it only counts once the other side's gift has come. With "if I shield you, will
   you kill it?" the kill waits (true) and the gift doesn't (false). Else false;
-  until: endOfPhase, endOfRound or nextRound.
+  until: endOfRound (it holds to the end of round ${round}), nextRound (to the end of round ${round + 1}, the longest a deal may last)
+  or endOfPhase.
   Any other promise has no term: leave it out`;
 
 export interface IPlanPromptOptions {
@@ -300,9 +301,9 @@ export interface IPlanPromptOptions {
 export function buildPlanMessages(systemPrompt: string, table: ITableDescription, { notes, proposalTo = [] }: IPlanPromptOptions = {}): ILlmMessage[] {
     const proposal = proposalTo.length === 0 ? '' : `;
 - proposal: one thing worth saying in the chat right now, in character: a deal to offer one person, or a word to the whole
-  table ("${WHOLE_TABLE}") about a threat everyone should deal with. Or null when there is nothing worth it. It has to (one of
+  table ("${WHOLE_TABLE}") about a threat everyone should deal with, promising nothing. Or null when there is nothing worth it. It has to (one of
   ${[...proposalTo, WHOLE_TABLE].join(', ')}), say (the line, at most ${MAX_CHAT_REPLY_LENGTH} characters, naming no card in your hand) and terms (the deal you offer; empty when you offer none).
-  ${termsGuide}`;
+  ${termsGuide(table)}`;
     return [
         { role: LlmRole.System, content: systemPrompt },
         {
@@ -366,7 +367,7 @@ TASK: decide how to answer it. Answer with:
   or ignore (say nothing).${mayCallOff ? ' When they end a\n  deal you two have, callOff.' : ''} Weigh
   a deal for yourself: what it costs you, what it gains you, and who it helps win. Promise only what you can do;
 - terms: the deal as you agree to it or offer it, and empty when there is none. Write down only what ${line.from} really offers
-  or asks, and what you promise for it. ${termsGuide};
+  or asks, and what you promise for it. ${termsGuide(table)};
 - reply: your chat line, in character, worded unlike your earlier lines in the chat, and at most ${MAX_CHAT_REPLY_LENGTH}
   characters. Don't name the cards in your hand. Empty to ignore.`,
         },

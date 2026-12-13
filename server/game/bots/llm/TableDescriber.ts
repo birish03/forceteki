@@ -3,6 +3,7 @@ import type { IUnitCard } from '../../core/card/propertyMixins/UnitProperties';
 import { CardType, ClaimCounterType, PhaseName, ZoneName } from '../../core/Constants';
 import type { Player } from '../../core/Player';
 import type { BotBoardView } from '../BotBoardView';
+import { roundAtHand } from '../BotBoardView';
 import { chatLines, gameLogLines } from '../GameLogText';
 
 // Track L (LLM bots): the table as an LLM bot reads it, in plain text. Built only from what the bot's BotBoardView shows,
@@ -34,6 +35,9 @@ export interface ITableHandles {
 export interface ITableDescription {
     text: string;
     handles: ITableHandles;
+
+    /** The round a deal made now would be about (`roundAtHand`) */
+    round: number;
 }
 
 /** The counters' names as players say them */
@@ -114,6 +118,7 @@ export function describeTable(view: BotBoardView, options: ITableDescriberOption
             players: new Map([...playerHandles].map(([player, handle]) => [handle, player])),
             cards,
         },
+        round: roundAtHand(game),
     };
 }
 
