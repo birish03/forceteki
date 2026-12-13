@@ -124,6 +124,13 @@ describe('Bake-off answers', function () {
         expect(schema.safeParse({ ...plan, players: { P2: stance } }).success).toBeFalse();
     });
 
+    it('can hold back two hand cards at most, so that holding is not what becomes of the rest of the hand', function () {
+        const schema = buildAnswerSchema(PromptKind.Plan, { ...handles, cards: { ...handles.cards, H2: 'Takedown', H3: 'Maul', H4: 'Wampa' } });
+
+        expect(schema.safeParse({ ...plan, play: ['H1', 'H2'], hold: ['H3', 'H4'] }).success).toBeTrue();
+        expect(schema.safeParse({ ...plan, play: ['H1'], hold: ['H2', 'H3', 'H4'] }).success).toBeFalse();
+    });
+
     it('can name no hand card or unit when there is none', function () {
         const schema = buildAnswerSchema(PromptKind.Plan, { ...handles, cards: { L1: 'Maul' }, ownUnits: [] });
 

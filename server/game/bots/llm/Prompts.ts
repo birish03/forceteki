@@ -64,6 +64,9 @@ export const WHOLE_TABLE = 'table';
 /** The most units a plan names to protect, and to focus: enough to steer the engine, too few to list the whole board */
 const MAX_PLAN_UNITS = 3;
 
+/** Most hand cards a plan may hold back. Free to hold any number, the model held all but the one it meant to play first. */
+const MAX_HELD_CARDS = 2;
+
 /** The longest chat line a bot sends */
 export const MAX_CHAT_REPLY_LENGTH = 200;
 
@@ -105,7 +108,7 @@ export function readAnswerHandles(me: Player, table: ITableDescription): IAnswer
  * - `players`: the stance towards each other player, and why;
  * - `protect` and `focus`: the bot's own units to keep alive, and the others' to attack or remove first. Free to name any
  *   unit, every model in the bake-off protected its enemies' too;
- * - `play` and `hold`: hand cards to play this turn or next, and to keep for later;
+ * - `play` and `hold`: hand cards to play this round, and those to save on purpose though the bot could play them;
  * - `proposal`: a deal worth offering someone now, with the chat line to send.
  */
 export function buildPlanAnswerSchema(handles: IAnswerHandles) {
@@ -118,7 +121,7 @@ export function buildPlanAnswerSchema(handles: IAnswerHandles) {
         protect: listOf(handles.ownUnits).max(MAX_PLAN_UNITS),
         focus: listOf(otherUnits).max(MAX_PLAN_UNITS),
         play: listOf(hand),
-        hold: listOf(hand),
+        hold: listOf(hand).max(MAX_HELD_CARDS),
         proposal: z.object({ to: z.enum(others), say: z.string() }).nullable(),
     });
 }
@@ -225,8 +228,9 @@ TASK: plan your next turn. Answer with:
   rival (press them when it pays) or target (go after them now);
 - protect: your own units that matter most to keep alive, ${MAX_PLAN_UNITS} at most, and none if you have none;
 - focus: the other players' units to attack or remove first, ${MAX_PLAN_UNITS} at most;
-- play: hand cards to play this turn or next;
-- hold: hand cards to keep for later;
+- play: every hand card you want to play this round, the most important first;
+- hold: hand cards to save on purpose even though you could play them now, because they will do much more later.
+  ${MAX_HELD_CARDS} at most, and usually none. A card you just can't afford yet doesn't go here;
 - proposal: one deal worth offering someone in the chat right now: who to, and the line to say, in character and at most
   ${MAX_CHAT_REPLY_LENGTH} characters. Or null.`,
         },
