@@ -110,12 +110,12 @@ describe('What a bot makes of the table', function () {
             expect(weightFor(BotPersonaName.L337)).toBeLessThan(before[1]);
         });
 
-        it('knows who leads alone: nobody when two are level', async function () {
+        it('knows who leads: nobody when it is by a point or two', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',
-                player1: { base: { card: 'echo-base', damage: 3 }, hasInitiative: true },
+                player1: { base: { card: 'echo-base', damage: 5 }, hasInitiative: true },
                 player2: { base: { card: 'echo-base', damage: 2 } },
-                player3: { base: { card: 'echo-base', damage: 3 } },
+                player3: { base: { card: 'echo-base', damage: 9 } },
             });
             const { context } = contextRef;
             expect(soleLeader(context.game)).toBe(context.player2.player);

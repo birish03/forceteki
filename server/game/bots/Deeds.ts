@@ -53,6 +53,9 @@ export interface IUnitRecord {
 
     /** What it was worth then, in the points of BotEvaluation, but for any damage on it: a unit about to fall has no HP left */
     value: number;
+
+    /** A token unit, one of any number alike */
+    isToken?: boolean;
 }
 
 /** One thing a player did to or for another. Nobody does deeds to themselves, but for a {@link DeedKind.Choice}. */
@@ -77,6 +80,9 @@ export interface IDeed {
 
     /** The players chosen, by id */
     chosen?: string[];
+
+    /** Of a removal: it came of an action of `by`'s own, not of something of theirs that went off in someone else's */
+    inOwnAction?: boolean;
 
     /** The card that did it, by title */
     via?: string;
@@ -108,7 +114,7 @@ export function recordUnit(card: Card): IUnitRecord | null {
         return null;
     }
     const value = unitValue(card) + card.getHp() - Math.max(0, card.remainingHp);
-    return { uuid: card.uuid, title: card.title, controllerId: card.controller.id, value };
+    return { uuid: card.uuid, title: card.title, controllerId: card.controller.id, value, ...(card.isTokenUnit() && { isToken: true }) };
 }
 
 /** Which of a game's deeds to hear of */
@@ -184,9 +190,10 @@ export function observeDeeds(game: Game, source: DeedSource, onDeed: (deed: IDee
                 by = source?.player;
                 via = source?.attack?.attacker?.title ?? source?.card?.title;
             } else if (name === EventName.OnTakeControl) {
-                by = event.newController;
+                // a player's own card may hand a unit of theirs to someone, who did not take it
+                by ??= event.newController;
             }
-            report(event, DeedKind.Remove, by, before.controller, { unit: before.unit, via });
+            report(event, DeedKind.Remove, by, before.controller, { unit: before.unit, via, inOwnAction: by != null && game.actionPhaseActivePlayer === by });
         });
     }
 
@@ -219,11 +226,13 @@ export function observeDeeds(game: Game, source: DeedSource, onDeed: (deed: IDee
             return;
         }
         const units: Card[] = event.cards ?? [];
+        const tokens = event.generatedTokens?.length ?? 1;
         if (units.length === 0) {
-            report(event, DeedKind.Gift, event.context?.player, event.player, { gift, amount: event.generatedTokens?.length ?? 1 });
+            report(event, DeedKind.Gift, event.context?.player, event.player, { gift, amount: tokens });
         }
         for (const unit of units) {
-            report(event, DeedKind.Gift, event.context?.player, unit.controller, { gift, amount: event.amountPerCard?.get(unit) ?? 1, unit: recordUnit(unit) ?? undefined });
+            // nearly every effect gives each unit as many
+            report(event, DeedKind.Gift, event.context?.player, unit.controller, { gift, amount: Math.max(1, Math.round(tokens / units.length)), unit: recordUnit(unit) ?? undefined });
         }
     });
 

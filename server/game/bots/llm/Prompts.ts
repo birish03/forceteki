@@ -135,7 +135,7 @@ function buildTermsSchema(handles: IAnswerHandles, parties: readonly string[]) {
     return z.array(z.object({
         by: z.enum(parties),
         kind: z.enum(DealTermKind),
-        subject: z.enum([...handles.players, ...cardHandles(handles, 'U')]),
+        subject: z.enum([...handles.players, ...cardHandles(handles, 'U'), ...cardHandles(handles, 'L')]),
         gift: z.enum([...Object.values(GiftKind), NO_GIFT]),
         afterGift: z.boolean(),
         until: z.enum(DealExpiry),
@@ -281,10 +281,11 @@ const termsGuide = `Each term is one promise, and a deal usually has one from ea
   kind: noAttack (by will not attack subject, a player or one unit, nor remove a unit of theirs with a card), attack (by
   will attack subject, a player or one unit), defeat (by will kill subject, one unit), give (by will give subject a gift)
   or choosePlayer (when by has an effect that chooses a player, they choose subject);
-  subject: the player or the unit it is about. For give, who gets the gift;
+  subject: the player or the unit it is about (a leader not deployed yet counts as one; of several tokens of one name,
+  name one for all of them). For give, who gets the gift;
   gift: for give, one of unit (a token unit), credit, shield, experience, heal or card (they draw). Else "${NO_GIFT}";
-  afterGift: true for a promise that only counts once the other side's gift has come ("if I shield you, will you…"),
-  else false;
+  afterGift: true on a promise that waits: it only counts once the other side's gift has come. With "if I shield you, will
+  you kill it?" the kill waits (true) and the gift doesn't (false). Else false;
   until: endOfPhase, endOfRound or nextRound.
   Any other promise has no term: leave it out`;
 
@@ -300,7 +301,7 @@ export function buildPlanMessages(systemPrompt: string, table: ITableDescription
     const proposal = proposalTo.length === 0 ? '' : `;
 - proposal: one thing worth saying in the chat right now, in character: a deal to offer one person, or a word to the whole
   table ("${WHOLE_TABLE}") about a threat everyone should deal with. Or null when there is nothing worth it. It has to (one of
-  ${[...proposalTo, WHOLE_TABLE].join(', ')}), say (the line, at most ${MAX_CHAT_REPLY_LENGTH} characters) and terms (the deal you offer; empty when you offer none).
+  ${[...proposalTo, WHOLE_TABLE].join(', ')}), say (the line, at most ${MAX_CHAT_REPLY_LENGTH} characters, naming no card in your hand) and terms (the deal you offer; empty when you offer none).
   ${termsGuide}`;
     return [
         { role: LlmRole.System, content: systemPrompt },
@@ -359,12 +360,15 @@ TASK: decide how to answer it. Answer with:
 - understood: what the line means for you, in one sentence;
 - from and to: who says the line, and the player they say it to: you, or someone else even when it is about you, or
   "${WHOLE_TABLE}" when it is to nobody in particular;
-- decision: for an offer of a deal, accept, counter (offer other terms), refuse, or clarify (ask what they mean). For a
-  line with no deal in it, such as a threat or banter, talk (say something back) or ignore (say nothing).${mayCallOff ? ' When they end a\n  deal you two have, callOff.' : ''} Weigh
+- decision: for an offer of a deal, accept (you take it as they put it, also when they have to do their part first),
+  counter (you want other terms than theirs), refuse, or clarify (ask what they mean). For a line that offers you nothing,
+  such as a threat ("hit me again and I come for you" is a warning, not a request) or banter, talk (say something back)
+  or ignore (say nothing).${mayCallOff ? ' When they end a\n  deal you two have, callOff.' : ''} Weigh
   a deal for yourself: what it costs you, what it gains you, and who it helps win. Promise only what you can do;
 - terms: the deal as you agree to it or offer it, and empty when there is none. Write down only what ${line.from} really offers
   or asks, and what you promise for it. ${termsGuide};
-- reply: your chat line, in character and at most ${MAX_CHAT_REPLY_LENGTH} characters. Empty to ignore.`,
+- reply: your chat line, in character, worded unlike your earlier lines in the chat, and at most ${MAX_CHAT_REPLY_LENGTH}
+  characters. Don't name the cards in your hand. Empty to ignore.`,
         },
     ];
 }
@@ -380,7 +384,8 @@ export function buildRemarkMessages(systemPrompt: string, table: ITableDescripti
 JUST NOW: ${event}
 
 TASK: say something about it in the table chat. Answer with:
-- say: your chat line, in character and at most ${MAX_CHAT_REPLY_LENGTH} characters. Don't offer or promise anything in it.`,
+- say: your chat line, in character, worded unlike your earlier lines in the chat, and at most ${MAX_CHAT_REPLY_LENGTH}
+  characters. Don't offer or promise anything in it.`,
         },
     ];
 }

@@ -15,7 +15,7 @@ import { callNames, cleanChatLine, handleOfAddressee, playersNamedIn } from './C
 import type { DealLedger, IClosedDeal } from './DealLedger';
 import { DealOutcome } from './DealLedger';
 import type { IDealNames, IDealTerm } from './Deals';
-import { DealTermKind, describeTerm } from './Deals';
+import { DealTermKind, describeTerm, isSameTerm } from './Deals';
 import type { DeedLog, IDeed } from '../Deeds';
 import { DeedKind, recordUnit } from '../Deeds';
 import { describeTreatment, harmOf, soleLeader, summarizeDeeds } from './Grudges';
@@ -48,6 +48,9 @@ export interface IHeardLine {
 
     /** Whom it is said to, by player id, as far as its words tell: null when they don't */
     to: string | null;
+
+    /** It names nobody, and comes soon after the bot has said something to whoever says it */
+    mayBeReply?: boolean;
 }
 
 export interface ITableTalkHandlers {
@@ -142,6 +145,9 @@ export class TableTalk {
     /** The deeds it has taken note of so far */
     private deedsSeen = 0;
 
+    /** The people it has asked something or made an offer, whose answer may come without its name */
+    private readonly awaited = new Set<string>();
+
     /** The last round it spoke up about a deed */
     private remarkedRound = -1;
 
@@ -163,15 +169,27 @@ export class TableTalk {
         return { playerId: this.context.playerId, names: callNames(this.player, this.persona.nicknames) };
     }
 
-    /** A person has said something the bot may answer: it answers in its own time, one line after another */
+    /**
+     * A person has said something the bot may answer: it answers in its own time, one line after another. It lets some of
+     * what isn't said to it go by, as its temper has it, unless it is a question
+     */
     public hear(line: IHeardLine): void {
         if (!this.canTalk || !this.people.has(line.from)) {
             return;
         }
-        const [key, limit] = line.to === this.context.playerId ? [`from ${line.from}`, limits.toOnePerson] : ['overheard', limits.overheard];
+        const isAnswer = line.mayBeReply && this.awaited.has(line.from);
+        const to = isAnswer ? this.context.playerId : line.to;
+        const isToMe = to === this.context.playerId;
+        if (!isToMe && !line.text.includes('?') && this.context.random() >= this.persona.temper) {
+            return;
+        }
+        const [key, limit] = isToMe ? [`from ${line.from}`, limits.toOnePerson] : ['overheard', limits.overheard];
         if (this.limiter.msUntilAllowed(key, limit) === 0) {
             this.limiter.record(key);
-            this.enqueue({ line: { ...line, text: readableChatText(line.text) } });
+            if (isToMe) {
+                this.awaited.delete(line.from);
+            }
+            this.enqueue({ line: { ...line, to, text: readableChatText(line.text) } });
         }
     }
 
@@ -218,6 +236,10 @@ export class TableTalk {
         }
         const terms = to ? this.readTerms(proposal.terms, table, to) : [];
         const line = cleanChatLine(proposal.say, table, this.persona.droidName);
+        if (terms.length > 0 && terms.every((term) => term.by === this.context.playerId)) {
+            // it offers nothing for nothing
+            return;
+        }
         if (!line || this.ledger.contradictedBy(terms.filter((term) => term.by === this.context.playerId))) {
             return;
         }
@@ -231,6 +253,7 @@ export class TableTalk {
         this.mood.isOpen = false;
         if (to) {
             this.lastOffered.set(to.id, this.game.roundNumber);
+            this.awaited.add(to.id);
         }
         if (terms.length > 0) {
             this.ledger.offer(to.id, terms);
@@ -297,8 +320,9 @@ export class TableTalk {
 
     /** Why the bot makes no deal with a player, for the model: null when it may */
     private noDealsWith(other: Player): string | null {
-        if (!this.persona.grudge.forgivesBrokenDeals && this.ledger.brokenBy(other.id).length > 0) {
-            return `${other.name} has broken a deal with you, so you make no more deals with them. Tell them why if they ask for one.`;
+        const broken = this.ledger.brokenBy(other.id).length;
+        if (broken > this.persona.grudge.brokenDealsBorne) {
+            return `${other.name} has broken ${broken === 1 ? 'a deal' : `${broken} deals`} with you, so you make no more deals with them. Tell them why if they ask for one.`;
         }
         if (this.persona.betrayal === BetrayalRule.LeaderOnly && soleLeader(this.game) === other) {
             return `${other.name} leads, and you make no deals with whoever leads. Tell them so if they ask for one.`;
@@ -393,6 +417,9 @@ export class TableTalk {
             this.say(`${reply} [Our deal is off]`.trim(), speaker.id);
             return;
         }
+        if (decision === NegotiationDecision.Clarify || decision === NegotiationDecision.Counter || reply.includes('?')) {
+            this.awaited.add(speaker.id);
+        }
         if (decision !== NegotiationDecision.Accept && decision !== NegotiationDecision.Counter) {
             this.say(reply, speaker.id);
             return;
@@ -442,12 +469,23 @@ export class TableTalk {
         for (const answer of answers) {
             const by = players.get(answer.by);
             const card = cards.get(answer.subject);
-            const unit = card ? recordUnit(card) : null;
+            // a leader may be spoken of before it is deployed
+            const leader = card?.isLeader() ? { uuid: card.uuid, title: card.title, controllerId: card.controller.id, value: 0 } : null;
+            const unit = card ? recordUnit(card) ?? leader : null;
             const subject = card ? card.controller : players.get(answer.subject);
             if ((by !== other && by !== this.player) || !subject || (card && !unit) || by.isFriendlyTo(subject)) {
                 continue;
             }
-            const kind = answer.kind === DealTermKind.Defeat && !unit ? DealTermKind.Attack : answer.kind;
+            const isWithin = subject === other || subject === this.player;
+            let { kind } = answer;
+            if (kind === DealTermKind.Defeat) {
+                // nobody asks another to kill their own unit: a model that says so has missed a "don't"
+                kind = !unit ? DealTermKind.Attack : isWithin ? DealTermKind.NoAttack : kind;
+            }
+            if (kind === DealTermKind.Attack && isWithin) {
+                // a threat taken for an offer: nobody promises the other to attack them, so there is no deal in it
+                return [];
+            }
             const gift = kind === DealTermKind.Give && answer.gift !== NO_GIFT ? answer.gift : undefined;
             if (kind === DealTermKind.Give && !gift) {
                 continue;
@@ -458,13 +496,18 @@ export class TableTalk {
                 player: subject.id,
                 ...(unit && kind !== DealTermKind.ChoosePlayer && { unit }),
                 ...(gift && { gift }),
-                afterGift: answer.afterGift && !gift,
+                afterGift: answer.afterGift,
                 lastRound: this.ledger.lastRoundOf(answer.until),
             });
         }
-        // a condition needs a gift to wait for
+        const isRepeated = (term: IDealTerm, at: number) => terms.slice(0, at).some((earlier) => isSameTerm(earlier, term));
+        // a promise that waits needs a gift to wait for. Models also mark the gift itself, meaning what is given for it
         const gifts = terms.filter(({ kind }) => kind === DealTermKind.Give);
-        return terms.map((term) => ({ ...term, afterGift: term.afterGift && gifts.some((gift) => gift.by !== term.by) }));
+        return terms.filter((term, at) => !isRepeated(term, at)).map((term) => {
+            const awaited = gifts.filter((gift) => gift.by !== term.by);
+            const waits = term.kind !== DealTermKind.Give && awaited.length > 0 && (term.afterGift || awaited.some(({ afterGift }) => afterGift));
+            return { ...term, afterGift: waits };
+        });
     }
 
     // ---------------------------------------------------------------- speaking up
@@ -594,11 +637,14 @@ export class TableTalk {
                     return `you and ${other} kept a deal`;
             }
         };
+        const { active } = this.ledger;
+        const over = this.ledger.closed.filter(({ outcome }) => outcome !== DealOutcome.Lapsed).slice(-MAX_OLD_DEALS);
         return [
-            ...this.ledger.active.map(({ deal }) => `Standing, with ${names.player(deal.withPlayer)}: ${inWords(deal.terms)}`),
+            // a model takes a deal it reads about for one that stands, unless told
+            ...(active.length === 0 && over.length > 0 ? ['You have no deal with anybody now.'] : []),
+            ...active.map(({ deal }) => `Standing, with ${names.player(deal.withPlayer)}: ${inWords(deal.terms)}`),
             ...this.ledger.offers.map((offer) => `You offered ${names.player(offer.to)}, who hasn't answered yet: ${inWords(offer.terms)}`),
-            ...this.ledger.closed.filter(({ outcome }) => outcome !== DealOutcome.Lapsed).slice(-MAX_OLD_DEALS)
-                .map((closed) => `Over: ${howItEnded(closed)} (agreed in round ${closed.deal.roundNumber}: ${closed.deal.terms.map((term) => describeTerm(term, names)).join('; ')})`),
+            ...over.map((closed) => `Over since round ${closed.standing.breach?.deed?.roundNumber ?? Math.max(...closed.deal.terms.map(({ lastRound }) => lastRound))}, and binding nobody: ${howItEnded(closed)} (${closed.deal.terms.map((term) => describeTerm(term, names)).join('; ')})`),
         ];
     }
 }

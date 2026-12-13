@@ -14,12 +14,12 @@ import type { Card } from '../../../server/game/core/card/Card';
 describe('A bot with a deal', function () {
     integration(function (contextRef) {
         /** player1's bot, with a ledger to write its deals in */
-        const seat = (persona: BotPersonaName, lookAhead = 3) => {
+        const seat = (persona: BotPersonaName, lookAhead = 3, maxThinkMs?: number) => {
             const { context } = contextRef;
             const me = context.player1.player;
             const deeds = new DeedLog(context.game);
             const ledger = new DealLedger(context.game, me.id, deeds);
-            const strategy = new DiplomatStrategy({ stance: null, dealKeeper: new DealKeeper(ledger, getBotPersona(persona), me) }, { lookAhead });
+            const strategy = new DiplomatStrategy({ stance: null, dealKeeper: new DealKeeper(ledger, getBotPersona(persona), me) }, { lookAhead, maxThinkMs });
             const bot = new BotPlayer(context.game, me.id, strategy, seedrandom('deals'));
             return {
                 deeds,
@@ -93,6 +93,65 @@ describe('A bot with a deal', function () {
             expect(context.wampa).toBeInZone('groundArena');
             expect(context.battlefieldMarine).toBeInZone('discard');
         });
+
+        it('keeps its word however little time it has to think', async function () {
+            // a busy server leaves Hard time for a move or two, and the first to come to mind is Open Fire on the only unit there is
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['open-fire'], resources: 3, leader: { card: 'darth-vader#dark-lord-of-the-sith', exhausted: true }, hasInitiative: true },
+                player2: { groundArena: ['battlefield-marine'] },
+                player3: {},
+            });
+            const { context } = contextRef;
+            const { ledger, takeAction } = seat(BotPersonaName.K2SO, 0, 0);
+            ledger.agree(context.player2.player.id, [term('player1', DealTermKind.NoAttack, 'player2')]);
+
+            takeAction();
+
+            expect(context.openFire).toBeInZone('hand');
+            expect(ledger.closed).toEqual([]);
+        });
+
+        it('does not count an attack against anyone that was under way when it was struck', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { groundArena: ['sabine-wren#explosives-artist'], hasInitiative: true },
+                player2: { groundArena: [{ card: 'battlefield-marine', damage: 2 }] },
+                player3: {},
+            });
+            const { context } = contextRef;
+            const { ledger } = seat(BotPersonaName.K2SO);
+
+            context.player1.clickCard(context.sabineWren);
+            context.player1.clickCard(context.battlefieldMarine);
+            // her ability asks what to damage, and meanwhile the two come to terms
+            expect(context.battlefieldMarine).toBeInZone('groundArena');
+            ledger.agree(context.player2.player.id, [term('player1', DealTermKind.NoAttack, 'player2'), term('player2', DealTermKind.NoAttack, 'player1')]);
+            context.player1.clickCard(context.p3Base);
+
+            expect(context.battlefieldMarine).toBeInZone('discard');
+            expect(ledger.closed).toEqual([]);
+            expect(ledger.active.length).toBe(1);
+        });
+
+        for (const [others, answers] of [[[], ['Pass']], [['atst'], ['Trigger', 'Pass']]] as const) {
+            it(`${others.length > 0 ? 'lets a unit ambush while there is' : 'passes up an Ambush when there isn\'t'} anyone else to attack`, async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { hand: ['syndicate-lackeys'], resources: 10, hasInitiative: true },
+                    player2: { groundArena: ['wampa'] },
+                    player3: { groundArena: [...others] },
+                });
+                const { context } = contextRef;
+                const { ledger, bot } = seat(BotPersonaName.K2SO);
+                ledger.agree(context.player2.player.id, [term('player1', DealTermKind.NoAttack, 'player2')]);
+                const dealKeeper = new DealKeeper(ledger, getBotPersona(BotPersonaName.K2SO), context.player1.player);
+
+                context.player1.clickCard(context.syndicateLackeys);
+                expect(dealKeeper.honestAnswers(bot.getChoices()).map(({ label }) => label)).toEqual([...answers]);
+                context.player1.clickPrompt('Pass');
+            });
+        }
 
         describe('that keeps it from a big gain', function () {
             for (const [persona, breaksIt] of [[BotPersonaName.K2SO, false], [BotPersonaName.L337, false], [BotPersonaName.IG88, true]] as const) {
@@ -271,6 +330,29 @@ describe('A bot with a deal', function () {
                     [player2.player.id, DealOutcome.BrokenByThem],
                     [player3.player.id, DealOutcome.Lapsed],
                 ]);
+            });
+
+            it('writes the same deal down once, until a gift in it has come', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { groundArena: ['atst'] },
+                    player2: { hand: ['moment-of-peace'], resources: 3, hasInitiative: true },
+                    player3: {},
+                });
+                const { context } = contextRef;
+                const { ledger } = seat(BotPersonaName.IG88);
+                const shieldForPeace = () => ledger.agree(context.player2.player.id, [
+                    term('player2', DealTermKind.Give, 'player1', { gift: GiftKind.Shield }),
+                    term('player1', DealTermKind.NoAttack, 'player2'),
+                ]);
+
+                expect(shieldForPeace()).toBe(shieldForPeace());
+                expect(ledger.active.length).toBe(1);
+
+                context.player2.clickCard(context.momentOfPeace);
+                context.player2.clickCard(context.atst);
+                shieldForPeace();
+                expect(ledger.active.length).toBe(2);
             });
 
             it('holds nobody to a deal that has been called off', async function () {

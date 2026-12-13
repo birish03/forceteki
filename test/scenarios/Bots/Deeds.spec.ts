@@ -19,6 +19,42 @@ describe('Deeds at the table', function () {
                 ...(chosen && { chosen: chosen.map(name) }),
             };
         };
+        it('tell what a player went for from what went off in someone else\'s action', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { groundArena: ['wampa'], hand: ['vanquish'], resources: 10, hasInitiative: true },
+                player2: { groundArena: ['assassin-probe', 'atst'] },
+                player3: {},
+            });
+            const { context } = contextRef;
+            const log = watch(contextRef);
+            context.exhaustCard(context.wampa);
+            context.setDamage(context.wampa, 4);
+
+            // the Probe's last act is to damage every exhausted enemy
+            context.player1.clickCard(context.vanquish);
+            context.player1.clickCard(context.assassinProbe);
+            expect(context.wampa).toBeInZone('discard');
+            const removals = log.deeds.filter(({ kind }) => kind === DeedKind.Remove);
+            expect(removals.map(({ unit, inOwnAction }) => [unit.title, inOwnAction])).toEqual([['Assassin Probe', true], ['Wampa', false]]);
+        });
+
+        it('are nobody\'s when a unit\'s own player hands it over', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['c3po#die-jedi-dogs'], resources: 10, hasInitiative: true },
+                player2: {},
+                player3: {},
+            });
+            const { context } = contextRef;
+            const log = watch(contextRef);
+
+            context.player1.clickCard(context.c3po);
+            context.player1.clickPrompt('player2');
+            expect(context.c3po.controller).toBe(context.player2.player);
+            expect(deedsOf(log).filter(({ kind }) => kind !== DeedKind.Choice)).toEqual([]);
+        });
+
         it('are an attack and what it does: base damage, or a unit lost by whoever was attacked', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',

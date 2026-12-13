@@ -14,6 +14,9 @@ export enum SelfPlayPlanning {
 
     /** Before every action */
     Action = 'action',
+
+    /** Never: it plays as Hard, but for the grudges its persona holds */
+    Never = 'never',
 }
 
 /** What a Diplomat asked its model in one self-play game */
@@ -36,13 +39,14 @@ export class SelfPlayDiplomat implements IStanceSource {
     public readonly persona: IBotPersona;
     public readonly stats: ISelfPlayPlanningStats = { plans: 0, planningMs: 0, failures: [], stances: [] };
 
-    private readonly client: ILlmClient;
+    private readonly client: ILlmClient | null;
     private readonly scheduler: IScheduler;
     private readonly planning: SelfPlayPlanning;
     private diplomat?: Diplomat;
     private lastPlannedRound = -1;
 
-    public constructor(persona: IBotPersona, client: ILlmClient, scheduler: IScheduler, planning: SelfPlayPlanning) {
+    /** `client` may be null for one that never plans */
+    public constructor(persona: IBotPersona, client: ILlmClient | null, scheduler: IScheduler, planning: SelfPlayPlanning) {
         this.persona = persona;
         this.client = client;
         this.scheduler = scheduler;
@@ -53,13 +57,17 @@ export class SelfPlayDiplomat implements IStanceSource {
         return this.diplomat?.stance ?? null;
     }
 
+    public get grudges(): ReadonlyMap<string, number> {
+        return this.diplomat?.grudges ?? new Map();
+    }
+
     public async prepareAsync({ game, player }: IBotDecisionContext): Promise<void> {
         this.diplomat ??= new Diplomat(game, player.id, this.persona, this.client, this.scheduler, {
             onError: (error) => {
                 throw error;
             },
         });
-        if (this.planning === SelfPlayPlanning.Round && this.lastPlannedRound === game.roundNumber) {
+        if (this.planning === SelfPlayPlanning.Never || (this.planning === SelfPlayPlanning.Round && this.lastPlannedRound === game.roundNumber)) {
             return;
         }
 

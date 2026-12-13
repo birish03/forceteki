@@ -41,7 +41,8 @@
 // is, as for the server. The game waits for each plan, and games played at once share the model, so requests get 5 minutes
 // unless LLM_BOT_TIMEOUT_MS says otherwise. Besides Hard's settings a variant may have:
 // - "persona": k2so, ig88, l337, or "any" for one of them by the deal (the default);
-// - "planning": "round" (before its first action of each round, the default) or "action" (before every action);
+// - "planning": "round" (before its first action of each round, the default), "action" (before every action) or
+//   "never" (it asks no model, and plays as Hard but for its grudges);
 // - "stanceWeights": how far the plan leans it (IStanceWeights).
 // --json has each game's plans, and --logs writes them after the game's log.
 //
@@ -139,7 +140,8 @@ function createStanceSource(name, gameSeed) {
     // by the deal's number, so that a persona plays its deal from every seat
     const deal = Number(gameSeed.match(/(\d+)$/)?.[1] ?? 0);
     const chosen = persona === 'any' ? allBotPersonas[deal % allBotPersonas.length] : getBotPersona(persona);
-    return new SelfPlayDiplomat(chosen, getLlmClient(), new RealScheduler(), planning);
+    const client = planning === SelfPlayPlanning.Never ? null : getLlmClient();
+    return new SelfPlayDiplomat(chosen, client, new RealScheduler(), planning);
 }
 
 /** How long a game may take before it's taken to be stuck in a loop: much longer with a Hard bot, which thinks */

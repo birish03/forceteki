@@ -39,6 +39,9 @@ export interface IGrudgeRule {
     brokenDeal: number;
     forgivesBrokenDeals: boolean;
 
+    /** How many deals someone may break before the bot makes no more with them, for the rest of the game */
+    brokenDealsBorne: number;
+
     /** How much more all of it weighs against whoever leads */
     againstLeader: number;
 }
@@ -89,7 +92,7 @@ const personas: Record<BotPersonaName, IBotPersona> = {
         dealAppetite: 0.4,
         temper: 0.5,
         // a fair fight is a fair fight; a broken word is for good
-        grudge: { harm: 0.3, kindness: 0.5, fade: 0.5, brokenDeal: 30, forgivesBrokenDeals: false, againstLeader: 1 },
+        grudge: { harm: 0.3, kindness: 0.5, fade: 0.5, brokenDeal: 30, forgivesBrokenDeals: false, brokenDealsBorne: 0, againstLeader: 1 },
         nicknames: ['k2', 'kay', 'kaytoo', 'k2s0'],
         lines: { bound: 'I can\'t agree to that. I already gave {name} my word, and I keep it.' },
         voice: [
@@ -109,7 +112,7 @@ const personas: Record<BotPersonaName, IBotPersona> = {
         dealAppetite: 0.6,
         temper: 0.2,
         // nothing personal, only business
-        grudge: { harm: 0, kindness: 0, fade: 0.5, brokenDeal: 10, forgivesBrokenDeals: true, againstLeader: 1 },
+        grudge: { harm: 0, kindness: 0, fade: 0.5, brokenDeal: 10, forgivesBrokenDeals: true, brokenDealsBorne: 1, againstLeader: 1 },
         nicknames: ['ig'],
         lines: { bound: 'Negative. {name} holds a contract that rules it out.' },
         voice: [
@@ -126,7 +129,7 @@ const personas: Record<BotPersonaName, IBotPersona> = {
         betrayal: BetrayalRule.LeaderOnly,
         dealAppetite: 0.8,
         temper: 0.8,
-        grudge: { harm: 0.6, kindness: 0.8, fade: 0.7, brokenDeal: 20, forgivesBrokenDeals: true, againstLeader: 1.5 },
+        grudge: { harm: 0.6, kindness: 0.8, fade: 0.7, brokenDeal: 20, forgivesBrokenDeals: true, brokenDealsBorne: 1, againstLeader: 1.5 },
         nicknames: ['l3', 'elthree'],
         lines: {
             bound: 'No can do, I already promised {name} the opposite. Some of us have principles.',

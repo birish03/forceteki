@@ -1,5 +1,6 @@
+import type { Card } from '../../core/card/Card';
 import type { IDeed, IUnitRecord } from '../Deeds';
-import { DeedKind, GiftKind } from '../Deeds';
+import { DeedKind, GiftKind, recordUnit } from '../Deeds';
 
 // Track L (LLM bots), L4: what a deal is, and whether its terms are kept. A deal is table talk: the rules hold nobody to
 // it. What happens is judged from the players' deeds (../Deeds.ts) alone, so an undo takes a breach back with the deed, and a
@@ -99,6 +100,9 @@ export interface IDealMoment {
      * kept in time is nobody's fault.
      */
     hadChance: (term: IDealTerm) => boolean;
+
+    /** The action that was under way when the deal was struck, by number: what came of it is no attack on anyone */
+    underWay: number | null;
 }
 
 /** Whether a deed is an attack on the term's subject, or removes the unit it is about (or, of a player, any unit) */
@@ -106,7 +110,17 @@ function strikesAt(deed: IDeed, term: IDealTerm): boolean {
     if (deed.kind !== DeedKind.Attack && deed.kind !== DeedKind.Remove) {
         return false;
     }
-    return term.unit ? deed.unit?.uuid === term.unit.uuid : deed.to === term.player;
+    return term.unit ? isSameUnit(deed.unit, term.unit) : deed.to === term.player;
+}
+
+/** Whether two records are of one unit. Nobody tells a player's Battle Droids apart: a word about one is about them all. */
+function isSameUnit(one: IUnitRecord | undefined, other: IUnitRecord | undefined): boolean {
+    return one?.uuid === other?.uuid || (!!one?.isToken && !!other?.isToken && one.title === other.title && one.controllerId === other.controllerId);
+}
+
+/** Whether a card in play is the unit a term is about */
+export function isUnitMeant(unit: IUnitRecord, card: Card): boolean {
+    return card.uuid === unit.uuid || isSameUnit(unit, recordUnit(card) ?? undefined);
 }
 
 /** Whether a deed is an honest try at keeping a term, though the unit to defeat may live */
@@ -121,7 +135,7 @@ export function settleTerm(term: IDealTerm, deed: IDeed): TermState.Kept | TermS
     }
     switch (term.kind) {
         case DealTermKind.NoAttack:
-            return strikesAt(deed, term) ? TermState.Broken : null;
+            return strikesAt(deed, term) && (deed.kind === DeedKind.Attack || deed.inOwnAction) ? TermState.Broken : null;
         case DealTermKind.Attack:
             return strikesAt(deed, term) ? TermState.Kept : null;
         case DealTermKind.Defeat:
@@ -158,6 +172,9 @@ export function judgeDeal(terms: readonly IDealTerm[], deeds: readonly IDeed[], 
                 continue;
             }
             const settled = settleTerm(term, deed);
+            if (settled === TermState.Broken && term.kind === DealTermKind.NoAttack && deed.actionNumber === moment.underWay) {
+                continue;
+            }
             if (settled === TermState.Broken) {
                 standing.state = TermState.Broken;
                 breach = { by: term.by, term, deed };
@@ -171,7 +188,7 @@ export function judgeDeal(terms: readonly IDealTerm[], deeds: readonly IDeed[], 
                 }
             } else if (isAttempt(term, deed)) {
                 standing.tried = true;
-            } else if (deed.kind === DeedKind.Remove && term.unit && deed.unit?.uuid === term.unit.uuid) {
+            } else if (deed.kind === DeedKind.Remove && term.unit && !term.unit.isToken && deed.unit?.uuid === term.unit.uuid) {
                 // someone else has removed it
                 standing.state = term.kind === DealTermKind.NoAttack || standing.tried ? TermState.Kept : TermState.Lapsed;
             }
@@ -211,6 +228,17 @@ export function judgeDeal(terms: readonly IDealTerm[], deeds: readonly IDeed[], 
     return { terms: standings, breach, isOver: unsettled().length === 0 };
 }
 
+/** Whether two terms promise the same */
+export function isSameTerm(one: IDealTerm, other: IDealTerm): boolean {
+    return one.by === other.by &&
+      one.kind === other.kind &&
+      one.player === other.player &&
+      isSameUnit(one.unit, other.unit) &&
+      one.gift === other.gift &&
+      one.afterGift === other.afterGift &&
+      one.lastRound === other.lastRound;
+}
+
 /** Whether two promises of the same player can't both be kept */
 export function isContradiction(one: IDealTerm, other: IDealTerm): boolean {
     if (one.by !== other.by) {
@@ -224,7 +252,7 @@ export function isContradiction(one: IDealTerm, other: IDealTerm): boolean {
         return false;
     }
     if (peace.unit) {
-        return war.unit?.uuid === peace.unit.uuid;
+        return isSameUnit(war.unit, peace.unit);
     }
     return war.player === peace.player;
 }
@@ -238,8 +266,9 @@ export interface IDealNames {
 /** A term in words: "K-2SO won't attack Alice's Rey" */
 export function describeTerm(term: IDealTerm, names: IDealNames): string {
     const by = names.player(term.by);
+    const everyToken = term.kind === DealTermKind.NoAttack && term.unit?.isToken;
     const subject = term.unit
-        ? `${possessive(names.player(term.player))} ${names.unit?.(term.unit) ?? term.unit.title}`
+        ? `${possessive(names.player(term.player))} ${names.unit?.(term.unit) ?? `${term.unit.title}${everyToken ? 's' : ''}`}`
         : names.player(term.player);
     const condition = term.afterGift ? ', once the gift has come' : '';
     switch (term.kind) {

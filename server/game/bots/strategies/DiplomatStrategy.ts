@@ -44,8 +44,8 @@ export class DiplomatStrategy extends HardStrategy {
     private readonly source: IStanceSource | null;
     private readonly stanceWeights: Readonly<IStanceWeights>;
 
-    /** The {@link DealKeeper.version} it chose its action by, and that action's number */
-    private planned = { version: -1, actionNumber: -1 };
+    /** The {@link DealKeeper.version} it chose its action by */
+    private plannedVersion = -1;
 
     public constructor(source: IStanceSource | null, options: IDiplomatStrategyOptions = {}) {
         super(options);
@@ -70,7 +70,7 @@ export class DiplomatStrategy extends HardStrategy {
 
     private notePlan(context: IBotDecisionContext): void {
         if (this.isActionWindow(context)) {
-            this.planned = { version: this.source?.dealKeeper?.version ?? -1, actionNumber: context.game.actionNumber };
+            this.plannedVersion = this.source?.dealKeeper?.version ?? -1;
         }
     }
 
@@ -95,19 +95,15 @@ export class DiplomatStrategy extends HardStrategy {
     /** A deal struck since it chose its action may rule out what it meant to do with it */
     protected override answerFollowUp(choices: IBotChoice[], context: IBotDecisionContext): IBotChoice {
         const dealKeeper = this.source?.dealKeeper;
-        if (dealKeeper && dealKeeper.version !== this.planned.version) {
+        if (dealKeeper && dealKeeper.version !== this.plannedVersion) {
             this.plan = [];
             this.taking = null;
         }
         return super.answerFollowUp(choices, context);
     }
 
-    protected override unplannedAnswers(choices: IBotChoice[], context: IBotDecisionContext): IBotChoice[] {
-        const dealKeeper = this.source?.dealKeeper;
-        if (!dealKeeper || (this.taking && this.planned.actionNumber === context.game.actionNumber && dealKeeper.breaksDeal(this.taking))) {
-            // it has made up its mind to break its word with this action
-            return choices;
-        }
-        return dealKeeper.honestAnswers(choices);
+    protected override unplannedAnswers(choices: IBotChoice[], _context: IBotDecisionContext): IBotChoice[] {
+        // if it has made up its mind to break its word, the answer that does so is in its plan
+        return this.source?.dealKeeper?.honestAnswers(choices) ?? choices;
     }
 }

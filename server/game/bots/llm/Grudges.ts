@@ -44,15 +44,17 @@ export function kindnessOf(deed: IDeed): number {
     return deed.kind === DeedKind.Gift ? giftValues[deed.gift] * (deed.amount ?? 1) : 0;
 }
 
-/** Whoever has the most base HP alone, the one who would win now: null when it is shared, and in a team game */
+/** Base HP ahead of everyone else that makes a lead: a point or two is nobody's */
+const LEAD_MARGIN = 3;
+
+/** Whoever is well ahead of everyone else in base HP, the one who would win now: null when nobody is, and in a team game */
 export function soleLeader(game: Game): Player | null {
     if (game.isTeamGame) {
         return null;
     }
     const view = new BotBoardView(game, game.getPlayers()[0]);
-    const highest = view.highestBaseHp(view.activePlayers);
-    const leaders = view.activePlayers.filter((player) => view.baseHp(player) === highest);
-    return leaders.length === 1 ? leaders[0] : null;
+    const [first, second] = [...view.activePlayers].sort((a, b) => view.baseHp(b) - view.baseHp(a));
+    return second && view.baseHp(first) - view.baseHp(second) >= LEAD_MARGIN ? first : null;
 }
 
 /** How ill a bot thinks of another player, in points: below 0 when they have done it more good than harm */

@@ -7,6 +7,11 @@ import { KeywordName, ZoneName } from '../core/Constants';
 /** Below this much base HP a player is close to being eliminated, which starts the end of a Twin Suns game (CR 12.7.1) */
 export const LOW_BASE_HP = 6;
 
+/** Whether a player is choosing their next action: no action is being played out */
+export function isActionWindowOpen(game: Game): boolean {
+    return game.currentActionWindow != null && game.getCurrentOpenPrompt() === game.currentActionWindow;
+}
+
 /**
  * What a bot may know about the game (roadmap Track B): everything a player sees on the table, plus its own hand and
  * the cards its prompt shows it. Strategies read the game only through this, so they never see hidden information:

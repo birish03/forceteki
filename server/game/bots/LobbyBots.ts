@@ -96,7 +96,7 @@ export class LobbyBotDriver {
     /** How long a bot waits before each move, so that its moves can be followed at the table */
     public static readonly MoveDelayMs = 800;
 
-    /** For so long after a bot has said something to a person, a line of theirs that names nobody is taken as an answer to it */
+    /** For so long after a bot has said something to a person, a line of theirs that names nobody goes to that bot */
     public static readonly ConversationMs = 90_000;
 
     /** Answers to one prompt after which a bot gives up and concedes (the self-play runs never needed more than a few) */
@@ -217,7 +217,7 @@ export class LobbyBotDriver {
 
         const conversation = this.conversations.get(from);
         if (conversation && this.scheduler.now() - conversation.at < LobbyBotDriver.ConversationMs) {
-            conversation.diplomat.hear({ from, text, to: conversation.diplomat.playerId });
+            conversation.diplomat.hear({ from, text, to: null, mayBeReply: true });
             return;
         }
         this.diplomats[this.nextListener % this.diplomats.length].hear({ from, text, to: null });

@@ -1,5 +1,7 @@
 import type { Card } from '../../core/card/Card';
 import type { Player } from '../../core/Player';
+import type { IButtonWithSourceCard } from '../../core/gameSteps/PromptInterfaces';
+import { TextHelper } from '../../core/utils/TextHelper';
 import { BotBoardView } from '../BotBoardView';
 import type { IBotChoice } from '../BotChoices';
 import { BotChoiceKind } from '../BotChoices';
@@ -8,7 +10,7 @@ import type { ITry, ITryJudge } from '../strategies/HardStrategy';
 import type { DealLedger } from './DealLedger';
 import { weighPromises } from './DealLedger';
 import type { IDealTerm } from './Deals';
-import { DealTermKind } from './Deals';
+import { DealTermKind, isUnitMeant } from './Deals';
 import type { IBotPersona } from './Personas';
 import { BetrayalRule } from './Personas';
 
@@ -57,9 +59,10 @@ export class DealKeeper implements ITryJudge {
         return paying.length > 0 ? paying : faithful;
     }
 
-    /** Whether an action goes back on the bot's word */
-    public breaksDeal(attempt: ITry): boolean {
-        return weighPromises(this.ledger.myPromises, attempt.deeds).breaks > 0;
+    /** It looks on until it has found a move that keeps its word: passing does, if nothing else */
+    public hasEnough(tries: readonly ITry[]): boolean {
+        const promises = this.ledger.myPromises;
+        return promises.length === 0 || tries.some((attempt) => weighPromises(promises, attempt.deeds).breaks === 0);
     }
 
     public rankAnswer(cardUuid: string): number {
@@ -69,7 +72,8 @@ export class DealKeeper implements ITryJudge {
         }
         const about = this.ledger.myPromises.filter(({ term }) => isAbout(term, card));
         if (about.some(({ term }) => term.kind === DealTermKind.NoAttack)) {
-            return -1;
+            // a bot that may break its word wants to know what it would gain
+            return this.persona.betrayal === BetrayalRule.WinsOrBigGain ? 0 : -1;
         }
         return about.some(({ term }) => term.kind !== DealTermKind.ChoosePlayer) ? 1 : 0;
     }
@@ -83,7 +87,21 @@ export class DealKeeper implements ITryJudge {
         if (promises.length === 0) {
             return choices;
         }
-        return this.promisedPlayer(choices, promises) ?? this.withoutSpared(choices, promises);
+        return this.promisedPlayer(choices, promises) ?? this.withoutSpared(this.withoutForcedAmbush(choices, promises), promises);
+    }
+
+    /** An Ambush has to attack once it is triggered: it is passed up while all it could attack are to be left alone */
+    private withoutForcedAmbush(choices: IBotChoice[], promises: readonly IDealTerm[]): IBotChoice[] {
+        const view = new BotBoardView(this.player.game, this.player);
+        const spared = promises.filter((term) => term.kind === DealTermKind.NoAttack);
+        const buttons = (this.player.currentPrompt().buttons ?? []) as IButtonWithSourceCard[];
+        const forced = buttons.filter(({ text, label, sourceCard }) => {
+            const unit = (label ?? text).startsWith(TextHelper.Ambush) && sourceCard ? view.visibleCard(sourceCard.uuid) : null;
+            const targets = unit?.isUnit() ? view.likelyAttackTargets(unit).filter((target) => target.isUnit()) : [];
+            return targets.length > 0 && targets.every((target) => spared.some((term) => isAbout(term, target)));
+        });
+        const rest = choices.filter((choice) => !forced.some(({ arg }) => arg === choice.command.args[0]));
+        return rest.some((choice) => !choice.isCancel) ? rest : choices;
     }
 
     /** At a prompt that chooses players, the button of the one it promised to choose: null at any other */
@@ -116,7 +134,7 @@ export class DealKeeper implements ITryJudge {
 /** Whether a term is about a card: the unit it names, or any unit or the base of the player it names */
 function isAbout(term: IDealTerm, card: Card): boolean {
     if (term.unit) {
-        return card.uuid === term.unit.uuid;
+        return isUnitMeant(term.unit, card);
     }
     return card.controller.id === term.player && (card.isUnit() || card.isBase());
 }

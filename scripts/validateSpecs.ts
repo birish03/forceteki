@@ -71,6 +71,7 @@ const gameGroupExemptions: IGameGroupExemption[] = [
     { pattern: 'server/core/event/EventWindow.spec.ts', reason: 'engine unit test of event windows' },
     { pattern: 'scenarios/Bots/SelfPlay.spec.ts', reason: 'whole bot games, which build their own Game as the self-play runner does' },
     { pattern: 'scenarios/Bots/BotDecks.spec.ts', reason: 'the decks a bot gets, chosen and validated before there is a game' },
+    { pattern: 'scenarios/Bots/Deals.spec.ts', reason: 'what a bot\'s deal holds anyone to, judged from deeds written out by hand' },
     { pattern: 'scenarios/Bots/PromptSet.spec.ts', reason: 'prompts read from whole bot games, which build their own Game as the self-play runner does' },
 ];
 

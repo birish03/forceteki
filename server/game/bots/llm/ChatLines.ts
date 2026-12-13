@@ -104,8 +104,8 @@ export function cleanChatLine(line: string, table: ITableDescription, ownName: s
     text = text.replace(ownPrefix, '').replace(/^["“](.*)["”]$/, '$1')
         .trim();
 
-    // nobody else sees the handles: "P2 Alice" and "P2" are Alice, "U3 Rey" and "U3" are Rey
-    text = text.replace(/\b(?:P\d|[ULH]\d{1,2})\b(?:[’']s)?/g, (handle, at: number, whole: string) => {
+    // nobody else sees the handles: "P2 Alice" and "P2" are Alice, "U3 Rey" and "U3" are Rey. But "L3-37" is no leader
+    text = text.replace(/\b(?:P\d|[ULH]\d{1,2})\b(?!-\d)(?:[’']s)?/g, (handle, at: number, whole: string) => {
         const owns = (/[’']s$/).test(handle);
         const key = handle.replace(/[’']s$/, '');
         if (key.startsWith('H') && cards.has(key)) {
@@ -116,8 +116,22 @@ export function cleanChatLine(line: string, table: ITableDescription, ownName: s
             return handle;
         }
         const rest = whole.slice(at + handle.length).trimStart();
+        if (!rest.startsWith(name) && [...players.values()].some((player) => player.name.startsWith(`${key}-`))) {
+            // short for someone at the table: L3 for L3-37
+            return handle;
+        }
         return !owns && rest.startsWith(name) ? '' : `${name}${owns ? '\'s' : ''}`;
-    }).replace(/\(\s*\)/g, '')
+    });
+    // "Alice: you are in my way" would read as if Alice had said it
+    const addressed = [...players.values()].map(({ name }) => name).find((name) => text.startsWith(`${name}:`));
+    if (addressed) {
+        text = `${addressed}. ${text.slice(addressed.length + 1).trimStart()}`;
+    }
+    for (const title of secretTitles(table)) {
+        text = text.replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:(?:my|the|a|an)\\s+)?${escapeRegExp(title)}(?![\\p{L}\\p{N}])`, 'giu'), 'a card in my hand');
+    }
+    text = text.replace(/(?<=^|[.!?]\s)a(?= card in my hand)/g, 'A')
+        .replace(/\(\s*\)/g, '')
         .replace(/\s+([,.!?;:])/g, '$1')
         .replace(/\s{2,}/g, ' ')
         .trim();
@@ -126,6 +140,13 @@ export function cleanChatLine(line: string, table: ITableDescription, ownName: s
         text = shorten(text, MAX_CHAT_REPLY_LENGTH);
     }
     return (/[\p{L}\p{N}]/u).test(text) && !userOrLobbyNameContainsProfanity(text) ? text : null;
+}
+
+/** The names of the cards only the bot knows of: those in its hand, unless one of that name is on the table too */
+function secretTitles({ handles }: ITableDescription): string[] {
+    const titles = (inHand: boolean) => [...handles.cards].filter(([handle]) => handle.startsWith('H') === inHand).map(([, card]) => card.title);
+    const onTable = new Set(titles(false));
+    return [...new Set(titles(true))].filter((title) => !onTable.has(title));
 }
 
 /** Cuts a line at the end of a sentence if that leaves enough of it, else at a word */

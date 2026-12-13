@@ -1,7 +1,7 @@
 import type { IDeed, IUnitRecord } from '../../../server/game/bots/Deeds';
 import { DeedKind, GiftKind } from '../../../server/game/bots/Deeds';
 import type { IDealTerm } from '../../../server/game/bots/llm/Deals';
-import { DealTermKind, describeTerm, isContradiction, judgeDeal, TermState } from '../../../server/game/bots/llm/Deals';
+import { DealTermKind, describeTerm, isContradiction, isSameTerm, judgeDeal, TermState } from '../../../server/game/bots/llm/Deals';
 
 // Track L (LLM bots), L4: whether a deal is kept, judged from what the players do
 describe('A bot\'s deal', function () {
@@ -11,8 +11,8 @@ describe('A bot\'s deal', function () {
     const term = (by: string, kind: DealTermKind, about: Partial<IDealTerm> & { player: string }): IDealTerm => ({ by, kind, afterGift: false, lastRound: 3, ...about });
     const deed = (by: string, kind: DeedKind, to: string, rest: Partial<IDeed> = {}): IDeed => ({ eventId: 1, roundNumber: 3, actionNumber: 1, by, kind, to, ...rest });
 
-    const inRound3 = { lastRoundOver: 2, hadChance: () => false };
-    const afterRound3 = { lastRoundOver: 3, hadChance: () => false };
+    const inRound3 = { lastRoundOver: 2, hadChance: () => false, underWay: null as number | null };
+    const afterRound3 = { lastRoundOver: 3, hadChance: () => false, underWay: null as number | null };
     const statesOf = (terms: IDealTerm[], deeds: IDeed[], moment = inRound3) => judgeDeal(terms, deeds, moment).terms.map(({ state }) => state);
 
     describe('to leave someone alone', function () {
@@ -31,7 +31,7 @@ describe('A bot\'s deal', function () {
 
         for (const [how, breach] of [
             ['an attack', deed('alice', DeedKind.Attack, 'bot')],
-            ['a card that removes a unit', deed('alice', DeedKind.Remove, 'bot', { unit: maul })],
+            ['a card that removes a unit', deed('alice', DeedKind.Remove, 'bot', { unit: maul, inOwnAction: true })],
         ] as const) {
             it(`is broken by ${how}, and then the other owes nothing more`, function () {
                 const standing = judgeDeal(truce, [breach, deed('bot', DeedKind.Attack, 'alice')], inRound3);
@@ -40,6 +40,14 @@ describe('A bot\'s deal', function () {
                 expect(standing.isOver).toBeTrue();
             });
         }
+
+        it('is not broken by a card of theirs that goes off in someone else\'s action, nor by what was under way when it was struck', function () {
+            expect(statesOf(truce, [deed('alice', DeedKind.Remove, 'bot', { unit: maul, inOwnAction: false })])).toEqual([TermState.Open, TermState.Open]);
+
+            const attacks = [deed('alice', DeedKind.Attack, 'bot', { actionNumber: 7 }), deed('alice', DeedKind.Attack, 'bot', { actionNumber: 10 })];
+            expect(statesOf(truce, attacks.slice(0, 1), { ...inRound3, underWay: 7 })).toEqual([TermState.Open, TermState.Open]);
+            expect(statesOf(truce, attacks, { ...inRound3, underWay: 7 })).toEqual([TermState.Lapsed, TermState.Broken]);
+        });
 
         it('is not broken by what happens after its last round', function () {
             expect(statesOf(truce, [deed('bot', DeedKind.Attack, 'alice', { roundNumber: 4 })], { ...afterRound3, lastRoundOver: 4 })).toEqual([TermState.Kept, TermState.Kept]);
@@ -53,10 +61,21 @@ describe('A bot\'s deal', function () {
         });
     });
 
+    it('about a token covers all its player has of that name, which nobody tells apart', function () {
+        const droid = (uuid: string, controllerId = 'alice'): IUnitRecord => ({ uuid, title: 'Battle Droid', controllerId, value: 2, isToken: true });
+        const spareDroid = term('bot', DealTermKind.NoAttack, { player: 'alice', unit: droid('droid-1') });
+
+        expect(statesOf([spareDroid], [deed('bot', DeedKind.Attack, 'alice', { unit: droid('droid-2') })])).toEqual([TermState.Broken]);
+        expect(statesOf([spareDroid], [deed('bot', DeedKind.Attack, 'ben', { unit: droid('droid-3', 'ben') })])).toEqual([TermState.Open]);
+        expect(statesOf([spareDroid], [deed('ben', DeedKind.Remove, 'alice', { unit: droid('droid-1') })])).toEqual([TermState.Open]);
+        expect(isSameTerm(spareDroid, { ...spareDroid, unit: droid('droid-2') })).toBeTrue();
+        expect(describeTerm(spareDroid, { player: (id) => id })).toBe('bot won\'t attack alice\'s Battle Droids');
+    });
+
     describe('to go after someone', function () {
         const attackBen = [term('bot', DealTermKind.Attack, { player: 'ben' })];
         const killMaul = [term('bot', DealTermKind.Defeat, { player: 'ben', unit: maul })];
-        const hadChance = { lastRoundOver: 3, hadChance: () => true };
+        const hadChance = { lastRoundOver: 3, hadChance: () => true, underWay: null as number | null };
 
         it('is kept by the attack, or for a unit to kill, by its end', function () {
             expect(statesOf(attackBen, [deed('bot', DeedKind.Attack, 'ben')])).toEqual([TermState.Kept]);
@@ -94,7 +113,7 @@ describe('A bot\'s deal', function () {
         });
 
         it('comes to nothing, with nobody to blame, when the gift never comes', function () {
-            const standing = judgeDeal(shieldForKill, [], { lastRoundOver: 3, hadChance: () => true });
+            const standing = judgeDeal(shieldForKill, [], { lastRoundOver: 3, hadChance: () => true, underWay: null });
             expect(standing.terms.map(({ state }) => state)).toEqual([TermState.Lapsed, TermState.Lapsed]);
             expect(standing.breach).toBeNull();
         });

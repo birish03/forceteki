@@ -71,9 +71,23 @@ describe('The bots\' chat lines', function () {
             expect(clean('K-2SO (bot): "P2 player2, your U1 is in my way."'.replace('U1', wampa))).toBe('player2, your Wampa is in my way.');
             expect(clean(`P3's base is open, and ${wampa} Wampa is big.`)).toBe('player3\'s base is open, and Wampa is big.');
             expect(clean(`I hold ${vanquish} for you.`)).toBe('I hold a card in my hand for you.');
+            expect(clean('My Vanquish waits for that Wampa.')).toBe('A card in my hand waits for that Wampa.');
             expect(clean('"Deal."')).toBe('Deal.');
+            expect(clean('player2: Your word is noted.')).toBe('player2. Your word is noted.');
             expect(clean('Keep {your} <b>word</b>.')).toBe('Keep your bword/b.');
             expect(clean('  " "  ')).toBeNull();
+        });
+
+        it('keep the name of L3-37, which starts as a leader\'s handle does', async function () {
+            const table = await tableAsync();
+            const leader = table.handles.cards.get('L3').title;
+            const clean = (line: string) => cleanChatLine(line, table, 'K-2SO');
+            expect(clean('Alice, take out L3-37\'s Gauntlet before L3 is deployed.')).toBe(`Alice, take out L3-37's Gauntlet before ${leader} is deployed.`);
+
+            const players = new Map([...table.handles.players, ['P3', { name: 'L3-37 (bot)' } as any]]);
+            const withL337 = { ...table, handles: { ...table.handles, players } };
+            expect(cleanChatLine('L3 wants a truce.', withL337, 'K-2SO')).toBe('L3 wants a truce.');
+            expect(cleanChatLine(`L3 ${leader} is next.`, withL337, 'K-2SO')).toBe(`${leader} is next.`);
         });
 
         it('are cut at the end of a sentence when they go on too long', async function () {

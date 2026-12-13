@@ -89,7 +89,7 @@ describe('A bot\'s table talk', function () {
                 expect(said).toEqual([{ text: `Agreed. [Deal, to the end of round ${round}: player1 won't attack player2; player2 won't attack player1]`, to: 'player2' }]);
                 expect(deals()).toEqual([`[Deal, to the end of round ${round}: player1 won't attack player2; player2 won't attack player1]`]);
                 const onWampa = { path: [], score: 0, deeds: [{ eventId: 1, roundNumber: round, actionNumber: 1, kind: 'attack', by: context.player1.player.id, to: context.player2.player.id }] };
-                expect(diplomat.dealKeeper.breaksDeal(onWampa as any)).toBeTrue();
+                expect(diplomat.dealKeeper.hasEnough([onWampa as any])).toBeFalse();
             });
 
             it('makes an offer of its own, and has a deal when the other says yes to it', async function () {
@@ -109,6 +109,36 @@ describe('A bot\'s table talk', function () {
                 expect(deals().length).toBe(1);
             });
 
+            it('may spare a leader not yet deployed', async function () {
+                await setupTableAsync();
+                const { hear, answerAsync, deals, lastAsked } = seatBot();
+                hear('Leave my leader alone.');
+                const [, leader, title] = (/^P2 player2[^\n]*: base[^]*?(L\d+) leader ([^,]+),/m).exec(lastAsked());
+                await answerAsync({ decision: NegotiationDecision.Accept, terms: [term('P1', leader)], reply: 'Fine.' });
+                expect(deals()).toEqual([jasmine.stringContaining(`player1 won't attack player2's ${title}`)]);
+            });
+
+            it('makes no deal of a threat', async function () {
+                await setupTableAsync();
+                const { hear, answerAsync, said, deals } = seatBot();
+                hear('Attack me again and I come for you.');
+                await answerAsync({ decision: NegotiationDecision.Counter, terms: [term('P1', 'P2', { kind: DealTermKind.Attack }), term('P2', 'P1')], reply: 'Try me.' });
+                expect(said).toEqual([{ text: 'Try me.', to: 'player2' }]);
+                expect(deals()).toEqual([]);
+            });
+
+            it('waits for the gift whichever of the two promises the model marks', async function () {
+                await setupTableAsync();
+                const { hear, answerAsync, deals } = seatBot();
+                hear('If I shield your AT-ST, will you kill player3\'s guard?');
+                await answerAsync({
+                    decision: NegotiationDecision.Accept,
+                    terms: [term('P2', 'P1', { kind: DealTermKind.Give, gift: GiftKind.Shield, afterGift: true }), term('P1', 'U3', { kind: DealTermKind.Defeat })],
+                    reply: 'Deal.',
+                });
+                expect(deals()).toEqual([jasmine.stringMatching(/player2 will give a Shield to player1; player1 will go for the kill on player3's Consular Security Force, once the gift has come\]$/)]);
+            });
+
             it('turns down, itself, a deal that goes against one it has', async function () {
                 await setupTableAsync();
                 const { hear, answerAsync, said, deals } = seatBot();
@@ -125,11 +155,37 @@ describe('A bot\'s table talk', function () {
             it('may agree to something else with the same player, which replaces what they had', async function () {
                 await setupTableAsync();
                 const { hear, answerAsync, deals } = seatBot();
-                hear('Truce?');
+                hear('Leave player3 alone for now.');
+                await answerAsync({ decision: NegotiationDecision.Accept, terms: [term('P1', 'P3')], reply: 'Fine.' });
+                hear('Actually, hit player3 and we have a truce.');
+                await answerAsync({ decision: NegotiationDecision.Accept, terms: [term('P1', 'P3', { kind: DealTermKind.Attack }), ...truce], reply: 'Make up your mind.' });
+                expect(deals()).toEqual([jasmine.stringMatching(/player1 will attack player3; player1 won't attack player2; player2 won't attack player1\]$/)]);
+            });
+
+            it('spares the other\'s unit when the model has missed the "don\'t" in what they ask', async function () {
+                await setupTableAsync();
+                const { hear, answerAsync, deals } = seatBot();
+                hear('Don\'t kill my Wampa and I leave you alone.');
+                await answerAsync({ decision: NegotiationDecision.Accept, terms: [term('P1', 'U2', { kind: DealTermKind.Defeat }), term('P2', 'P1')], reply: 'Agreed.' });
+                expect(deals()).toEqual([jasmine.stringMatching(/player1 won't attack player2's Wampa; player2 won't attack player1\]$/)]);
+            });
+
+            it('knows an answer to what it has asked, without its name in it', async function () {
+                await setupTableAsync();
+                const { diplomat, client, hear, answerAsync, said, deals } = seatBot();
+                const { context } = contextRef;
+                const reply = (text: string) => diplomat.hear({ from: context.player2.player.id, text, to: null, mayBeReply: true });
+
+                hear('Deal?');
+                await answerAsync({ decision: NegotiationDecision.Clarify, reply: 'State your terms.' });
+                reply('You leave me alone and I leave you alone');
                 await answerAsync(accept);
-                hear('Actually, kill my Wampa, I have a plan.');
-                await answerAsync({ decision: NegotiationDecision.Accept, terms: [term('P1', 'U2', { kind: DealTermKind.Defeat })], reply: 'Strange, but fine.' });
-                expect(deals()).toEqual([jasmine.stringMatching(/player1 will go for the kill on player2's Wampa\]$/)]);
+                expect(said.length).toBe(2);
+                expect(deals().length).toBe(1);
+
+                // it has asked for nothing now: that was only talk, which its temper lets go by
+                reply('lol');
+                expect(client.requests.length).toBe(2);
             });
 
             it('can call a deal off when the other asks', async function () {
@@ -176,7 +232,7 @@ describe('A bot\'s table talk', function () {
                 expect(said).toEqual([{ text: 'I can hear you.', to: 'player2' }]);
                 expect(deals()).toEqual([]);
 
-                hear('gg', 'player2', null);
+                hear('gg?', 'player2', null);
                 await answerAsync({ to: WHOLE_TABLE, decision: NegotiationDecision.Ignore, reply: '' });
                 expect(said.length).toBe(1);
             });
@@ -222,6 +278,35 @@ describe('A bot\'s table talk', function () {
                 hear('Truce?', 'player3');
                 await answerAsync({});
                 expect(client.lastRequest.request.schema.safeParse({ understood: '', from: 'P3', to: 'P1', decision: NegotiationDecision.Accept, terms: [], reply: 'Yes.' }).success).toBeTrue();
+            });
+
+            it('is L3-37, with a player who has broken two', async function () {
+                await setupTableAsync();
+                const { context } = contextRef;
+                // nobody leads
+                context.setDamage(context.p2Base, 15);
+                const { client, diplomat, hear, answerAsync, lastAsked } = seatBot(BotPersonaName.L337);
+                const canAccept = () => client.lastRequest.request.schema.safeParse({ understood: '', from: 'P2', to: 'P1', ...accept }).success;
+                for (const mayAccept of [true, true, false]) {
+                    hear('Truce?');
+                    expect(canAccept()).toBe(mayAccept);
+                    if (!mayAccept) {
+                        break;
+                    }
+                    await answerAsync(accept);
+                    if (context.player1.hasPrompt('Choose an action')) {
+                        context.player1.clickPrompt('Claim Initiative');
+                    }
+                    context.player2.clickCard(context.wampa);
+                    context.player2.clickCard(context.p1Base);
+                    diplomat.onStateChanged();
+                    await client.lastRequest.answerAsync({ say: 'Really?' });
+                    context.readyCard(context.wampa);
+                    if (context.player3.hasPrompt('Choose an action')) {
+                        context.player3.clickPrompt('Claim Blast');
+                    }
+                }
+                expect(lastAsked()).toContain('player2 has broken 2 deals with you');
             });
 
             it('is L3-37, with whoever leads: it drops the deal it has with them, before it makes another move', async function () {
@@ -407,6 +492,14 @@ describe('A bot\'s table talk', function () {
                 seat.hear('sure', 'player3');
                 await seat.answerAsync({ from: 'P3', decision: NegotiationDecision.Accept, reply: 'Solidarity!' });
                 expect(seat.deals()).toEqual([jasmine.stringMatching(/^\[Deal, .*player1 won't attack player3; player3 won't attack player1\]$/)]);
+            });
+
+            it('doesn\'t offer something for nothing', async function () {
+                await setupTableAsync();
+                const seat = seatBot(BotPersonaName.L337, { random: () => 0 });
+                await planAsync(seat);
+                await seat.client.lastRequest.answerAsync(plan({ to: 'P3', say: 'I leave you alone, player3.', terms: [term('P1', 'P3')] }));
+                expect(seat.said).toEqual([]);
             });
 
             it('asks for no proposal when the bot is not in the mood, or there is nobody to make one to', async function () {

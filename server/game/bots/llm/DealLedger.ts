@@ -1,10 +1,10 @@
 import { GameNotification, PhaseName } from '../../core/Constants';
 import type { Game } from '../../core/Game';
 import type { Player } from '../../core/Player';
-import { BotBoardView } from '../BotBoardView';
+import { BotBoardView, isActionWindowOpen } from '../BotBoardView';
 import { judgeAttack } from '../strategies/BotEvaluation';
 import type { IDealStanding, IDealTerm } from './Deals';
-import { DealExpiry, DealTermKind, isAttempt, isContradiction, judgeDeal, settleTerm, TermState } from './Deals';
+import { DealExpiry, DealTermKind, isAttempt, isContradiction, isSameTerm, isUnitMeant, judgeDeal, settleTerm, TermState } from './Deals';
 import type { DeedLog, IDeed } from '../Deeds';
 
 /** A deal between a bot and one other player */
@@ -17,6 +17,9 @@ export interface IDeal {
 
     /** The game as it was agreed ({@link Game.lastEventId}): what was done before it neither keeps nor breaks it */
     sinceEventId: number;
+
+    /** The number of the action that was being played out as it was agreed, if one was ({@link IDealMoment.underWay}) */
+    underWay: number | null;
 
     /** The round it was agreed in */
     roundNumber: number;
@@ -80,6 +83,10 @@ export class DealLedger {
         // the game's events are numbered afresh from here: what is done now counts, whenever the deal was agreed
         const { lastEventId } = this.game;
         for (const record of this.records) {
+            if (lastEventId < record.deal.sinceEventId) {
+                // that action is taken back, or is being done again
+                record.deal.underWay = null;
+            }
             record.deal.sinceEventId = Math.min(record.deal.sinceEventId, lastEventId);
             record.calledOffAt = record.calledOffAt === null ? null : Math.min(record.calledOffAt, lastEventId);
             for (const [term, eventId] of record.chances) {
@@ -113,12 +120,23 @@ export class DealLedger {
         return expiry === DealExpiry.NextRound ? current + 1 : current;
     }
 
+    /** Writes down a deal. One that says again what stands already is no new deal, and is left as it is */
     public agree(withPlayer: string, terms: readonly IDealTerm[]): IDeal {
+        // once a gift in it has come, the same again is for another gift
+        const standing = terms.length > 0 && this.active.find((other) => other.deal.withPlayer === withPlayer &&
+          other.standing.terms.every(({ state }) => state === TermState.Open || state === TermState.Waiting) &&
+          terms.every((term) => other.deal.terms.some((known) => isSameTerm(term, known))));
+        if (standing) {
+            this._offers.delete(withPlayer);
+            return standing.deal;
+        }
+
         const deal: IDeal = {
             id: this.records.length + 1,
             withPlayer,
             terms,
             sinceEventId: this.game.lastEventId,
+            underWay: this.game.currentPhase === PhaseName.Action && !isActionWindowOpen(this.game) ? this.game.actionNumber : null,
             roundNumber: this.game.roundNumber,
         };
         this.records.push({ deal, calledOffAt: null, chances: new Map(), told: null });
@@ -250,6 +268,7 @@ export class DealLedger {
         return judgeDeal(deal.terms, deeds, {
             lastRoundOver: calledOffAt === null ? this.lastRoundOver : 0,
             hadChance: (term) => chances.has(term),
+            underWay: deal.underWay,
         });
     }
 
@@ -269,7 +288,7 @@ function canDo(game: Game, player: Player, term: IDealTerm): boolean {
     return view.unitsOf(player)
         .filter((unit) => !unit.exhausted)
         .some((unit) => view.likelyAttackTargets(unit).some((target) => {
-            const isSubject = term.unit ? target.uuid === term.unit.uuid : target.controller.id === term.player;
+            const isSubject = term.unit ? isUnitMeant(term.unit, target) : target.controller.id === term.player;
             return isSubject && (term.kind === DealTermKind.Attack || judgeAttack(unit, target, view).defeatsTarget);
         }));
 }
