@@ -16,6 +16,96 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-13 — Session 19: two bugs, another player's Credit tokens and choosing 2 players
+
+The group reported two bugs. Pictures: `GALLERY.md`, 2026-12-13.
+
+### Done
+- **"Defeat a Credit token" could only take the player's own tokens** (Arvel Skeen). The engine already offered every
+  player's; the Twin Suns seat showed another player's credits only as a count, with nothing to click. The count is now
+  a Credits button that opens that player's tokens (`SeatInfo`, `usePilePopup(..., 'credits')`), lit while one of them
+  can be chosen. A four-player spec for Arvel Skeen, the `twin-suns-defeat-credit` control capture, and a client test.
+- **Choosing 2 players** (Count Dooku, Offering Aid's leader ability, and Chio Fain) offered one button per pair ("You and
+  IG-88 (bot)", ... six with four players). The user asked for each player by name, clicked to select, then a confirm.
+  `IPlayerTargetResolver` has a new `numPlayers` (MultiplePlayers mode): every player still in the game, teammates
+  included, listed as "You" and then by name; Done enabled once exactly that many are selected; Pass (for an optional
+  ability) and Cancel in the same prompt; with no more players than that (1v1), all of them without a prompt, as
+  before. `choicesForEachPairOfPlayers` is gone.
+- **The multi-select menu** (`HandlerMenuMultipleSelectionPrompt`) has a minimum, disables Done while the selection is
+  out of bounds, and takes extra buttons that end it (Pass, Cancel). Fixed on the way: deselecting a choice also dropped
+  every choice selected after it (Yoda, Old Master's prompt had this too).
+- **Bots** select players in such a menu one click at a time and then click Done (`togglePlayers` in
+  `RulesOfThumbStrategy`; Hard asks the same rules for follow-up prompts), rather than clicking the first button until
+  they fall back to random answers.
+- **Client:** a selected choice in a menu shows a check and `aria-pressed`. /BoardPreview can open the connected
+  player's menu prompt (`openPrompt`), for screenshots. The `twin-suns-choose-players` control capture and a client
+  test that walks it.
+
+### Found
+- "Choose any number of players" (Yoda, Old Master: `MultiplePlayers` without `numPlayers`) still lists only the player
+  and their opponents, so in 2v2 a teammate cannot be chosen (rulings R30 says they can). Left as it is; giving it
+  `numPlayers`'s list would change its labels ("Opponent: ...") as well.
+
+### Checked
+- Engine: the whole suite (11,351 specs) and the undo suite (9,654), 0 failures; eslint; validate-cards; validate-specs;
+  `capture-states --check`.
+- Client: lint, build, and 174 tests against this branch's states.
+
+### Next
+1. The group plays with the slow mode on (session 18's Next) and tries the two fixes.
+
+---
+
+## 2026-12-12 — Session 18: slow mode (beta) for following the bots (Phase 6)
+
+The group found the Hard bots too quick to follow: an IG-88 bot used its Leia leader to attack with two Rebel units,
+each attack triggering an ability, all in about a second, and everyone read back through the log. We mocked up ten
+ideas as an interactive page; the user chose three for a beta, each on its own switch until it is tuned, then to become
+one Slow mode switch. Plan and the choices: `ROADMAP.md`, Phase 6. Pictures: `GALLERY.md`, 2026-12-12.
+
+### Decided (user)
+- Keep **Bot's clicks**, **Numbers & marks** and **In order**. Only the lobby's host controls the slow mode, and only in
+  Twin Suns for now. Defaults: 1 s a click, 0.75 s more after damage.
+- Leave out the spotlight (hovering a card already shows it), a banner describing the action, a recap, and holding the
+  bots until a player clicks on. (The pill in the middle of the table is the player's own prompt, not an action banner.)
+- Arrows only as each player's own choice, under a new Accessibility area in the settings.
+
+### Done
+- **Engine:** the animation log records each attack (attacker and targets) and each damage's type (combat, overwhelm,
+  ability, …). Captures regenerated.
+- **Server:** the `slowMode` lobby setting (`server/gamenode/SlowMode.ts`), offered in a private Twin Suns lobby, changed
+  by the owner only, between games or during one; turning it on or off is told in the chat (the game log during a game).
+  While on, the bots wait `waitMs` before each move, and `pauseAfterDamageMs` more (plus a step for each further step of
+  damage, with in order on) after a move that dealt damage. `BotMoveWatch` records which cards each bot clicked and as
+  what, for cards everyone can see, and a Twin Suns game's states carry it all as `clarity`
+  (`{ actionNumber, slowMode, botPicks }`).
+- **Client:** the Twin Suns board's clarity layer (`Gameboard/TwinSunsBoard/clarity/`): it reads every game state the
+  socket receives, in order (`_utils/gameStateFeed.ts`), and draws the picks, the marks, the floating numbers, the damage
+  shown a step at a time, and the arrows. The host's controls are in the lobby and in the in-game settings; the arrows
+  in the new Accessibility tab (kept on the device). `NEXT_PUBLIC_TWIN_SUNS_CLARITY=off` turns all of it off on a server.
+
+### Found
+- The engine's `attackTargetingHighlightAttacker` never reaches a prompt (`CardTargetResolver` does not pass it on), so
+  the attacker is not highlighted while its target is chosen. `BotMoveWatch` reads the resolving attack instead. Left as
+  it is: a fix belongs upstream.
+- In Twin Suns a player cannot pass while a counter is unclaimed (the Pass button is disabled; they claim instead). Not a
+  bug, but a browser script has to claim first.
+- A live run caught two things the specs had not: past picks hidden early by the previous picks' timer, and "Defeated"
+  fading out with its unit. Both fixed, with tests.
+
+### Checked
+- Engine and server: the bot, animation and slow mode specs; the non-game suite (1,498, 0 failures); eslint;
+  validate-cards; validate-specs; `capture-states --check`.
+- Client: lint, build, and 170 tests against this branch's states (`npm run states -- --local ../forceteki`), including
+  the slow mode drawn on the Twin Suns attack capture.
+- Live, with three Hard bots (`tools/twin-suns-slow-mode.js`).
+
+### Next
+1. The group plays with the slow mode on and says which parts to keep and how long the waits should be.
+2. Then fold the kept parts into one Slow mode switch, and consider offering it beyond Twin Suns.
+
+---
+
 ## 2026-12-09 — Session 17: the tuned weights are the defaults, and Karabast's latest (Track B, B4.5)
 
 The user ran b12 overnight (1,800 games, Hard looking ahead) and sent its results; the pull requests from Session 16
@@ -91,6 +181,32 @@ The user ran b11 overnight (1,800 games, seated fairly) and sent its results. De
 - **What the score counts:** units valued by their text, not only their stats.
 - **Playtest Hard** with the group (now looking ahead) once the pull requests are merged and deployed; the odd moves
   they find become test positions.
+
+---
+
+## 2026-12-08 — Side session: brainstorm, beyond the private site (no code)
+
+The user asked for a planning session only, with no code changes: brainstorm, plan and reality-check the next ideas.
+- **The ideas:** bots in the 1v1 formats; a deck simulator ("Deck Lab"); sealed and draft with packs to open; going
+  public under our own name; paying its way legally.
+- **Where they live:** the new `BRAINSTORM.md`, with a reality check and a rough size for each, a suggested order and
+  the open questions. `ROADMAP.md` has a short pointer to it, "Beyond the private site".
+
+### Found while checking the ideas against the code
+- **1v1 bots.** Bots are kept to Twin Suns by one check, `Lobby.botsAllowed` → `formatUsesElimination`. `BotBoardView`
+  already works from a list of opponents. `SelfPlay` takes a format and a player count, but `scripts/bot-selfplay.js`
+  doesn't pass a format.
+- **Deck Lab.** `SelfPlay` already plays seeded games, rotates seats and reports win rates with an interval. A 1v1 game
+  hasn't been timed yet; the first spike should time one.
+- **Limited.** `SwuGameFormat.Limited` and its deck validation are upstream. Our card data has no rarity
+  (`fetchdata.js` keeps none), so packs need a script of our own that reads it from the card API.
+- **Legal posture.** Karabast's Terms call it "a free, non-commercial, open-source fan project designed for online
+  playtesting". FFG's community IP guidelines PDF couldn't be read: its host (`images-cdn.fantasyflightgames.com`) is
+  blocked here, so the user should read it.
+
+### Next
+- The user answers the open questions in `BRAINSTORM.md`. Ideas they decide on move into `ROADMAP.md` as phases.
+- The suggested first build is idea A (bots in 1v1), then Deck Lab D1 as a command-line tool.
 
 ---
 

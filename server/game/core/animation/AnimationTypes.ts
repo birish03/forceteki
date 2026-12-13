@@ -1,7 +1,9 @@
+import type { DamageType } from '../Constants';
 import type { Player } from '../Player';
 
 /** The kinds of animation record. Each value is the discriminant of one {@link AnimationRecord} member. */
 export enum AnimationKind {
+    Attack = 'attack',
     Damage = 'damage',
     Defeat = 'defeat',
 }
@@ -31,6 +33,9 @@ export interface IDamageAnimationRecord extends IAnimationRecordBase {
 
     /** Damage actually applied to the card. */
     amount: number;
+
+    /** What dealt it: combat (and overwhelm) damage from an attack, or an ability's */
+    damageType: DamageType;
 }
 
 export interface IDefeatAnimationRecord extends IAnimationRecordBase {
@@ -40,15 +45,28 @@ export interface IDefeatAnimationRecord extends IAnimationRecordBase {
     cardId: string;
 }
 
-export type AnimationRecord = IDamageAnimationRecord | IDefeatAnimationRecord;
+/** An attack, as it is declared: one card attacking one or more others */
+export interface IAttackAnimationRecord extends IAnimationRecordBase {
+    kind: AnimationKind.Attack;
+
+    /** uuid of the attacking unit. */
+    attackerId: string;
+
+    /** uuids of the units and bases it attacks. */
+    targetIds: string[];
+}
+
+export type AnimationRecord = IAttackAnimationRecord | IDamageAnimationRecord | IDefeatAnimationRecord;
 
 /** A record with its batch set, before the log assigns its seq. */
 export type AnimationRecordPreSeq =
+  | Omit<IAttackAnimationRecord, 'seq'>
   | Omit<IDamageAnimationRecord, 'seq'>
   | Omit<IDefeatAnimationRecord, 'seq'>;
 
 /** A record as a descriptor builds it, before the recorder sets its batch and seq. */
 export type AnimationRecordDraft =
+  | Omit<IAttackAnimationRecord, 'seq' | 'batch'>
   | Omit<IDamageAnimationRecord, 'seq' | 'batch'>
   | Omit<IDefeatAnimationRecord, 'seq' | 'batch'>;
 

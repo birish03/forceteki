@@ -81,6 +81,33 @@ describe('Yoda, Old Master', function() {
             });
         });
 
+        it('keeps the other choices when one is deselected', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    groundArena: ['yoda#old-master'],
+                    hand: ['vanquish']
+                },
+                player2: {
+                    groundArena: ['rogue-squadron-skirmisher']
+                }
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.yoda);
+            context.player1.clickCard(context.rogueSquadronSkirmisher);
+
+            context.player1.clickPrompt('You');
+            context.player1.clickPrompt('Opponent');
+            context.player1.clickPrompt('You');
+            expect(context.player1.currentPrompt().buttons.filter((button) => button.selected).map((button) => button.text)).toEqual(['Opponent']);
+            context.player1.clickDone();
+
+            expect(context.player1.hand.length).toBe(1);
+            expect(context.player2.hand.length).toBe(1);
+            expect(context.player2).toBeActivePlayer();
+        });
+
         it('should work with No Glory, Only Results', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',

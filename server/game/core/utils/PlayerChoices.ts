@@ -38,24 +38,6 @@ export function choicesForEachPlayer<TContext extends AbilityContext>(
     return Object.fromEntries(players.map((player) => [labelFor(player), effectFor(player)]));
 }
 
-/**
- * Select-prompt choices for "choose 2 players": one option per pair of players still in the game, the choosing player
- * included (e.g. "You and Leia", "Leia and Han"). With two players there is only the one pair, which the Select resolver
- * picks without asking, as a 1v1 game does.
- */
-export function choicesForEachPairOfPlayers<TContext extends AbilityContext>(
-    context: TContext,
-    effectFor: (players: Player[]) => GameSystem<TContext>
-): IChoicesInterface<TContext> {
-    const players = remainingPlayersFrom(context);
-    const nameOf = (player: Player) => (player === context.player ? 'You' : player.name);
-
-    const pairs: Player[][] = [];
-    players.forEach((first, index) => players.slice(index + 1).forEach((second) => pairs.push([first, second])));
-
-    return Object.fromEntries(pairs.map((pair) => [`${nameOf(pair[0])} and ${nameOf(pair[1])}`, effectFor(pair)]));
-}
-
 /** The players still in the game, starting with the choosing player and going round in turn order */
 function remainingPlayersFrom(context: AbilityContext): Player[] {
     return context.game.getPlayersInTurnOrder(context.player).filter((player) => !player.isEliminated);

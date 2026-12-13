@@ -13,6 +13,13 @@ export const premierBestOfOne: Readonly<IQueueFormatKey> = {
     gamesToWinMode: GamesToWinMode.BestOfOne,
 };
 
+/** Twin Suns, the format the fork's bots, teams and slow mode are for, with the unlimited card pool, best of one. */
+export const twinSunsBestOfOne: Readonly<IQueueFormatKey> = {
+    format: SwuGameFormat.TwinSuns,
+    cardPool: CardPool.Unlimited,
+    gamesToWinMode: GamesToWinMode.BestOfOne,
+};
+
 /** {@link premierBestOfOne}, played as a best-of-three set. */
 export const premierBestOfThree: Readonly<IQueueFormatKey> = {
     ...premierBestOfOne,

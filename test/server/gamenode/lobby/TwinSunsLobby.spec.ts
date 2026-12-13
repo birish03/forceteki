@@ -1,10 +1,9 @@
 import { CardPool, GamesToWinMode, RematchMode, SwuGameFormat } from '../../../../server/game/core/Constants';
 import { CommandRejectionReason, LobbyCommand } from '../../../../server/gamenode/SocketCommands';
+import { twinSunsBestOfOne } from '../../../helpers/server/MatchConfigs';
 import { serverIntegration } from '../../../helpers/server/ServerIntegrationHelper';
 import type { ServerTestHarness } from '../../../helpers/server/ServerTestHarness';
 import type { TestClient } from '../../../helpers/server/TestClient';
-
-const twinSunsBestOfOne = { format: SwuGameFormat.TwinSuns, cardPool: CardPool.Unlimited, gamesToWinMode: GamesToWinMode.BestOfOne };
 
 /**
  * Twin Suns lobbies seat 3 to 4 players: a fourth player can join, a fifth can't, and the owner can start once at

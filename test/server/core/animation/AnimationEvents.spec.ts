@@ -1,7 +1,7 @@
 import { AnimationRecorder } from '../../../../server/game/core/animation/AnimationRecorder';
 import { AnimationKind } from '../../../../server/game/core/animation/AnimationTypes';
 import type { IAnimationDescriptor } from '../../../../server/game/core/animation/AnimationTypes';
-import { EventName } from '../../../../server/game/core/Constants';
+import { DamageType, EventName } from '../../../../server/game/core/Constants';
 
 describe('Animation events', function() {
     integration(function (contextRef) {
@@ -83,6 +83,38 @@ describe('Animation events', function() {
                 expect(overwhelm.cardId).toBe(context.p2Base.uuid);
                 expect(overwhelm.amount).toBe(1);
                 expect(overwhelm.sourceCardIds).toEqual([context.wampa.uuid]);
+            });
+        });
+
+        describe('attack records', function() {
+            it('name the attacker and what it attacks, as the attack is declared, before its damage', function () {
+                const { context } = contextRef;
+                const before = context.getAnimationRecords().length;
+
+                context.player1.clickCard(context.wampa);
+                context.player1.clickCard(context.battlefieldMarine);
+
+                const records = context.getAnimationRecords(before);
+                const attacks = records.filter((record) => record.kind === AnimationKind.Attack);
+                expect(attacks.length).toBe(1);
+                expect(attacks[0].attackerId).toBe(context.wampa.uuid);
+                expect(attacks[0].targetIds).toEqual([context.battlefieldMarine.uuid]);
+
+                const firstDamage = records.find((record) => record.kind === AnimationKind.Damage);
+                expect(attacks[0].batch).toBeLessThan(firstDamage.batch);
+            });
+
+            it('say whether damage is combat or overwhelm damage', function () {
+                const { context } = contextRef;
+                const before = context.getAnimationRecords().length;
+
+                context.player1.clickCard(context.wampa);
+                context.player1.clickCard(context.battlefieldMarine);
+
+                const damage = context.getAnimationRecords(before)
+                    .filter((record) => record.kind === AnimationKind.Damage);
+                expect(damage.find((record) => record.cardId === context.battlefieldMarine.uuid).damageType).toBe(DamageType.Combat);
+                expect(damage.find((record) => record.cardId === context.p2Base.uuid).damageType).toBe(DamageType.Overwhelm);
             });
         });
 
@@ -248,6 +280,10 @@ describe('Animation events with a multi-target attack', function() {
             expect(toMaul.length).toBe(1);
             expect(toMaul[0].amount).toBe(6);
             expect(toMaul[0].sourceCardIds).toEqual(jasmine.arrayWithExactContents([context.wampa.uuid, context.battlefieldMarine.uuid]));
+
+            // the attack record names both units Maul attacks
+            const attack = context.getAnimationRecords(before).find((record) => record.kind === AnimationKind.Attack);
+            expect(attack.targetIds).toEqual(jasmine.arrayWithExactContents([context.wampa.uuid, context.battlefieldMarine.uuid]));
         });
     });
 });

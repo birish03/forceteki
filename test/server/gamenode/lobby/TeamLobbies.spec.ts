@@ -1,10 +1,9 @@
-import { CardPool, GamesToWinMode, SwuGameFormat } from '../../../../server/game/core/Constants';
+import { CardPool, SwuGameFormat } from '../../../../server/game/core/Constants';
 import { LobbySettingKeys } from '../../../../server/gamenode/SocketCommands';
+import { twinSunsBestOfOne } from '../../../helpers/server/MatchConfigs';
 import { serverIntegration } from '../../../helpers/server/ServerIntegrationHelper';
 import type { ServerTestHarness } from '../../../helpers/server/ServerTestHarness';
 import type { TestClient } from '../../../helpers/server/TestClient';
-
-const twinSunsBestOfOne = { format: SwuGameFormat.TwinSuns, cardPool: CardPool.Unlimited, gamesToWinMode: GamesToWinMode.BestOfOne };
 
 /**
  * 2v2 Twin Suns (the fork's house format, RULES.md "2v2 Twin Suns", T2 and T12): the owner of a private Twin Suns lobby

@@ -1,5 +1,47 @@
 describe('Arvel Skeen, Win and Walk away', function () {
     integration(function (contextRef) {
+        it('should defeat a Credit token of any player in a Twin Suns game', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['arvel-skeen#win-and-walk-away'],
+                    resources: 7,
+                    credits: 1,
+                },
+                player2: {
+                    credits: 1,
+                },
+                player3: {
+                    groundArena: ['battlefield-marine'],
+                    credits: 2,
+                },
+                player4: {
+                    credits: 1,
+                },
+            });
+
+            const { context } = contextRef;
+            const credits = [context.player1, context.player2, context.player3, context.player4]
+                .flatMap((player) => player.findCardsByName('credit'));
+            const [player3Credit] = context.player3.findCardsByName('credit');
+
+            context.player1.clickCard(context.arvelSkeen);
+            context.player1.clickPrompt('Pay costs without Credit tokens');
+
+            expect(context.player1).toBeAbleToSelectExactly(credits);
+            context.player1.clickCard(player3Credit);
+
+            expect(context.player1).toHavePrompt('Deal 1 damage to a unit or base');
+            context.player1.clickCard(context.battlefieldMarine);
+
+            expect(context.player1.credits).toBe(1);
+            expect(context.player2.credits).toBe(1);
+            expect(context.player3.credits).toBe(1);
+            expect(context.player4.credits).toBe(1);
+            expect(context.battlefieldMarine.damage).toBe(1);
+            expect(context.player2).toBeActivePlayer();
+        });
+
         it('should defeat a friendly Credit and deal 1 damage to Arvel when played', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',
