@@ -64,6 +64,12 @@ export interface ISelfPlayOptions {
      * (`scripts/bot-learn-unit-values.js`). Default false.
      */
     recordRoundEnds?: boolean;
+
+    /**
+     * Called whenever a seat's bot is about to choose an action in its action window, before it chooses: for reading real
+     * positions out of a game (the LLM bots' prompt set, `scripts/llm-bot-prompts.js`). Never during a simulation.
+     */
+    onActionWindow?: (game: Game, player: Player) => void;
 }
 
 
@@ -306,6 +312,9 @@ export async function runSelfPlayGameAsync(options: ISelfPlayOptions): Promise<I
             const started = performance.now();
             let choice: IBotChoice | null;
             try {
+                if (isActionWindow) {
+                    options.onActionWindow?.(game, bot.player);
+                }
                 choice = await bot.decideAsync(selfPlayThinking);
             } catch (error) {
                 // a bot that fails to decide is a crash too, reported with what led to it

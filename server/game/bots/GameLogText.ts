@@ -1,3 +1,4 @@
+import { Aspect } from '../core/Constants';
 import type { Game } from '../core/Game';
 
 /**
@@ -8,8 +9,38 @@ export function gameLogLines(game: Game): string[] {
     return game.gameChat.getGameLogMessages().map((entry) => {
         const message = entry.message;
         const content = message instanceof Object && 'alert' in message ? message.alert.message : message;
-        return textOf(content);
+        return plainText(textOf(content));
     });
+}
+
+/**
+ * The players' own chat messages as plain text, one line a message: `Name: message`. Every player at the table sees
+ * these, so a bot may read them (the LLM bots, Track L).
+ */
+export function chatLines(game: Game): string[] {
+    return game.gameChat.getPlayerChatMessages().map((entry) => {
+        const [sender, ...message] = Array.isArray(entry.message) ? entry.message : [entry.message];
+        return `${textOf(sender)}:${textOf(message)}`;
+    });
+}
+
+const aspectToken = new RegExp(`:(${Object.values(Aspect).join('|')}):`, 'g');
+
+/**
+ * Text as a person reads it, with the tokens the client draws as icons (TextHelper's `{keyword:restore:2}`,
+ * `{resource:2}`, `{trait:bounty-hunter}`, `:villainy:`) put back into words
+ */
+export function plainText(text: string): string {
+    return text
+        .replace(/\{keyword:([a-z-]+)(?::(\d+))?\}/g, (_token, keyword: string, amount?: string) => `${titleCase(keyword)}${amount ? ` ${amount}` : ''}`)
+        .replace(/\{resource:(\d+)\}/g, (_token, amount: string) => `${amount} resource${amount === '1' ? '' : 's'}`)
+        .replace(/\{trait:([a-z-]+)\}/g, (_token, trait: string) => titleCase(trait))
+        .replace(aspectToken, (_token, aspect: string) => titleCase(aspect));
+}
+
+function titleCase(name: string): string {
+    const words = name.split('-').map((word) => word.charAt(0).toUpperCase() + word.slice(1));
+    return words.join(' ');
 }
 
 function textOf(item: unknown): string {

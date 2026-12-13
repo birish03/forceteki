@@ -389,7 +389,8 @@ Bots fill empty seats and give solo practice. Neither we nor Karabast have any y
     comparison was tilted; self-play now seats each deal in another order, and the tuner needs a gain to beat chance.
   - **Learned unit values:** tried and left off. From 1,500 games the values are mostly noise (two halves of the games
     agree on them by 0.3); about four times the games would be needed, and they would still be Normal's.
-- **B5 (only if B4 disappoints).** An LLM choosing among the legal moves. Smarter at strategy, but slower and costs money per game.
+- **B5 became Track L** (below): rather than an LLM choosing every move, a local model advises Hard and does the table
+  talk.
 
 **Limits to expect.** Weak at long plans and table politics. Unusual cards (control swaps, rotations, Vermillion) are played poorly unless given hints.
 
@@ -397,6 +398,20 @@ Bots fill empty seats and give solo practice. Neither we nor Karabast have any y
 1. merge `main` into `ts/bots` one last time;
 2. run the full suites, the bot self-play run, and a live game with a bot;
 3. then merge to `main`. The code keeps `BOTS_ENABLED` off by default; the group's droplet turns it on in its `.env`.
+
+## Track L — LLM bots, "Diplomats" (decided 2026-12-13; plan and log in `TRACK-L-LLM-BOTS.md`)
+A fourth level after Hard, for Twin Suns. It talks in the table chat, makes and keeps deals (or breaks them, as its
+persona allows), and reads the card text. A model on the user's RTX 4070 advises from the background while Hard's
+search makes every move, so no move waits on the model. The host picks a persona as they would a difficulty: K-2SO keeps
+every deal, IG-88 breaks one for a win or a big gain, and L3-37 rallies the table against the leader. Table chat only,
+and with people only (bots don't negotiate with each other).
+- **L1. Foundations** (cloud). **Done 2026-12-13.** The model client, the table as text, personas, precon dossiers, and
+  the bake-off prompt set.
+- **L2. Model bake-off** (desktop). Pick a model by speed and judgement on the prompt set.
+- **L3. Silent strategist.** The model's plan biases Hard. Gate: at least as strong as Hard in self-play.
+- **L4. Table talk.** Chat, deals, broken promises, and the personas' betrayal rules.
+- **L5. Lobby and deploy.** The level in the lobby while the PC answers (over Tailscale), and Hard when it doesn't.
+- **L6. Playtest and tune.**
 
 ## Beyond the private site — under discussion (started 2026-12-08)
 The user's next ideas are being talked through in `BRAINSTORM.md`, with reality checks and open questions. Nothing there is decided. An idea moves here as a phase or track once the user decides it. The ideas are:

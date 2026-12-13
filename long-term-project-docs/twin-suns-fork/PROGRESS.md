@@ -16,6 +16,32 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-13 — Session 20: LLM bots, L1 foundations (Track L)
+
+The user decided on a fourth bot level, the "Diplomats". These bots talk and make deals in the table chat, read the
+card text, and run on a model on the user's RTX 4070. The plan, the decisions and this session's log are in
+`TRACK-L-LLM-BOTS.md`, and the ROADMAP has a Track L.
+
+### Done
+- **The model client:** OpenAI-compatible, giving JSON held to a schema, with a priority queue, timeouts, cancellation
+  and a health check. Its non-game spec has 18 specs.
+- **The table as text** for a bot's seat, built from `BotBoardView` only. A spec checks that no hidden card shows.
+  - `Card.printedText` gives a card's text.
+  - The game log now reads icon tokens as words.
+- **Data:** the three personas (K-2SO, IG-88, L3-37) and the four precon dossiers, all for the user to review.
+- **The bake-off:** `scripts/llm-bot-prompts.js` writes real prompts from self-play and scores a model's answers to
+  them.
+
+### Checked
+- eslint (whole repo), `validate-cards` and `validate-specs`.
+- The non-game suite (1,775 specs) and the whole game suite (11,680), 0 failures.
+
+### Next
+1. **Track L, L2**, on the user's desktop: run the model bake-off (`TRACK-L-LLM-BOTS.md`, "L2: the model bake-off").
+2. The group plays with the slow mode on (session 18's Next) and tries session 19's fixes.
+
+---
+
 ## 2026-12-13 — Session 19: two bugs, another player's Credit tokens and choosing 2 players
 
 The group reported two bugs. Pictures: `GALLERY.md`, 2026-12-13.
