@@ -199,12 +199,11 @@ export function judgeDeal(terms: readonly IDealTerm[], deeds: readonly IDeed[], 
         }
     }
 
-    // what has run out: first what is owed nothing for, then who failed to do what they said
-    for (const standing of unsettled()) {
+    // what has run out, gifts last: whether one is owed depends on what it was promised for
+    const isGift = ({ term }: ITermStanding) => term.kind === DealTermKind.Give;
+    const runOut = unsettled().filter(({ term }) => moment.lastRoundOver >= term.lastRound);
+    for (const standing of [...runOut.filter((one) => !isGift(one)), ...runOut.filter(isGift)]) {
         const { term } = standing;
-        if (moment.lastRoundOver < term.lastRound) {
-            continue;
-        }
         if (standing.state === TermState.Waiting) {
             standing.state = TermState.Lapsed;
         } else if (term.kind === DealTermKind.NoAttack || standing.tried) {
@@ -212,9 +211,9 @@ export function judgeDeal(terms: readonly IDealTerm[], deeds: readonly IDeed[], 
         } else if (term.kind === DealTermKind.ChoosePlayer) {
             standing.state = TermState.Lapsed;
         } else {
-            const isOwed = term.kind === DealTermKind.Give
-                ? standings.some((other) => other.term.by !== term.by && !other.term.afterGift)
-                : moment.hadChance(term);
+            const isOwed = isGift(standing)
+                ? promisedFor(term, standings).some((other) => other.term.kind === DealTermKind.NoAttack || other.state === TermState.Kept)
+                : !breach && moment.hadChance(term);
             standing.state = isOwed ? TermState.Broken : TermState.Lapsed;
             if (isOwed) {
                 breach ??= { by: term.by, term, deed: null };
@@ -224,8 +223,17 @@ export function judgeDeal(terms: readonly IDealTerm[], deeds: readonly IDeed[], 
     if (breach) {
         lapseAll();
     }
+    // nothing came of what it was promised for: nobody need wait for it
+    unsettled().filter((standing) => isGift(standing) && promisedFor(standing.term, standings).length > 0 &&
+      promisedFor(standing.term, standings).every(({ state }) => state === TermState.Lapsed))
+        .forEach((standing) => (standing.state = TermState.Lapsed));
 
     return { terms: standings, breach, isOver: unsettled().length === 0 };
+}
+
+/** What the other side of a deal has promised for a gift, rather than because of it */
+function promisedFor(gift: IDealTerm, standings: readonly ITermStanding[]): ITermStanding[] {
+    return standings.filter(({ term }) => term.by !== gift.by && !term.afterGift);
 }
 
 /** Whether two terms promise the same */

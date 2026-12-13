@@ -128,6 +128,24 @@ describe('A bot\'s deal', function () {
         expect(judgeDeal(creditForPeace, [deed('alice', DeedKind.Gift, 'bot', { gift: GiftKind.Credit })], afterRound3).breach).toBeNull();
     });
 
+    /** "I'll give you a Shield if you attack Ben" */
+    it('to reward an attack is owed once the attack has come, and for a round after it', function () {
+        const shieldForAttack = [
+            term('alice', DealTermKind.Give, { player: 'bot', gift: GiftKind.Shield, lastRound: 4 }),
+            term('bot', DealTermKind.Attack, { player: 'ben' }),
+        ];
+        const attack = deed('bot', DeedKind.Attack, 'ben');
+        const afterRound4 = { ...afterRound3, lastRoundOver: 4 };
+
+        // the bot had nothing to attack with: neither owes the other anything
+        expect(judgeDeal(shieldForAttack, [], afterRound3)).toEqual(jasmine.objectContaining({ breach: null, isOver: true }));
+        expect(judgeDeal(shieldForAttack, [], { ...afterRound3, hadChance: () => true }).breach?.by).toBe('bot');
+
+        expect(statesOf(shieldForAttack, [attack], afterRound3)).toEqual([TermState.Open, TermState.Kept]);
+        expect(judgeDeal(shieldForAttack, [attack], afterRound4).breach?.by).toBe('alice');
+        expect(judgeDeal(shieldForAttack, [attack, deed('alice', DeedKind.Gift, 'bot', { gift: GiftKind.Shield, roundNumber: 4 })], afterRound4).breach).toBeNull();
+    });
+
     it('to choose a player is settled by the first effect that chooses one', function () {
         const chooseAlice = [term('bot', DealTermKind.ChoosePlayer, { player: 'alice' })];
         expect(statesOf(chooseAlice, [deed('bot', DeedKind.Choice, 'bot', { chosen: ['bot', 'alice'] })])).toEqual([TermState.Kept]);

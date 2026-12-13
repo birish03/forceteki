@@ -160,6 +160,33 @@ describe('A bot\'s table talk', function () {
                 expect(deals()).toEqual([jasmine.stringMatching(/player2 will give a Shield to player1; player1 will go for the kill on player3's Consular Security Force, once the gift has come\]$/)]);
             });
 
+            it('gives a reward a round more than what it is for', async function () {
+                await setupTableAsync();
+                const { hear, answerAsync, said } = seatBot();
+                const round = contextRef.context.game.roundNumber;
+
+                hear('I will give you a Shield if you attack player3 this round.');
+                const shieldForAttack = [term('P1', 'P3', { kind: DealTermKind.Attack }), term('P2', 'P1', { kind: DealTermKind.Give, gift: GiftKind.Shield })];
+                await answerAsync({ ...accept, terms: shieldForAttack });
+                expect(said[0].text).toBe(`Agreed. [Deal: player1 will attack player3, to the end of round ${round}; player2 will give a Shield to player1, to the end of round ${round + 1}]`);
+            });
+
+            it('reads a gift as for the other side of the deal, and only some as for a unit', async function () {
+                await setupTableAsync();
+                const { hear, answerAsync, said } = seatBot();
+                const gift = (kind: GiftKind, to: string) => term('P2', to, { kind: DealTermKind.Give, gift: kind });
+
+                for (const [given, inWords] of [
+                    [gift(GiftKind.Credit, 'U3'), 'a Credit to player1'],
+                    [gift(GiftKind.Credit, 'U1'), 'a Credit to player1'],
+                    [gift(GiftKind.Shield, 'U1'), 'a Shield to player1\'s AT-ST'],
+                ] as const) {
+                    hear('What do you want for peace?');
+                    await answerAsync({ decision: NegotiationDecision.Counter, terms: [term('P1', 'P2'), given], reply: 'This.' });
+                    expect(said[said.length - 1].text).toContain(`player2 will give ${inWords}]`);
+                }
+            });
+
             it('turns down, itself, a deal that goes against one it has', async function () {
                 await setupTableAsync();
                 const { hear, answerAsync, said, deals } = seatBot();

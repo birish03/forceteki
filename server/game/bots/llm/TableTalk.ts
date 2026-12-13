@@ -1,4 +1,4 @@
-/* eslint-disable forceteki/no-raw-token-text -- prose for a language model to read, never ability text the client renders */
+
 import type { IScheduler } from '../../../utils/IScheduler';
 import type { ILlmClient } from '../../../utils/llm/LlmClient';
 import { LlmRequestPriority } from '../../../utils/llm/LlmClient';
@@ -17,7 +17,7 @@ import { DealOutcome } from './DealLedger';
 import type { IDealNames, IDealTerm } from './Deals';
 import { DealExpiry, DealTermKind, describeTerm, isSameTerm } from './Deals';
 import type { DeedLog, IDeed } from '../Deeds';
-import { DeedKind, recordUnit } from '../Deeds';
+import { DeedKind, GiftKind, recordUnit } from '../Deeds';
 import { describeTreatment, harmOf, soleLeader, summarizeDeeds } from './Grudges';
 import type { IBotPersona } from './Personas';
 import { BetrayalRule } from './Personas';
@@ -38,6 +38,9 @@ import {
 import type { ITableDescription } from './TableDescriber';
 import { describeTable } from './TableDescriber';
 import { describeThreats, unitsNamedIn } from './Threats';
+
+/** The gifts that can go to a unit rather than to its player */
+const giftsToUnits: readonly GiftKind[] = [GiftKind.Shield, GiftKind.Experience, GiftKind.Heal];
 
 /** A chat line a person at the table has said, as it reaches a bot */
 export interface IHeardLine {
@@ -497,11 +500,14 @@ export class TableTalk {
             if (kind === DealTermKind.Give && !gift) {
                 continue;
             }
+            // a gift in a deal is for the other side of it, whosever unit a model names, and some gifts go to no unit
+            const receiver = gift ? (by === other ? this.player : other) : subject;
+            const isAboutUnit = gift ? receiver === subject && giftsToUnits.includes(gift) : kind !== DealTermKind.ChoosePlayer;
             terms.push({
                 by: by.id,
                 kind,
-                player: subject.id,
-                ...(unit && kind !== DealTermKind.ChoosePlayer && { unit }),
+                player: receiver.id,
+                ...(unit && isAboutUnit && { unit }),
                 ...(gift && { gift }),
                 afterGift: answer.afterGift,
                 lastRound: named === undefined ? this.ledger.lastRoundOf(answer.until) : Math.min(Math.max(named, soonest), latest),
@@ -510,11 +516,16 @@ export class TableTalk {
         const isRepeated = (term: IDealTerm, at: number) => terms.slice(0, at).some((earlier) => isSameTerm(earlier, term));
         // a promise that waits needs a gift to wait for. Models also mark the gift itself, meaning what is given for it
         const gifts = terms.filter(({ kind }) => kind === DealTermKind.Give);
-        return terms.filter((term, at) => !isRepeated(term, at)).map((term) => {
+        const read = terms.filter((term, at) => !isRepeated(term, at)).map((term) => {
             const awaited = gifts.filter((gift) => gift.by !== term.by);
             const waits = term.kind !== DealTermKind.Give && awaited.length > 0 && (term.afterGift || awaited.some(({ afterGift }) => afterGift));
             return { ...term, afterGift: waits };
         });
+        // a reward may come in the round after what it is for: whoever does that may do it last of all
+        const toReward = read.filter(({ kind, afterGift }) => !afterGift && (kind === DealTermKind.Attack || kind === DealTermKind.Defeat || kind === DealTermKind.ChoosePlayer));
+        return read.map((term) => (term.kind === DealTermKind.Give
+            ? { ...term, lastRound: Math.max(term.lastRound, ...toReward.filter(({ by }) => by !== term.by).map(({ lastRound }) => lastRound + 1)) }
+            : term));
     }
 
     // ---------------------------------------------------------------- speaking up
