@@ -407,7 +407,7 @@ every deal, IG-88 breaks one for a win or a big gain, and L3-37 rallies the tabl
 and with people only (bots don't negotiate with each other).
 - **L1. Foundations** (cloud). **Done 2026-12-13.** The model client, the table as text, personas, precon dossiers, and
   the bake-off prompt set.
-- **L2. Model bake-off** (desktop). Pick a model by speed and judgement on the prompt set.
+- **L2. Model bake-off** (desktop). **Done 2026-12-13:** Gemma 4 12B with thinking off, about 4.4 s a plan and 3.1 s a reply.
 - **L3. Silent strategist.** The model's plan biases Hard. Gate: at least as strong as Hard in self-play.
 - **L4. Table talk.** Chat, deals, broken promises, and the personas' betrayal rules.
 - **L5. Lobby and deploy.** The level in the lobby while the PC answers (over Tailscale), and Hard when it doesn't.

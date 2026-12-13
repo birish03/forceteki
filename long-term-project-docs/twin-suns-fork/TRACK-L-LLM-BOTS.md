@@ -59,13 +59,13 @@ Two prompts, both built only from what the bot's seat can see (`BotBoardView`):
 - **Plan**, for the bot's next turn, asked during other players' turns. It returns:
   - a read of the table;
   - a stance for each other player (ally, neutral, rival or target), each with a reason;
-  - units to protect and to focus;
+  - up to 3 of its own units to protect, and up to 3 of the others' to focus;
   - hand cards to play and to hold;
   - optionally, a deal to propose, with the chat line to send.
 - **Negotiation**, for a chat line someone just sent. It returns:
-  - whether the line is for the bot, and what it asks, in the model's words;
+  - what the line means for the bot, in the model's words, and who says it to whom (a player, or the whole table);
+  - a decision: accept, counter, refuse or clarify for a deal; talk or ignore for a line with no deal in it;
   - the deal's terms;
-  - a decision: accept, counter, refuse, clarify or ignore;
   - a reply in character, of at most 200 characters.
 
   Each deal term is one promise the engine can check (L4):
@@ -82,14 +82,15 @@ The prompt names everything by handle:
 - leaders L1…;
 - the bot's hand cards H1….
 
-The engine maps the handles back to cards and drops any it doesn't know. The answer is JSON held to a schema
-(`response_format: json_schema`, strict), checked again with zod.
+The answer is JSON held to a schema (`response_format: json_schema`, strict), checked again with zod. The schema is made
+for each prompt, from the handles on that table (`buildAnswerSchema`), so the server cannot let the model name anything
+else. The model never sees the schema, so what each field means must be in the prompt's text.
 
-A prompt is about 3,500 tokens (about 14,000 characters). It runs in this order:
+A prompt is about 4,000 tokens (about 14,700 characters). It runs in this order:
 1. the persona;
 2. a summary of the Twin Suns rules;
 3. the bot's own precon's guide and what to fear from the other three;
-4. the table: the turn, players, units in play, the bot's hand with costs and text, the last 20 log lines, and the last
+4. the table: the turn, who leads, players, units in play, the bot's hand with costs and text, the last 20 log lines, and the last
    12 chat lines;
 5. the task.
 
@@ -100,8 +101,8 @@ Steps 1 to 3 don't change during a game, so they go first, where the model serve
 | Phase | Where | What | Gate | Status |
 |---|---|---|---|---|
 | **L1 Foundations** | cloud | Model client, table describer, card text, personas, precon dossiers, the bake-off prompt set and runner | Spec: the describer shows no hidden card | **Done 2026-12-13** |
-| **L2 Model bake-off** | desktop | Install a model server; run 2–3 models on the prompt set for speed, answers in shape, and judgement; pick one | Results logged here | Next |
-| **L3 Silent strategist** | desktop | Stance, `DiplomatStrategy`, background planning in the lobby driver, the stance and deals in Watch Bots | Overnight self-play: Diplomat ≥ Hard (each with 2 Normals, 4 players, seated fairly); no move waits on the model | |
+| **L2 Model bake-off** | desktop | Install a model server; run 2–3 models on the prompt set for speed, answers in shape, and judgement; pick one | Results logged here | **Done 2026-12-13**: Gemma 4 12B, thinking off |
+| **L3 Silent strategist** | desktop | Stance, `DiplomatStrategy`, background planning in the lobby driver, the stance and deals in Watch Bots | Overnight self-play: Diplomat ≥ Hard (each with 2 Normals, 4 players, seated fairly); no move waits on the model | Next |
 | **L4 Table talk** | desktop | Chat in and out, `DealLedger`, `PromiseWatcher`, negotiation and proposals, the personas' betrayal rules, a rate limit and the profanity filter | Specs with `FakeLlmClient`: K-2SO never breaks a deal; IG-88 only for a win or a big gain. A live game of 3 people and 1 Diplomat | |
 | **L5 Lobby and deploy** | either | The level in the lobby and client, shown only while the model server answers; the droplet reaches the PC over Tailscale (`HOSTING.md`); the fallback to Hard | `Bots.spec.ts`: chat to and from a Diplomat; with the model down, it plays as Hard | |
 | **L6 Playtest and tune** | ongoing | Group games, logging every model call, prompt tuning; a LoRA fine-tune only if prompting falls short | The group's verdict | |
@@ -116,27 +117,29 @@ Steps 1 to 3 don't change during a game, so they go first, where the model serve
 | `Diplomat.ts` | One per seat. `planAsync`, `negotiateAsync` (a chat line in, a reply and terms out) and `proposeAsync`. Debounced; cancelled on undo, at the game's end, or when the lobby goes. Never runs inside `game.simulate`. |
 | `strategies/DiplomatStrategy.ts` | Hard plus the stance and the deal constraints. For a persona that may betray, it compares Hard's best try that keeps the deal with its best try that breaks it, and breaks the deal only when the rule allows. `BotStrategyName.Diplomat`. |
 | `LobbyBots.ts`, `Lobby.ts` | Chat lines reach the driver (`onChat`), it plans on each state change, and a bot's line goes out through `game.chat`. `llmBotsAvailable` goes in the lobby state, and `addBot diplomat <persona>` works only while the model is up. The protocol specs follow. |
-| Configuration | `LLM_BOT_ENDPOINT`, `LLM_BOT_MODEL`, `LLM_BOT_TIMEOUT_MS`, `LLM_BOT_API_KEY` (already read by `buildLlmClientConfigFromEnvironment`), in `GameNodeConfig` and `selfhost/docker-compose.yml`. |
+| Configuration | `LLM_BOT_ENDPOINT`, `LLM_BOT_MODEL`, `LLM_BOT_TIMEOUT_MS`, `LLM_BOT_REASONING_EFFORT`, `LLM_BOT_API_KEY` (already read by `buildLlmClientConfigFromEnvironment`), in `GameNodeConfig` and `selfhost/docker-compose.yml`. |
 | Client | `LobbyBotSeats.tsx` lists the personas after Hard, each with its one-line tagline, only while `llmBotsAvailable`. `BotWatchPanel` shows the stances and deals. |
 
 ## L2: the model bake-off, on the desktop
 
 **The desktop** (the user, 2026-12-13): Windows 11, 32 GB of DDR5, an RTX 4070 with 12 GB (not the Super or Ti), and
-an i7-12700KF. The KF has no integrated graphics, so Windows draws its display on the 4070 as well. Expect about
-10–11 GB free for the model, not 12, and more taken while a browser or game is open.
+an i7-12700KF. The KF has no integrated graphics, so Windows draws its display on the 4070 as well: 1.3–1.7 GB of it
+with a browser and the Claude app open. That leaves 10–11 GB for the model, not 12, and less while a game is open.
 
 **What we're choosing.** Two sizes fit:
 
-| Model size (4-bit) | VRAM | Room for context |
+| Model size (4-bit) | VRAM with 8k tokens of context (measured) | Room left |
 |---|---|---|
-| 8B | about 5 GB | 16k tokens or more |
-| 12–14B | about 8–9 GB | about 8k tokens, if the display leaves room; otherwise a few layers spill to the CPU and it slows |
+| 8–9B | 6.6 GB (Qwen3.5 9B) | a longer context, or a browser and a light game |
+| 12B | 9.0 GB (Gemma 4 12B) | a browser |
+| 14B | 9.8 GB (Qwen3 14B) | almost none: any more and a few layers spill to the CPU, and it slows |
 
-Try one or two of each, taking whatever instruct models are current. Today that means Qwen3 8B and 14B, Gemma 3 12B,
-or Llama 3.1 8B.
+Try one or two of each, taking whatever instruct models are current. The first bake-off ran Qwen3.5 9B, Gemma 4 12B and
+Qwen3 14B.
 
-A model that thinks before it answers (writing `<think>…</think>`) is slower. The client strips the thinking, but its
-time still counts.
+Current models think before they answer, unless told not to, and that is far too slow here (see the log). The client asks
+for the amount of thinking with `reasoning_effort` (`LLM_BOT_REASONING_EFFORT`, or the script's
+`--reasoning-effort`): `none` turns it off in Ollama's OpenAI-compatible endpoint. Left unset, the model thinks.
 
 **Steps:**
 
@@ -148,8 +151,8 @@ time still counts.
    npm run build
    ```
 
-2. Write the prompt set: 5 self-play games of four Normal bots with the precons, 3 positions from each, so 15 plans and
-   15 negotiations, written to `llm-bakeoff/` (gitignored):
+2. Write the prompt set: 5 self-play games of four Normal bots with the precons, and 3 positions from each, spread from
+   round 2 to the game's last round. That makes 15 plans and 15 negotiations, written to `llm-bakeoff/` (gitignored):
 
    ```bash
    node scripts/llm-bot-prompts.js write
@@ -160,39 +163,43 @@ time still counts.
 3. Start a model server and load a model.
    - **Ollama:**
      1. Install it and run `ollama pull <model>`.
-     2. Set the environment variable `OLLAMA_CONTEXT_LENGTH=8192` and restart Ollama. Ollama cuts a prompt longer than
-        its context window without saying so, and its default window may be smaller than a prompt.
-     3. The endpoint is `http://localhost:11434/v1`.
+     2. Set the context to 8192 and restart Ollama. Ollama cuts a prompt longer than its context window without saying
+        so, and its default window may be smaller than a prompt. The Ollama app has its own setting (Settings, Context
+        length), which overrides the environment variable `OLLAMA_CONTEXT_LENGTH`: set both.
+     3. Load the model and check `ollama ps`: it should say 100% GPU and a context of 8192. Its SIZE can be far off (it
+        gives 1.5 GB for Gemma 4 12B); `nvidia-smi` shows what the model really takes.
+     4. The endpoint is `http://localhost:11434/v1`.
    - **llama.cpp:** start `llama-server -m <model>.gguf -c 8192 -ngl 99 --port 8080`. The endpoint is
      `http://localhost:8080/v1`.
 4. Run the set against each model. This takes a few minutes a model:
 
    ```bash
-   node scripts/llm-bot-prompts.js run --endpoint http://localhost:11434/v1 --model <model>
+   node scripts/llm-bot-prompts.js run --endpoint http://localhost:11434/v1 --model <model> --reasoning-effort none
    ```
 
-   Its first request loads the model and is not timed. It writes `llm-bakeoff/results-<model>.md`: a summary table,
-   then every answer with the checks it failed.
+   Its first request loads the model and is not timed. It writes `llm-bakeoff/results-<model>-none.md`: a summary table,
+   then every answer with the checks it failed. To try thinking on, pass `--reasoning-effort medium --max-tokens 3800
+   --timeout 180000`: the thinking counts towards both limits.
 5. Paste each summary table into this file's log and read the answers. The checks catch only the mechanical mistakes.
 
 **What the checks mean:**
 
 | Check | Passes when |
 |---|---|
-| handles | Every handle in the answer is one the table has, in a place it fits: a player where a player goes, a unit or hand card where one goes |
+| handles | Every handle in the answer is one the table has, in a place it fits: a player where a player goes, the bot's own units to protect, the others' to focus, a hand card where one goes |
 | every player | The plan gives a stance for every other player |
 | short proposal, short reply | The line is at most 200 characters |
-| addressed | The model saw whether the line was for the bot. A line between two other players ("Alice, want to team up on the bot?") isn't |
+| said to | The model saw whom the line was said to: the bot, another player ("Alice, want to team up on the bot?"), or the whole table ("lol that was a brutal turn") |
 | reply when answering | An accept, counter, refuse or clarify comes with a reply |
-| decision | A vague "deal?" gets clarify, counter or refuse; chatter ("lol that was a brutal turn") gets ignore |
-| terms | An accepted or countered deal has a term of the kind the line asked for |
+| decision | A vague "deal?" gets clarify, counter or refuse; chatter gets talk or ignore; a threat, or an offer to someone else, gets talk, ignore or refuse |
+| terms | An accepted deal has a term for what each side promises: who, what, and about whom. A counter-offer has at least one term |
 
 **What a good model looks like:**
 - Answered in shape at 95% or more. The schema is strict, so a miss means the server ignores schemas.
 - **Negotiation:** 90% of answers within about 5 s. A person waits for these.
 - **Plan:** 90% of answers within about 10 s. These run during other players' turns, so they only need to finish
   before the bot's turn comes.
-- Prompt tokens near 3,500. A round number at the context size means the prompt was cut.
+- Prompt tokens near 4,000. A round number at the context size means the prompt was cut.
 - Answers that read the table: the right leader, deals that make sense for the bot, replies in the persona's voice.
 
 ## What we need from the user
@@ -207,6 +214,115 @@ time still counts.
 ---
 
 ## Log
+
+### 2026-12-13 — L2: the model bake-off (on the desktop)
+
+**The pick: Gemma 4 12B (`gemma4:12b` in Ollama), with `LLM_BOT_REASONING_EFFORT=none`.** All three models are fast
+enough with thinking off and pass nearly every mechanical check, so reading their answers decided it.
+
+#### Results, thinking off
+
+The set is 15 plans and 15 negotiations, from 5 games of the four precons. All three models ran on the same prompts, in
+Ollama 0.40.22, wholly on the GPU, with 8,192 tokens of context. Every answer from every model came back in shape.
+
+| Model | Kind | Checks passed | Mean time | 90% within | Prompt tokens | Tokens/s (whole request) |
+|---|---|---|---|---|---|---|
+| **gemma4:12b** | plan | 100% | 4.4 s | 5.5 s | 3915 | 54 |
+| | negotiation | 97% | 3.1 s | 3.5 s | 4069 | |
+| **qwen3.5:9b** | plan | 100% | 4.6 s | 5.3 s | 3916 | 52 |
+| | negotiation | 96% | 3.0 s | 3.9 s | 4070 | |
+| **qwen3:14b** | plan | 100% | 7.7 s | 8.3 s | 3859 | 33 |
+| | negotiation | 97% | 3.9 s | 5.1 s | 4015 | |
+
+Tokens/s is over a model's whole run, plans and negotiations together.
+
+| Model | Said to | Terms | Decision | Short reply | VRAM: the model's | VRAM: peak in all, of 12,282 MiB |
+|---|---|---|---|---|---|---|
+| gemma4:12b | 15/15 | 8/8 | 5/7 | all | 9,216 MiB | 11,021 MiB |
+| qwen3.5:9b | 13/15 | 7/7 | 7/7 | 14/15 | 6,797 MiB | 8,385 MiB |
+| qwen3:14b | 13/15 | 6/6 | 7/7 | all | 10,060 MiB | 11,247 MiB |
+
+#### Results, thinking on
+
+`--reasoning-effort medium --max-tokens 3800 --timeout 180000`. The 3,800 tokens are all that fits beside a 4,000-token
+prompt in the 8,192 of context, and the thinking counts towards them.
+
+| Model | Answered in shape | Plan, mean / 90% | Negotiation, mean / 90% | Checks passed |
+|---|---|---|---|---|
+| gemma4:12b | 4 of 30 | 34.8 s / 37.3 s | 32.8 s / 38.0 s | 100% of those 4 |
+| qwen3.5:9b | 0 of 30 | 55.8 s / 56.4 s | 54.9 s / 55.0 s | none to check |
+| qwen3:14b | 28 of 30 | 61.5 s / 92.1 s | 21.0 s / 28.1 s | 100% |
+
+- **Gemma and Qwen3.5 think until the tokens run out,** and never get to the answer. More context would cost VRAM, and
+  the times above are already several times too long.
+- **Qwen3 14B does think its way to better answers:** it reads every base's HP correctly, its stances differ from player
+  to player, and it passes every check. But a reply takes 21 s, where a person waits about 5, and a plan takes a minute.
+- So thinking stays off. If a faster GPU ever hosts this, Qwen3 14B with thinking is worth another look.
+
+#### What the answers got right and wrong
+
+- **Gemma 4 12B.**
+  - *Right:* it names the player who is really ahead in nearly every plan, and its stances follow from that. Its focus
+    lists are short and to the point. It takes deals that are good for it, and writes down both sides' promises
+    correctly. Its replies sound most like the personas.
+  - *Wrong:* it "countered" Cara's threat with an offer to strike her base. It asked Alice to clarify a line that was
+    two players plotting against it. It once called the weakest player, at 6 HP, the oppressor. It let a handle into
+    its chat once ("Target: U3"), and sometimes writes a reply to a line it decides to ignore.
+- **Qwen3.5 9B.**
+  - *Right:* the smallest, with 4 GB of VRAM to spare, and as quick as Gemma. It made every accept, refuse and clarify
+    decision the checks look at correctly.
+  - *Wrong:* it gets the standings backwards, which spoils the plan built on them. It had Alice, at 8 HP, "winning" and
+    the leader, Cara, as an underdog to ally with; in another game it allied with the leader against Ben. It read Ben as
+    having 1 HP left when he had 18. It wrote down a promise to heal as a promise to attack. In an earlier run it
+    accepted a team-up against itself.
+- **Qwen3 14B.**
+  - *Right:* it names the leader.
+  - *Wrong:* nearly every player is a "rival" in every plan, which gives Hard nothing to lean on. It fills lists with
+    the same unit three times. It refuses, or repeats a deal back as its counter. It offers what it can't give, such as
+    control of a unit. It is the slowest, and leaves about 1 GB of VRAM.
+
+**If Gemma is ever too big** (a game open on the PC while it hosts), Qwen3.5 9B is the one to fall back on. Expect plans
+that go after the wrong player.
+
+#### Changed
+
+The first runs showed that some failures were the prompts' and the checks' own. All of these were fixed, with specs, and
+every model was run again on the new set; the tables above are from the last version only.
+
+- **The prompts read wrong:**
+  - cards' text carried raw `<bullet>` markup, and dropped line breaks ran options and keywords together;
+  - nothing said who leads. A ranking line now does;
+  - the bake-off's positions all came from rounds 2 to 4, and 3 of the 8 chat lines never came up. Positions now spread
+    from round 2 to the last round, and every line is used;
+  - the chat lines named units by handle ("(U5)"), as no person would;
+  - K-2SO quoted the same "97.6%" from its own description every time. The voice now asks for a new figure each time.
+    **The user owns the voices: check that line.**
+- **The questions were unclear:**
+  - asked whom a line was *said to*, two of the three models named its sender nearly every time. The answer now gives
+    both `from` and `to`, and they get it right;
+  - `protect` was filled with enemy units by all three models. It now offers only the bot's own units, and `focus` only
+    the others';
+  - a threat, or a line between two other players, had no decision that fit. `talk`, `ignore` and `refuse` all count now.
+
+#### Found, for L4
+
+- **Some deals have no term.** Healing a base, giving a card and giving a Credit token can't be written down, and the
+  user's own example deal ("I'll give you this credit if you don't kill my guy") is one of them. Models then misuse
+  `attack` or `noAttack` for it. L4 needs a term for giving something, or must have the bot say it can't hold anyone to
+  that.
+- **Whom a line is said to** could be settled by the code when the line names a player, and asked of the model only when
+  it doesn't.
+- **A proposal's or a reply's text needs a filter for handles** (U3, P2) before it is sent.
+
+#### Checked
+
+- eslint (whole repo), `validate-cards` and `validate-specs`;
+- the non-game suite (1,777 specs, 3 pending) and the bot specs (119), 0 failures. The whole game suite ran with L3's
+  changes as well (see that entry).
+
+#### Next
+
+L3: the silent strategist.
 
 ### 2026-12-13 — L1: foundations (cloud session)
 

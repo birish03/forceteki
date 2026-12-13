@@ -16,6 +16,37 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-13 — Session 21: LLM bots, the model bake-off (Track L, L2)
+
+On the user's desktop, in Claude Code. The full results and what each model got wrong are in `TRACK-L-LLM-BOTS.md`.
+
+### Done
+- **The model is picked: Gemma 4 12B in Ollama, with thinking off.** It takes about 4.4 s to make a plan and 3.1 s to
+  answer a chat line, and uses 9 GB of the RTX 4070's 12 GB. Qwen3.5 9B was as fast and smaller, but often took the
+  weakest player for the leader. Qwen3 14B was slower and called nearly everyone a rival.
+- **Prompt and check fixes** that the first runs showed were needed: who leads is now stated, markup is gone from the
+  card text, the answer says who a chat line is from as well as to, and a bot can only choose its own units to protect.
+
+### Found
+- **Thinking has to be off.** With it on, Gemma used up its 3,800 tokens thinking and gave no answer 26 times out of 30,
+  and Qwen3.5 all 30 times. Qwen3 14B answered, and better than without, but took a minute a plan and 21 s a reply.
+- **Deals to give something** (a Credit token, a heal, a card) have no term the engine can check. L4 has to settle that;
+  the user's own example deal is one.
+- **Ollama's window is set in its app** (Settings, Context length), not only by `OLLAMA_CONTEXT_LENGTH`. Both are now
+  8192 on this PC.
+
+### Checked
+- eslint (whole repo), `validate-cards` and `validate-specs`.
+- The non-game suite (1,777 specs) and the bot specs (119), 0 failures.
+
+### Next
+1. **Track L, L3**, the silent strategist.
+2. The user reads the dossiers (`Dossiers.ts`) and the personas' voices (`Personas.ts`) before L4. One line of K-2SO's
+   voice changed here: it quoted the same odds every time.
+3. The group plays with the slow mode on (session 18's Next) and tries session 19's fixes.
+
+---
+
 ## 2026-12-13 — Session 20: LLM bots, L1 foundations (Track L)
 
 The user decided on a fourth bot level, the "Diplomats". These bots talk and make deals in the table chat, read the
