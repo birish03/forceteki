@@ -2,6 +2,7 @@ import type { IBaseCard } from '../../core/card/BaseCard';
 import type { Card } from '../../core/card/Card';
 import type { IUnitCard } from '../../core/card/propertyMixins/UnitProperties';
 import { ZoneName } from '../../core/Constants';
+import { CreditPaymentText } from '../../core/cost/CostInterfaces';
 import type { Player } from '../../core/Player';
 import { DisplayCardSelectionState, PromptType, StatefulPromptType } from '../../core/gameSteps/PromptInterfaces';
 import { BotBoardView } from '../BotBoardView';
@@ -123,6 +124,12 @@ export class RulesOfThumbStrategy implements IBotStrategy {
             return this.backOut(choices) ?? null;
         }
 
+        const withoutCredits = choices.find((choice) => choice.label === CreditPaymentText.WithoutCredits);
+        if (withoutCredits) {
+            // resources ready again next round; Credits are for what they can't pay
+            return withoutCredits;
+        }
+
         const attacker = this.attackerOfPrompt(view, text);
         if (attacker) {
             return this.chooseAttackTarget(choices, attacker, view);
@@ -135,7 +142,7 @@ export class RulesOfThumbStrategy implements IBotStrategy {
         }
         if (prompt.selectNumber) {
             const numbers = choices.filter((choice) => choice.kind === BotChoiceKind.Number);
-            return numbers[numbers.length - 1] ?? null;
+            return numbers[prompt.promptTitle === CreditPaymentText.AmountTitle ? 0 : numbers.length - 1] ?? null;
         }
         if (choices.some((choice) => choice.kind === BotChoiceKind.Card || choice.kind === BotChoiceKind.DisplayCard)) {
             return this.chooseCards(choices, view, text);

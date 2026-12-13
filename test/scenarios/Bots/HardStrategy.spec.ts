@@ -141,6 +141,32 @@ describe('Hard bot', function () {
             expect(clock.yields).toBe(4);
         });
 
+        it('pays with its resources first, and with Credits for a second unit', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['wampa', 'death-star-stormtrooper'], resources: 4, credits: 3, hasInitiative: true },
+                player2: {},
+                player3: {},
+            });
+            const { context } = contextRef;
+            const bot = botFor(context.player1.player.id);
+            const playTurn = () => {
+                for (let choice = bot.decide(); choice; choice = bot.decide()) {
+                    bot.sendCommand(choice.command);
+                }
+            };
+
+            playTurn();
+            expect(context.wampa).toBeInZone('groundArena');
+            expect(context.player1.player.creditTokenCount).toBe(3);
+
+            context.player2.claimInitiative();
+            context.player3.clickPrompt('Claim Blast');
+            playTurn();
+            expect(context.deathStarStormtrooper).toBeInZone('groundArena');
+            expect(context.player1.player.creditTokenCount).toBe(2);
+        });
+
         it('answers as Normal does outside its action window', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',

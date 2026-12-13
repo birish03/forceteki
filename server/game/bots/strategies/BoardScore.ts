@@ -29,6 +29,12 @@ export interface IBoardScoreWeights {
     /** A ready resource of the bot's, while it hasn't passed: something it can still pay for this phase */
     readyResource: number;
 
+    /**
+     * A Credit token of the bot's: it pays 1 of any cost, now or in a later round. Worth more than {@link readyResource},
+     * which is lost with the round, so that Hard pays with its resources first; and little next to what a card is worth.
+     */
+    creditToken: number;
+
     /** A card in the bot's hand. Only the number counts: the score never looks at what the cards are. */
     handCard: number;
 
@@ -85,6 +91,7 @@ export const DEFAULT_BOARD_SCORE_WEIGHTS: Readonly<IBoardScoreWeights> = {
     ownBaseDefeated: 30,
     readyAttack: 0.75,
     readyResource: 0.3,
+    creditToken: 1,
     handCard: 2,
     otherHandCard: 1,
     upgrade: 1,
@@ -109,7 +116,7 @@ export interface IBoardScore {
     /** Units in play on each side, by their value, and their upgrades; leaders that can still deploy */
     units: number;
 
-    /** What the bot's side can still do: ready units and resources while they haven't passed, cards in hand */
+    /** What the bot's side can still do: ready units and resources while they haven't passed, cards in hand, Credits */
     potential: number;
 
     /** The initiative */
@@ -316,7 +323,7 @@ export class BoardScorer {
     }
 
     private potential(view: BotBoardView): number {
-        let score = view.me.hand.length * this.weights.handCard;
+        let score = view.me.hand.length * this.weights.handCard + view.me.creditTokenCount * this.weights.creditToken;
         for (const player of view.me.team) {
             if (player !== view.me) {
                 score += player.hand.length * this.weights.otherHandCard;

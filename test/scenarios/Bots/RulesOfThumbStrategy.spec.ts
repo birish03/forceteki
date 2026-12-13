@@ -35,6 +35,40 @@ describe('Rules-of-thumb bot', function () {
             expect(context.player2).toBeActivePlayer();
         });
 
+        describe('keeps its Credits for what its resources can\'t pay:', function () {
+            it('it plays a unit with resources alone when it has enough', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { hand: ['wampa'], resources: 5, credits: 3, hasInitiative: true },
+                    player2: {},
+                    player3: {},
+                });
+                const { context } = contextRef;
+
+                playTurn(botFor(context.player1.player.id));
+
+                expect(context.wampa).toBeInZone('groundArena');
+                expect(context.player1.player.creditTokenCount).toBe(3);
+                expect(context.player1.player.readyResourceCount).toBe(1);
+            });
+
+            it('it uses as few as it can otherwise', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { hand: ['wampa'], resources: 3, credits: 3, hasInitiative: true },
+                    player2: {},
+                    player3: {},
+                });
+                const { context } = contextRef;
+
+                playTurn(botFor(context.player1.player.id));
+
+                expect(context.wampa).toBeInZone('groundArena');
+                expect(context.player1.player.creditTokenCount).toBe(2);
+                expect(context.player1.player.readyResourceCount).toBe(0);
+            });
+        });
+
         it('takes a trade that defeats a unit and survives over an attack on a base', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',
