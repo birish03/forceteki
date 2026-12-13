@@ -31,7 +31,8 @@ On the user's desktop. The design, the gate and what went wrong on the way are i
 ### Found
 - **K-2SO broke deals at first**, when the processor was too busy for Hard to look at enough moves. A stress test of truces
   struck at random moments found that and four smaller holes; all are closed.
-- @@GRUDGES@@
+- **Grudges don't measurably weaken the bots:** over 480 games L3-37's won 1.8 points more than Hard (±7.1), K-2SO's 3.4
+  fewer (±6.3).
 
 ### Checked
 - The game suite (10,052 specs) and the non-game suite (1,787), 0 failures; `capture-states --check`, `validate-specs`,

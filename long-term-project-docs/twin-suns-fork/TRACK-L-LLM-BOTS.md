@@ -280,7 +280,9 @@ for the amount of thinking with `reasoning_effort` (`LLM_BOT_REASONING_EFFORT`, 
   7 s after asking for it.
 - **The prompt set** (60 prompts, seed `l4-prompts`): every answer in shape, 98% of the checks passed. All 16 deals had the right
   terms. A plan took 5.7 s and a reply 3.6 s, with self-play running on the same PC.
-- **Grudges cost no strength that shows:** @@GRUDGES@@
+- **Grudges cost no strength that shows.** 480 games without a model, each with L3-37's grudges, K-2SO's grudges, Hard and
+  Normal: they won 30.2%, 25.0%, 28.4% and 16.5%. Against Hard that is +1.8 ± 7.1 points for L3-37 and −3.4 ± 6.3 for K-2SO,
+  so a small cost for K-2SO can't be ruled out.
 
 #### Found
 
