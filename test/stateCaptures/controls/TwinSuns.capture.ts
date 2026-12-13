@@ -113,5 +113,53 @@ describe('Control captures: Twin Suns', function() {
             chain.step('player1');
             chain.save();
         });
+
+        it('choosing 2 players lists every player by name, toggled one click at a time, then Done', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    leader: 'count-dooku#offering-aid',
+                    base: { card: 'echo-base', damage: 2 },
+                    resources: 1,
+                    hasInitiative: true,
+                },
+                player2: {
+                    resources: 0,
+                },
+                player3: {
+                    base: { card: 'tarkintown', damage: 3 },
+                    resources: 0,
+                },
+                player4: {
+                    resources: 0,
+                },
+            });
+            const { context } = contextRef;
+
+            const chain = captureChain(context.game, 'twin-suns-choose-players');
+
+            chain.step('player1');
+            context.player1.clickCard(context.countDooku);
+
+            // "You" and each player by name, Done disabled until 2 are selected
+            chain.step('player1');
+            context.player1.clickPrompt('You');
+
+            chain.step('player1');
+            context.player1.clickPrompt('player2');
+
+            // deselecting a player
+            chain.step('player1');
+            context.player1.clickPrompt('player2');
+
+            chain.step('player1');
+            context.player1.clickPrompt('player3');
+
+            chain.step('player1');
+            context.player1.clickPrompt('Done');
+
+            chain.step('player1');
+            chain.save();
+        });
     });
 });

@@ -139,6 +139,31 @@ describe('Rules-of-thumb bot', function () {
             expect(context.battlefieldMarine).toBeInZone('groundArena');
         });
 
+        it('chooses 2 players from a list of names by selecting itself and one opponent, then Done', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { leader: 'count-dooku#offering-aid', base: { card: 'echo-base', damage: 6 }, resources: 1, hasInitiative: true },
+                player2: { base: { card: 'jabbas-palace', damage: 3 } },
+                player3: { base: { card: 'tarkintown', damage: 4 } },
+                player4: { base: { card: 'chopper-base', damage: 5 } },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.countDooku);
+            expect(context.player1).toHaveExactPromptButtons(['You', 'player2', 'player3', 'player4', 'Done', 'Cancel']);
+
+            // a heal and a Battle Droid for itself, and for one opponent rather than two; one click per player, then Done
+            const answers = playTurn(botFor(context.player1.player.id));
+
+            expect(answers).toBe(3);
+            expect(context.p1Base.damage).toBe(5);
+            expect(context.player1.findCardsByName('battle-droid').length).toBe(1);
+            expect([context.player2, context.player3, context.player4]
+                .map((player) => player.findCardsByName('battle-droid').length)
+                .reduce((sum, droids) => sum + droids, 0)).toBe(1);
+            expect(context.player2).toBeActivePlayer();
+        });
+
         it('splits divided damage to defeat what it can', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',

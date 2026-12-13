@@ -40,6 +40,9 @@ export interface IBotChoice {
 
     /** A button that finishes a multi-step choice (Done) */
     isDone?: boolean;
+
+    /** In a menu whose choices are toggled before Done (e.g. "Choose 2 players"), whether this choice is selected */
+    selected?: boolean;
 }
 
 /** A random number from 0 (inclusive) to 1, for choices that need one (how to split a distribution) */
@@ -53,8 +56,11 @@ export function listBotChoices(player: Player, random: RandomSource): IBotChoice
     const prompt = player.currentPrompt();
     const promptUuid = prompt.promptUuid;
     const choices: IBotChoice[] = [];
+    const buttons = (prompt.buttons ?? []) as (IButton & { uuid?: string; passArg?: string })[];
+    // a menu whose choices are toggled, then submitted with Done (whose arg is its index there, not 'done')
+    const isToggleMenu = buttons.some((button) => button.selected !== undefined);
 
-    for (const button of (prompt.buttons ?? []) as (IButton & { uuid?: string; passArg?: string })[]) {
+    for (const button of buttons) {
         const command = (button.command ?? GameCommand.MenuButton) as GameCommand;
         // a distribution's Done button is sent with the split in place of its arg (the client fills it in), which the
         // distribution choice below does
@@ -67,7 +73,8 @@ export function listBotChoices(player: Player, random: RandomSource): IBotChoice
             label: String(button.text),
             command: { command, args: [button.arg, button.uuid ?? promptUuid] },
             isCancel: arg === 'cancel',
-            isDone: arg === 'done',
+            isDone: arg === 'done' || (isToggleMenu && button.text === 'Done'),
+            ...(button.selected !== undefined && { selected: button.selected }),
         });
         if (button.passArg) {
             choices.push({

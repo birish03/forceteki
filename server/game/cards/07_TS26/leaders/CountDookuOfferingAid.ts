@@ -5,7 +5,8 @@ import type {
 } from '../../../core/card/AbilityRegistrationInterfaces';
 import { LeaderUnitCard } from '../../../core/card/LeaderUnitCard';
 import { TargetMode } from '../../../core/Constants';
-import { choicesForEachPairOfPlayers } from '../../../core/utils/PlayerChoices';
+import type { Player } from '../../../core/Player';
+import { Helpers } from '../../../core/utils/Helpers';
 
 export default class CountDookuOfferingAid extends LeaderUnitCard {
     protected override getImplementationId() {
@@ -25,17 +26,16 @@ export default class CountDookuOfferingAid extends LeaderUnitCard {
             cost: [abilityHelper.costs.exhaustSelf()],
             targetResolver: {
                 activePromptTitle: 'Choose 2 players. They each heal 1 damage from their base and create a Battle Droid token',
-                mode: TargetMode.Select,
-                choices: (context) => choicesForEachPairOfPlayers(context, (players) => abilityHelper.immediateEffects.simultaneous([
-                    abilityHelper.immediateEffects.heal({
+                mode: TargetMode.MultiplePlayers,
+                numPlayers: 2,
+                immediateEffect: abilityHelper.immediateEffects.simultaneous([
+                    abilityHelper.immediateEffects.heal((context) => ({
                         amount: 1,
-                        target: players.map((player) => player.base)
-                    }),
-                    abilityHelper.immediateEffects.createBattleDroid({
-                        amount: 1,
-                        target: players
-                    }),
-                ]))
+                        // the chosen players' bases (a single player while the engine checks each player on their own)
+                        target: Helpers.asArray<Player>(context.target).map((player) => player.base)
+                    })),
+                    abilityHelper.immediateEffects.createBattleDroid({ amount: 1 }),
+                ])
             }
         });
     }

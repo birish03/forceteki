@@ -53,6 +53,9 @@ export interface IButton {
     arg: string;
     command?: string;
     disabled?: boolean;
+
+    /** In a menu whose choices are toggled before 'Done' (HandlerMenuMultipleSelectionPrompt), whether this choice is selected */
+    selected?: boolean;
 }
 
 export interface ITriggerWindowSourceCard {

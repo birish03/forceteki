@@ -103,6 +103,13 @@ export interface ITargetResolverBase<TContext extends AbilityContext> {
 export interface IPlayerTargetResolver<TContext extends AbilityContext> extends ITargetResolverBase<TContext> {
     mode: TargetMode.Player | TargetMode.MultiplePlayers;
     effectChoices?: (relativePlayer: RelativePlayer, context: TContext) => string;
+
+    /**
+     * MultiplePlayers mode only: exactly this many players are chosen ("choose 2 players"). Every player still in the game
+     * is listed, teammates included, as "You" and then by name; "Done" is enabled once this many are selected. When no
+     * more players than this remain (a 1v1 game), all of them are chosen without a prompt. `effectChoices` is not used.
+     */
+    numPlayers?: number;
     immediateEffect?: PlayerTargetSystem<TContext> | AggregateSystem<TContext>;
 }
 

@@ -64,6 +64,11 @@ export class PlayerTargetResolver extends TargetResolver<IPlayerTargetResolver<A
     }
 
     protected override resolveInternal(player: Player, context: AbilityContext, targetResults: ITargetResult, passPrompt?: IPassAbilityHandler) {
+        if (this.properties.mode === TargetMode.MultiplePlayers && this.properties.numPlayers != null) {
+            this.resolveExactNumberOfPlayers(player, context, targetResults, passPrompt);
+            return;
+        }
+
         const promptProperties = this.getDefaultProperties(context);
 
         let effectChoices: IPlayerTargetResolver<AbilityContext>['effectChoices'] = ((relativePlayer: RelativePlayer) => (relativePlayer === RelativePlayer.Self ? 'You' : 'Opponent'));
@@ -105,7 +110,9 @@ export class PlayerTargetResolver extends TargetResolver<IPlayerTargetResolver<A
                 return true;
             };
 
-            Object.assign(promptProperties, { activePromptTitle, choices, multiSelect, handler });
+            const additionalButtons = this.getPassAndCancelButtons(targetResults, passPrompt);
+
+            Object.assign(promptProperties, { activePromptTitle, choices, multiSelect, handler, additionalButtons });
         } else { // Uses a HandlerMenuPrompt: each choice gets its own handler, called right away when that choice is clicked
             const activePromptTitle = typeof this.properties.activePromptTitle === 'function'
                 ? this.properties.activePromptTitle(context)
@@ -118,19 +125,9 @@ export class PlayerTargetResolver extends TargetResolver<IPlayerTargetResolver<A
                 }
             );
 
-            // For optional abilities, the Pass button is shown alongside the player choices
-            if (passPrompt) {
-                choices.push(passPrompt.buttonText);
-                handlers.push(passPrompt.handler);
-                passPrompt.hasBeenShown = true;
-            }
-
-            if (targetResults.canCancel) {
-                choices.push('Cancel');
-                handlers.push(() => {
-                    targetResults.cancelled = true;
-                    return true;
-                });
+            for (const button of this.getPassAndCancelButtons(targetResults, passPrompt)) {
+                choices.push(button.text);
+                handlers.push(button.handler);
             }
 
             Object.assign(promptProperties, { activePromptTitle, choices, handlers });
@@ -145,6 +142,54 @@ export class PlayerTargetResolver extends TargetResolver<IPlayerTargetResolver<A
             }*/
         }
         context.game.promptWithHandlerMenu(player, promptProperties);
+    }
+
+    /**
+     * "Choose N players": every player still in the game, teammates included, is listed as "You" or by name, and the choosing
+     * player selects exactly N of them, then "Done". When no more than N players remain, they are all chosen without a prompt.
+     */
+    private resolveExactNumberOfPlayers(player: Player, context: AbilityContext, targetResults: ITargetResult, passPrompt?: IPassAbilityHandler) {
+        const numPlayers = this.properties.numPlayers;
+        const players = player.playersInTurnOrder;
+        if (players.length <= numPlayers) {
+            this.setTargetResult(context, players);
+            return;
+        }
+
+        const abilityTitleStr = context.ability?.getTitle(context) ? ` for ability '${context.ability.getTitle(context)}'` : '';
+        context.game.promptWithHandlerMenu(player, {
+            ...this.getDefaultProperties(context),
+            activePromptTitle: this.buildConcreteActivePromptTitle(context) ?? `Choose ${numPlayers} players${abilityTitleStr}`,
+            choices: players.map((choice) => (choice === player ? 'You' : choice.name)),
+            multiSelect: true,
+            minSelected: numPlayers,
+            maxSelected: numPlayers,
+            // by index rather than by label, so two players with the same name are still told apart
+            handler: (_chosen: string[], chosenIndexes: number[]) => {
+                this.setTargetResult(context, chosenIndexes.map((index) => players[index]));
+                return true;
+            },
+            additionalButtons: this.getPassAndCancelButtons(targetResults, passPrompt)
+        });
+    }
+
+    /** The buttons that end the prompt without choosing: Pass for an optional ability, and Cancel when the ability can be cancelled */
+    private getPassAndCancelButtons(targetResults: ITargetResult, passPrompt?: IPassAbilityHandler): { text: string; handler: () => unknown }[] {
+        const buttons: { text: string; handler: () => unknown }[] = [];
+        if (passPrompt) {
+            buttons.push({ text: passPrompt.buttonText, handler: passPrompt.handler });
+            passPrompt.hasBeenShown = true;
+        }
+        if (targetResults.canCancel) {
+            buttons.push({
+                text: 'Cancel',
+                handler: () => {
+                    targetResults.cancelled = true;
+                    return true;
+                }
+            });
+        }
+        return buttons;
     }
 
     private getDefaultPromptTitle(context: AbilityContext, isMultiSelect = false) {

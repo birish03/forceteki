@@ -117,8 +117,14 @@ describe('Twin Suns enemies and players', function () {
                 context.player1.clickCard(context.chioFain);
                 context.player1.clickCard(context.p2Base);
 
-                expect(context.player1).toHaveExactPromptButtons(['You and player2', 'You and player3', 'player2 and player3', 'Pass']);
-                context.player1.clickPrompt('player2 and player3');
+                // every player is listed, the player first; Done waits for exactly 2 of them
+                expect(context.player1).toHaveExactPromptButtons(['You', 'player2', 'player3', 'Done', 'Pass']);
+                expect(context.player1).toHaveDisabledPromptButton('Done');
+                context.player1.clickPrompt('player2');
+                expect(context.player1).toHaveDisabledPromptButton('Done');
+                context.player1.clickPrompt('player3');
+                expect(context.player1).toHaveEnabledPromptButton('Done');
+                context.player1.clickPrompt('Done');
 
                 expect(context.allPlayers.map((player) => player.handSize)).toEqual([handSizes[0], handSizes[1] + 1, handSizes[2] + 1]);
                 expect(context.repair).toBeInZone('hand', context.player2);
@@ -131,6 +137,20 @@ describe('Twin Suns enemies and players', function () {
                 const handSizes = context.allPlayers.map((player) => player.handSize);
                 context.player1.clickCard(context.chioFain);
                 context.player1.clickCard(context.p2Base);
+                context.player1.clickPrompt('Pass');
+
+                expect(context.allPlayers.map((player) => player.handSize)).toEqual(handSizes);
+                expect(context.player2).toBeActivePlayer();
+            });
+
+            it('can be passed with players selected', function () {
+                const { context } = contextRef;
+
+                const handSizes = context.allPlayers.map((player) => player.handSize);
+                context.player1.clickCard(context.chioFain);
+                context.player1.clickCard(context.p2Base);
+                context.player1.clickPrompt('You');
+                context.player1.clickPrompt('player3');
                 context.player1.clickPrompt('Pass');
 
                 expect(context.allPlayers.map((player) => player.handSize)).toEqual(handSizes);
@@ -149,8 +169,10 @@ describe('Twin Suns enemies and players', function () {
 
             context.player1.clickCard(context.countDooku);
 
-            expect(context.player1).toHaveExactPromptButtons(['You and player2', 'You and player3', 'player2 and player3']);
-            context.player1.clickPrompt('You and player3');
+            expect(context.player1).toHaveExactPromptButtons(['You', 'player2', 'player3', 'Done', 'Cancel']);
+            context.player1.clickPrompt('You');
+            context.player1.clickPrompt('player3');
+            context.player1.clickPrompt('Done');
 
             expect(context.p1Base.damage).toBe(1);
             expect(context.p2Base.damage).toBe(3);

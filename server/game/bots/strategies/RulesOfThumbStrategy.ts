@@ -140,6 +140,9 @@ export class RulesOfThumbStrategy implements IBotStrategy {
         if (choices.some((choice) => choice.kind === BotChoiceKind.Card || choice.kind === BotChoiceKind.DisplayCard)) {
             return this.chooseCards(choices, view, text);
         }
+        if (choices.some((choice) => choice.selected !== undefined && this.playerOfButton(choice.label, view))) {
+            return this.togglePlayers(choices, view, text);
+        }
         if ((/^choose (an opponent|a player)/i).test(text)) {
             return this.choosePlayer(choices, view, text);
         }
@@ -547,6 +550,31 @@ export class RulesOfThumbStrategy implements IBotStrategy {
             }
         }
         return best?.choice ?? null;
+    }
+
+    /**
+     * A menu of players to select before Done ("Choose 2 players. They each draw a card", "Choose any number of players"):
+     * the players the effect does most for (or, for a harmful one, to), as many as it asks for, or with no number every
+     * one it is worth choosing. One click at a time: it deselects a player it doesn't want, selects the next one it does,
+     * and then clicks Done.
+     */
+    private togglePlayers(choices: IBotChoice[], view: BotBoardView, text: string): IBotChoice | null {
+        const effect = readEffect((/'(.*)'/s).exec(text)?.[1] ?? text);
+        const ranked = choices
+            .filter((choice) => choice.selected !== undefined)
+            .map((choice) => ({ choice, player: this.playerOfButton(choice.label, view) }))
+            .filter(({ player }) => player != null)
+            .map(({ choice, player }) => ({ choice, score: this.scorePlayerForEffect(player, effect, view) }))
+            .sort((first, second) => second.score - first.score);
+
+        const count = (/\bchoose (\d+) players\b/i).exec(text);
+        const wanted = new Set((count ? ranked.slice(0, Number(count[1])) : ranked.filter(({ score }) => score > 0))
+            .map(({ choice }) => choice));
+
+        return ranked.find(({ choice }) => choice.selected && !wanted.has(choice))?.choice ??
+          ranked.find(({ choice }) => !choice.selected && wanted.has(choice))?.choice ??
+          choices.find((choice) => choice.isDone) ??
+          null;
     }
 
     /** The player a button names: "You", "Yourself", "bot2", "Opponent: bot2", "Opponent discards: bot2", ... */
