@@ -1,6 +1,6 @@
 import type { Game } from '../../core/Game';
 import type { IBotBias } from '../strategies/BotBias';
-import type { IPlanAnswer } from './Prompts';
+import type { IPlanAnswer, IPlanUpdateAnswer } from './Prompts';
 import { PlanStance } from './Prompts';
 import type { ITableDescription } from './TableDescriber';
 
@@ -22,7 +22,7 @@ export interface IStance {
     roundNumber: number;
     actionNumber: number;
 
-    /** The table as the model sees it, in its words */
+    /** The table as the model sees it, in its words, or what has last changed on it */
     read: string;
 
     /** The other players, by id */
@@ -74,9 +74,7 @@ export const DEFAULT_STANCE_WEIGHTS: Readonly<IStanceWeights> = {
  * schema allows none: a server need not hold the model to it.
  */
 export function buildStance(answer: IPlanAnswer, table: ITableDescription, game: Pick<Game, 'roundNumber' | 'actionNumber'>): IStance {
-    const { players, cards } = table.handles;
-    const uuids = (handles: readonly string[]) => new Set(handles.map((handle) => cards.get(handle)?.uuid).filter((uuid) => uuid != null));
-    const play = uuids(answer.play);
+    const { players } = table.handles;
     return {
         roundNumber: game.roundNumber,
         actionNumber: game.actionNumber,
@@ -84,13 +82,43 @@ export function buildStance(answer: IPlanAnswer, table: ITableDescription, game:
         players: new Map(Object.entries(answer.players)
             .filter(([handle]) => players.has(handle))
             .map(([handle, { stance, why }]) => [players.get(handle).id, { stance, why }])),
-        protect: uuids(answer.protect),
-        focus: uuids(answer.focus),
-        play,
-        // a card in both lists is one to play
-        hold: new Set([...uuids(answer.hold)].filter((uuid) => !play.has(uuid))),
-        proposal: answer.proposal ? { to: players.get(answer.proposal.to)?.id ?? null, say: answer.proposal.say } : null,
+        protect: uuidsOf(answer.protect, table),
+        focus: uuidsOf(answer.focus, table),
+        ...handPlan(uuidsOf(answer.play, table), uuidsOf(answer.hold, table)),
+        proposal: proposalIn(answer, table),
     };
+}
+
+/** The plan after an update, which says only what changes in it: the rest stays as it was */
+export function updateStance(stance: IStance, update: IPlanUpdateAnswer, table: ITableDescription, game: Pick<Game, 'roundNumber' | 'actionNumber'>): IStance {
+    const { players } = table.handles;
+    const changed = (handles: readonly string[] | null, before: ReadonlySet<string>) => (handles ? uuidsOf(handles, table) : before);
+    return {
+        roundNumber: game.roundNumber,
+        actionNumber: game.actionNumber,
+        read: update.news,
+        players: new Map([
+            ...stance.players,
+            ...update.players.filter(({ player }) => players.has(player)).map(({ player, why, stance: towards }): [string, IPlayerStance] => [players.get(player).id, { stance: towards, why }]),
+        ]),
+        protect: changed(update.protect, stance.protect),
+        focus: changed(update.focus, stance.focus),
+        ...handPlan(changed(update.play, stance.play), changed(update.hold, stance.hold)),
+        proposal: proposalIn(update, table),
+    };
+}
+
+function uuidsOf(handles: readonly string[], { handles: { cards } }: ITableDescription): ReadonlySet<string> {
+    return new Set(handles.map((handle) => cards.get(handle)?.uuid).filter((uuid) => uuid != null));
+}
+
+/** A card in both lists is one to play */
+function handPlan(play: ReadonlySet<string>, hold: ReadonlySet<string>): Pick<IStance, 'play' | 'hold'> {
+    return { play, hold: new Set([...hold].filter((uuid) => !play.has(uuid))) };
+}
+
+function proposalIn({ proposal }: Pick<IPlanAnswer, 'proposal'>, { handles: { players } }: ITableDescription): IStance['proposal'] {
+    return proposal ? { to: players.get(proposal.to)?.id ?? null, say: proposal.say } : null;
 }
 
 /** What a stance adds to Hard's board score */

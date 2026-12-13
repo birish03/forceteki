@@ -4,7 +4,6 @@ import { LlmRequestPriority } from '../../../utils/llm/LlmClient';
 import { PhaseName } from '../../core/Constants';
 import type { Game } from '../../core/Game';
 import type { Player } from '../../core/Player';
-import { BotBoardView } from '../BotBoardView';
 import type { RandomSource } from '../BotChoices';
 import { DeedLog } from '../Deeds';
 import type { IStanceSource } from '../strategies/DiplomatStrategy';
@@ -12,10 +11,11 @@ import { DealKeeper } from './DealKeeper';
 import { DealLedger } from './DealLedger';
 import { grudgeWeights } from './Grudges';
 import type { IBotPersona } from './Personas';
-import { buildPlanAnswerSchema, buildPlanMessages, PromptKind, readAnswerHandles, systemPromptFor } from './Prompts';
+import type { IPlanAnswer, IPlanUpdateAnswer } from './Prompts';
+import { buildPlanAnswerSchema, buildPlanUpdateSchema, planTask, PromptKind, readAnswerHandles, systemPromptFor } from './Prompts';
 import type { IStance } from './Stance';
-import { buildStance } from './Stance';
-import { describeTable } from './TableDescriber';
+import { buildStance, updateStance } from './Stance';
+import { TableConversation } from './TableConversation';
 import type { IHeardLine } from './TableTalk';
 import { TableTalk } from './TableTalk';
 
@@ -61,12 +61,16 @@ export interface IPlanFailure {
 /** A plan takes about 270 tokens, and 150 more with a deal to offer: an answer this long has gone astray */
 const MAX_PLAN_TOKENS = 1000;
 
+/** What has changed in it takes about 190 */
+const MAX_UPDATE_TOKENS = 600;
+
 /** As in the model bake-off: low, for plans that don't change their mind about the same table */
 const PLAN_TEMPERATURE = 0.4;
 
 /**
- * Track L: the model's side of one LLM bot. As the table changes it asks the model, in the background, for a plan for the
- * bot's next turn, and keeps the last one ({@link stance}) for the bot's strategy to play by. No move ever waits for it:
+ * Track L: the model's side of one LLM bot. It has one conversation with its model ({@link TableConversation}): a plan for
+ * each round, put right as the table changes, in the background, and the lines it says in the chat. It keeps the last plan
+ * ({@link stance}) for the bot's strategy to play by. No move ever waits for it:
  * when the model is slow or away, the bot plays by an older plan or, after a while, by none. It also talks at the table
  * ({@link TableTalk}), and keeps what that leads to: the bot's deals ({@link dealKeeper}) and its grudges.
  *
@@ -81,7 +85,7 @@ export class Diplomat implements IStanceSource {
     public readonly persona: IBotPersona;
 
     private readonly game: Game;
-    private readonly client: ILlmClient;
+    private readonly conversation: TableConversation;
     private readonly scheduler: IScheduler;
     private readonly handlers: IDiplomatHandlers;
     private readonly errorMetadata: Record<string, unknown>;
@@ -102,8 +106,12 @@ export class Diplomat implements IStanceSource {
     /** The question the model is answering, or that waits for it */
     private request?: { controller: AbortController; actionNumber: number };
 
-    /** The action of the table it last asked about: it asks once for each */
+    /** The conversation the last plan was made in: the model only knows its plan, and can change it, in that one */
+    private plannedIn = -1;
+
+    /** The table it last asked about: it asks once for each action, and once for each phase before there is one */
     private lastAskedAction = -1;
+    private lastAskedPhase: PhaseName | null = null;
     private disposed = false;
 
     public constructor(
@@ -118,7 +126,6 @@ export class Diplomat implements IStanceSource {
         this.game = game;
         this.playerId = playerId;
         this.persona = persona;
-        this.client = client;
         this.scheduler = scheduler;
         this.handlers = handlers;
         this.errorMetadata = options.errorMetadata ?? {};
@@ -126,11 +133,19 @@ export class Diplomat implements IStanceSource {
         this.deeds = options.deeds ?? this.ownDeeds;
         this.ledger = new DealLedger(game, playerId, this.deeds);
         this.dealKeeper = new DealKeeper(this.ledger, persona, this.player);
+        this.conversation = new TableConversation({
+            game,
+            playerId,
+            client,
+            systemPrompt: () => systemPromptFor(this.player, persona),
+            notes: (view, table) => this.talk.notes(view, table),
+            onError: (error) => handlers.onError(error),
+        });
         this.talk = new TableTalk({
             game,
             playerId,
             persona,
-            client,
+            conversation: this.conversation,
             scheduler,
             ledger: this.ledger,
             deeds: this.deeds,
@@ -191,7 +206,9 @@ export class Diplomat implements IStanceSource {
         this.talk.onStateChanged();
         if (this.game.actionNumber < this.lastAskedAction) {
             // undone: whatever it asked or was told about what came after is void
+            this.conversation.forget();
             this.lastAskedAction = -1;
+            this.lastAskedPhase = null;
             if (this.lastStance && this.lastStance.actionNumber > this.game.actionNumber) {
                 this.lastStance = null;
             }
@@ -220,24 +237,34 @@ export class Diplomat implements IStanceSource {
             return this.stance;
         }
 
-        // everything about the table is read now, before the model is asked: it will have moved on by the time it answers
-        const { roundNumber, actionNumber } = this.game;
-        const view = new BotBoardView(this.game, this.player);
-        const table = describeTable(view);
-        const whomToOffer = this.talk.whomToOffer();
-        const proposalTo = [...table.handles.players].filter(([, player]) => whomToOffer.includes(player)).map(([handle]) => handle);
-        const schema = buildPlanAnswerSchema(readAnswerHandles(this.player, table), proposalTo);
-        const request = { controller: new AbortController(), actionNumber };
+        const request = { controller: new AbortController(), actionNumber: this.game.actionNumber };
         this.request = request;
-        this.lastAskedAction = actionNumber;
+        this.lastAskedAction = this.game.actionNumber;
+        this.lastAskedPhase = this.game.currentPhase;
         this.handlers.onChanged?.();
 
-        const result = await this.client.completeJsonAsync({
-            messages: buildPlanMessages(systemPromptFor(this.player, this.persona), table, { notes: this.talk.notes(view, table), proposalTo }),
-            schemaName: PromptKind.Plan,
-            schema,
+        let asked = { roundNumber: this.game.roundNumber, actionNumber: this.game.actionNumber };
+        const reply = await this.conversation.askAsync<IPlanAnswer | IPlanUpdateAnswer>({
+            compose: ({ table, conversation }) => {
+                // read when the model gets to it, which may be some actions later
+                const { roundNumber, actionNumber } = this.game;
+                asked = { roundNumber, actionNumber };
+                request.actionNumber = actionNumber;
+                this.lastAskedAction = actionNumber;
+                this.lastAskedPhase = this.game.currentPhase;
+
+                const whomToOffer = this.talk.whomToOffer();
+                const proposalTo = [...table.handles.players].filter(([, player]) => whomToOffer.includes(player)).map(([handle]) => handle);
+                const isUpdate = this.plannedIn === conversation && this.lastStance !== null;
+                const buildSchema = isUpdate ? buildPlanUpdateSchema : buildPlanAnswerSchema;
+                return {
+                    kind: isUpdate ? PromptKind.Update : PromptKind.Plan,
+                    maxTokens: isUpdate ? MAX_UPDATE_TOKENS : MAX_PLAN_TOKENS,
+                    task: planTask(table, this.talk.speaking, { isUpdate, proposalTo }),
+                    schema: buildSchema(readAnswerHandles(this.player, table), proposalTo, this.talk.giftsToSpeakOf),
+                };
+            },
             priority: LlmRequestPriority.Plan,
-            maxTokens: MAX_PLAN_TOKENS,
             temperature: PLAN_TEMPERATURE,
             signal: request.controller.signal,
         });
@@ -247,12 +274,18 @@ export class Diplomat implements IStanceSource {
         }
 
         this.request = undefined;
+        if (!reply) {
+            return this.stance;
+        }
+        const { result, table, conversation } = reply;
         if (result.ok === true) {
-            this.lastStance = buildStance(result.value, table, { roundNumber, actionNumber });
+            const answer = result.value;
+            this.lastStance = 'news' in answer ? updateStance(this.lastStance, answer, table, asked) : buildStance(answer, table, asked);
+            this.plannedIn = conversation;
             this._lastFailure = null;
             this._failuresInARow = 0;
-            if (result.value.proposal) {
-                this.talk.propose(result.value.proposal, table);
+            if (answer.proposal) {
+                this.talk.propose(answer.proposal, table);
             }
         } else {
             this._lastFailure = { failure: result.failure, detail: result.detail };
@@ -267,6 +300,7 @@ export class Diplomat implements IStanceSource {
     public dispose(): void {
         this.disposed = true;
         this.cancel();
+        this.conversation.dispose();
         this.talk.dispose();
         this.ledger.dispose();
         this.ownDeeds?.dispose();
@@ -276,9 +310,21 @@ export class Diplomat implements IStanceSource {
         return this.game.getPlayerById(this.playerId);
     }
 
-    /** In an action phase the bot isn't done with, when there has been an action since it last asked */
+    /**
+     * In an action phase the bot isn't done with, when there has been an action since it last asked. And once in a regroup
+     * phase, when everyone has drawn and chooses what to resource: that is the plan for the next round.
+     */
     private get wantsPlan(): boolean {
-        return this.game.currentPhase === PhaseName.Action && !this.player.passedActionPhase && this.game.actionNumber > this.lastAskedAction;
+        const { currentPhase, actionNumber } = this.game;
+        const isNewPhase = currentPhase !== this.lastAskedPhase;
+        switch (currentPhase) {
+            case PhaseName.Action:
+                return !this.player.passedActionPhase && (isNewPhase || actionNumber > this.lastAskedAction);
+            case PhaseName.Regroup:
+                return isNewPhase;
+            default:
+                return false;
+        }
     }
 
     private cancel(): void {

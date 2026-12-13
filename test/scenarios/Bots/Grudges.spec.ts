@@ -144,7 +144,7 @@ describe('What a bot makes of the table', function () {
 
                 const [described, ...others] = describeThreats(view, table);
                 expect(others).toEqual([]);
-                expect(described).toMatch(/^U\d+ Battlefield Marine, of P2 player2, 5\/8 with 8 HP left; built up with Academy Training and Resilient; hits your base for 5; /);
+                expect(described).toMatch(/^U\d+ Battlefield Marine, of P2 player2, 5 power, 8 HP left; built up with Academy Training and Resilient; hits your base for 5; /);
                 expect(described).toContain('nobody can defeat it in one attack now');
             });
 

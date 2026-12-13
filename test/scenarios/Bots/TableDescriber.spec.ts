@@ -110,9 +110,9 @@ describe('Table describer', function () {
 
             const wampaHandle = [...handles.cards].find(([, card]) => card === context.wampa)?.[0];
             expect(wampaHandle).toMatch(/^U\d+$/);
-            expect(text).toContain(`${wampaHandle} P2 ${context.player2.player.name}'s Wampa — 6/7 · 2 damage (5 HP left) · ready · Overwhelm · upgrades: Shield, Experience ×2`);
-            expect(text).toMatch(/Coruscanti Spy — 0\/2 · ready · Raid 2\n\s+Raid 2 \(This unit gets \+2\/\+0 while attacking\.\) \/ When Played: Heal 2 damage from each of any number of bases\./);
-            expect(text).toMatch(/Space arena:\n\s+U\d+ P2 [^\n]*Alliance X-Wing — 2\/3 · exhausted/);
+            expect(text).toContain(`${wampaHandle} P2 ${context.player2.player.name}'s Wampa — 6 power, 5 HP left (2 damage) · ready · Overwhelm · upgrades: Shield, Experience ×2`);
+            expect(text).toMatch(/Coruscanti Spy — 0 power, 2 HP left · ready · Raid 2\n\s+Raid 2 \(This unit gets \+2\/\+0 while attacking\.\) \/ When Played: Heal 2 damage from each of any number of bases\./);
+            expect(text).toMatch(/Space arena:\n\s+U\d+ P2 [^\n]*Alliance X-Wing — 2 power, 3 HP left · exhausted/);
         });
 
         it('shows leaders on their leader side, and a deployed leader among the units with its unit side', async function () {
@@ -131,7 +131,7 @@ describe('Table describer', function () {
             const { text, handles } = describeFor(context.player1);
 
             const dooku = context.player1.player.getAllDeckLeaders().find((leader) => leader.title === 'Count Dooku');
-            expect(text).toMatch(/L\d+ leader Count Dooku, Offering Aid \(ready\): Action \[Exhaust\]: Choose 2 players\./);
+            expect(text).toMatch(/L\d+ leader Count Dooku, Offering Aid \(ready\)\n +Action \[Exhaust\]: Choose 2 players\./);
             expect(text).toContain('Deployed as a unit: Restore 2');
             expect(text).toContain('leader Maul, Collective Ambition: deployed (in play below)');
             expect(text).toMatch(/U\d+ P1 [^\n]*'s Maul, Collective Ambition — [^\n]*leader unit/);
@@ -151,8 +151,8 @@ describe('Table describer', function () {
 
             const { text, handles } = describeFor(context.player1);
 
-            expect(text).toMatch(/H1 Coruscanti Spy — ground unit 0\/2, costs (you )?\d+[^\n]*: Raid 2/);
-            expect(text).toMatch(/H2 Take Action — event, costs (you )?\d+[^\n]*: This event costs 1 resource less/);
+            expect(text).toMatch(/H1 Coruscanti Spy — ground unit, 0 power, 2 HP, costs (you )?\d+[^\n]*\n +Raid 2/);
+            expect(text).toMatch(/H2 Take Action — event, costs (you )?\d+[^\n]*\n +This event costs 1 resource less/);
             expect(handles.cards.get('H1')).toBe(context.coruscantiSpy);
             expect(text).toContain(`TABLE CHAT (oldest first)\n  ${context.player2.player.name}: Bot, leave my base alone and I leave yours. Deal?`);
         });

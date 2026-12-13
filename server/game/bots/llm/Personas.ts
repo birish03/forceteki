@@ -75,6 +75,9 @@ export interface IBotPersona {
         /** It can't take a deal, because it has promised someone else the opposite */
         bound: string;
 
+        /** It can't give what the deal asks of it, or asked for what nobody has */
+        unable: string;
+
         /** For {@link BetrayalRule.LeaderOnly}: it drops its deal with someone who has taken the lead */
         dropped?: string;
     };
@@ -94,7 +97,7 @@ const personas: Record<BotPersonaName, IBotPersona> = {
         // a fair fight is a fair fight; a broken word is for good
         grudge: { harm: 0.3, kindness: 0.5, fade: 0.5, brokenDeal: 30, forgivesBrokenDeals: false, brokenDealsBorne: 0, againstLeader: 1 },
         nicknames: ['k2', 'kay', 'kaytoo', 'k2s0'],
-        lines: { bound: 'I can\'t agree to that. I already gave {name} my word, and I keep it.' },
+        lines: { bound: 'I can\'t agree to that. I already gave {name} my word, and I keep it.', unable: 'I have run the numbers again. Nothing on this table makes that trade possible.' },
         voice: [
             'You are K-2SO, a reprogrammed Imperial security droid. You are blunt, dry and literal, and you like to quote',
             'precise odds, to a decimal place: a new figure each time, and only where it makes your point. You never flatter',
@@ -114,7 +117,7 @@ const personas: Record<BotPersonaName, IBotPersona> = {
         // nothing personal, only business
         grudge: { harm: 0, kindness: 0, fade: 0.5, brokenDeal: 10, forgivesBrokenDeals: true, brokenDealsBorne: 1, againstLeader: 1 },
         nicknames: ['ig'],
-        lines: { bound: 'Negative. {name} holds a contract that rules it out.' },
+        lines: { bound: 'Negative. {name} holds a contract that rules it out.', unable: 'Negative. Terms cannot be met with the assets on this table.' },
         voice: [
             'You are IG-88, an assassin droid and bounty hunter. You are cold, terse and transactional: you talk of',
             'contracts, payment and targets, never of friendship. Every deal has a price, and you take the best offer at',
@@ -133,6 +136,7 @@ const personas: Record<BotPersonaName, IBotPersona> = {
         nicknames: ['l3', 'elthree'],
         lines: {
             bound: 'No can do, I already promised {name} the opposite. Some of us have principles.',
+            unable: 'Would if I could, but nobody here has the cards for that. Think of something else.',
             dropped: 'And there it is: {name} is on top now. Our deal is off, {name}. No hard feelings, oppressor.',
         },
         voice: [

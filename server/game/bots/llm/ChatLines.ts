@@ -130,6 +130,9 @@ export function cleanChatLine(line: string, table: ITableDescription, ownName: s
     for (const title of secretTitles(table)) {
         text = text.replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:(?:my|the|a|an)\\s+)?${escapeRegExp(title)}(?![\\p{L}\\p{N}])`, 'giu'), 'a card in my hand');
     }
+    // what is in its deck is for nobody to know, and a card nobody has seen is no use to talk about: that sentence goes
+    text = text.split(/(?<=[.!?…])\s+/).filter((sentence) => unseenCardIn(sentence, table) === null)
+        .join(' ');
     text = text.replace(/(?<=^|[.!?]\s)a(?= card in my hand)/g, 'A')
         .replace(/\(\s*\)/g, '')
         .replace(/\s+([,.!?;:])/g, '$1')
@@ -147,6 +150,12 @@ function secretTitles({ handles }: ITableDescription): string[] {
     const titles = (inHand: boolean) => [...handles.cards].filter(([handle]) => handle.startsWith('H') === inHand).map(([, card]) => card.title);
     const onTable = new Set(titles(false));
     return [...new Set(titles(true))].filter((title) => !onTable.has(title));
+}
+
+/** A card a line names that is in the bot's own deck and that nobody at the table has seen: null when it names none */
+export function unseenCardIn(text: string, table: ITableDescription): string | null {
+    // by its exact title: many are everyday words without their capitals
+    return table.unseenTitles.find((title) => new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(title)}(?![\\p{L}\\p{N}])`, 'u').test(text)) ?? null;
 }
 
 /** "until the end of round 4", "through round 4", "until round 4 is over": not "until round 4", which may mean up to it */
@@ -175,4 +184,23 @@ function escapeRegExp(text: string): string {
 /** The handle of whom a line is said to, for the model: a player's, or the whole table's */
 export function handleOfAddressee(playerId: string | null, table: ITableDescription): string {
     return [...table.handles.players].find(([, player]) => player.id === playerId)?.[0] ?? WHOLE_TABLE;
+}
+
+const yes = /\b(agreed|accepted|agreement confirmed|i accept|it'?s a deal|you have a deal|we have a deal)\b/i;
+const condition = /\b(if|unless|provided|but|only|instead|in return|in exchange|once)\b/i;
+
+/** Whether a line says yes to what someone offered, with no condition of its own */
+export function saysYesOutright(text: string): boolean {
+    return yes.test(text) && !condition.test(text) && !text.includes('?');
+}
+
+/** The first words of a line, by which a model that repeats itself knows it again */
+export function openingOf(text: string): string {
+    return text.split(/\s+/).slice(0, 4)
+        .join(' ');
+}
+
+/** Whether the speaker promises something of their own in a line */
+export function promisesSomething(text: string): boolean {
+    return (/\bI(['’]ll| will| won['’]t| shall| promise)\b/i).test(text);
 }

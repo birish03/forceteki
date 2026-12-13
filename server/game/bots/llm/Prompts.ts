@@ -105,9 +105,10 @@ export function readAnswerHandles(me: Player, table: ITableDescription): IAnswer
  *   unit, every model in the bake-off protected its enemies' too;
  * - `play` and `hold`: hand cards to play this round, and those to save on purpose though the bot could play them;
  * - `proposal`: a deal worth offering now to one of `proposalTo`, or something to say to the whole table, with the chat line
- *   to send and the deal's terms. Only asked for when there is someone to make a deal with.
+ *   to send and the deal's terms. Only asked for when there is someone to make a deal with. It may speak of no gift but
+ *   `gifts`: those someone has a card for.
  */
-export function buildPlanAnswerSchema(handles: IAnswerHandles, proposalTo: readonly string[] = []) {
+export function buildPlanAnswerSchema(handles: IAnswerHandles, proposalTo: readonly string[] = [], gifts: readonly GiftKind[] = Object.values(GiftKind)) {
     const others = handles.players.filter((player) => player !== handles.self);
     const otherUnits = cardHandles(handles, 'U').filter((unit) => !handles.ownUnits.includes(unit));
     const hand = cardHandles(handles, 'H');
@@ -122,7 +123,7 @@ export function buildPlanAnswerSchema(handles: IAnswerHandles, proposalTo: reado
             proposal: z.object({
                 to: z.enum([...proposalTo, WHOLE_TABLE]),
                 say: z.string(),
-                terms: buildTermsSchema(handles, [handles.self, ...proposalTo]),
+                terms: buildTermsSchema(handles, [handles.self, ...proposalTo], gifts),
             }).nullable(),
         }),
     });
@@ -130,13 +131,34 @@ export function buildPlanAnswerSchema(handles: IAnswerHandles, proposalTo: reado
 
 export type IPlanAnswer = z.infer<ReturnType<typeof buildPlanAnswerSchema>>;
 
+/**
+ * The shape of an update of the bot's plan: only what changes in it. `players` has a line for each player the bot now sees
+ * differently, and each list is the whole new one, or null where the plan's stands.
+ */
+export function buildPlanUpdateSchema(handles: IAnswerHandles, proposalTo: readonly string[] = [], gifts: readonly GiftKind[] = Object.values(GiftKind)) {
+    const { shape } = buildPlanAnswerSchema(handles, proposalTo, gifts);
+    const others = handles.players.filter((player) => player !== handles.self);
+    return z.object({
+        news: z.string(),
+        players: z.array(z.object({ player: z.enum(others), why: z.string(), stance: z.enum(PlanStance) })).max(others.length),
+        protect: shape.protect.nullable(),
+        focus: shape.focus.nullable(),
+        play: shape.play.nullable(),
+        hold: shape.hold.nullable(),
+        ...(shape.proposal && { proposal: shape.proposal }),
+    });
+}
+
+export type IPlanUpdateAnswer = z.infer<ReturnType<typeof buildPlanUpdateSchema>>;
+
 /** A deal's terms: who (one of `parties`) promises what, about which player or unit, on what condition and until when */
-function buildTermsSchema(handles: IAnswerHandles, parties: readonly string[]) {
+function buildTermsSchema(handles: IAnswerHandles, parties: readonly string[], gifts: readonly GiftKind[] = Object.values(GiftKind)) {
+    const kinds = Object.values(DealTermKind).filter((kind) => kind !== DealTermKind.Give || gifts.length > 0);
     return z.array(z.object({
         by: z.enum(parties),
-        kind: z.enum(DealTermKind),
+        kind: z.enum(kinds),
         subject: z.enum([...handles.players, ...cardHandles(handles, 'U'), ...cardHandles(handles, 'L')]),
-        gift: z.enum([...Object.values(GiftKind), NO_GIFT]),
+        gift: z.enum([...gifts, NO_GIFT]),
         afterGift: z.boolean(),
         until: z.enum(DealExpiry),
     })).max(MAX_TERMS);
@@ -180,6 +202,9 @@ export const remarkAnswerSchema = z.object({ say: z.string() });
 /** What a prompt asks for, which is also the name the model server is told for the answer's schema */
 export enum PromptKind {
     Plan = 'plan',
+
+    /** What changes in the last plan */
+    Update = 'update',
     Negotiation = 'negotiation',
 
     /** Something to say about what has just happened */
@@ -224,16 +249,84 @@ const answerRules = `
 HOW TO ANSWER
 - You read the table as text. Players are P1 to P4, units in play U1, U2…, leaders not deployed L1…, and your hand H1….
   Where an answer asks for a player, a unit or a hand card, give its handle alone: "P2", "U4", "H1".
-- In the chat, call players and cards by their names, as people do: nobody else sees your handles.
-- You know only what is on the table, your own hand, and what people say. Never claim to know an opponent's hand.
+- In the chat, call players and cards by their names, as people do: nobody else sees your handles, or knows of them.
+- You know only what is on the table, your own hand, and what people say. Never claim to know an opponent's hand. The cards
+  your deck's guide names are yours, not theirs: never tell anyone to use one, or that you have it.
+- People check what you say. Say that a unit is in danger only when the engine's notes on the table show it, and ask for a
+  gift, or offer one, only when the notes show a card for it.
 - Deals are table talk, not rules: nobody is forced to keep one. Keep or break yours as your character would.
 - The game engine plays your moves; your answers guide it, and it plays by the deals you agree to. Answer with JSON only,
   in exactly the shape asked for.
 `.trim();
 
+/** Whom a plan may propose something to, for the model */
+const proposalGuide = `
+- proposal: asked for only when you may offer a deal now. One thing worth saying in the chat, in character: a deal to offer
+  one person, or a word to the whole table ("${WHOLE_TABLE}") about a threat everyone should deal with, promising nothing. Or
+  null when there is nothing worth it. Ask only for what they can do: leave you or a unit of yours alone, attack someone,
+  kill a unit that the notes say they can defeat, or give a gift they have a card for. It has to (the player you offer it
+  to, or "${WHOLE_TABLE}"), say (the line, at most ${MAX_CHAT_REPLY_LENGTH} characters, naming no card in your hand) and terms (the deal you
+  offer; empty when you offer none).`.trim();
+
+/** What each task asks for. The bot is told once, before anything else, so that each question is short. */
+const taskGuide = `
+WHAT YOU ARE ASKED
+You are shown the whole table first, and after that what has changed: what it then says of a player, a unit or a card takes
+the place of what you read before, and everything else stands. Each time ends with a TASK, and you answer in its form.
+
+PLAN: plan your next turns. Answer with:
+- read: the situation at the table, in one short sentence;
+- players: for each other player, why (a few words) and your stance: ally (leave them alone, help them), neutral, rival
+  (press them when it pays) or target (go after them now);
+- protect: your own units that matter most to keep alive, ${MAX_PLAN_UNITS} at most, and none if you have none;
+- focus: the other players' units to attack or remove first, ${MAX_PLAN_UNITS} at most;
+- play: every hand card you want to play this round, the most important first;
+- hold: hand cards to save on purpose even though you could play them now, because they will do much more later.
+  ${MAX_HELD_CARDS} at most, and usually none. A card you just can't afford yet doesn't go here;
+${proposalGuide}
+
+UPDATE: put your last plan right for the table as it is now. Stay with your target and your plan unless something has
+happened that speaks against them. Answer with only what changes:
+- news: what has happened that matters to you, in a few words;
+- players: each player you now see differently: player, why (a few words) and your new stance. Empty when none;
+- protect, focus, play and hold: the whole new list where it changes, null where it stays as it is;
+- proposal: as for a PLAN.
+
+MESSAGE: decide how to answer a line in the chat. Answer with:
+- understood: what the line means for you, in a few words;
+- from and to: who says the line, and the player they say it to: you, or someone else even when it is about you, or
+  "${WHOLE_TABLE}" when it is to nobody in particular;
+- decision: for an offer of a deal, accept (you take it as they put it, also when they have to do their part first),
+  counter (you want other terms than theirs), refuse, or clarify (ask what they mean). For a line that offers you nothing,
+  such as a threat ("hit me again and I come for you" is a warning, not a request) or banter, talk (say something back)
+  or ignore (say nothing). When they ask how to do what you asked of them, name the card in the notes that does it, or take
+  your offer back if there is none. When they end a deal you two have, callOff. Weigh a deal for yourself: what it costs
+  you, what it gains you, and who it helps win. Promise only what you can do;
+- terms: the deal as you agree to it or offer it, and empty when there is none. Write down only what they really offer or
+  ask, and what you promise for it;
+- reply: your chat line, in character, worded unlike your earlier lines in the chat, and at most ${MAX_CHAT_REPLY_LENGTH} characters.
+  Don't name the cards in your hand. Empty to ignore.
+
+REMARK: say something in the table chat about what has just happened. Answer with:
+- say: your chat line, as for a MESSAGE. Don't offer or promise anything in it.
+
+THE TERMS OF A DEAL: each is one promise, and a deal usually has one from each side. It has:
+- by: who promises;
+- kind: noAttack (by will not attack subject, a player or one unit, nor remove a unit of theirs with a card), attack (by
+  will attack subject, a player or one unit), defeat (by will kill subject, one unit), give (by will give subject a gift)
+  or choosePlayer (when by has an effect that chooses a player, they choose subject);
+- subject: the player or the unit it is about (a leader not deployed yet counts as one; of several tokens of one name,
+  name one for all of them). For give, who gets the gift;
+- gift: for give, one of unit (a token unit), credit, shield, experience, heal or card (they draw). Else "${NO_GIFT}";
+- afterGift: true on a promise that waits: it only counts once the other side's gift has come. With "if I shield you, will
+  you kill it?" the kill waits (true) and the gift doesn't (false). Else false;
+- until: endOfRound, nextRound (to the end of the round after it, the longest a deal may last) or endOfPhase.
+Any other promise has no term: leave it out.
+`.trim();
+
 /**
- * What the bot is told before every request: who it is, the rules that matter, its own deck's guide and the other
- * precons' threat notes. The same for every request of one bot, so a model server's prompt cache can keep it.
+ * What the bot is told before anything else: who it is, the rules that matter, its own deck's guide and the other precons'
+ * threat notes, and what it will be asked. The same all game long.
  */
 export function buildSystemPrompt(persona: IBotPersona, ownDeck: IPreconDossier | undefined): string {
     const others = preconDossiers.filter((dossier) => dossier !== ownDeck);
@@ -243,10 +336,11 @@ export function buildSystemPrompt(persona: IBotPersona, ownDeck: IPreconDossier 
         ownDeck ? ownDeck.guide : 'YOUR DECK: not one of the four precons; read its cards on the table and in your hand.',
         `THE DECKS AT THE TABLE MAY INCLUDE THESE PRECONS\n${others.map((dossier) => `- ${dossier.threatNotes.replace(/\s*\n\s*/g, ' ')}`).join('\n')}`,
         answerRules,
+        taskGuide,
     ].join('\n\n');
 }
 
-/** The system prompt of the bot in `player`'s seat. The same all game long, so that the model server can keep it cached. */
+/** The system prompt of the bot in `player`'s seat */
 export function systemPromptFor(player: Player, persona: IBotPersona): string {
     return buildSystemPrompt(persona, findPreconDossier(player.getAllDeckLeaders().map((leader) => leader.internalName)));
 }
@@ -257,6 +351,12 @@ export interface ITableNotes {
     /** The dangerous units, and who could defeat them (Threats.ts) */
     threats: readonly string[];
 
+    /** The other units an attack could defeat now, and by whom (Threats.ts) */
+    exposed: readonly string[];
+
+    /** What each player could give another (Gifts.ts): empty when the bot has nobody to make a deal with */
+    gifts: readonly string[];
+
     /** What the others have lately done to the bot and for it (Grudges.ts) */
     treatment: readonly string[];
 
@@ -264,63 +364,36 @@ export interface ITableNotes {
     deals: readonly string[];
 }
 
-/** The table, and what the engine has to say about it */
-function describeWithNotes(table: ITableDescription, notes: ITableNotes | undefined): string {
-    const section = (title: string, lines: readonly string[] | undefined) => (lines?.length > 0 ? [`${title}\n${lines.map((line) => `- ${line}`).join('\n')}`] : []);
-    return [
-        table.text,
-        ...section('DANGEROUS UNITS (worked out by the engine, so rely on it)', notes?.threats),
-        ...section('WHAT THE OTHERS HAVE DONE TO YOU AND FOR YOU', notes?.treatment),
-        ...section('YOUR DEALS', notes?.deals),
-    ].join('\n\n');
+/** Each part of the notes, with its title */
+const noteTitles: Readonly<Record<keyof ITableNotes, string>> = {
+    threats: 'DANGEROUS UNITS (worked out by the engine, so rely on it)',
+    exposed: 'IN DANGER NOW (worked out by the engine)',
+    gifts: 'GIFTS THERE ARE CARDS FOR (worked out by the engine)',
+    treatment: 'WHAT THE OTHERS HAVE DONE TO YOU AND FOR YOU',
+    deals: 'YOUR DEALS',
+};
+
+/** The notes in words: with `known`, those the model has read, only the parts that are different now */
+export function describeNotes(notes: ITableNotes, known?: ITableNotes): string {
+    return (Object.keys(noteTitles) as (keyof ITableNotes)[]).flatMap((part) => {
+        const lines = notes[part];
+        const isKnown = known && known[part].join('\n') === lines.join('\n');
+        if (isKnown || (!known && lines.length === 0)) {
+            return [];
+        }
+        return [`${noteTitles[part]}\n${lines.length > 0 ? lines.map((line) => `- ${line}`).join('\n') : '- None any more.'}`];
+    }).join('\n\n');
 }
 
-/** What a term of a deal is made of, for the model */
-const termsGuide = ({ round }: ITableDescription) => `Each term is one promise, and a deal usually has one from each side. It has:
-  by: who promises;
-  kind: noAttack (by will not attack subject, a player or one unit, nor remove a unit of theirs with a card), attack (by
-  will attack subject, a player or one unit), defeat (by will kill subject, one unit), give (by will give subject a gift)
-  or choosePlayer (when by has an effect that chooses a player, they choose subject);
-  subject: the player or the unit it is about (a leader not deployed yet counts as one; of several tokens of one name,
-  name one for all of them). For give, who gets the gift;
-  gift: for give, one of unit (a token unit), credit, shield, experience, heal or card (they draw). Else "${NO_GIFT}";
-  afterGift: true on a promise that waits: it only counts once the other side's gift has come. With "if I shield you, will
-  you kill it?" the kill waits (true) and the gift doesn't (false). Else false;
-  until: endOfRound (it holds to the end of round ${round}), nextRound (to the end of round ${round + 1}, the longest a deal may last)
-  or endOfPhase.
-  Any other promise has no term: leave it out`;
+/** The rounds a deal made now may last to, for a task that may make one */
+const dealRounds = ({ round }: ITableDescription) => `In a deal, endOfRound is the end of round ${round}, and nextRound the end of round ${round + 1}.`;
 
-export interface IPlanPromptOptions {
-    notes?: ITableNotes;
-
-    /** The handles of those the bot may offer a deal: none to ask for no proposal */
-    proposalTo?: readonly string[];
-}
-
-/** Asks for a plan for the bot's next turn, from the table as it is */
-export function buildPlanMessages(systemPrompt: string, table: ITableDescription, { notes, proposalTo = [] }: IPlanPromptOptions = {}): ILlmMessage[] {
-    const proposal = proposalTo.length === 0 ? '' : `;
-- proposal: one thing worth saying in the chat right now, in character: a deal to offer one person, or a word to the whole
-  table ("${WHOLE_TABLE}") about a threat everyone should deal with, promising nothing. Or null when there is nothing worth it. It has to (one of
-  ${[...proposalTo, WHOLE_TABLE].join(', ')}), say (the line, at most ${MAX_CHAT_REPLY_LENGTH} characters, naming no card in your hand) and terms (the deal you offer; empty when you offer none).
-  ${termsGuide(table)}`;
-    return [
-        { role: LlmRole.System, content: systemPrompt },
-        {
-            role: LlmRole.User,
-            content: `${describeWithNotes(table, notes)}
-
-TASK: plan your next turn. Answer with:
-- read: the situation at the table, in one or two sentences;
-- players: for each other player, why (one short sentence) and your stance: ally (leave them alone, help them), neutral,
-  rival (press them when it pays) or target (go after them now);
-- protect: your own units that matter most to keep alive, ${MAX_PLAN_UNITS} at most, and none if you have none;
-- focus: the other players' units to attack or remove first, ${MAX_PLAN_UNITS} at most;
-- play: every hand card you want to play this round, the most important first;
-- hold: hand cards to save on purpose even though you could play them now, because they will do much more later.
-  ${MAX_HELD_CARDS} at most, and usually none. A card you just can't afford yet doesn't go here${proposal}.`,
-        },
-    ];
+/** Asks for a plan, or with `isUpdate` for what changes in the last one; `proposalTo` are those the bot may offer a deal, by handle */
+export function planTask(table: ITableDescription, speaking: ISpeaking, { isUpdate = false, proposalTo = [] }: { isUpdate?: boolean; proposalTo?: readonly string[] } = {}): string {
+    const task = `TASK: ${isUpdate ? 'UPDATE' : 'PLAN'}.`;
+    return proposalTo.length === 0
+        ? `${task} No proposal now.`
+        : `${inCharacter(speaking)}\n${task} You may offer a deal now, to ${proposalTo.join(' or ')}. ${dealRounds(table)}`;
 }
 
 /** A chat line someone at the table has just sent */
@@ -332,61 +405,62 @@ export interface IIncomingChatLine {
     text: string;
 }
 
-export interface INegotiationPromptOptions {
-    notes?: ITableNotes;
+export interface IMessageTaskOptions {
+
+    /** What the engine knows of the units the line names (Threats.ts) */
+    about?: readonly string[];
 
     /** Why the bot makes no deals with the sender, in a sentence */
     noDeals?: string;
 
     /** They have a deal the sender may be calling off */
     mayCallOff?: boolean;
+
+    /** Something not to say, in a sentence */
+    warning?: string;
+}
+
+/** How a bot sounds, told again where it writes a line: in a running conversation a model drifts into one flat voice */
+export interface ISpeaking {
+
+    /** {@link IBotPersona.voice} */
+    voice: string;
+
+    /** How its last chat lines began, not to begin so again: a model copies its own words */
+    openings?: readonly string[];
+}
+
+function inCharacter({ voice, openings = [] }: ISpeaking): string {
+    const fresh = openings.length > 0 ? ` Your last lines began ${openings.map((opening) => `"${opening}…"`).join(', ')}: use none of their phrases again.` : '';
+    return `HOW YOU TALK: ${voice}${fresh} A line in the chat is one or two short sentences, ${MAX_CHAT_REPLY_LENGTH} characters at most.`;
 }
 
 /** Asks how to answer a chat line, and for the terms of any deal in it */
-export function buildNegotiationMessages(
-    systemPrompt: string,
-    table: ITableDescription,
-    line: IIncomingChatLine,
-    { notes, noDeals, mayCallOff = false }: INegotiationPromptOptions = {}
-): ILlmMessage[] {
+export function messageTask(table: ITableDescription, line: IIncomingChatLine, speaking: ISpeaking, { about = [], noDeals, mayCallOff = false, warning }: IMessageTaskOptions = {}): string {
     return [
-        { role: LlmRole.System, content: systemPrompt },
-        {
-            role: LlmRole.User,
-            content: `${describeWithNotes(table, notes)}
-
-NEW MESSAGE from ${line.from} ${line.senderName}: "${line.text}"${noDeals ? `\n${noDeals}` : ''}
-
-TASK: decide how to answer it. Answer with:
-- understood: what the line means for you, in one sentence;
-- from and to: who says the line, and the player they say it to: you, or someone else even when it is about you, or
-  "${WHOLE_TABLE}" when it is to nobody in particular;
-- decision: for an offer of a deal, accept (you take it as they put it, also when they have to do their part first),
-  counter (you want other terms than theirs), refuse, or clarify (ask what they mean). For a line that offers you nothing,
-  such as a threat ("hit me again and I come for you" is a warning, not a request) or banter, talk (say something back)
-  or ignore (say nothing).${mayCallOff ? ' When they end a\n  deal you two have, callOff.' : ''} Weigh
-  a deal for yourself: what it costs you, what it gains you, and who it helps win. Promise only what you can do;
-- terms: the deal as you agree to it or offer it, and empty when there is none. Write down only what ${line.from} really offers
-  or asks, and what you promise for it. ${termsGuide(table)};
-- reply: your chat line, in character, worded unlike your earlier lines in the chat, and at most ${MAX_CHAT_REPLY_LENGTH}
-  characters. Don't name the cards in your hand. Empty to ignore.`,
-        },
-    ];
+        ...(about.length > 0 ? [`WHAT THE ENGINE KNOWS OF THE UNITS IT NAMES\n${about.map((fact) => `- ${fact}`).join('\n')}\n`] : []),
+        `NEW MESSAGE from ${line.from} ${line.senderName}: "${line.text}"`,
+        ...(noDeals ? [noDeals] : []),
+        ...(warning ? [`Mind: ${warning}`] : []),
+        inCharacter(speaking),
+        `TASK: MESSAGE. Answer it. ${mayCallOff ? '' : 'You have no deal with them to call off. '}${dealRounds(table)}`,
+    ].join('\n');
 }
 
-/** Asks for a line about something that has just happened, such as a broken deal or a board wipe */
-export function buildRemarkMessages(systemPrompt: string, table: ITableDescription, event: string, notes?: ITableNotes): ILlmMessage[] {
+/** Asks for another answer to a chat line, when there is something false in the one just given */
+export function secondMessageTask(senderName: string, objection: string): string {
+    return `That answer can't stand, and nobody has seen it: ${objection} Answer ${senderName} again without that, in the same form, as if you had never said it.`;
+}
+
+/** Asks for a line about something that has just happened, such as a broken deal */
+export function remarkTask(event: string, speaking: ISpeaking): string {
+    return `JUST NOW: ${event}\n${inCharacter(speaking)}\nTASK: REMARK.`;
+}
+
+/** A question on its own: the whole table, and what is asked of it */
+export function buildMessages(systemPrompt: string, table: ITableDescription, task: string, notes?: ITableNotes): ILlmMessage[] {
     return [
         { role: LlmRole.System, content: systemPrompt },
-        {
-            role: LlmRole.User,
-            content: `${describeWithNotes(table, notes)}
-
-JUST NOW: ${event}
-
-TASK: say something about it in the table chat. Answer with:
-- say: your chat line, in character, worded unlike your earlier lines in the chat, and at most ${MAX_CHAT_REPLY_LENGTH}
-  characters. Don't offer or promise anything in it.`,
-        },
+        { role: LlmRole.User, content: [table.text, notes && describeNotes(notes), task].filter((part) => !!part).join('\n\n') },
     ];
 }

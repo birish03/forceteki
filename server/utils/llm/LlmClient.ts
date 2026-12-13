@@ -29,7 +29,7 @@ export enum LlmRequestPriority {
 }
 
 /** The order requests are sent in, most urgent first */
-const priorityOrder: readonly LlmRequestPriority[] = [LlmRequestPriority.ChatReply, LlmRequestPriority.Deal, LlmRequestPriority.Plan];
+export const requestPriorityOrder: readonly LlmRequestPriority[] = [LlmRequestPriority.ChatReply, LlmRequestPriority.Deal, LlmRequestPriority.Plan];
 
 /** Why a request got no answer */
 export enum LlmFailure {
@@ -80,17 +80,24 @@ export interface ILlmClientConfig {
      * decides, and Ollama lets such a model think. Leave it out for a model that can't think: a server may refuse it.
      */
     reasoningEffort?: LlmReasoningEffort;
+
+    /** How many tokens the server lets the model read and write in one go (default {@link DEFAULT_LLM_CONTEXT_TOKENS}) */
+    contextTokens?: number;
 }
 
 export const DEFAULT_LLM_TIMEOUT_MS = 20_000;
+
+/** What the desktop's Ollama is set to. A server that gets more than it has room for drops the start without a word. */
+export const DEFAULT_LLM_CONTEXT_TOKENS = 8192;
 
 /** How long the health check waits for the server */
 export const LLM_HEALTH_CHECK_TIMEOUT_MS = 3_000;
 
 /**
  * The model's settings from the environment, or null when there is no model: `LLM_BOT_ENDPOINT` and `LLM_BOT_MODEL` are
- * both needed; `LLM_BOT_TIMEOUT_MS` (default {@link DEFAULT_LLM_TIMEOUT_MS}), `LLM_BOT_API_KEY` and
- * `LLM_BOT_REASONING_EFFORT` (a {@link LlmReasoningEffort}, left out if it is not one) are optional.
+ * both needed; `LLM_BOT_TIMEOUT_MS` (default {@link DEFAULT_LLM_TIMEOUT_MS}), `LLM_BOT_CONTEXT_TOKENS` (default
+ * {@link DEFAULT_LLM_CONTEXT_TOKENS}), `LLM_BOT_API_KEY` and `LLM_BOT_REASONING_EFFORT` (a {@link LlmReasoningEffort}, left out if
+ * it is not one) are optional.
  */
 export function buildLlmClientConfigFromEnvironment(env: NodeJS.ProcessEnv = process.env): ILlmClientConfig | null {
     const endpoint = env.LLM_BOT_ENDPOINT?.trim();
@@ -100,10 +107,12 @@ export function buildLlmClientConfigFromEnvironment(env: NodeJS.ProcessEnv = pro
     }
 
     const timeoutMs = Number(env.LLM_BOT_TIMEOUT_MS);
+    const contextTokens = Number(env.LLM_BOT_CONTEXT_TOKENS);
     return {
         endpoint: endpoint.replace(/\/+$/, ''),
         model,
         timeoutMs: Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : DEFAULT_LLM_TIMEOUT_MS,
+        ...(Number.isFinite(contextTokens) && contextTokens > 0 && { contextTokens }),
         ...(env.LLM_BOT_API_KEY && { apiKey: env.LLM_BOT_API_KEY }),
         ...(isLlmReasoningEffort(env.LLM_BOT_REASONING_EFFORT) && { reasoningEffort: env.LLM_BOT_REASONING_EFFORT }),
     };
@@ -150,13 +159,17 @@ export interface ILlmTokenUsage {
     completionTokens: number;
 }
 
+/** `text` is the answer word for word as the model wrote it */
 export type LlmResult<T> =
-  | ({ ok: true; value: T; usage?: ILlmTokenUsage } & ILlmTiming)
+  | ({ ok: true; value: T; text: string; usage?: ILlmTokenUsage } & ILlmTiming)
   | ({ ok: false; failure: LlmFailure; detail: string } & ILlmTiming);
 
 /** The model's side of an LLM bot. Never throws: every way a request can fail comes back as a {@link LlmFailure}. */
 export interface ILlmClient {
     readonly model: string;
+
+    /** How many tokens a request and its answer may take together */
+    readonly contextTokens: number;
 
     /** Asks for an answer in JSON of the request's shape */
     completeJsonAsync<T>(request: ILlmJsonRequest<T>): Promise<LlmResult<T>>;
@@ -217,6 +230,10 @@ export class LlmClient implements ILlmClient {
 
     public get model(): string {
         return this.config.model;
+    }
+
+    public get contextTokens(): number {
+        return this.config.contextTokens ?? DEFAULT_LLM_CONTEXT_TOKENS;
     }
 
     public get queuedCount(): number {
@@ -284,7 +301,7 @@ export class LlmClient implements ILlmClient {
             return;
         }
 
-        this.queue.sort((a, b) => priorityOrder.indexOf(a.priority) - priorityOrder.indexOf(b.priority) || a.order - b.order);
+        this.queue.sort((a, b) => requestPriorityOrder.indexOf(a.priority) - requestPriorityOrder.indexOf(b.priority) || a.order - b.order);
         const entry = this.queue.shift();
         if (entry.onAbort) {
             entry.signal.removeEventListener('abort', entry.onAbort);
@@ -401,6 +418,7 @@ export class LlmClient implements ILlmClient {
         return {
             ok: true,
             value: answer.data,
+            text: content,
             queuedMs,
             latencyMs,
             ...(completion.usage && {

@@ -1,5 +1,5 @@
 import type { ILlmClient, ILlmJsonRequest, LlmResult } from '../../../server/utils/llm/LlmClient';
-import { LlmFailure } from '../../../server/utils/llm/LlmClient';
+import { DEFAULT_LLM_CONTEXT_TOKENS, LlmFailure } from '../../../server/utils/llm/LlmClient';
 
 /** A request a spec's code made of the model, to answer when the spec likes */
 export interface IFakeLlmRequest {
@@ -16,6 +16,7 @@ const letRun = () => new Promise<void>((resolve) => setImmediate(resolve));
 export class FakeLlmClient implements ILlmClient {
     public readonly model = 'fake';
     public readonly queuedCount = 0;
+    public contextTokens = DEFAULT_LLM_CONTEXT_TOKENS;
     public healthy = true;
 
     /** Every request made, oldest first, the cancelled ones included */
@@ -32,7 +33,7 @@ export class FakeLlmClient implements ILlmClient {
             this.requests.push({
                 request,
                 answerAsync: (value) => {
-                    resolve({ ok: true, value: request.schema.parse(value), queuedMs: 0, latencyMs: 0 });
+                    resolve({ ok: true, value: request.schema.parse(value), text: JSON.stringify(value), queuedMs: 0, latencyMs: 0 });
                     return letRun();
                 },
                 failAsync: (failure = LlmFailure.Timeout) => {

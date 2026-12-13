@@ -114,6 +114,26 @@ describe('The bots\' chat lines', function () {
             expect(line.endsWith('here.')).toBeTrue();
         });
 
+        it('lose what they say of a card in the bot\'s deck that nobody has seen', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { deck: ['mission-briefing', 'wampa', 'takedown', 'k2so#cassians-counterpart'], hasInitiative: true },
+                player2: { groundArena: ['wampa'], discard: ['takedown'] },
+                player3: {},
+            });
+            const { context } = contextRef;
+            const table = describeTable(new BotBoardView(context.game, context.player1.player));
+            const clean = (line: string) => cleanChatLine(line, table, 'K-2SO');
+            expect(table.unseenTitles).toContain('Mission Briefing');
+            expect(table.unseenTitles).not.toContain('Wampa');
+            expect(table.unseenTitles).not.toContain('Takedown');
+            expect(table.text).not.toContain('Mission Briefing');
+
+            expect(clean('Use the Mission Briefing card. I am waiting.')).toBe('I am waiting.');
+            expect(clean('Mission Briefing would do.')).toBeNull();
+            expect(clean('Your Wampa may meet a Takedown. That was a mission briefing.')).toBe('Your Wampa may meet a Takedown. That was a mission briefing.');
+        });
+
         it('are dropped when they are not fit to be said', async function () {
             const table = await tableAsync();
             expect(cleanChatLine('You are a fucking droid.', table, 'K-2SO')).toBeNull();

@@ -13,19 +13,22 @@ import { DealTermKind } from './Deals';
 import { findPreconDossier } from './Dossiers';
 import type { IBotPersona } from './Personas';
 import { allBotPersonas } from './Personas';
-import type { IAnswerHandles, IIncomingChatLine, INegotiationAnswer, IPlanAnswer } from './Prompts';
+import { describeGifts } from './Gifts';
+import type { IAnswerHandles, IIncomingChatLine, INegotiationAnswer, IPlanAnswer, ITableNotes } from './Prompts';
 import {
-    buildNegotiationMessages,
-    buildPlanMessages,
+    buildMessages,
     buildSystemPrompt,
     MAX_CHAT_REPLY_LENGTH,
+    messageTask,
     NegotiationDecision,
+    planTask,
     PromptKind,
     readAnswerHandles,
     WHOLE_TABLE,
 } from './Prompts';
 import type { ITableDescription } from './TableDescriber';
 import { describeTable } from './TableDescriber';
+import { describeExposed, describeThreats, findThreats } from './Threats';
 
 // Track L (LLM bots), L1: a set of real prompts for the model bake-off (L2). Plays self-play games between Normal bots
 // with the precons, reads the table from the first seat's view at its first action of several rounds, early to late, and
@@ -94,6 +97,7 @@ export interface IPromptSetOptions {
 interface ICapture {
     round: number;
     table: ITableDescription;
+    notes: ITableNotes;
 
     /** Read at the position, as the table's players and cards live on: by the game's end someone else may be out */
     handles: IAnswerHandles;
@@ -141,16 +145,16 @@ export async function buildPromptSetAsync(options: IPromptSetOptions): Promise<I
                 ...common,
                 id: `${id}-plan`,
                 kind: PromptKind.Plan,
-                messages: buildPlanMessages(position.systemPrompt, position.table, {
+                messages: buildMessages(position.systemPrompt, position.table, planTask(position.table, position.persona, {
                     proposalTo: position.handles.players.filter((handle) => handle !== position.handles.self),
-                }),
+                }), position.notes),
             });
             if (position.line) {
                 records.push({
                     ...common,
                     id: `${id}-${position.line.template}`,
                     kind: PromptKind.Negotiation,
-                    messages: buildNegotiationMessages(position.systemPrompt, position.table, position.line),
+                    messages: buildMessages(position.systemPrompt, position.table, messageTask(position.table, position.line, position.persona), position.notes),
                     incoming: position.line,
                 });
             }
@@ -196,14 +200,20 @@ function spreadEvenly<T>(items: T[], count: number): T[] {
 function capture(game: Game, me: Player, persona: IBotPersona, positionIndex: number, random: () => number): ICapture {
     const dossier = findPreconDossier(me.getAllDeckLeaders().map((leader) => leader.internalName));
     const names: Record<string, string> = { ...humanNames, [llmSeat]: `${persona.droidName} (bot)` };
-    const described = describeTable(new BotBoardView(game, me));
-    const table: ITableDescription = {
-        ...described,
-        text: described.text.replace(/\bbot[1-4]\b/g, (seat) => names[seat]),
-    };
+    const named = (text: string) => text.replace(/\bbot[1-4]\b/g, (seat) => names[seat]);
+    const view = new BotBoardView(game, me);
+    const described = describeTable(view);
+    const table: ITableDescription = { ...described, text: named(described.text) };
     return {
         round: game.roundNumber,
         table,
+        notes: {
+            threats: describeThreats(view, table).map(named),
+            exposed: describeExposed(view, table, findThreats(view)).map(named),
+            gifts: describeGifts(me, me.opponents.filter((opponent) => !opponent.isEliminated), table).map(named),
+            treatment: [],
+            deals: [],
+        },
         handles: readAnswerHandles(me, table),
         persona,
         deck: dossier?.deckName ?? 'other',

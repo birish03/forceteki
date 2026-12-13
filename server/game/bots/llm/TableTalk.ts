@@ -1,43 +1,44 @@
 
 import type { IScheduler } from '../../../utils/IScheduler';
-import type { ILlmClient } from '../../../utils/llm/LlmClient';
 import { LlmRequestPriority } from '../../../utils/llm/LlmClient';
 import { SlidingWindowRateLimiter } from '../../../utils/SlidingWindowRateLimiter';
-import type { IUnitCard } from '../../core/card/propertyMixins/UnitProperties';
 import { PhaseName } from '../../core/Constants';
 import type { Game } from '../../core/Game';
 import type { Player } from '../../core/Player';
-import { BotBoardView } from '../BotBoardView';
+import type { BotBoardView } from '../BotBoardView';
 import type { RandomSource } from '../BotChoices';
-import { readableChatText } from '../GameLogText';
+import { chatLines, readableChatText } from '../GameLogText';
 import type { ISpeaker } from './ChatLines';
-import { callNames, cleanChatLine, handleOfAddressee, lastRoundNamedIn, playersNamedIn } from './ChatLines';
+import { callNames, cleanChatLine, handleOfAddressee, lastRoundNamedIn, openingOf, playersNamedIn, promisesSomething, saysYesOutright, unseenCardIn } from './ChatLines';
 import type { DealLedger, IClosedDeal } from './DealLedger';
 import { DealOutcome } from './DealLedger';
 import type { IDealNames, IDealTerm } from './Deals';
 import { DealExpiry, DealTermKind, describeTerm, isSameTerm } from './Deals';
 import type { DeedLog, IDeed } from '../Deeds';
 import { DeedKind, GiftKind, recordUnit } from '../Deeds';
+import type { GiftsInReach } from './Gifts';
+import { describeGifts, giftsInReach, giftsNamedIn, giftsOfferedIn } from './Gifts';
 import { describeTreatment, harmOf, soleLeader, summarizeDeeds } from './Grudges';
 import type { IBotPersona } from './Personas';
 import { BetrayalRule } from './Personas';
-import type { INegotiationAnswer, IPlanAnswer, ITableNotes, ITermAnswer } from './Prompts';
+import type { INegotiationAnswer, IPlanAnswer, ISpeaking, ITableNotes, ITermAnswer } from './Prompts';
 import {
     buildNegotiationAnswerSchema,
-    buildNegotiationMessages,
-    buildRemarkMessages,
+    messageTask,
     NegotiationDecision,
     NO_GIFT,
     PromptKind,
     readAnswerHandles,
     remarkAnswerSchema,
-    systemPromptFor,
+    remarkTask,
+    secondMessageTask,
     usualDecisions,
     WHOLE_TABLE,
 } from './Prompts';
+import type { IReply, TableConversation } from './TableConversation';
 import type { ITableDescription } from './TableDescriber';
-import { describeTable } from './TableDescriber';
-import { describeThreats, unitsNamedIn } from './Threats';
+import { DEFAULT_CHAT_LINES } from './TableDescriber';
+import { describeExposed, describeThreats, findThreats, killersOf, unitsNamedIn } from './Threats';
 
 /** The gifts that can go to a unit rather than to its player */
 const giftsToUnits: readonly GiftKind[] = [GiftKind.Shield, GiftKind.Experience, GiftKind.Heal];
@@ -74,7 +75,7 @@ export interface ITableTalkContext {
     game: Game;
     playerId: string;
     persona: IBotPersona;
-    client: ILlmClient;
+    conversation: TableConversation;
     scheduler: IScheduler;
     ledger: DealLedger;
     deeds: DeedLog;
@@ -106,6 +107,9 @@ const MAX_WAITING_LINES = 3;
 /** An answer to a chat line takes about 200 tokens, and a remark 60: one this long has gone astray */
 const MAX_NEGOTIATION_TOKENS = 600;
 const MAX_REMARK_TOKENS = 200;
+
+/** How many of its last lines it is asked not to sound like */
+const MAX_RECENT_LINES = 4;
 
 /** Livelier than its plans */
 const TALK_TEMPERATURE = 0.7;
@@ -143,7 +147,7 @@ export class TableTalk {
     /** Stops the question the model is answering */
     private readonly abort = new AbortController();
     private isBusy = false;
-    private lastSaid: string | null = null;
+    private recentlySaid: string[] = [];
 
     /** The deeds it has taken note of so far */
     private deedsSeen = 0;
@@ -239,6 +243,9 @@ export class TableTalk {
         }
         const terms = to ? this.readTerms(proposal.terms, table, to, [proposal.say]) : [];
         const line = cleanChatLine(proposal.say, table, this.persona.droidName);
+        if (this.impossibleIn(proposal.terms, table, to) || giftsNamedIn(proposal.say).some((gift) => !this.giftsToSpeakOf.includes(gift))) {
+            return;
+        }
         if (terms.length > 0 && terms.every((term) => term.by === this.context.playerId)) {
             // it offers nothing for nothing
             return;
@@ -268,14 +275,22 @@ export class TableTalk {
         }
     }
 
-    /** What the engine has to say to the model about the table: its threats (and the units a line names), grudges and deals */
-    public notes(view: BotBoardView, table: ITableDescription, named: readonly IUnitCard[] = []): ITableNotes {
+    /** What the engine has to say to the model about the table: its threats, the gifts there are cards for, grudges and deals */
+    public notes(view: BotBoardView, table: ITableDescription): ITableNotes {
         const names = this.namesAt(table);
         return {
-            threats: describeThreats(view, table, named),
+            threats: describeThreats(view, table),
+            exposed: describeExposed(view, table, findThreats(view)),
+            gifts: describeGifts(this.player, this.peopleInGame, table),
             treatment: describeTreatment(this.player, this.context.deeds.deeds, (player) => names.player(player.id)),
             deals: this.describeDeals(names),
         };
+    }
+
+    /** The gifts someone has a card for: the bot, or one of the people it makes deals with */
+    public get giftsToSpeakOf(): GiftKind[] {
+        const within = [this.ownGifts, ...this.peopleInGame.map((person) => giftsInReach(person))];
+        return Object.values(GiftKind).filter((gift) => within.some((gifts) => gifts.has(gift)));
     }
 
     /** The deals that stand and the offers made, in words: for whoever watches the bot */
@@ -305,6 +320,14 @@ export class TableTalk {
 
     private get player(): Player {
         return this.game.getPlayerById(this.context.playerId);
+    }
+
+    private get peopleInGame(): Player[] {
+        return this.player.opponents.filter((opponent) => this.people.has(opponent.id) && !opponent.isEliminated);
+    }
+
+    private get ownGifts(): GiftsInReach {
+        return giftsInReach(this.player, { withHand: true });
     }
 
     private get canTalk(): boolean {
@@ -370,41 +393,127 @@ export class TableTalk {
 
     private async answerAsync(line: IHeardLine): Promise<void> {
         const speaker = this.game.getPlayerById(line.from);
-        const view = new BotBoardView(this.game, this.player);
-        const table = describeTable(view);
-        const handles = readAnswerHandles(this.player, table);
-        const from = handleOfAddressee(speaker.id, table);
-        const noDeals = this.noDealsWith(speaker);
-        const mayCallOff = this.ledger.active.some(({ deal }) => deal.withPlayer === speaker.id);
-
-        let decisions = usualDecisions;
-        if (line.to !== null && line.to !== this.context.playerId) {
-            // said to someone else, about the bot: it may put a word in, but there is nothing in it for it to agree to
-            decisions = [NegotiationDecision.Talk, NegotiationDecision.Ignore];
-        } else if (noDeals) {
-            decisions = decisions.filter((decision) => decision !== NegotiationDecision.Accept && decision !== NegotiationDecision.Counter);
+        const first = await this.askAboutAsync(line, speaker);
+        if (first?.result.ok !== true || !this.canTalk) {
+            return;
         }
+        const objection = this.objectionTo(first.result.value, line, speaker, first.table);
+        const second = objection ? await this.askAboutAsync(line, speaker, { objection, conversation: first.conversation }) : null;
+        if (this.canTalk) {
+            // without a better answer, what can stand of its first
+            const { result, table } = second?.result.ok === true ? second : first;
+            if (result.ok === true) {
+                this.act(result.value, line, speaker, table);
+            }
+        }
+    }
 
-        const result = await this.context.client.completeJsonAsync({
-            messages: buildNegotiationMessages(systemPromptFor(this.player, this.persona), table, { from, senderName: speaker.name, text: line.text }, {
-                notes: this.notes(view, table, unitsNamedIn(line.text, table)),
-                noDeals,
-                mayCallOff,
-            }),
-            schemaName: PromptKind.Negotiation,
-            schema: buildNegotiationAnswerSchema(handles, {
-                // someone out of the game still talks, but promises nothing
-                from: handles.players.includes(from) ? from : handles.self,
-                decisions: mayCallOff ? [...decisions, NegotiationDecision.CallOff] : decisions,
-            }),
+    /** Asks the model how to answer a line: with `rejected`, for another answer than the one it has given */
+    private askAboutAsync(line: IHeardLine, speaker: Player, rejected?: { objection: string; conversation: number }): Promise<IReply<INegotiationAnswer> | null> {
+        return this.context.conversation.askAsync({
+            compose: ({ view, table, conversation }) => {
+                const handles = readAnswerHandles(this.player, table);
+                const from = handleOfAddressee(speaker.id, table);
+                const noDeals = this.noDealsWith(speaker);
+                const mayCallOff = this.ledger.active.some(({ deal }) => deal.withPlayer === speaker.id);
+
+                let decisions = usualDecisions;
+                if (line.to !== null && line.to !== this.context.playerId) {
+                    // said to someone else, about the bot: it may put a word in, but there is nothing in it for it to agree to
+                    decisions = [NegotiationDecision.Talk, NegotiationDecision.Ignore];
+                } else if (noDeals) {
+                    decisions = decisions.filter((decision) => decision !== NegotiationDecision.Accept && decision !== NegotiationDecision.Counter);
+                }
+
+                const told = findThreats(view);
+                return {
+                    kind: PromptKind.Negotiation,
+                    maxTokens: MAX_NEGOTIATION_TOKENS,
+                    task: rejected?.conversation === conversation
+                        ? secondMessageTask(speaker.name, rejected.objection)
+                        : messageTask(table, { from, senderName: speaker.name, text: line.text }, this.speaking, {
+                            about: describeThreats(view, table, unitsNamedIn(line.text, table).filter((unit) => !told.includes(unit))),
+                            noDeals,
+                            mayCallOff,
+                            warning: rejected?.objection,
+                        }),
+                    schema: buildNegotiationAnswerSchema(handles, {
+                        // someone out of the game still talks, but promises nothing
+                        from: handles.players.includes(from) ? from : handles.self,
+                        decisions: mayCallOff ? [...decisions, NegotiationDecision.CallOff] : decisions,
+                    }),
+                };
+            },
             priority: LlmRequestPriority.ChatReply,
-            maxTokens: MAX_NEGOTIATION_TOKENS,
             temperature: TALK_TEMPERATURE,
             signal: this.abort.signal,
         });
-        if (result.ok === true && this.canTalk) {
-            this.act(result.value, line, speaker, table);
+    }
+
+    /** How the bot sounds, for a question that may have it say something */
+    public get speaking(): ISpeaking {
+        return { voice: this.persona.voice, openings: this.recentlySaid.map(openingOf) };
+    }
+
+    /** What is false in an answer, for the model to put right: null when there is nothing the engine can tell is */
+    private objectionTo({ decision, reply, terms }: INegotiationAnswer, line: IHeardLine, speaker: Player, table: ITableDescription): string | null {
+        const card = unseenCardIn(reply, table);
+        if (card) {
+            return `${card} is a card of your own deck that nobody has seen, not one of theirs. Say nothing of it.`;
         }
+        if (decision === NegotiationDecision.Counter && saysYesOutright(reply)) {
+            return 'you say yes in it, but your decision is to counter. Accept, or say what you want instead.';
+        }
+        const isDeal = decision === NegotiationDecision.Accept || decision === NegotiationDecision.Counter;
+        if (isDeal && terms.length > 0 && terms.every(({ by }) => table.handles.players.get(by) === speaker) && promisesSomething(reply)) {
+            return 'you promise something in it that is not among the terms. Write down your own part of the deal too.';
+        }
+        return this.impossibleIn(this.termsToCheck(decision, terms, table, speaker), table, speaker, line);
+    }
+
+    /** The terms of an answer the bot answers for: in a deal it accepts, what the other gives is theirs to know */
+    private termsToCheck(decision: NegotiationDecision, terms: readonly ITermAnswer[], table: ITableDescription, speaker: Player): readonly ITermAnswer[] {
+        switch (decision) {
+            case NegotiationDecision.Accept:
+                return terms.filter(({ by }) => table.handles.players.get(by) !== speaker);
+            case NegotiationDecision.Counter:
+                return terms;
+            default:
+                return [];
+        }
+    }
+
+    /**
+     * What in some terms can't be done with what is on the table, in a sentence for the model: a gift its giver has no card
+     * for, or a kill by someone with no unit to make it. Null when all of it can. In an answer to `line`, what `other` has
+     * spoken of themselves is theirs to know.
+     */
+    private impossibleIn(terms: readonly ITermAnswer[], { handles: { players, cards } }: ITableDescription, other: Player | null, line?: IHeardLine): string | null {
+        const offered = line ? this.giftsOfferedBy(other, line) : [];
+        for (const { by, kind, gift, subject } of terms) {
+            const isOther = players.get(by) === other;
+            if (kind === DealTermKind.Give && gift !== NO_GIFT) {
+                const isInReach = isOther ? giftsInReach(other).has(gift) || offered.includes(gift) : this.ownGifts.has(gift);
+                if (!isInReach) {
+                    return isOther
+                        ? `${other.name} has no card on the table that can give "${gift}".`
+                        : `you have no card on the table or in your hand that can give "${gift}".`;
+                }
+            }
+            const target = cards.get(subject);
+            if (kind === DealTermKind.Defeat && isOther && target?.isUnit() && !line?.text.includes(target.title) && !killersOf(target).some(({ player }) => player === other)) {
+                return `${other.name} has no unit that can defeat ${target.title} in one attack.`;
+            }
+        }
+        return null;
+    }
+
+    /** What someone has offered to give in their last lines: it may well be in their hand */
+    private giftsOfferedBy(speaker: Player, line: IHeardLine): GiftKind[] {
+        const lines = chatLines(this.game).slice(-DEFAULT_CHAT_LINES)
+            .filter((said) => said.startsWith(`${speaker.name}: `))
+            .map((said) => said.slice(speaker.name.length + 2));
+        return [line.text, ...lines].flatMap(giftsOfferedIn);
     }
 
     /** Does what the model decided about a line, as far as the bot may */
@@ -432,6 +541,10 @@ export class TableTalk {
             return;
         }
 
+        if (this.impossibleIn(this.termsToCheck(decision, answer.terms, table, speaker), table, speaker, line)) {
+            this.say(this.persona.lines.unable, speaker.id);
+            return;
+        }
         const isAccepted = decision === NegotiationDecision.Accept;
         const said = this.readTerms(answer.terms, table, speaker, isAccepted ? [line.text, answer.reply] : [answer.reply]);
         // "yes" to the bot's own offer: the terms are the offer's
@@ -538,19 +651,14 @@ export class TableTalk {
     }
 
     private async remarkAsync(event: string): Promise<void> {
-        const view = new BotBoardView(this.game, this.player);
-        const table = describeTable(view);
-        const result = await this.context.client.completeJsonAsync({
-            messages: buildRemarkMessages(systemPromptFor(this.player, this.persona), table, event, this.notes(view, table)),
-            schemaName: PromptKind.Remark,
-            schema: remarkAnswerSchema,
+        const reply = await this.context.conversation.askAsync({
+            compose: () => ({ kind: PromptKind.Remark, maxTokens: MAX_REMARK_TOKENS, task: remarkTask(event, this.speaking), schema: remarkAnswerSchema }),
             priority: LlmRequestPriority.Deal,
-            maxTokens: MAX_REMARK_TOKENS,
             temperature: TALK_TEMPERATURE,
             signal: this.abort.signal,
         });
-        if (result.ok === true && this.canTalk) {
-            this.say(cleanChatLine(result.value.say, table, this.persona.droidName) ?? '', null);
+        if (reply?.result.ok === true && this.canTalk) {
+            this.say(cleanChatLine(reply.result.value.say, reply.table, this.persona.droidName) ?? '', null);
         }
     }
 
@@ -610,11 +718,11 @@ export class TableTalk {
 
     /** Says a line, unless it has said as much or as many: returns whether it did */
     private say(text: string, to: string | null): boolean {
-        if (!text || text === this.lastSaid || !this.canTalk || this.limiter.msUntilAllowed('said', limits.said) > 0) {
+        if (!text || text === this.recentlySaid[0] || !this.canTalk || this.limiter.msUntilAllowed('said', limits.said) > 0) {
             return false;
         }
         this.limiter.record('said');
-        this.lastSaid = text;
+        this.recentlySaid = [text, ...this.recentlySaid].slice(0, MAX_RECENT_LINES);
         this.handlers.say(text, to);
         return true;
     }
