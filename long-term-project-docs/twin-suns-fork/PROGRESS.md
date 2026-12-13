@@ -16,6 +16,56 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-12 — Session 17: slow mode (beta) for following the bots (Phase 6)
+
+The group found the Hard bots too quick to follow: an IG-88 bot used its Leia leader to attack with two Rebel units,
+each attack triggering an ability, all in about a second, and everyone read back through the log. We mocked up ten
+ideas as an interactive page; the user chose three for a beta, each on its own switch until it is tuned, then to become
+one Slow mode switch. Plan and the choices: `ROADMAP.md`, Phase 6. Pictures: `GALLERY.md`, 2026-12-12.
+
+### Decided (user)
+- Keep **Bot's clicks**, **Numbers & marks** and **In order**. Only the lobby's host controls the slow mode, and only in
+  Twin Suns for now. Defaults: 1 s a click, 0.75 s more after damage.
+- Leave out the spotlight (hovering a card already shows it), a banner describing the action, a recap, and holding the
+  bots until a player clicks on. (The pill in the middle of the table is the player's own prompt, not an action banner.)
+- Arrows only as each player's own choice, under a new Accessibility area in the settings.
+
+### Done
+- **Engine:** the animation log records each attack (attacker and targets) and each damage's type (combat, overwhelm,
+  ability, …). Captures regenerated.
+- **Server:** the `slowMode` lobby setting (`server/gamenode/SlowMode.ts`), offered in a private Twin Suns lobby, changed
+  by the owner only, between games or during one; turning it on or off is told in the chat (the game log during a game).
+  While on, the bots wait `waitMs` before each move, and `pauseAfterDamageMs` more (plus a step for each further step of
+  damage, with in order on) after a move that dealt damage. `BotMoveWatch` records which cards each bot clicked and as
+  what, for cards everyone can see, and a Twin Suns game's states carry it all as `clarity`
+  (`{ actionNumber, slowMode, botPicks }`).
+- **Client:** the Twin Suns board's clarity layer (`Gameboard/TwinSunsBoard/clarity/`): it reads every game state the
+  socket receives, in order (`_utils/gameStateFeed.ts`), and draws the picks, the marks, the floating numbers, the damage
+  shown a step at a time, and the arrows. The host's controls are in the lobby and in the in-game settings; the arrows
+  in the new Accessibility tab (kept on the device). `NEXT_PUBLIC_TWIN_SUNS_CLARITY=off` turns all of it off on a server.
+
+### Found
+- The engine's `attackTargetingHighlightAttacker` never reaches a prompt (`CardTargetResolver` does not pass it on), so
+  the attacker is not highlighted while its target is chosen. `BotMoveWatch` reads the resolving attack instead. Left as
+  it is: a fix belongs upstream.
+- In Twin Suns a player cannot pass while a counter is unclaimed (the Pass button is disabled; they claim instead). Not a
+  bug, but a browser script has to claim first.
+- A live run caught two things the specs had not: past picks hidden early by the previous picks' timer, and "Defeated"
+  fading out with its unit. Both fixed, with tests.
+
+### Checked
+- Engine and server: the bot, animation and slow mode specs; the non-game suite (1,498, 0 failures); eslint;
+  validate-cards; validate-specs; `capture-states --check`.
+- Client: lint, build, and 170 tests against this branch's states (`npm run states -- --local ../forceteki`), including
+  the slow mode drawn on the Twin Suns attack capture.
+- Live, with three Hard bots (`tools/twin-suns-slow-mode.js`).
+
+### Next
+1. The group plays with the slow mode on and says which parts to keep and how long the waits should be.
+2. Then fold the kept parts into one Slow mode switch, and consider offering it beyond Twin Suns.
+
+---
+
 ## 2026-12-09 — Session 16: Hard looks ahead by default (Track B, B4.5)
 
 The user ran b11 overnight (1,800 games, seated fairly) and sent its results. Details in `TRACK-B-BOTS.md`,

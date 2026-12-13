@@ -156,8 +156,23 @@ The user wants Petranaki's 4-player *layout*, with Karabast's look: every player
 - Later polish (Phase 6 or 8), not 5b: three players (the empty quadrant could hold the last-played card), portrait and mobile, card-size tuning for big boards.
 - **Exit:** the `twinSunsBoard` render tests and the 4-browser run pass on the table layout, and screenshots are in `GALLERY.md`. Then comes the Phase 5 playtest.
 
-### Phase 6 — Clarity and animations — on the back burner (user, 2026-12-04)
-Not needed for now: the group is happy with the table as it is. Phase 6b's sleeves, backgrounds and alt arts are done. What follows is kept for if it comes back.
+### Phase 6 — Clarity and animations — slow mode in beta (2026-12-12)
+Back on the table once Hard bots arrived: their combos (a leader, two attacks and their triggers) happen in about a second.
+Built on 2026-12-12 as a beta (`PROGRESS.md`, session 17; pictures in `GALLERY.md`):
+- **Slow mode, a lobby setting** of a private Twin Suns lobby: only the host changes it, in the lobby or during a game. While
+  on, the bots wait before each click (1 s by default) and longer after one that dealt damage (0.75 s more), and every
+  player's board shows its parts, each on its own switch for the beta:
+  - **Bot's clicks:** each card a bot clicks, lit in its seat's colour and tagged Using, Attacker, Defender or Target.
+  - **Numbers & marks:** the damage dealt floats up, "Defeated" too, and a dashed outline marks what the last action changed.
+  - **In order:** what resolved in separate steps is shown a step at a time (600 ms apart); a defeated unit keeps its place
+    until its step.
+- **Arrows, each player's own choice** in the new Accessibility tab of the settings: an attack's arrow, and a dashed one from
+  a card whose ability dealt damage to what it damaged.
+- Left out, at the user's choice: a spotlight on the card being used (hovering already shows it), a banner describing the
+  action, a recap, and holding the bots until a player clicks on.
+- **Next:** the group plays with it and tunes the waits; then the parts that stay become one Slow mode switch.
+
+The rest of Phase 6 below is still on the back burner (user, 2026-12-04): the group is happy with the table as it is.
 - Action announcements ("P2 attacks P4's base with X").
 - Attack arrows between panels.
 - Trigger and resolution banner; highlighted cards changed by the last action.

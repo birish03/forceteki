@@ -9,6 +9,25 @@ Phases 1–4 are engine and server work: they have no new visuals, and their pro
 
 ---
 
+## 2026-12-12 — Slow mode (beta): following what the bots do
+
+Folder: [`screenshots/2026-12-12-slow-mode/`](screenshots/2026-12-12-slow-mode/)
+
+Phase 6, against the engine with bots and the self-hosted client: Han hosts three Hard bots with the slow mode on at its
+defaults. Source: `tools/twin-suns-slow-mode.js`. Details are in `PROGRESS.md`, session 17.
+
+| | |
+|---|---|
+| ![The lobby's slow mode](screenshots/2026-12-12-slow-mode/01-lobby.jpg) | **1. Slow Mode in a private Twin Suns lobby,** under the house rules. Only the host changes it, at any time (the same controls are in the in-game settings, picture 6). On, it shows its three parts and its two waits: 1 s before each bot click, 0.75 s more after one that dealt damage. |
+| ![A bot's attack, picked](screenshots/2026-12-12-slow-mode/02-attack-picks.jpg) | **2. The bot's clicks.** IG-88's bot used its Padmé Amidala leader to attack (Using), with Chio Fain (Attacker), and chose R5-D4's B1 Security Team (Defender), each lit in IG-88's colour. Han turned on his own arrows, so the attack is drawn too. |
+| ![The attack's damage](screenshots/2026-12-12-slow-mode/03-attack-damage.jpg) | **3. Numbers, in order.** The combat damage floats up from both units (−3, −1), then, one step later, "Defeated" under the −1. The defeated unit keeps its place until its "Defeated" is over, then the unit beside it closes up. The picks stay for a moment into the next player's turn. |
+| ![Blast](screenshots/2026-12-12-slow-mode/04-blast-marks.jpg) | **4. Marks.** IG-88 claimed the Blast counter: a dashed outline in IG-88's colour marks each base it damaged, with the damage floating up. The marks stay until the next action changes something. |
+| ![An ability's arrow](screenshots/2026-12-12-slow-mode/05-ability-arrow.jpg) | **5. An ability's arrow** (Han's own choice): R5-D4's bot used Maul (Using) on Bo-Katan Kryze (Target). The dashed arrow goes from the card whose ability dealt the damage to the card it damaged. |
+| ![In-game settings](screenshots/2026-12-12-slow-mode/06-in-game-settings.jpg) | **6. The slow mode in the in-game settings,** Current Game tab, for the host to change during a game. Everyone else at the table sees it greyed out. |
+| ![Accessibility](screenshots/2026-12-12-slow-mode/07-accessibility.jpg) | **7. The Accessibility tab,** new in the settings: the arrows are each player's own choice, kept on their device and off until they turn them on. |
+
+---
+
 ## 2026-12-07 — Watching a game of bots (development only)
 
 Folder: [`screenshots/2026-12-07-watch-bots/`](screenshots/2026-12-07-watch-bots/)
