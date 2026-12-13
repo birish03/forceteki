@@ -42,7 +42,9 @@ On the user's desktop. The design, the gate and what went wrong on the way are i
   `validate-cards` and eslint. Full games with Gemma at real speed: no errors, and no request to the model failed.
 
 ### Next
-1. **Play test with people** (L4's gate), on the desktop (set up, see the track document) or the droplet.
+1. **The user's first play test** (against bots, 2026-12-13): fix K-2SO's offers, which asked for what the user couldn't give and
+   made up a danger (`TRACK-L-LLM-BOTS.md`, top of the log). For later: bots should spend Credits last (`ROADMAP.md`, B4.6).
+   Then the play test with people (L4's gate), on the desktop or the droplet.
 2. **Track L, L4b** (the user's direction, 2026-12-13): one Diplomat with the model to itself, sent updates instead of the whole
    table, and planning as the round goes on. First a check that the model keeps track of the table from updates alone.
 3. **Track L, L5:** the Diplomats in the client's menu only while the model answers, and the droplet reaching the PC.

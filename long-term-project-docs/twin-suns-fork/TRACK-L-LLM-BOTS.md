@@ -113,7 +113,7 @@ it doesn't:** Gemma in Ollama reads the whole prompt again every time (see L4b).
 | **L1 Foundations** | cloud | Model client, table describer, card text, personas, precon dossiers, the bake-off prompt set and runner | Spec: the describer shows no hidden card | **Done 2026-12-13** |
 | **L2 Model bake-off** | desktop | Install a model server; run 2–3 models on the prompt set for speed, answers in shape, and judgement; pick one | Results logged here | **Done 2026-12-13**: Gemma 4 12B, thinking off |
 | **L3 Silent strategist** | desktop | Stance, `DiplomatStrategy`, background planning in the lobby driver, the stance and deals in Watch Bots | Overnight self-play: Diplomat ≥ Hard (each with 2 Normals, 4 players, seated fairly); no move waits on the model | **Done 2026-12-13**: level with Hard (31.4% to 31.0% of 600 games), so the plans don't make it stronger yet |
-| **L4 Table talk** | desktop | Chat in and out, the deal ledger and what judges it, negotiation and proposals, grudges, the personas' betrayal rules, a rate limit and the profanity filter | Specs with `FakeLlmClient`: K-2SO never breaks a deal; IG-88 only for a win or a big gain. A live game of 3 people and 1 Diplomat | **Built 2026-12-13**, the specs pass. The live game with people is still to play |
+| **L4 Table talk** | desktop | Chat in and out, the deal ledger and what judges it, negotiation and proposals, grudges, the personas' betrayal rules, a rate limit and the profanity filter | Specs with `FakeLlmClient`: K-2SO never breaks a deal; IG-88 only for a win or a big gain. A live game of 3 people and 1 Diplomat | **Built 2026-12-13**, the specs pass. The user has played it alone against bots; its offers need the fixes in the first play test's log. The game with 3 people is still to play |
 | **L4b One bot, one running conversation** | desktop | One Diplomat at a time; the model gets updates instead of the whole table, and changes its plan as the round goes on | See "L4b" below | Next, after the play test |
 | **L5 Lobby and deploy** | either | The level in the lobby and client, shown only while the model server answers and has no other Diplomat; the droplet reaches the PC over Tailscale (`HOSTING.md`); the fallback to Hard | `Bots.spec.ts`: chat to and from a Diplomat; with the model down, it plays as Hard | |
 | **L6 Playtest and tune** | ongoing | Group games, logging every model call, prompt tuning; a LoRA fine-tune only if prompting falls short | The group's verdict | |
@@ -305,6 +305,34 @@ for the amount of thinking with `reasoning_effort` (`LLM_BOT_REASONING_EFFORT`, 
 ---
 
 ## Log
+
+### 2026-12-13 — The user's first play test
+
+One game on the desktop: the user, K-2SO, a Hard bot and a Normal one. The Hard bot won, after 22 minutes. The user's
+verdict: the one thing wrong with the talk was an offer with two false claims in it, below.
+
+> **K-2SO:** I am calculating a 88.3% probability that your Jyn Erso unit will be neutralized if I do not intervene. […]
+> [Offer, to the end of round 2: K-2SO won't attack the user; the user will give a card draw to K-2SO]
+> **The user:** How should i give you a card to draw. What ability lets me do that
+> **K-2SO:** You may utilize the Mission Briefing card to fulfill the requirement.
+
+- **It asked for something the user had no way to give.** An offer may ask for any of the six gifts, and nothing checks that the
+  other player has a card for it.
+- **It named a card the user didn't have.** Mission Briefing is in one precon, Against the Odds, and the only place the model is
+  told of it is that deck's own guide. So K-2SO most likely read its own deck's notes as the user's cards. The prompt says never to claim
+  to know a hand, but nothing enforces it. A line like this also tells the table what is in the bot's deck.
+- **No unit could kill Jyn Erso.** The engine tells the model who can defeat the biggest units, and nothing about the others,
+  so the model made it up. The odds are K-2SO's way of talking; the claim under them has to be true.
+
+**To fix:**
+1. In an offer of its own, the bot asks for a gift only if a card of the other player's **on the table** can give it. Otherwise it
+   asks for what anyone can do: leave it alone, or attack someone.
+2. The engine lists every unit of theirs that someone could defeat now, and by whom, or says that there is none. The bot may offer
+   help or warn only from that list.
+3. A line that names a card of the bot's own deck which isn't on the table is not sent, as with the cards in its hand today.
+4. Asked how to do what it wants, the bot answers from the table, or takes the offer back.
+
+Specs for each, and the exchange above as a prompt in the prompt set.
 
 ### 2026-12-13 — L4: table talk (on the desktop)
 
