@@ -3150,6 +3150,14 @@ export class GameServer {
         };
     }
 
+    /**
+     * Track L: whether a Diplomat bot may take a seat at some table: there is a model for it, and no other Diplomat that
+     * has its conversation with the model. Two would each make the model read their whole table again at every turn.
+     */
+    public get isLlmClientFree(): boolean {
+        return this.llmClient != null && !Array.from(this.lobbies.values()).some((lobby) => lobby.hasDiplomat);
+    }
+
     private lobbiesWithOpenSeat() {
         return new Map(
             Array.from(this.lobbies.entries()).filter(([, lobby]) =>

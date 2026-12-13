@@ -122,6 +122,7 @@ describe('Bots', function () {
             await owner.addBotAsync('diplomat');
 
             expect(owner.rejections).toEqual([{ command: LobbyCommand.AddBot, reason: CommandRejectionReason.NotAllowed }]);
+            expect(owner.lobbyState.diplomatAllowed).toBeFalse();
             expect(botsIn(owner)).toEqual([]);
         });
 
@@ -625,27 +626,43 @@ describe('Bots', function () {
             });
             const questions = (harness: ServerTestHarness) => harness.statsHttpClient.requestsTo('model.test').map(({ body }) => body);
 
-            it('are Diplomats by name, the first one free or the one the owner asks for, whose names no other bot takes', async function () {
+            it('are a Diplomat by name, the one the owner asks for, whose name no other bot takes', async function () {
                 const owner = await lobbyWithBotsAsync(contextRef.harness, 'rules');
+                expect(owner.lobbyState.diplomatAllowed).toBeTrue();
                 await owner.addBotAsync('diplomat', 'ig88');
-                await owner.addBotAsync('diplomat');
 
-                expect(botsIn(owner).map((bot) => [bot.username, bot.botStrategy])).toEqual([
-                    ['4-LOM (bot)', 'rules'], ['IG-88 (bot)', 'diplomat'], ['K-2SO (bot)', 'diplomat'],
-                ]);
+                expect(botsIn(owner).map((bot) => [bot.username, bot.botStrategy])).toEqual([['4-LOM (bot)', 'rules'], ['IG-88 (bot)', 'diplomat']]);
                 expect(owner.rejections).toEqual([]);
             });
 
-            it('are each Diplomat once, and only one there is', async function () {
+            it('are one Diplomat at a time, at one table, as there is one model', async function () {
                 const owner = await lobbyWithBotsAsync(contextRef.harness, 'diplomat');
-                await owner.addBotAsync('diplomat', 'k2so');
+                expect(owner.lobbyState.diplomatAllowed).toBeFalse();
+                await owner.addBotAsync('diplomat', 'ig88');
+                const other = await lobbyWithBotsAsync(contextRef.harness, 'rules');
+                expect(other.lobbyState.diplomatAllowed).toBeFalse();
+                await other.addBotAsync('diplomat');
+
+                for (const client of [owner, other]) {
+                    expect(client.rejections).withContext(client.id)
+                        .toEqual([{ command: LobbyCommand.AddBot, reason: CommandRejectionReason.NotAllowed }]);
+                }
+                expect(botsIn(owner).map((bot) => bot.username)).toEqual(['K-2SO (bot)']);
+                expect(botsIn(other).map((bot) => bot.botStrategy)).toEqual(['rules']);
+
+                // and another once it has gone
+                await owner.removeBotAsync(botsIn(owner)[0].id);
+                await other.addBotAsync('diplomat', 'l337');
+                expect(botsIn(other).map((bot) => bot.username)).toContain('L3-37 (bot)');
+            });
+
+            it('are only the Diplomats there are', async function () {
+                const owner = await lobbyWithBotsAsync(contextRef.harness);
                 await owner.addBotAsync('diplomat', 'c3po');
                 await owner.addBotAsync('rules', 'ig88');
 
-                expect(owner.rejections.map(({ reason }) => reason)).toEqual([
-                    CommandRejectionReason.NotAllowed, CommandRejectionReason.InvalidArguments, CommandRejectionReason.InvalidArguments,
-                ]);
-                expect(botsIn(owner).map((bot) => bot.username)).toEqual(['K-2SO (bot)']);
+                expect(owner.rejections.map(({ reason }) => reason)).toEqual([CommandRejectionReason.InvalidArguments, CommandRejectionReason.InvalidArguments]);
+                expect(botsIn(owner)).toEqual([]);
             });
 
             it('answer in the table\'s chat what a person says to them there, and show everyone that they are writing', async function () {

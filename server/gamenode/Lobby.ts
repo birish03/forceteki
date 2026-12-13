@@ -534,6 +534,7 @@ export class Lobby {
                 : undefined,
             sideboardTimeoutStatus: this.bo3LobbyReadyTimer?.timeRemainingStatus,
             botsAllowed: this.botsAllowed,
+            diplomatAllowed: this.diplomatAllowed,
             teamsAllowed: this.teamsAllowed,
             slowModeAllowed: this.slowModeAllowed,
             settings: {
@@ -3114,12 +3115,22 @@ export class Lobby {
         return this.config.botsEnabled && this.isPrivate && formatUsesElimination(this.gameFormat) && this.gamesToWinMode === GamesToWinMode.BestOfOne;
     }
 
+    /** Track L: whether one of the bots in this lobby is a Diplomat */
+    public get hasDiplomat(): boolean {
+        return this.users.some((user) => user.bot?.strategy === BotStrategyName.Diplomat);
+    }
+
+    /** Track L: whether a Diplomat may take a seat here: the server has a model, and no table has a Diplomat yet */
+    private get diplomatAllowed(): boolean {
+        return this.botsAllowed && this.server.isLlmClientFree;
+    }
+
     /**
      * Track B: the host fills an empty seat with a bot playing the strategy named, between games. The bot plays a deck
      * from {@link chooseBotDecklist}, is always ready, and goes by a droid's name with "(bot)" after it.
      *
-     * Track L: a Diplomat, which talks and makes deals, needs a server with a model to ask. The host may name its persona
-     * (default: the first that isn't at the table yet).
+     * Track L: a Diplomat, which talks and makes deals, needs a model of its own: the server has one, so there is one
+     * Diplomat at a time, at one table ({@link GameServer.isLlmClientFree}). The host may name its persona.
      */
     private addBot(socket: Socket, ...args: unknown[]): void {
         rejectCommandUnless(this.config.botsEnabled, CommandRejectionReason.NotAllowed, 'bots are not enabled on this server');
@@ -3138,11 +3149,8 @@ export class Lobby {
         rejectCommandUnless(!this.game, CommandRejectionReason.NotAllowed, 'bots are added between games');
         rejectCommandUnless(!this.isFilled(), CommandRejectionReason.NotAllowed, 'the lobby has no empty seat');
 
-        const seated = this.users.map((user) => user.bot?.persona);
-        const persona = isDiplomat
-            ? args[1] as BotPersonaName ?? allBotPersonas.map(({ name }) => name).find((name) => !seated.includes(name))
-            : undefined;
-        rejectCommandUnless(!isDiplomat || (persona != null && !seated.includes(persona)), CommandRejectionReason.NotAllowed, 'that Diplomat is at the table already');
+        rejectCommandUnless(!isDiplomat || this.diplomatAllowed, CommandRejectionReason.NotAllowed, 'the language model has a Diplomat already');
+        const persona = isDiplomat ? args[1] as BotPersonaName ?? allBotPersonas[0].name : undefined;
 
         // where there are Diplomats, no other bot goes by one of their names
         const bot = this.addBotSeat(strategy, persona, this.server.llmClient ? allBotPersonas.map(({ name }) => personaBotName(name)) : []);
