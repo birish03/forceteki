@@ -168,6 +168,26 @@ describe('Bot test positions', function () {
             expect(context.p1Leader.isDeployableLeader() && context.p1Leader.deployed).toBeTrue();
         });
 
+        // Normal uses the action too, but any counter would be worth more to Hard than that alone
+        it('uses its leader\'s action before it claims a counter, while there are enough left to claim', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { leader: 'count-dooku#offering-aid', base: { card: 'dagobah-swamp', damage: 5 }, resources: 0 },
+                player2: { groundArena: ['wampa'], base: { card: 'dagobah-swamp', damage: 3 } },
+                player3: { groundArena: ['atst'], base: { card: 'dagobah-swamp', damage: 8 } },
+                player4: { groundArena: ['battlefield-marine'], base: { card: 'dagobah-swamp', damage: 2 }, hasInitiative: true },
+            });
+            const { context } = contextRef;
+            context.player4.clickCard(context.battlefieldMarine);
+            context.player4.clickCard(context.p3Base);
+
+            takeAction(botFor(context.player1.player.id));
+
+            expect(context.p1Leader.exhausted).toBeTrue();
+            expect(context.player1.findCardsByName('battle-droid').length).toBe(1);
+            context.ignoreUnresolvedActionPhasePrompts = true;
+        });
+
         it('with no unit in play, plays its unit before the upgrade that needs one', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',

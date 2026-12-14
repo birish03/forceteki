@@ -15,7 +15,7 @@ import type { IBotBias } from './BotBias';
 import { BotStrategyName } from './BotStrategyName';
 import type { IBotDecisionContext, IBotStrategy, IBotThinking, IBotThinkingBudget } from './IBotStrategy';
 import type { IScoredChoice } from './RulesOfThumbStrategy';
-import { RulesOfThumbStrategy } from './RulesOfThumbStrategy';
+import { claimsCounter, RulesOfThumbStrategy } from './RulesOfThumbStrategy';
 
 /** How long and how widely the Hard bot thinks about one action */
 export interface IHardStrategyOptions {
@@ -336,14 +336,21 @@ export class HardStrategy implements IBotStrategy {
             }
             yield;
         }
+        // an action that gains something doesn't cost the bot its counter, as long as there are others to claim after it
+        const claims = new Set(ranked.filter(({ choice }) => claimsCounter(choice)).map(({ choice }) => choiceKey(choice)));
+        const now = scorer.score(view).total;
+        const laterClaim = scorer.laterClaim(tried.filter(({ path }) => path.length === 1 && claims.has(path[0])).map(({ score }) => score), now);
+        const worth = (action: ITry, score = action.score) => score + (action.score > now && !claims.has(action.path[0]) ? laterClaim : 0);
+
         const mayTake = () => judge?.admissible(tried) ?? tried;
+        const best = (from: readonly ITry[]) => bestOf(from.map((action) => ({ ...action, score: worth(action) })));
         const allowed = mayTake();
         if (!lookingAhead || allowed.length < 2) {
-            return bestOf(allowed);
+            return best(allowed);
         }
 
         // the best tries, best first (a stable sort: on a tie, the one tried first), played on through the replies
-        const candidates = [...allowed].sort((a, b) => b.score - a.score).slice(0, this.lookAhead);
+        const candidates = [...allowed].sort((a, b) => worth(b) - worth(a)).slice(0, this.lookAhead);
         const seenThrough = new Map<ITry, number>();
         for (const candidate of candidates) {
             const { path } = candidate;
@@ -365,8 +372,8 @@ export class HardStrategy implements IBotStrategy {
         const stillAllowed = mayTake();
         const throughReplies = [...seenThrough]
             .filter(([candidate]) => stillAllowed.includes(candidate))
-            .map(([candidate, score]) => ({ ...candidate, score }));
-        return bestOf(throughReplies) ?? bestOf(stillAllowed);
+            .map(([candidate, score]) => ({ ...candidate, score: worth(candidate, score) }));
+        return bestOf(throughReplies) ?? best(stillAllowed);
     }
 
     /** The answers to try next instead of Normal's: those its judge is for first, those it is against last */
