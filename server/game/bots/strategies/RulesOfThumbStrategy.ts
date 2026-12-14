@@ -19,6 +19,7 @@ import {
     harmsOwnBase,
     judgeAttack,
     keepValue,
+    playersAskedFor,
     readEffect,
     resourcePreference,
     threatValue,
@@ -46,6 +47,11 @@ export interface IScoredChoice {
     choice: IBotChoice;
     score: number;
     intent?: IIntent;
+}
+
+/** Whether a choice in an action window claims a counter, which ends the player's round (CR 12.5.3) */
+export function claimsCounter(choice: IBotChoice): boolean {
+    return choice.kind === BotChoiceKind.Button && String(choice.command.args[0]).startsWith('claim');
 }
 
 // How the bot ranks its moves in an action window. Each move's own value (in points, see BotEvaluation) is added to
@@ -225,7 +231,7 @@ export class RulesOfThumbStrategy implements IBotStrategy {
     private scoreActionChoice(choice: IBotChoice, view: BotBoardView): IScoredChoice {
         if (choice.kind === BotChoiceKind.Button) {
             const arg = String(choice.command.args[0]);
-            if (arg.startsWith('claim')) {
+            if (claimsCounter(choice)) {
                 return { choice, score: CLAIM_SCORE + this.counterValue(arg, view) };
             }
             return { choice, score: arg === 'pass' ? 0 : -1 };
@@ -574,8 +580,8 @@ export class RulesOfThumbStrategy implements IBotStrategy {
             .map(({ choice, player }) => ({ choice, score: this.scorePlayerForEffect(player, effect, view) }))
             .sort((first, second) => second.score - first.score);
 
-        const count = (/\bchoose (\d+) players\b/i).exec(text);
-        const wanted = new Set((count ? ranked.slice(0, Number(count[1])) : ranked.filter(({ score }) => score > 0))
+        const count = playersAskedFor(text);
+        const wanted = new Set((count !== null ? ranked.slice(0, count) : ranked.filter(({ score }) => score > 0))
             .map(({ choice }) => choice));
 
         return ranked.find(({ choice }) => choice.selected && !wanted.has(choice))?.choice ??

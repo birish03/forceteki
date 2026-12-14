@@ -9,7 +9,19 @@ import type { BotBoardView } from '../BotBoardView';
 import type { RandomSource } from '../BotChoices';
 import { chatLines, readableChatText } from '../GameLogText';
 import type { ISpeaker } from './ChatLines';
-import { callNames, cleanChatLine, handleOfAddressee, lastRoundNamedIn, openingOf, playersNamedIn, promisesSomething, saysYesOutright, unseenCardIn } from './ChatLines';
+import {
+    callNames,
+    cleanChatLine,
+    handleOfAddressee,
+    isPlainYes,
+    lastRoundNamedIn,
+    offersDeal,
+    openingOf,
+    playersNamedIn,
+    promisesSomething,
+    saysYesOutright,
+    unseenCardIn
+} from './ChatLines';
 import type { DealLedger, IClosedDeal } from './DealLedger';
 import { DealOutcome } from './DealLedger';
 import type { IDealNames, IDealTerm } from './Deals';
@@ -17,7 +29,7 @@ import { DealExpiry, DealTermKind, describeTerm, isSameTerm } from './Deals';
 import type { DeedLog, IDeed } from '../Deeds';
 import { DeedKind, GiftKind, recordUnit } from '../Deeds';
 import type { GiftsInReach } from './Gifts';
-import { describeGifts, giftsInReach, giftsNamedIn, giftsOfferedIn } from './Gifts';
+import { describeGifts, giftsAskedForIn, giftsInReach, giftsNamedIn, giftsOfferedIn, giftsPromisedIn } from './Gifts';
 import { describeTreatment, harmOf, soleLeader, summarizeDeeds } from './Grudges';
 import type { IBotPersona } from './Personas';
 import { BetrayalRule } from './Personas';
@@ -120,6 +132,34 @@ const HARM_WORTH_A_WORD = 14;
 /** The closed deals a bot is reminded of */
 const MAX_OLD_DEALS = 4;
 
+/** "Hit the leader for me": whoever leads, where a model thinks of a leader card, its own included */
+const whoeverLeads = /\bthe leader\b(?! (?:card|unit|side|ability|action))|\bwho(?:ever)?(?:['’]s| is)? (?:leads|leading|winning|ahead)\b/i;
+
+/** Who a line means by "the leader", for the model: nothing when it doesn't speak of them */
+function describeLeading(view: BotBoardView, { handles: { players } }: ITableDescription, text: string): string[] {
+    if (!whoeverLeads.test(text)) {
+        return [];
+    }
+    const most = Math.max(...view.activePlayers.map((player) => view.baseHp(player)));
+    const leading = [...players].filter(([, player]) => view.activePlayers.includes(player) && view.baseHp(player) === most)
+        .map(([handle, player]) => (player === view.me ? 'you' : `${handle} ${player.name}`));
+    return [`"The leader" is the player who leads the game, not a leader card: now ${leading.join(' and ')}, with ${most} base HP.`];
+}
+
+/**
+ * Terms with the gifts in them written as gifts. To choose someone for a gift is to give it to them. And a model may tuck what
+ * it wants into another promise of theirs ("P2 noAttack P1, gift: credit"): that is two promises. Not in one of the bot's own
+ * (`me`), where it is what the bot is paid for it.
+ */
+function giftsAsGifts(terms: readonly ITermAnswer[], { players }: ITableDescription['handles'], me: Player): ITermAnswer[] {
+    const written = terms.map((term) => (term.kind === DealTermKind.ChoosePlayer && term.gift !== NO_GIFT ? { ...term, kind: DealTermKind.Give } : term));
+    const tucked = written.filter(({ by, kind, gift, subject }) => (
+        kind !== DealTermKind.Give && gift !== NO_GIFT && players.get(by) !== me && players.get(subject) === me &&
+        !written.some((term) => term.kind === DealTermKind.Give && term.gift === gift)
+    ));
+    return [...written, ...tucked.map((term) => ({ ...term, kind: DealTermKind.Give }))];
+}
+
 /** Something for the bot to do in the chat: answer a line, or speak up about what happened */
 type ITalkTask = { line: IHeardLine } | { event: string };
 
@@ -211,10 +251,11 @@ export class TableTalk {
         const news = this.ledger.takeNews();
         const brokenBy = new Set<string>();
         for (const closed of news) {
-            const event = this.describeBreach(closed);
-            if (event) {
+            if (closed.outcome === DealOutcome.BrokenByMe) {
+                this.ownUpTo(closed);
+            } else if (closed.outcome === DealOutcome.BrokenByThem) {
                 brokenBy.add(closed.deal.withPlayer);
-                this.remark(event);
+                this.remark(this.describeBreach(closed));
             }
         }
         if (news.length > 0) {
@@ -241,9 +282,17 @@ export class TableTalk {
         if (!this.whomToOffer().some((player) => to === null || player === to) || !this.maySpeakUnasked) {
             return;
         }
-        const terms = to ? this.readTerms(proposal.terms, table, to, [proposal.say]) : [];
+        const written = giftsAsGifts(proposal.terms, table.handles, this.player);
+        const terms = to ? this.readTerms(written, table, to, [proposal.say]) : [];
         const line = cleanChatLine(proposal.say, table, this.persona.droidName);
-        if (this.impossibleIn(proposal.terms, table, to) || giftsNamedIn(proposal.say).some((gift) => !this.giftsToSpeakOf.includes(gift))) {
+        if (to && this.giftMissingIn(proposal.say, written, table, to)) {
+            return;
+        }
+        if (this.impossibleIn(written, table, to) || giftsNamedIn(proposal.say).some((gift) => !this.giftsToSpeakOf.includes(gift))) {
+            return;
+        }
+        if (to && terms.length === 0 && (promisesSomething(proposal.say) || offersDeal(proposal.say))) {
+            // a deal in words alone, which nobody could hold it to
             return;
         }
         if (terms.length > 0 && terms.every((term) => term.by === this.context.playerId)) {
@@ -397,13 +446,13 @@ export class TableTalk {
         if (first?.result.ok !== true || !this.canTalk) {
             return;
         }
-        const objection = this.objectionTo(first.result.value, line, speaker, first.table);
+        const objection = this.objectionTo(this.settled(first.result.value, line, speaker, first.table), line, speaker, first.table);
         const second = objection ? await this.askAboutAsync(line, speaker, { objection, conversation: first.conversation }) : null;
         if (this.canTalk) {
             // without a better answer, what can stand of its first
             const { result, table } = second?.result.ok === true ? second : first;
             if (result.ok === true) {
-                this.act(result.value, line, speaker, table);
+                this.act(this.settled(result.value, line, speaker, table), line, speaker, table);
             }
         }
     }
@@ -432,7 +481,10 @@ export class TableTalk {
                     task: rejected?.conversation === conversation
                         ? secondMessageTask(speaker.name, rejected.objection)
                         : messageTask(table, { from, senderName: speaker.name, text: line.text }, this.speaking, {
-                            about: describeThreats(view, table, unitsNamedIn(line.text, table).filter((unit) => !told.includes(unit))),
+                            about: [
+                                ...describeThreats(view, table, unitsNamedIn(line.text, table).filter((unit) => !told.includes(unit))),
+                                ...describeLeading(view, table, line.text),
+                            ],
                             noDeals,
                             mayCallOff,
                             warning: rejected?.objection,
@@ -450,6 +502,23 @@ export class TableTalk {
         });
     }
 
+    /**
+     * An answer with what a model mixes up put right. One that only talks, or asks, but writes down what both would do is an
+     * offer ("I require a truce. In exchange, I shield you. Clear?"): so the other sees the terms, and their "yes" is a yes to
+     * them. A plain yes to the bot's offer makes it a deal, as it was written, whatever the model makes of it.
+     */
+    private settled(answer: INegotiationAnswer, line: IHeardLine, speaker: Player, { handles }: ITableDescription): INegotiationAnswer {
+        const takesItBack = answer.decision === NegotiationDecision.Refuse || answer.decision === NegotiationDecision.CallOff;
+        if (!takesItBack && this.ledger.offerTo(speaker.id) && isPlainYes(line.text, callNames(this.player, this.persona.nicknames))) {
+            return { ...answer, terms: [], decision: NegotiationDecision.Accept };
+        }
+        const terms = giftsAsGifts(answer.terms, handles, this.player);
+        const isTalk = answer.decision === NegotiationDecision.Talk || answer.decision === NegotiationDecision.Clarify;
+        const isBothWays = [speaker, this.player].every((side) => terms.some(({ by }) => handles.players.get(by) === side));
+        const isOffer = isTalk && isBothWays && !this.noDealsWith(speaker);
+        return { ...answer, terms, decision: isOffer ? NegotiationDecision.Counter : answer.decision };
+    }
+
     /** How the bot sounds, for a question that may have it say something */
     public get speaking(): ISpeaking {
         return { voice: this.persona.voice, openings: this.recentlySaid.map(openingOf) };
@@ -464,11 +533,69 @@ export class TableTalk {
         if (decision === NegotiationDecision.Counter && saysYesOutright(reply)) {
             return 'you say yes in it, but your decision is to counter. Accept, or say what you want instead.';
         }
+        const isYesToOffer = decision === NegotiationDecision.Accept && this.ledger.offerTo(speaker.id) !== null;
+        if (isYesToOffer && terms.length === 0) {
+            return null;
+        }
         const isDeal = decision === NegotiationDecision.Accept || decision === NegotiationDecision.Counter;
         if (isDeal && terms.length > 0 && terms.every(({ by }) => table.handles.players.get(by) === speaker) && promisesSomething(reply)) {
             return 'you promise something in it that is not among the terms. Write down your own part of the deal too.';
         }
+        const isOwed = (gift: GiftKind) => this.ledger.myPromises.some(({ term, withPlayer }) => withPlayer === speaker.id && term.gift === gift);
+        if (decision === NegotiationDecision.Talk && giftsPromisedIn(reply).some((gift) => this.ownGifts.has(gift) && !isOwed(gift))) {
+            return 'you promise something in it, but make no deal of it, so you would not do it. Accept their offer or make them one of your own (counter), with its terms, or promise nothing.';
+        }
+        if (isDeal && terms.length > 0 && terms.every(({ by }) => table.handles.players.get(by) === this.player)) {
+            const offered = giftsOfferedIn(line.text)[0];
+            if (offered) {
+                return `they offer you "${offered}" for it, and that is not among the terms. Write down their part of the deal too.`;
+            }
+            if (decision === NegotiationDecision.Counter && offersDeal(reply)) {
+                return 'you want something for it in it, and that is not among the terms. Write down their part of the deal too.';
+            }
+        }
+        if (decision === NegotiationDecision.Talk && saysYesOutright(reply) && !this.noDealsWith(speaker) && !this.ledger.active.some(({ deal }) => deal.withPlayer === speaker.id)) {
+            return 'you say yes in it, but make no deal, so it would hold nobody to anything. If they offer you something, accept it and write down its terms. Else don\'t say that you agree.';
+        }
+        const bargained = isDeal || this.noDealsWith(speaker) ? null : this.bargainedInVain(reply, speaker, line);
+        if (bargained) {
+            return bargained;
+        }
+        const misnamed = isDeal ? this.giftMissingIn(reply, terms, table, speaker) : null;
+        if (misnamed) {
+            return misnamed;
+        }
+        if (isDeal && terms.length > 0 && !isYesToOffer && this.readTerms(terms, table, speaker, [line.text]).length === 0) {
+            return 'its terms hold nobody to anything. An attack is on someone other than you two, what someone leaves alone is the other side\'s, and a gift says what is given. Write them down again, or only talk if there is no deal in it.';
+        }
         return this.impossibleIn(this.termsToCheck(decision, terms, table, speaker), table, speaker, line);
+    }
+
+    /** A deal the bot puts to someone in a reply that writes none down, in a sentence for the model */
+    private bargainedInVain(reply: string, other: Player, line: IHeardLine): string | null {
+        const asked = giftsAskedForIn(reply).filter((gift) => !this.ledger.active.some(({ deal }) => (
+            deal.withPlayer === other.id && deal.terms.some((term) => term.by === other.id && term.gift === gift)
+        )));
+        const impossible = asked.find((gift) => !giftsInReach(other).has(gift) && !this.giftsOfferedBy(other, line).includes(gift));
+        if (impossible) {
+            return `you ask for "${impossible}" in it, and ${other.name} has no card on the table that can give it. Ask only for what they can do.`;
+        }
+        return asked.length > 0 || offersDeal(reply)
+            ? 'you put a deal to them in it, but write none down, so their yes would mean nothing. Make it an offer (counter), with what each of you does among the terms, or offer nothing.'
+            : null;
+    }
+
+    /** A gift the bot asks for in its reply, or promises, that the deal's terms have no word of, in a sentence for the model */
+    private giftMissingIn(reply: string, terms: readonly ITermAnswer[], { handles: { players } }: ITableDescription, other: Player): string | null {
+        const gives = (giver: Player, gift: GiftKind) => terms.some((term) => term.kind === DealTermKind.Give && term.gift === gift && players.get(term.by) === giver);
+        const asked = giftsAskedForIn(reply).find((gift) => !gives(other, gift));
+        if (asked) {
+            return gives(this.player, asked)
+                ? `you ask ${other.name} for "${asked}" in it, but the terms have you give it to them. Say what you give and what you want for it, and write down the same.`
+                : `you ask ${other.name} for "${asked}" in it, but that is not among the terms. Write it down, or don't ask for it.`;
+        }
+        const promised = giftsPromisedIn(reply).find((gift) => this.ownGifts.has(gift) && !gives(this.player, gift) && !gives(other, gift));
+        return promised ? `you promise "${promised}" in it, but that is not among the terms. Write down all that you promise, and only that.` : null;
     }
 
     /** The terms of an answer the bot answers for: in a deal it accepts, what the other gives is theirs to know */
@@ -560,7 +687,9 @@ export class TableTalk {
             }
             this.handlers.onDealsChanged?.();
         }
-        this.say(`${reply}${this.summary(isAccepted ? 'Deal' : 'Offer', terms)}`.trim(), speaker.id);
+        // what was agreed in words alone holds nobody, and the other should know
+        const isEmpty = isAccepted && terms.length === 0 && answer.terms.length > 0;
+        this.say(`${reply}${isEmpty ? ' [No deal noted]' : this.summary(isAccepted ? 'Deal' : 'Offer', terms)}`.trim(), speaker.id);
     }
 
     /**
@@ -574,7 +703,7 @@ export class TableTalk {
         }
         const bound = this.ledger.contradictedBy(mine);
         if (bound) {
-            this.say(this.persona.lines.bound.replace(/\{name\}/g, () => this.game.getPlayerById(bound.withPlayer).name), speaker.id);
+            this.say(this.naming(this.persona.lines.bound, bound.withPlayer), speaker.id);
         }
         return bound !== null;
     }
@@ -582,7 +711,8 @@ export class TableTalk {
     /**
      * The terms of an answer that mean something: a promise by the bot or the one it talks to, about someone else's side (or a
      * gift to it), with handles read against the table the model was shown. A deal lasts as long as its words say, when one of
-     * `lines` (the first that does) names the round, whatever the model made of it.
+     * `lines` (the first that does) names the round, whatever the model made of it. A gift that can't come this round any more,
+     * from a leader who is exhausted, is for the next.
      */
     private readTerms(answers: readonly ITermAnswer[], table: ITableDescription, other: Player, lines: readonly string[]): IDealTerm[] {
         const { players, cards } = table.handles;
@@ -596,7 +726,9 @@ export class TableTalk {
             const leader = card?.isLeader() ? { uuid: card.uuid, title: card.title, controllerId: card.controller.id, value: 0 } : null;
             const unit = card ? recordUnit(card) ?? leader : null;
             const subject = card ? card.controller : players.get(answer.subject);
-            if ((by !== other && by !== this.player) || !subject || (card && !unit) || by.isFriendlyTo(subject)) {
+            // a gift is for the other side of the deal, even when a model names the giver
+            const isOwnSide = subject && by?.isFriendlyTo(subject) && !(answer.kind === DealTermKind.Give && by === subject);
+            if ((by !== other && by !== this.player) || !subject || (card && !unit) || isOwnSide) {
                 continue;
             }
             const isWithin = subject === other || subject === this.player;
@@ -613,8 +745,9 @@ export class TableTalk {
             if (kind === DealTermKind.Give && !gift) {
                 continue;
             }
-            // a gift in a deal is for the other side of it, whosever unit a model names, and some gifts go to no unit
+            // some gifts go to no unit
             const receiver = gift ? (by === other ? this.player : other) : subject;
+            const comesLater = gift !== undefined && this.isForNextRound(by, gift);
             const isAboutUnit = gift ? receiver === subject && giftsToUnits.includes(gift) : kind !== DealTermKind.ChoosePlayer;
             terms.push({
                 by: by.id,
@@ -623,7 +756,7 @@ export class TableTalk {
                 ...(unit && isAboutUnit && { unit }),
                 ...(gift && { gift }),
                 afterGift: answer.afterGift,
-                lastRound: named === undefined ? this.ledger.lastRoundOf(answer.until) : Math.min(Math.max(named, soonest), latest),
+                lastRound: comesLater ? latest : named === undefined ? this.ledger.lastRoundOf(answer.until) : Math.min(Math.max(named, soonest), latest),
             });
         }
         const isRepeated = (term: IDealTerm, at: number) => terms.slice(0, at).some((earlier) => isSameTerm(earlier, term));
@@ -632,13 +765,20 @@ export class TableTalk {
         const read = terms.filter((term, at) => !isRepeated(term, at)).map((term) => {
             const awaited = gifts.filter((gift) => gift.by !== term.by);
             const waits = term.kind !== DealTermKind.Give && awaited.length > 0 && (term.afterGift || awaited.some(({ afterGift }) => afterGift));
-            return { ...term, afterGift: waits };
+            // what waits for a gift is still to do once it has come
+            return { ...term, afterGift: waits, lastRound: waits ? Math.max(term.lastRound, ...awaited.map(({ lastRound }) => lastRound)) : term.lastRound };
         });
         // a reward may come in the round after what it is for: whoever does that may do it last of all
         const toReward = read.filter(({ kind, afterGift }) => !afterGift && (kind === DealTermKind.Attack || kind === DealTermKind.Defeat || kind === DealTermKind.ChoosePlayer));
         return read.map((term) => (term.kind === DealTermKind.Give
             ? { ...term, lastRound: Math.max(term.lastRound, ...toReward.filter(({ by }) => by !== term.by).map(({ lastRound }) => lastRound + 1)) }
             : term));
+    }
+
+    /** Whether all someone has for a gift is a card that is exhausted, or they have passed */
+    private isForNextRound(giver: Player, gift: GiftKind): boolean {
+        const withHand = giver === this.player;
+        return giftsInReach(giver, { withHand }).has(gift) && !giftsInReach(giver, { withHand, thisPhase: true }).has(gift);
     }
 
     // ---------------------------------------------------------------- speaking up
@@ -662,17 +802,17 @@ export class TableTalk {
         }
     }
 
-    /** A deal someone broke, the bot or the other, for the model to speak of: null when it came out well */
-    private describeBreach({ deal, standing, outcome }: IClosedDeal): string | null {
-        if (outcome !== DealOutcome.BrokenByThem && outcome !== DealOutcome.BrokenByMe) {
-            return null;
-        }
+    /** Tells someone that it hasn't kept its word, at once and in its own words: they would be left to wonder */
+    private ownUpTo({ deal, standing: { breach } }: IClosedDeal): void {
+        const { broke, failed } = this.persona.lines;
+        this.say(`${this.naming(breach.deed ? broke : failed, deal.withPlayer)} [Not kept: ${describeTerm(breach.term, this.tableNames)}]`, deal.withPlayer);
+    }
+
+    /** A deal someone else broke, for the model to speak of */
+    private describeBreach({ deal, standing }: IClosedDeal): string {
         const names: IDealNames = { player: (id) => (id === this.context.playerId ? 'you' : this.game.getPlayerById(id).name) };
         const other = names.player(deal.withPlayer);
         const promise = `The deal was: ${describeTerm(standing.breach.term, names)}.`;
-        if (outcome === DealOutcome.BrokenByMe) {
-            return `you have broken your deal with ${other}. ${promise}`;
-        }
         return standing.breach.deed
             ? `${other} has broken their deal with you. ${promise}`
             : `your deal with ${other} has run out, and they never did what they promised. ${promise}`;
@@ -685,7 +825,7 @@ export class TableTalk {
         }
         const leader = soleLeader(this.game);
         if (leader && this.ledger.callOff(leader.id).length > 0) {
-            this.say(this.persona.lines.dropped.replace(/\{name\}/g, () => leader.name), leader.id);
+            this.say(this.naming(this.persona.lines.dropped, leader.id), leader.id);
             this.handlers.onDealsChanged?.();
         }
     }
@@ -732,11 +872,20 @@ export class TableTalk {
         if (terms.length === 0) {
             return '';
         }
-        const names: IDealNames = { player: (id) => this.game.getPlayerById(id).name.replace(/\s*\(bot\)$/, '') };
         const until = ({ lastRound }: IDealTerm) => `to the end of round ${lastRound}`;
         return new Set(terms.map(until)).size === 1
-            ? ` [${title}, ${until(terms[0])}: ${terms.map((term) => describeTerm(term, names)).join('; ')}]`
-            : ` [${title}: ${terms.map((term) => `${describeTerm(term, names)}, ${until(term)}`).join('; ')}]`;
+            ? ` [${title}, ${until(terms[0])}: ${terms.map((term) => describeTerm(term, this.tableNames)).join('; ')}]`
+            : ` [${title}: ${terms.map((term) => `${describeTerm(term, this.tableNames)}, ${until(term)}`).join('; ')}]`;
+    }
+
+    /** Players by the names the table knows them by */
+    private get tableNames(): IDealNames {
+        return { player: (id) => this.game.getPlayerById(id).name.replace(/\s*\(bot\)$/, '') };
+    }
+
+    /** One of its persona's lines, about a player */
+    private naming(line: string, playerId: string): string {
+        return line.replace(/\{name\}/g, () => this.tableNames.player(playerId));
     }
 
     /** Players and units as the model knows them, with their handles, and the bot itself as "you" */

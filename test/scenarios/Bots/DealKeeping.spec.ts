@@ -134,6 +134,39 @@ describe('A bot with a deal', function () {
             expect(ledger.active.length).toBe(1);
         });
 
+        describe('that has promised a gift of Count Dooku\'s', function () {
+            /** Left to itself, the bot helps player3, whose base is the worst off and who has no unit ready to attack */
+            const setupDookuAsync = () => contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { leader: 'count-dooku#offering-aid', base: { card: 'echo-base', damage: 5 }, resources: 3, hasInitiative: true },
+                player2: { groundArena: ['wampa', 'atst'], base: { card: 'echo-base', damage: 2 } },
+                player3: { base: { card: 'echo-base', damage: 12 } },
+            });
+
+            for (const persona of allPersonas) {
+                for (const gift of [GiftKind.Unit, GiftKind.Heal]) {
+                    it(`gives it to whom it promised it, as ${getBotPersona(persona).droidName} (${gift})`, async function () {
+                        await setupDookuAsync();
+                        const { context } = contextRef;
+                        const { ledger, takeAction } = seat(persona);
+                        const deal = ledger.agree(context.player2.player.id, [
+                            term('player2', DealTermKind.NoAttack, 'player1'),
+                            term('player1', DealTermKind.Give, 'player2', { gift }),
+                        ]);
+
+                        takeAction();
+
+                        expect(context.countDooku.exhausted).toBeTrue();
+                        expect(context.player2.findCardsByName('battle-droid').length).toBe(1);
+                        expect(context.p2Base.damage).toBe(1);
+                        expect(context.player1.findCardsByName('battle-droid').length).toBe(1);
+                        expect(ledger.myPromises).toEqual([]);
+                        expect(ledger.active.map((active) => active.deal)).toEqual([deal]);
+                    });
+                }
+            }
+        });
+
         for (const [others, answers] of [[[], ['Pass']], [['atst'], ['Trigger', 'Pass']]] as const) {
             it(`${others.length > 0 ? 'lets a unit ambush while there is' : 'passes up an Ambush when there isn\'t'} anyone else to attack`, async function () {
                 await contextRef.setupTestAsync({

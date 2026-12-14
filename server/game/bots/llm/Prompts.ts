@@ -249,7 +249,10 @@ const answerRules = `
 HOW TO ANSWER
 - You read the table as text. Players are P1 to P4, units in play U1, U2…, leaders not deployed L1…, and your hand H1….
   Where an answer asks for a player, a unit or a hand card, give its handle alone: "P2", "U4", "H1".
-- In the chat, call players and cards by their names, as people do: nobody else sees your handles, or knows of them.
+- In the chat, call players and cards by their names, as people do: nobody else sees your handles, or knows of them. A
+  player's name is the one after their handle: never call them by the name, rank or title of a leader or unit they play
+  ("Director", "Count"), nor by a label of your own, and say "they" of a player, never "he" or "she". When someone asks why you said something, tell them what on the table
+  made you say it, and when you were wrong, say so.
 - You know only what is on the table, your own hand, and what people say. Never claim to know an opponent's hand. The cards
   your deck's guide names are yours, not theirs: never tell anyone to use one, or that you have it.
 - People check what you say. Say that a unit is in danger only when the engine's notes on the table show it, and ask for a
@@ -297,7 +300,7 @@ MESSAGE: decide how to answer a line in the chat. Answer with:
 - from and to: who says the line, and the player they say it to: you, or someone else even when it is about you, or
   "${WHOLE_TABLE}" when it is to nobody in particular;
 - decision: for an offer of a deal, accept (you take it as they put it, also when they have to do their part first),
-  counter (you want other terms than theirs), refuse, or clarify (ask what they mean). For a line that offers you nothing,
+  counter (you want other terms than theirs, or they ask what you want or would give, and you name it), refuse, or clarify (ask what they mean). For a line that offers you nothing,
   such as a threat ("hit me again and I come for you" is a warning, not a request) or banter, talk (say something back)
   or ignore (say nothing). When they ask how to do what you asked of them, name the card in the notes that does it, or take
   your offer back if there is none. When they end a deal you two have, callOff. Weigh a deal for yourself: what it costs
@@ -438,12 +441,12 @@ function inCharacter({ voice, openings = [] }: ISpeaking): string {
 /** Asks how to answer a chat line, and for the terms of any deal in it */
 export function messageTask(table: ITableDescription, line: IIncomingChatLine, speaking: ISpeaking, { about = [], noDeals, mayCallOff = false, warning }: IMessageTaskOptions = {}): string {
     return [
-        ...(about.length > 0 ? [`WHAT THE ENGINE KNOWS OF THE UNITS IT NAMES\n${about.map((fact) => `- ${fact}`).join('\n')}\n`] : []),
+        ...(about.length > 0 ? [`WHAT THE ENGINE KNOWS OF WHAT IT NAMES\n${about.map((fact) => `- ${fact}`).join('\n')}\n`] : []),
         `NEW MESSAGE from ${line.from} ${line.senderName}: "${line.text}"`,
         ...(noDeals ? [noDeals] : []),
         ...(warning ? [`Mind: ${warning}`] : []),
         inCharacter(speaking),
-        `TASK: MESSAGE. Answer it. ${mayCallOff ? '' : 'You have no deal with them to call off. '}${dealRounds(table)}`,
+        `TASK: MESSAGE. Answer it, and if you call ${line.from} anything, call them ${line.senderName}. ${mayCallOff ? '' : 'You have no deal with them to call off. '}${dealRounds(table)}`,
     ].join('\n');
 }
 

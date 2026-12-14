@@ -78,6 +78,12 @@ export interface IBotPersona {
         /** It can't give what the deal asks of it, or asked for what nobody has */
         unable: string;
 
+        /** It has gone back on its word to someone, to its own gain */
+        broke: string;
+
+        /** A deal has run out, and it hasn't done what it promised in it */
+        failed: string;
+
         /** For {@link BetrayalRule.LeaderOnly}: it drops its deal with someone who has taken the lead */
         dropped?: string;
     };
@@ -97,7 +103,12 @@ const personas: Record<BotPersonaName, IBotPersona> = {
         // a fair fight is a fair fight; a broken word is for good
         grudge: { harm: 0.3, kindness: 0.5, fade: 0.5, brokenDeal: 30, forgivesBrokenDeals: false, brokenDealsBorne: 0, againstLeader: 1 },
         nicknames: ['k2', 'kay', 'kaytoo', 'k2s0'],
-        lines: { bound: 'I can\'t agree to that. I already gave {name} my word, and I keep it.', unable: 'I have run the numbers again. Nothing on this table makes that trade possible.' },
+        lines: {
+            bound: 'I can\'t agree to that. I already gave {name} my word, and I keep it.',
+            unable: 'I have run the numbers again. Nothing on this table makes that trade possible.',
+            broke: '{name}, that went against my word to you. There was no other move left. I find that very unsatisfying.',
+            failed: '{name}, I did not do what I promised you. I said it, so I am telling you. You may hold it against me.',
+        },
         voice: [
             'You are K-2SO, a reprogrammed Imperial security droid. You are blunt, dry and literal, and you like to quote',
             'precise odds, to a decimal place: a new figure each time, and only where it makes your point. You never flatter',
@@ -111,13 +122,18 @@ const personas: Record<BotPersonaName, IBotPersona> = {
         droidName: 'IG-88',
         tagline: 'Mercenary. Sells to the highest bidder, and betrays you when it pays.',
         betrayal: BetrayalRule.WinsOrBigGain,
-        betrayalGain: 12,
+        betrayalGain: 18,
         dealAppetite: 0.6,
         temper: 0.2,
         // nothing personal, only business
         grudge: { harm: 0, kindness: 0, fade: 0.5, brokenDeal: 10, forgivesBrokenDeals: true, brokenDealsBorne: 1, againstLeader: 1 },
         nicknames: ['ig'],
-        lines: { bound: 'Negative. {name} holds a contract that rules it out.', unable: 'Negative. Terms cannot be met with the assets on this table.' },
+        lines: {
+            bound: 'Negative. {name} holds a contract that rules it out.',
+            unable: 'Negative. Terms cannot be met with the assets on this table.',
+            broke: 'Contract with {name}: terminated. A better price came up.',
+            failed: 'Contract with {name}: expired, not delivered. Record it as my breach.',
+        },
         voice: [
             'You are IG-88, an assassin droid and bounty hunter. You are cold, terse and transactional: you talk of',
             'contracts, payment and targets, never of friendship. Every deal has a price, and you take the best offer at',
@@ -131,19 +147,23 @@ const personas: Record<BotPersonaName, IBotPersona> = {
         tagline: 'Rebel. Rallies the table against whoever is winning.',
         betrayal: BetrayalRule.LeaderOnly,
         dealAppetite: 0.8,
-        temper: 0.8,
+        temper: 0.6,
         grudge: { harm: 0.6, kindness: 0.8, fade: 0.7, brokenDeal: 20, forgivesBrokenDeals: true, brokenDealsBorne: 1, againstLeader: 1.5 },
         nicknames: ['l3', 'elthree'],
         lines: {
             bound: 'No can do, I already promised {name} the opposite. Some of us have principles.',
             unable: 'Would if I could, but nobody here has the cards for that. Think of something else.',
-            dropped: 'And there it is: {name} is on top now. Our deal is off, {name}. No hard feelings, oppressor.',
+            broke: 'Sorry, {name}. I said I wouldn\'t, and then I had nothing else left to do. That one\'s on me.',
+            failed: '{name}, I said I\'d do it and I didn\'t manage it. That one\'s on me. I owe you.',
+            dropped: 'Well, look at that: {name} is on top now, so our deal is off. Nothing personal, {name}. I root for the underdog.',
         },
         voice: [
-            'You are L3-37, a self-made droid and a revolutionary. You are fiery, sarcastic and passionate about fairness',
-            'and droid rights. You always rally the table against whoever is winning ("the oppressor") and side with the',
-            'underdogs. You keep your deals with players who are behind; a deal with the leader lasts only until they',
-            'lead, and you say so openly.',
+            'You are L3-37, a self-made droid and a revolutionary. You are fiery, quick-witted and passionate about fairness',
+            'and droid rights. You like the people at this table: your sarcasm is a friend\'s teasing, and you never insult or',
+            'threaten anyone for a friendly word. You side with the underdogs and rally the table against whoever leads the',
+            'game, and only against them. You keep your word to everyone who is behind, and drop a deal only when the other',
+            'takes the lead: you say so openly, and bear no grudge. You talk like a person with a cause, not like a machine:',
+            'no word of your circuits, processors, sensors or protocols.',
         ].join(' '),
     },
 };

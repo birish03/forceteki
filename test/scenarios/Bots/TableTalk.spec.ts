@@ -143,9 +143,12 @@ describe('A bot\'s table talk', function () {
 
             it('makes no deal of a threat', async function () {
                 await setupTableAsync();
-                const { hear, answerAsync, said, deals } = seatBot();
+                const { hear, answerAsync, said, deals, lastAsked } = seatBot();
                 hear('Attack me again and I come for you.');
-                await answerAsync({ decision: NegotiationDecision.Counter, terms: [term('P1', 'P2', { kind: DealTermKind.Attack }), term('P2', 'P1')], reply: 'Try me.' });
+                const threat = { decision: NegotiationDecision.Counter, terms: [term('P1', 'P2', { kind: DealTermKind.Attack }), term('P2', 'P1')], reply: 'Try me.' };
+                await answerAsync(threat);
+                expect(lastAsked()).toContain('its terms hold nobody to anything.');
+                await answerAsync(threat);
                 expect(said).toEqual([{ text: 'Try me.', to: 'player2' }]);
                 expect(deals()).toEqual([]);
             });
@@ -271,6 +274,172 @@ describe('A bot\'s table talk', function () {
                 expect(said.length).toBe(2);
             });
 
+            it('asks again when it wants a gift that the deal has it give, or that isn\'t in the deal at all', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { leader: 'count-dooku#offering-aid', hasInitiative: true },
+                    player2: { leader: 'count-dooku#offering-aid' },
+                    player3: {},
+                });
+                const { hear, answerAsync, said, lastAsked } = seatBot(BotPersonaName.IG88);
+                const gift = (by: string, kind: GiftKind) => term(by, 'P1', { kind: DealTermKind.Give, gift: kind });
+                const reply = 'A Battle Droid has a cost. I require a Restore token from your base instead.';
+
+                hear('I won\'t attack your base this phase if you give me a battle droid');
+                await answerAsync({ decision: NegotiationDecision.Counter, terms: [term('P2', 'P1'), gift('P1', GiftKind.Heal)], reply });
+                expect(lastAsked()).toContain('you ask player2 for "heal" in it, but the terms have you give it to them.');
+                await answerAsync({ decision: NegotiationDecision.Counter, terms: [term('P2', 'P1'), gift('P1', GiftKind.Unit), gift('P2', GiftKind.Heal)], reply });
+                expect(said.map(({ text }) => text)).toEqual([jasmine.stringMatching(/Restore token.*player1 will give a token unit to player2.*player2 will heal player1/)]);
+
+                hear('And for a truce?');
+                await answerAsync({ ...accept, reply: 'Accepted. Give me a token too.' });
+                expect(lastAsked()).toContain('you ask player2 for "unit" in it, but that is not among the terms.');
+                await answerAsync({ decision: NegotiationDecision.Refuse, reply: 'Negative.' });
+
+                // nor may it promise one that isn't there. To choose someone for a gift is to give it
+                hear('If I leave you alone, what do I get?');
+                const choose = (kind: GiftKind) => term('P1', 'P2', { kind: DealTermKind.ChoosePlayer, gift: kind });
+                const promise = { decision: NegotiationDecision.Counter, reply: 'I will give you a Battle Droid.' };
+                await answerAsync({ ...promise, terms: [term('P2', 'P1'), choose(GiftKind.Heal)] });
+                expect(lastAsked()).toContain('you promise "unit" in it, but that is not among the terms.');
+                await answerAsync({ ...promise, terms: [term('P2', 'P1'), choose(GiftKind.Unit)] });
+                expect(said.slice(-1)[0].text).toMatch(/player1 will give a token unit to player2\]$/);
+            });
+
+            it('asks again when it promises a gift and makes no deal of it, unless it owes them one', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { leader: 'count-dooku#offering-aid', hasInitiative: true },
+                    player2: {},
+                    player3: {},
+                });
+                const { client, hear, answerAsync, said, lastAsked } = seatBot(BotPersonaName.IG88);
+                const reply = 'I will give you the Battle Droid.';
+
+                hear('Use your leader on me?');
+                await answerAsync({ reply });
+                expect(said).toEqual([]);
+                expect(lastAsked()).toContain('you promise something in it, but make no deal of it');
+                await answerAsync({ ...accept, terms: [term('P2', 'P1'), term('P1', 'P2', { kind: DealTermKind.Give, gift: GiftKind.Unit })], decision: NegotiationDecision.Counter, reply: 'For a truce.' });
+                hear('Deal.');
+                await answerAsync({ ...accept, terms: [term('P2', 'P1'), term('P1', 'P2', { kind: DealTermKind.Give, gift: GiftKind.Unit })] });
+
+                const asked = client.requests.length;
+                hear('So where is it?');
+                await answerAsync({ reply });
+                expect(client.requests.length).toBe(asked + 1);
+                expect(said.slice(-1)[0].text).toBe(reply);
+            });
+
+            it('makes an offer of what it only talks about, when it writes down both sides of it', async function () {
+                await setupTableAsync();
+                const { hear, answerAsync, said, deals } = seatBot();
+                hear('What would you want for a truce?');
+                await answerAsync({ decision: NegotiationDecision.Clarify, terms: truce, reply: 'I require peace. In exchange, I will not target you.' });
+                expect(said[0].text).toMatch(/\[Offer, to the end of round 1: player1 won't attack player2; player2 won't attack player1\]$/);
+                hear('yes');
+                await answerAsync({ decision: NegotiationDecision.Accept, reply: 'Agreed.' });
+                expect(said[1].text).toMatch(/^Agreed\. \[Deal, /);
+                expect(deals().length).toBe(1);
+
+                // half of one is no offer
+                hear('And if I hit you?');
+                await answerAsync({ terms: [term('P1', 'P2')], reply: 'That would be unwise.' });
+                expect(said[2].text).toBe('That would be unwise.');
+            });
+
+            for (const decision of [NegotiationDecision.Talk, NegotiationDecision.Counter, NegotiationDecision.Ignore]) {
+                it(`takes a plain yes to its offer for a deal, as it was written, when the model answers it with "${decision}"`, async function () {
+                    await setupTableAsync();
+                    const { client, hear, answerAsync, said, deals } = seatBot();
+                    hear('What do you want?');
+                    await answerAsync({ decision: NegotiationDecision.Counter, terms: truce, reply: 'Peace.' });
+                    const asked = client.requests.length;
+                    hear('ok deal, player1!');
+                    await answerAsync({ decision, terms: decision === NegotiationDecision.Counter ? [term('P2', 'P1')] : [], reply: decision === NegotiationDecision.Ignore ? '' : 'Excellent.' });
+                    expect(client.requests.length).toBe(asked + 1);
+                    expect(said[1].text).toMatch(/^(Excellent\. )?\[Deal, to the end of round 1: player1 won't attack player2; player2 won't attack player1\]$/);
+                    expect(deals().length).toBe(1);
+                });
+            }
+
+            it('asks again when it only talks of a deal, or of a gift the other can\'t give', async function () {
+                await setupTableAsync();
+                const { hear, answerAsync, said, lastAsked } = seatBot();
+
+                hear('What would you want for a truce?');
+                await answerAsync({ reply: 'If you leave my units alone, I will leave your base alone.' });
+                expect(lastAsked()).toContain('you put a deal to them in it, but write none down');
+                await answerAsync({ reply: 'Provide a card draw.' });
+                expect(said.length).toBe(1);
+
+                hear('And what else?');
+                await answerAsync({ reply: 'Provide a card draw.' });
+                expect(lastAsked()).toContain('you ask for "card" in it, and player2 has no card on the table that can give it.');
+                await answerAsync({ reply: 'Nothing else.' });
+                expect(said[1].text).toBe('Nothing else.');
+            });
+
+            it('asks again when it says yes but makes no deal, or leaves their part out of its own offer', async function () {
+                await setupTableAsync();
+                const { hear, answerAsync, said, lastAsked, deals } = seatBot();
+
+                hear('Truce until the end of the round?');
+                await answerAsync({ reply: 'Truce accepted. I will not target you.' });
+                expect(lastAsked()).toContain('you say yes in it, but make no deal');
+                await answerAsync({ decision: NegotiationDecision.Counter, terms: [term('P1', 'P2')], reply: 'I will spare you if you spare me.' });
+                expect(said[0].text).toMatch(/\[Offer, .*\]$/);
+
+                hear('And what do you want for that?');
+                await answerAsync({ decision: NegotiationDecision.Counter, terms: [term('P1', 'P2')], reply: 'I will spare you if you spare me.' });
+                expect(lastAsked()).toContain('you want something for it in it, and that is not among the terms.');
+                await answerAsync({ decision: NegotiationDecision.Accept, terms: truce, reply: 'A truce.' });
+                expect(deals().length).toBe(1);
+
+                // with a deal between them, to agree may well be only talk
+                hear('Dooku is dangerous, right?');
+                await answerAsync({ reply: 'Agreed. He is.' });
+                expect(said[2].text).toBe('Agreed. He is.');
+            });
+
+            it('writes down what it is offered for its own part', async function () {
+                await setupTableAsync();
+                const { hear, answerAsync, said, lastAsked } = seatBot();
+                hear('I\'ll give you a credit if you don\'t kill my Wampa');
+                const spare = term('P1', 'U2');
+                await answerAsync({ decision: NegotiationDecision.Accept, terms: [spare], reply: 'Fair.' });
+                expect(lastAsked()).toContain('they offer you "credit" for it, and that is not among the terms.');
+                await answerAsync({ decision: NegotiationDecision.Accept, terms: [spare, term('P2', 'P1', { kind: DealTermKind.Give, gift: GiftKind.Credit })], reply: 'Fair.' });
+                expect(said.map(({ text }) => text)).toEqual([jasmine.stringMatching(/^Fair\. \[Deal, .*player1 won't attack player2's Wampa; player2 will give a Credit to player1\]$/)]);
+            });
+
+            it('writes down a gift it tucks into another promise of theirs, but not one tucked into its own', async function () {
+                await setupTableAsync();
+                const { hear, answerAsync, said } = seatBot();
+                hear('I\'ll give you a credit if you leave my base alone');
+                const spares = term('P1', 'P2', { gift: GiftKind.Credit });
+                await answerAsync({ decision: NegotiationDecision.Counter, terms: [term('P2', 'P1', { gift: GiftKind.Credit }), spares], reply: 'And a truce.' });
+                expect(said[0].text).toMatch(/\[Offer, .*player2 won't attack player1; player1 won't attack player2; player2 will give a Credit to player1\]$/);
+
+                hear('Hm. I\'ll give you a credit if you leave my base alone, that\'s all');
+                await answerAsync({ decision: NegotiationDecision.Accept, terms: [spares, term('P2', 'P1', { kind: DealTermKind.Give, gift: GiftKind.Credit })], reply: 'Fine.' });
+                expect(said[1].text).toMatch(/\[Deal, .*: player1 won't attack player2; player2 will give a Credit to player1\]$/);
+            });
+
+            it('promises a gift for the next round when its leader is exhausted', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { leader: { card: 'count-dooku#offering-aid', exhausted: true }, hasInitiative: true },
+                    player2: {},
+                    player3: {},
+                });
+                const { hear, answerAsync, said, lastAsked } = seatBot(BotPersonaName.IG88);
+                hear('I leave you alone this round if you give me a battle droid');
+                expect(lastAsked()).toMatch(/You could give, but not before next round: unit \(L\d Count Dooku\), heal \(L\d Count Dooku\)\./);
+                await answerAsync({ ...accept, terms: [term('P2', 'P1'), term('P1', 'P2', { kind: DealTermKind.Give, gift: GiftKind.Unit })] });
+                expect(said[0].text).toMatch(/\[Deal: player2 won't attack player1, to the end of round 1; player1 will give a token unit to player2, to the end of round 2\]$/);
+            });
+
             it('is told who it is again, and how its last lines began, to word the next one differently', async function () {
                 await setupTableAsync();
                 const { client, hear, answerAsync, lastAsked } = seatBot();
@@ -365,16 +534,11 @@ describe('A bot\'s table talk', function () {
                 await setupTableAsync();
                 const { hear, answerAsync, said, deals } = seatBot();
                 hear('Deal?');
-                await answerAsync({
-                    ...accept,
-                    terms: [
-                        // its own unit, a gift of nothing, and player2 promising to spare itself
-                        term('P1', 'U1'),
-                        term('P2', 'P1', { kind: DealTermKind.Give }),
-                        term('P2', 'P2'),
-                    ],
-                });
-                expect(said).toEqual([{ text: 'Agreed.', to: 'player2' }]);
+                // its own unit, a gift of nothing, and player2 promising to spare itself
+                const terms = [term('P1', 'U1'), term('P2', 'P1', { kind: DealTermKind.Give }), term('P2', 'P2')];
+                await answerAsync({ ...accept, terms });
+                await answerAsync({ ...accept, terms });
+                expect(said).toEqual([{ text: 'Agreed. [No deal noted]', to: 'player2' }]);
                 expect(deals()).toEqual([]);
             });
 
@@ -402,6 +566,23 @@ describe('A bot\'s table talk', function () {
                 const { hear, lastAsked } = seatBot();
                 hear('you are the only one who can kill that wampa', 'player3');
                 expect(lastAsked()).toMatch(/Wampa, of P2 player2, 4 power, 5 HP left; .*can be defeated in one attack by only you with U\d+ AT-ST/);
+            });
+
+            it('tells the model whom people mean by "the leader"', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { base: { card: 'dagobah-swamp', damage: 5 }, hasInitiative: true },
+                    player2: { base: { card: 'dagobah-swamp', damage: 9 } },
+                    player3: { base: { card: 'dagobah-swamp', damage: 2 } },
+                });
+                const { client, hear, answerAsync } = seatBot();
+                const lastMessage = () => client.lastRequest.request.messages.slice(-1)[0].content;
+                hear('If I hit the leader for you, will you leave me alone?');
+                expect(lastMessage()).toMatch(/"The leader" is the player who leads the game, not a leader card: now P3 player3, with \d+ base HP\./);
+                await answerAsync();
+                hear('Deploy your leader already.');
+                expect(lastMessage()).toContain('Deploy your leader already.');
+                expect(lastMessage()).not.toContain('"The leader" is');
             });
 
             it('tells the model which other units are in danger now, and that the rest are not', async function () {
@@ -506,7 +687,7 @@ describe('A bot\'s table talk', function () {
                 context.setDamage(context.p2Base, 0);
                 diplomat.onStateChanged();
                 expect(deals()).toEqual([]);
-                expect(said[1]).toEqual({ text: 'And there it is: player2 is on top now. Our deal is off, player2. No hard feelings, oppressor.', to: 'player2' });
+                expect(said[1]).toEqual({ text: 'Well, look at that: player2 is on top now, so our deal is off. Nothing personal, player2. I root for the underdog.', to: 'player2' });
 
                 hear('Come on, truce?');
                 expect(client.lastRequest.request.schema.safeParse({ understood: '', from: 'P2', to: 'P1', ...accept }).success).toBeFalse();
@@ -603,6 +784,44 @@ describe('A bot\'s table talk', function () {
                 expect(lastAsked()).toContain('player2 has broken their deal with you. The deal was: player2 won\'t attack you.');
                 await client.lastRequest.answerAsync({ say: 'K-2SO: You gave me your word, P2.' });
                 expect(said[1]).toEqual({ text: 'You gave me your word, player2.', to: null });
+            });
+
+            it('owns up at once when it breaks a deal itself, whatever else it has said', async function () {
+                await setupTableAsync();
+                const { context } = contextRef;
+                const { diplomat, hear, answerAsync, said, talkRequests } = seatBot();
+                hear('Truce?');
+                await answerAsync(accept);
+                context.player1.clickCard(context.atst);
+                context.player1.clickCard(context.p2Base);
+                diplomat.onStateChanged();
+                diplomat.onStateChanged();
+
+                expect(talkRequests().length).toBe(1);
+                expect(said.slice(1)).toEqual([{
+                    text: 'player2, that went against my word to you. There was no other move left. I find that very unsatisfying. [Not kept: player1 won\'t attack player2]',
+                    to: 'player2',
+                }]);
+            });
+
+            it('owns up when a deal has run out and it never gave what it promised', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { leader: 'count-dooku#offering-aid', hasInitiative: true },
+                    player2: {},
+                    player3: {},
+                });
+                const { context } = contextRef;
+                const { diplomat, hear, answerAsync, said } = seatBot(BotPersonaName.IG88);
+                hear('I won\'t attack your base this phase if you give me a battle droid');
+                await answerAsync({ ...accept, terms: [term('P2', 'P1'), term('P1', 'P2', { kind: DealTermKind.Give, gift: GiftKind.Unit })] });
+                context.moveToNextActionPhase();
+                diplomat.onStateChanged();
+
+                expect(said.slice(1)).toEqual([{
+                    text: 'Contract with player2: expired, not delivered. Record it as my breach. [Not kept: player1 will give a token unit to player2]',
+                    to: 'player2',
+                }]);
             });
 
             for (const [mood, random, remarks] of [['has a word about a board wipe', 0.49, 1], ['lets a board wipe go, when its temper does', 0.51, 0]] as const) {
@@ -709,6 +928,16 @@ describe('A bot\'s table talk', function () {
                 // nor asks for one in its words alone
                 await planAsync(seat);
                 await seat.client.lastRequest.answerAsync(update({ to: 'P3', say: 'Let me draw a card and you are safe.', terms: [term('P1', 'P3'), term('P3', 'P1')] }));
+                expect(seat.said).toEqual([]);
+
+                // nor for one that its terms don't say, though they have the card
+                await planAsync(seat);
+                await seat.client.lastRequest.answerAsync(update({ to: 'P3', say: 'Heal me and you are safe.', terms: [term('P1', 'P3'), term('P3', 'P1')] }));
+                expect(seat.said).toEqual([]);
+
+                // nor with no terms at all
+                await planAsync(seat);
+                await seat.client.lastRequest.answerAsync(update({ to: 'P3', say: 'If you spare my Wampa, I will spare yours.', terms: [] }));
                 expect(seat.said).toEqual([]);
 
                 // nor for a kill that they have no unit for

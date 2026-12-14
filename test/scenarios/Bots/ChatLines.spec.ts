@@ -1,11 +1,47 @@
 import { BotBoardView } from '../../../server/game/bots/BotBoardView';
-import { addresseeOf, callNames, cleanChatLine, lastRoundNamedIn, playersNamedIn } from '../../../server/game/bots/llm/ChatLines';
+import { addresseeOf, callNames, cleanChatLine, isPlainYes, lastRoundNamedIn, offersDeal, playersNamedIn, saysYesOutright } from '../../../server/game/bots/llm/ChatLines';
 import { BotPersonaName, getBotPersona } from '../../../server/game/bots/llm/Personas';
 import { MAX_CHAT_REPLY_LENGTH } from '../../../server/game/bots/llm/Prompts';
 import { describeTable } from '../../../server/game/bots/llm/TableDescriber';
 
 // Track L (LLM bots), L4: whom a chat line is said to, and making a model's line fit to send
 describe('The bots\' chat lines', function () {
+    describe('say yes, or put a deal to someone', function () {
+        const yes: [line: string, isPlain: boolean, isOutright: boolean][] = [
+            ['Accepted. I will leave it alone if you leave me alone.', false, true],
+            ['Deal, Ben. You take a swing at Cara, and I heal you.', false, true],
+            ['I\'ll take that deal, Ben!', false, true],
+            ['I accept if you leave my AT-ST alone.', false, false],
+            ['Agreed. But I want a Shield for it.', false, false],
+            ['A deal? Agreed?', false, false],
+            ['ok deal', true, false],
+            ['Sure, K-2SO!', true, false],
+            ['you\'ve got a deal k2', true, false],
+            ['sure, but only this round', false, false],
+            ['yes please attack Ben', false, false],
+            ['no deal', false, false],
+        ];
+        for (const [line, isPlain, isOutright] of yes) {
+            it(`"${line}"`, function () {
+                expect(isPlainYes(line, ['k2so', 'k2'])).toBe(isPlain);
+                expect(saysYesOutright(line)).toBe(isOutright);
+            });
+        }
+
+        const deals: [line: string, isDeal: boolean][] = [
+            ['If you stop targeting my units, I\'ll keep off your base.', true],
+            ['I won\'t touch your Wampa if you do the same for mine.', true],
+            ['I will not attack Rex. In exchange, you attack Alice.', true],
+            ['If you attack me again, I will come for you.', false],
+            ['If you want to win, watch Alice.', false],
+        ];
+        for (const [line, isDeal] of deals) {
+            it(`"${line}"`, function () {
+                expect(offersDeal(line)).toBe(isDeal);
+            });
+        }
+    });
+
     describe('are said to', function () {
         const speakers = [
             { playerId: 'k2', names: callNames({ name: 'K-2SO (bot)' } as any, getBotPersona(BotPersonaName.K2SO).nicknames) },
@@ -90,6 +126,7 @@ describe('The bots\' chat lines', function () {
             expect(clean(`I hold ${vanquish} for you.`)).toBe('I hold a card in my hand for you.');
             expect(clean('My Vanquish waits for that Wampa.')).toBe('A card in my hand waits for that Wampa.');
             expect(clean('"Deal."')).toBe('Deal.');
+            expect(clean('You have removed U99, and U98\'s upgrade.')).toBe('You have removed that unit, and that unit\'s upgrade.');
             expect(clean('player2: Your word is noted.')).toBe('player2. Your word is noted.');
             expect(clean('Keep {your} <b>word</b>.')).toBe('Keep your bword/b.');
             expect(clean('  " "  ')).toBeNull();
@@ -105,6 +142,27 @@ describe('The bots\' chat lines', function () {
             const withL337 = { ...table, handles: { ...table.handles, players } };
             expect(cleanChatLine('L3 wants a truce.', withL337, 'K-2SO')).toBe('L3 wants a truce.');
             expect(cleanChatLine(`L3 ${leader} is next.`, withL337, 'K-2SO')).toBe(`${leader} is next.`);
+        });
+
+        it('call a player by their name, not by their leader\'s', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { leader: 'count-dooku#offering-aid', hasInitiative: true },
+                player2: { leader: 'director-krennic#amidst-my-achievement', secondLeader: 'grand-admiral-thrawn#how-unfortunate' },
+                player3: {},
+            });
+            const { context } = contextRef;
+            const table = describeTable(new BotBoardView(context.game, context.player1.player));
+            const clean = (line: string) => cleanChatLine(line, table, 'player1');
+
+            expect(clean('Greetings, Director. You want a truce?')).toBe('Greetings, player2. You want a truce?');
+            expect(clean('I am watching you, Director, so behave.')).toBe('I am watching you, player2, so behave.');
+            expect(clean('You call it a shortcut, Director Krennic!')).toBe('You call it a shortcut, player2!');
+            expect(clean('Hello Admiral! Grand Admiral, your move.')).toBe('Hello player2! player2, your move.');
+            // the leaders themselves, and its own
+            for (const line of ['Tell your Director that I said hello.', 'I see Dooku, Krennic, and Thrawn.', 'Krennic, Thrawn and Dooku are all ready.', 'One more from me, Count.']) {
+                expect(clean(line)).toBe(line);
+            }
         });
 
         it('are cut at the end of a sentence when they go on too long', async function () {

@@ -5,12 +5,13 @@ import { TextHelper } from '../../core/utils/TextHelper';
 import { BotBoardView } from '../BotBoardView';
 import type { IBotChoice } from '../BotChoices';
 import { BotChoiceKind } from '../BotChoices';
-import { EffectKind, EffectPolarity, readEffect } from '../strategies/BotEvaluation';
+import { EffectKind, EffectPolarity, playersAskedFor, readEffect } from '../strategies/BotEvaluation';
 import type { ITry, ITryJudge } from '../strategies/HardStrategy';
 import type { DealLedger } from './DealLedger';
 import { weighPromises } from './DealLedger';
 import type { IDealTerm } from './Deals';
 import { DealTermKind, isUnitMeant } from './Deals';
+import { giftsInEffect } from './Gifts';
 import type { IBotPersona } from './Personas';
 import { BetrayalRule } from './Personas';
 
@@ -79,8 +80,9 @@ export class DealKeeper implements ITryJudge {
     }
 
     /**
-     * Of the answers to a prompt, those the bot's word leaves it: the player it said it would choose, and not a unit or a
-     * player it said it would leave alone, unless what it does to them does them good. All of them when nothing else is left.
+     * Of the answers to a prompt, those the bot's word leaves it: the player it said it would choose, or promised what the
+     * prompt gives, and not a unit or a player it said it would leave alone, unless what it does to them does them good. All
+     * of them when nothing else is left.
      */
     public honestAnswers(choices: IBotChoice[]): IBotChoice[] {
         const promises = this.ledger.myPromises.map(({ term }) => term);
@@ -104,16 +106,31 @@ export class DealKeeper implements ITryJudge {
         return rest.some((choice) => !choice.isCancel) ? rest : choices;
     }
 
-    /** At a prompt that chooses players, the button of the one it promised to choose: null at any other */
+    /**
+     * At a prompt that chooses players, the buttons of those its word is about: it promised to choose them, or what the prompt
+     * gives. Once they are selected, what is left is whom to choose beside them, if it asks for more. Null at any other prompt.
+     */
     private promisedPlayer(choices: IBotChoice[], promises: readonly IDealTerm[]): IBotChoice[] | null {
         const buttonsOf = (player: Player) => choices.filter((choice) => choice.kind === BotChoiceKind.Button && (choice.label === player.name || choice.label.endsWith(`: ${player.name}`)));
         const players = this.player.game.getPlayers();
         if (players.filter((player) => buttonsOf(player).length > 0).length < 2) {
             return null;
         }
-        const promised = players.filter((player) => promises.some((term) => term.kind === DealTermKind.ChoosePlayer && term.player === player.id));
-        const buttons = promised.flatMap(buttonsOf).filter((choice) => !choice.selected);
-        return buttons.length > 0 ? buttons : null;
+        const text = this.player.currentPrompt().menuTitle ?? '';
+        const gifts = giftsInEffect(text);
+        const isMeant = ({ kind, gift }: IDealTerm) => kind === DealTermKind.ChoosePlayer || (kind === DealTermKind.Give && gifts.includes(gift));
+        const buttons = players.filter((player) => promises.some((term) => term.player === player.id && isMeant(term))).flatMap(buttonsOf);
+        if (buttons.length === 0) {
+            return null;
+        }
+        const isFull = choices.filter(({ selected }) => selected).length >= (playersAskedFor(text) ?? Number.POSITIVE_INFINITY);
+        const waiting = buttons.filter(({ selected }) => !selected);
+        if (waiting.length > 0 && !isFull) {
+            return waiting;
+        }
+        // a click on one that is selected would take it back
+        const rest = choices.filter((choice) => (isFull ? choice.isDone : !buttons.includes(choice)));
+        return rest.length > 0 ? rest : null;
     }
 
     private withoutSpared(choices: IBotChoice[], promises: readonly IDealTerm[]): IBotChoice[] {

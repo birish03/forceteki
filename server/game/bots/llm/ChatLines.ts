@@ -1,3 +1,4 @@
+import type { Card } from '../../core/card/Card';
 import type { Player } from '../../core/Player';
 import { userOrLobbyNameContainsProfanity } from '../../../utils/profanityFilter/ProfanityFilter';
 import { MAX_CHAT_REPLY_LENGTH, WHOLE_TABLE } from './Prompts';
@@ -113,7 +114,8 @@ export function cleanChatLine(line: string, table: ITableDescription, ownName: s
         }
         const name = players.get(key)?.name ?? cards.get(key)?.title;
         if (!name) {
-            return handle;
+            // a unit that is gone
+            return key.startsWith('U') ? `that unit${owns ? '\'s' : ''}` : handle;
         }
         const rest = whole.slice(at + handle.length).trimStart();
         if (!rest.startsWith(name) && [...players.values()].some((player) => player.name.startsWith(`${key}-`))) {
@@ -122,6 +124,7 @@ export function cleanChatLine(line: string, table: ITableDescription, ownName: s
         }
         return !owns && rest.startsWith(name) ? '' : `${name}${owns ? '\'s' : ''}`;
     });
+    text = byPlayerNames(text, [...cards.values()].filter((card) => card.isLeader() && !card.owner.name.startsWith(ownName)));
     // "Alice: you are in my way" would read as if Alice had said it
     const addressed = [...players.values()].map(({ name }) => name).find((name) => text.startsWith(`${name}:`));
     if (addressed) {
@@ -143,6 +146,31 @@ export function cleanChatLine(line: string, table: ITableDescription, ownName: s
         text = shorten(text, MAX_CHAT_REPLY_LENGTH);
     }
     return (/[\p{L}\p{N}]/u).test(text) && !userOrLobbyNameContainsProfanity(text) ? text : null;
+}
+
+/**
+ * Calls a player by their own name where a line calls on them by their leader's, or by a part of it: "Greetings, Director." to
+ * whoever plays Director Krennic. A model does so now and then, whatever it is told. "Your Director" may stay, and so may a
+ * list of leaders.
+ */
+function byPlayerNames(line: string, leaders: readonly Card[]): string {
+    const listed = '(?!\\s*(?:and\\b|or\\b|\\p{Lu}[\\p{L}\'’ -]*(?:,|\\s(?:and|or)\\b)))';
+    const called = [
+        `(?<=(?:^|[.!?…]\\s+)["'“]?)NAME(?=!|,${listed})`,
+        `(?<=,\\s*|\\b(?:[Gg]reetings|[Hh](?:ello|i|ey)|[Ww]elcome|[Tt]hank(?:s| you)|[Ss]orry|[Ll]isten)\\s+)NAME(?=[.!?…]|$|,${listed})`,
+    ];
+    let text = line;
+    for (const { title, owner } of leaders) {
+        const words = title.split(/\s+/);
+        const parts = words.flatMap((_, from) => words.slice(from).map((__, length) => words.slice(from, from + length + 1).join(' ')))
+            .filter((part) => part.length > 2 && part !== 'The')
+            .sort((one, other) => other.length - one.length);
+        const name = `(?:${parts.map(escapeRegExp).join('|')})`;
+        for (const pattern of called) {
+            text = text.replace(new RegExp(pattern.replace('NAME', () => name), 'gu'), () => owner.name.replace(/\s*\(bot\)$/, ''));
+        }
+    }
+    return text;
 }
 
 /** The names of the cards only the bot knows of: those in its hand, unless one of that name is on the table too */
@@ -186,12 +214,28 @@ export function handleOfAddressee(playerId: string | null, table: ITableDescript
     return [...table.handles.players].find(([, player]) => player.id === playerId)?.[0] ?? WHOLE_TABLE;
 }
 
-const yes = /\b(agreed|accepted|agreement confirmed|i accept|it'?s a deal|you have a deal|we have a deal)\b/i;
+const yes = /^deal\b|\b(agreed|accepted|agreement (?:confirmed|reached)|i accept|i(?:['’]ll| will) take (?:that|this|the|your) (?:deal|offer)|it'?s a deal|you have a deal|we have a deal)\b/i;
 const condition = /\b(if|unless|provided|but|only|instead|in return|in exchange|once)\b/i;
+const afterthought = /^(?:but|only|however|provided|unless|in return|in exchange|on one condition)\b/i;
 
-/** Whether a line says yes to what someone offered, with no condition of its own */
+/**
+ * Whether a line says yes to what someone offered, with no condition of its own: "Accepted. I spare it if you leave me alone"
+ * only says again what was offered, but "I accept if…" and "Agreed. But…" ask for something
+ */
 export function saysYesOutright(text: string): boolean {
-    return yes.test(text) && !condition.test(text) && !text.includes('?');
+    const sentences = text.split(/(?<=[.!?])\s+/);
+    const at = sentences.findIndex((sentence) => yes.test(sentence));
+    return at >= 0 && !condition.test(sentences[at]) && !afterthought.test(sentences[at + 1] ?? '') && !text.includes('?');
+}
+
+const plainYes = /^(?:(?:ok|okay|k|yes|yep|yeah|yup|sure|fine|deal|agreed|alright|done|accepted|perfect|great|cool|sounds good|i accept|i agree|its a deal|you(?:ve)? got (?:it|a deal)|works for me|lets do it|thanks)\s*)+$/;
+
+/** Whether a line is a yes and nothing more ("ok deal", "sure, K-2SO!"): `names` are what the one it is said to is called */
+export function isPlainYes(text: string, names: readonly string[]): boolean {
+    const words = text.toLowerCase().replace(/['’]/g, '')
+        .split(/[\s,.!]+/)
+        .filter((word) => word.length > 0 && !names.includes(bare(word)));
+    return plainYes.test(words.join(' '));
 }
 
 /** The first words of a line, by which a model that repeats itself knows it again */
@@ -200,7 +244,14 @@ export function openingOf(text: string): string {
         .join(' ');
 }
 
-/** Whether the speaker promises something of their own in a line */
+const bargain = /\bif you (?!(?:attack|hit|strike|touch|target|break|cross|try|come|continue|keep (?:attacking|hitting|targeting)|kill|go after)\b)[^.?!]*\bI(?:['’]ll| will| won['’]t| can)\b|\bI(?:['’]ll| will| won['’]t)\b[^.?!]*\bif you\b|\bin (?:exchange|return)\b/i;
+
+/** Whether a line puts a deal to someone: "If you leave me alone, I'll…", "In exchange, …", but not "If you attack me, I'll…" */
+export function offersDeal(text: string): boolean {
+    return bargain.test(text);
+}
+
+/** Whether the speaker promises something of their own in a line, or puts it on offer */
 export function promisesSomething(text: string): boolean {
-    return (/\bI(['’]ll| will| won['’]t| shall| promise)\b/i).test(text);
+    return (/\bI(?:['’]ll| will| won['’]t| shall| promise|(?: can| could| would|['’]d)? (?:offer|provide|give|pay))\b/i).test(text);
 }

@@ -1,7 +1,9 @@
 /* eslint-disable forceteki/no-raw-token-text -- prose for a language model to read, never ability text the client renders */
 import type { Card } from '../../core/card/Card';
 import type { Player } from '../../core/Player';
+import { PhaseName } from '../../core/Constants';
 import { GiftKind } from '../Deeds';
+import { promisesSomething } from './ChatLines';
 import type { ITableDescription } from './TableDescriber';
 import { rulesText } from './TableDescriber';
 
@@ -40,13 +42,22 @@ const beyondControl = /^When Defeated\b|\bBounty\b/i;
 /** An ability a card in play has used already */
 const onArrival = /^When Played(?!\/On Attack)/i;
 
-/** What a card could give someone other than its controller */
-function giftsOf(card: Card, isInHand: boolean): GiftKind[] {
+/** An ability that takes a ready card, and exhausts it */
+const needsReady = /^Action \[[^\]]*\bExhaust\b|^(?:When Played\/)?On Attack\b/i;
+
+/** The gifts an ability's words, or a prompt's, have for whoever is chosen */
+export function giftsInEffect(text: string): GiftKind[] {
+    return Object.values(GiftKind).filter((gift) => giftWords[gift].some((pattern) => pattern.test(text)));
+}
+
+/** What a card could give someone other than its controller: with `asItStands`, before it is readied again */
+function giftsOf(card: Card, isInHand: boolean, asItStands: boolean): GiftKind[] {
+    const isExhausted = asItStands && !isInHand && (card.isUnit() || card.isLeader()) && card.exhausted;
     const abilities = rulesText(card).split(' / ')
         // a reminder of what a keyword does names who does it: "(When this unit attacks, heal 2 damage from your base.)"
         .map((ability) => ability.replace(/\([^)]*\)/g, '').trim())
-        .filter((ability) => !beyondControl.test(ability) && (isInHand || !onArrival.test(ability)));
-    return Object.values(GiftKind).filter((gift) => giftWords[gift].some((pattern) => abilities.some((ability) => pattern.test(ability))));
+        .filter((ability) => !beyondControl.test(ability) && (isInHand || !onArrival.test(ability)) && !(isExhausted && needsReady.test(ability)));
+    return Object.values(GiftKind).filter((gift) => abilities.some((ability) => giftsInEffect(ability).includes(gift)));
 }
 
 /** The cards that could give each kind of gift */
@@ -54,9 +65,14 @@ export type GiftsInReach = ReadonlyMap<GiftKind, readonly Card[]>;
 
 /**
  * What a player could give another with what they have on the table: units, their upgrades, leaders, and a base whose epic
- * action is left. With `withHand`, what is in their hand too: only for the bot's own.
+ * action is left. With `withHand`, what is in their hand too: only for the bot's own. With `thisPhase`, only what they still
+ * can before the action phase is over, if there is one: nothing once they have passed, nor what an exhausted card does.
  */
-export function giftsInReach(player: Player, { withHand = false } = {}): GiftsInReach {
+export function giftsInReach(player: Player, { withHand = false, thisPhase = false } = {}): GiftsInReach {
+    const asItStands = thisPhase && player.game.currentPhase === PhaseName.Action;
+    if (asItStands && player.passedActionPhase) {
+        return new Map();
+    }
     const units: Card[] = player.getArenaUnits();
     const leaders = player.getAllDeckLeaders().filter((leader) => !units.includes(leader));
     const onTable = [
@@ -67,7 +83,7 @@ export function giftsInReach(player: Player, { withHand = false } = {}): GiftsIn
     ];
     const gifts = new Map<GiftKind, Card[]>();
     const add = (card: Card, isInHand: boolean) => {
-        for (const gift of giftsOf(card, isInHand)) {
+        for (const gift of giftsOf(card, isInHand, asItStands)) {
             gifts.set(gift, [...gifts.get(gift) ?? [], card]);
         }
     };
@@ -87,13 +103,21 @@ export function describeGifts(me: Player, others: readonly Player[], { handles }
     const inWords = (gifts: GiftsInReach) => [...gifts]
         .map(([gift, cards]) => `${gift} (${cards.map((card) => `${handleOf.has(card) ? `${handleOf.get(card)} ` : ''}${card.title}`).join(' or ')})`)
         .join(', ');
-    const own = giftsInReach(me, { withHand: true });
+    // an exhausted leader's gift is none to promise for this round
+    const line = (giver: Player, could: string, none: string, withHand = false) => {
+        const gifts = giftsInReach(giver, { withHand, thisPhase: true });
+        const later = new Map([...giftsInReach(giver, { withHand })].filter(([gift]) => !gifts.has(gift)));
+        return [
+            ...(gifts.size > 0 || later.size === 0 ? [`${gifts.size > 0 ? `${could} give: ${inWords(gifts)}` : none}.`] : []),
+            ...(later.size > 0 ? [`${could} give, but not before next round: ${inWords(later)}.`] : []),
+        ].join(' ');
+    };
     return [
         ...others.map((other) => {
-            const gifts = giftsInReach(other);
-            return `${handleOf.get(other)} ${other.name} ${gifts.size > 0 ? `could give: ${inWords(gifts)}` : 'has no card on the table that gives anyone anything'}.`;
+            const name = `${handleOf.get(other)} ${other.name}`;
+            return line(other, `${name} could`, `${name} has no card on the table that gives anyone anything`);
         }),
-        own.size > 0 ? `You could give: ${inWords(own)}.` : 'You have nothing to give.',
+        line(me, 'You could', 'You have nothing to give', true),
     ];
 }
 
@@ -103,7 +127,7 @@ const giftNames: Readonly<Record<GiftKind, RegExp>> = {
     [GiftKind.Credit]: /\bcredits?\b/i,
     [GiftKind.Shield]: /\bshield(?:s|ing)?\b/i,
     [GiftKind.Experience]: /\b(?:experience|xp|advantage token)s?\b/i,
-    [GiftKind.Heal]: /\b(?:heal(?:s|ing)?|repairs?)\b/i,
+    [GiftKind.Heal]: /\b(?:heal(?:s|ing)?|repairs?|restor(?:es?|ing|ation)(?! counter))\b/i,
     [GiftKind.Card]: /\bdraw(?:s|ing)?\b|\b(?:gives?|giving)\b[^.?!]*\bcards?\b/i,
 };
 
@@ -115,8 +139,28 @@ export function giftsNamedIn(text: string): GiftKind[] {
 /** "How should I give you a card?", "I don't have a heal" */
 const isNoOffer = /\b(?:how|what|which|where|can['’]?t|cannot|don['’]?t|no|not|none|nothing)\b/i;
 
+/** "I require a heal from your base", "give me a Shield", "Provide a card draw." */
+const isRequest = /^(?:please )?(?:provide|deliver|supply)\b|\bI(?:['’]d| would| will)? (?:require|want|need|demand|expect|like)\b|\b(?:give|pay|hand|send|grant|get|heal|shield|repair) (?:me|my)\b|\blet me draw\b/i;
+
+const sentencesOf = (text: string) => text.split(/(?<=[.!?])\s+/);
+
+/** "I'll shield you if you don't attack me": a "don't" is about its own part of a sentence */
+const clausesOf = (text: string) => text.split(/(?<=[.!?,;:])\s+|\s+(?=(?:if|unless|but|as long as|provided that|because|while|so that)\b)/i);
+
 /** The gifts someone speaks of as theirs to give */
 export function giftsOfferedIn(text: string): GiftKind[] {
-    const sentences = text.split(/(?<=[.!?])\s+/);
-    return [...new Set(sentences.filter((sentence) => !isNoOffer.test(sentence)).flatMap(giftsNamedIn))];
+    return [...new Set(clausesOf(text).filter((clause) => !isNoOffer.test(clause))
+        .flatMap(giftsNamedIn))];
+}
+
+/** The gifts someone says they will give, or puts on offer: "I'll shield you", not "if you shield me" */
+export function giftsPromisedIn(text: string): GiftKind[] {
+    return giftsOfferedIn(clausesOf(text).filter(promisesSomething)
+        .join(' '));
+}
+
+/** The gifts someone asks for */
+export function giftsAskedForIn(text: string): GiftKind[] {
+    return [...new Set(sentencesOf(text).filter((sentence) => isRequest.test(sentence))
+        .flatMap(giftsNamedIn))];
 }
