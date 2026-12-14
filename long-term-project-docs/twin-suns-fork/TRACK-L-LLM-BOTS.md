@@ -330,7 +330,7 @@ people, so this tests its plans and grudges, not its deals.
   several points. The plans still don't make it stronger than Hard.
 - **It is no longer eliminated more often than Hard.** In L3 it was, by 6 to 8 points.
 - **K-2SO may be weaker than the other two.** Against Hard: K-2SO −13.2 ± 11.7, IG-88 −1.4 ± 11.8, L3-37 +4.8 ± 11.9 (about 136 games each). It is
-  a hint, not a finding: the worst of three is easily that far off by chance, and in L3 K-2SO played level (−1.8 ± 11.4 over 200 games). Without a model its grudges
+  a hint, not a finding: if all three were level with Hard, the worst would still come out this low about 1 time in 25, and in L3 K-2SO played level (−1.8 ± 11.4 over 200 games). Without a model its grudges
   had cost it 3.4 ± 6.3 points (480 games, L4). A run of K-2SO alone would settle it.
 - **Count Dooku's action:** the Diplomat used it in 37% of the rounds it could and Hard in 31%. (It was 19% and 18% before Hard's new weights.)
 - **The model:** 13,141 requests, one failed (an error inside Ollama, at 03:06), and the game went on. Bringing a plan up to date took 2.9 s, a
