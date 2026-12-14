@@ -429,7 +429,7 @@ and with people only (bots don't negotiate with each other).
 - **L4b. One bot, one running conversation** (desktop). **Built 2026-12-13.** The user's direction: one Diplomat with the
   model to itself, told what changes instead of sent the whole table each time, and adjusting its plan while the others
   play. An update of its plan takes 2.3 s instead of 7, and a reply 2 s, as long as the conversation has room: that needs a context
-  of 16k in Ollama. It keeps track of the board better than by rereading it. It plays level with Hard (28.9% to 30.8% of 300 games), as in L3.
+  of 16k in Ollama. It keeps track of the board better than by rereading it. It plays level with Hard (28.7% to 32.0% of 412 games), as in L3.
 - **L5. Lobby and deploy.** The level in the lobby while the PC answers (over Tailscale) and no other table has the Diplomat,
   and Hard when it doesn't.
 - **L6. Playtest and tune.**
