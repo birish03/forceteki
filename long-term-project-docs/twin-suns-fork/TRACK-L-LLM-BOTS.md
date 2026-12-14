@@ -329,9 +329,11 @@ people, so this tests its plans and grudges, not its deals.
 - **Level with Hard, as in L3.** Deal by deal the change since L3 is −2.8 ± 10.0 points: no proof of a loss, though 412 games could miss one of
   several points. The plans still don't make it stronger than Hard.
 - **It is no longer eliminated more often than Hard.** In L3 it was, by 6 to 8 points.
-- **K-2SO may be weaker than the other two.** Against Hard: K-2SO −13.2 ± 11.7, IG-88 −1.4 ± 11.8, L3-37 +4.8 ± 11.9 (about 136 games each). It is
-  a hint, not a finding: if all three were level with Hard, the worst would still come out this low about 1 time in 25, and in L3 K-2SO played level (−1.8 ± 11.4 over 200 games). Without a model its grudges
-  had cost it 3.4 ± 6.3 points (480 games, L4). A run of K-2SO alone would settle it.
+- **These games can't compare the personas.** Against Hard: K-2SO −13.2 ± 11.7, IG-88 −1.4 ± 11.8, L3-37 +4.8 ± 11.9 (about 136 games each).
+  But each persona always sat in the same order round the table, here and in L3, and K-2SO was always right after Hard. An identical
+  bot loses 11 to 13 points in that seat (`TRACK-B-BOTS.md`, "Who sits after whom"), which is all of K-2SO's gap. The orders and the personas both changed
+  with every deal, three of each. Self-play now changes the persona every three deals. The result over all three personas stands, as it has each order equally.
+  K-2SO alone in all three orders: 300 games, the night of 2026-12-14 (`llm-bakeoff/l4b/k2/`).
 - **Count Dooku's action:** the Diplomat used it in 37% of the rounds it could and Hard in 31%. (It was 19% and 18% before Hard's new weights.)
 - **The model:** 13,141 requests, one failed (an error inside Ollama, at 03:06), and the game went on. Bringing a plan up to date took 2.9 s, a
   round's first plan 4.5 s, without the wait for the other two games. The longest conversation was 15,745 tokens of the 16,384.

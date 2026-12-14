@@ -137,9 +137,11 @@ function createStanceSource(name, gameSeed) {
     if (!Object.values(SelfPlayPlanning).includes(planning)) {
         throw new Error(`"planning" is one of ${Object.values(SelfPlayPlanning).join(', ')}, not '${planning}'`);
     }
-    // by the deal's number, so that a persona plays its deal from every seat
-    const deal = Number(gameSeed.match(/(\d+)$/)?.[1] ?? 0);
-    const chosen = persona === 'any' ? allBotPersonas[deal % allBotPersonas.length] : getBotPersona(persona);
+    // by the deal's number, so that a persona plays its deal from every seat; and another one only every few deals, as the
+    // seating order changes with each: changing together, each persona would always have the same neighbours
+    const deal = Math.max(Number(gameSeed.match(/(\d+)$/)?.[1] ?? 1), 1);
+    const turn = Math.floor((deal - 1) / allBotPersonas.length);
+    const chosen = persona === 'any' ? allBotPersonas[turn % allBotPersonas.length] : getBotPersona(persona);
     const client = planning === SelfPlayPlanning.Never ? null : getLlmClient();
     return new SelfPlayDiplomat(chosen, client, new RealScheduler(), planning);
 }

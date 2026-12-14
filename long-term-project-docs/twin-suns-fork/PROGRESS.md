@@ -38,7 +38,7 @@ On the user's desktop: one game against each Diplomat, at the 16k context. What 
 ### Checked
 - Hard's new weights against the old in 960 games: won 26.3% to 24.0% (+2.3 ± 4.2), eliminated 30% to 33% (−3.8 ± 4.0).
 - **A Diplomat plays level with Hard** on this version, which was the last part of L4b's gate: won 28.7% to 32.0% of 412 games (−3.3 ± 6.9).
-  K-2SO may be weaker than the other two (−13.2 ± 11.7), which needs a run of its own to settle.
+  K-2SO did worst of the three, but always sat right after Hard, a poor seat. A run of K-2SO alone, in every seating order, will tell.
 - The user's chat with IG-88, replayed with the real model: the droid came in 11 of 11 deals, against 3 of 7 before.
 - Every spec (11,931), and the game specs again with undo (9,944): 0 failures. `capture-states --check`, `validate-specs`, `validate-cards` and eslint pass.
 
