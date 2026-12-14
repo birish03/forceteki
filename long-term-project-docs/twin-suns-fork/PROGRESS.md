@@ -16,6 +16,39 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-13 — Session 25: the user's three games, and promises kept (Track L and Track B)
+
+On the user's desktop: one game against each Diplomat, at the 16k context. What was said, what was found and the numbers are in
+`TRACK-L-LLM-BOTS.md`, top of the log; Hard's part is in `TRACK-B-BOTS.md`.
+
+### Done
+- **A bot's promised gift reaches the player it was promised to.** IG-88 kept agreeing to give the user a Battle Droid with Count
+  Dooku's action and never did: the action always went to the weakest opponent, so no move of its kept the deal.
+- **A bot that breaks its word says so**, in its own voice and at once.
+- **What a bot says is what it writes down:** a gift asked for or promised in a line has to be in the terms, and haggling that names
+  both sides is sent as an offer.
+- **Players are called by their names.** L3-37 called the user "Director" after their leader, Director Krennic. She is also warmer.
+- **Hard, and so every Diplomat, uses its leader's action more** before it claims a counter: Count Dooku's in 38% of the rounds it could, from
+  16%. It wins no less for it.
+
+### Found
+- **Hard, and so every Diplomat, claimed a counter rather than use its leader's action first:** Dooku's in 18% of the rounds it could,
+  against Normal's 98%.
+
+### Checked
+- Hard's new weights against the old in 960 games: won 26.3% to 24.0% (+2.3 ± 4.2), eliminated 30% to 33% (−3.8 ± 4.0).
+- The user's chat with IG-88, replayed with the real model: the droid came in 11 of 11 deals, against 3 of 7 before.
+- Every spec (11,931), and the game specs again with undo (9,944): 0 failures. `capture-states --check`, `validate-specs`, `validate-cards` and eslint pass.
+
+### Next
+1. **Self-play of a Diplomat against Hard** on this version (started 2026-12-14): the last part of L4b's gate.
+2. **Another play test** of the user's, then the one with people (L4's gate).
+3. **Track L, L5:** hide the Diplomats while the model doesn't answer, and the droplet reaching the PC.
+4. Set aside by the user for now: the leader combo of Aggressive Negotiations. The voices may get lines from the films later.
+5. The group plays with the slow mode on (session 18's Next) and tries session 19's fixes.
+
+---
+
 ## 2026-12-13 — Session 24: one Diplomat, one running conversation (Track L, L4b), and Credits last
 
 On the user's desktop, after the first play test. The numbers are in `TRACK-L-LLM-BOTS.md`, top of the log.

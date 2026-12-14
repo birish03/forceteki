@@ -313,6 +313,79 @@ for the amount of thinking with `reasoning_effort` (`LLM_BOT_REASONING_EFFORT`, 
 
 ## Log
 
+### 2026-12-13 — The user's three games: promises kept, and what was said is what is written (on the desktop)
+
+One game against each persona, on last night's version with the 16k context. K-2SO's was won by another bot, L3-37's by her,
+IG-88's by the user. K-2SO played a combination the user praised: Anakin's Shield on a Rebellious Functionary, then Padmé's
+attack with it into Poggle, the Shield taking the damage. What was wrong:
+
+> **The user:** IG88, I wont attack your base this phase if you give me a battle droid
+> **IG-88:** A Battle Droid has a cost. I require a Restore token from your base instead. Do we have an agreement? [Offer, to the
+> end of round 3: the user won't attack IG-88; IG-88 will heal the user]
+> **The user:** Yes
+> **IG-88:** Contract accepted. Proceed with the terms. [Deal, …]
+> *IG-88 claims initiative and passes*
+
+- IG-88 said all game long that it would use Count Dooku's action, and never did. The user asked whether it was dropping the deal,
+  and that it should say so when it does.
+- L3-37 called the user "Director", wouldn't say why, and was a little too hostile.
+
+#### Found
+
+- **IG-88 wasn't dropping its deals. The gift never could reach the one it was promised to.** Dooku's action has the bot choose two
+  players, and the answer came from Normal: always the bot and the weakest opponent. Hard tries every action before it
+  picks one, but none of its tries ever kept the promise, so none was worth more than another, and it claimed a counter. With the
+  chat replayed at four tables, the droid came in 3 of 7 deals: when the user's stand-in happened to be the weakest.
+- **Hard hardly uses that action anyway**, and nor does a Diplomat, which plays as Hard does: in 18% of the rounds it could, against Normal's
+  98% (125 self-play games). Claiming a counter ends the round, and Hard weighed it against one action, never against that
+  action *and* a counter after it. See `TRACK-B-BOTS.md`, 2026-12-13.
+- **The line and the terms said opposite things:** it asked for a heal and wrote down that it would give one. Nothing compared the two.
+- **"Director" is the user's leader**, Director Krennic. Gemma takes the leader's rank for the player's name now and then, and once it
+  has, it copies itself. Told not to, it still did at one table of five.
+- **When a bot failed its word, it said so only if the model had a line to spare**: such remarks are limited to two a minute.
+
+#### Done
+
+- **A promised gift goes to the one it was promised to** (`DealKeeper`): at a prompt that gives something to the players chosen, those the
+  bot owes that gift are chosen first, and stay chosen. The same chat on the new version: the droid came in **11 of 11 deals**.
+- **It knows when a gift can't come this round.** An exhausted leader's gift, or anything from a player who has passed, is listed for the
+  model as "not before next round", and a deal for it runs to the end of that round.
+- **It owns up.** When a bot breaks its word, or a deal runs out with its promise undone, it says so at once, in a line of its
+  persona's (`Personas.lines`) that no limit holds back, with what wasn't kept: "Contract with …: expired, not delivered. Record it
+  as my breach. [Not kept: IG-88 will give a token unit to …]".
+- **What it says is what it writes down.** Back to the model once, with the reason, goes a line that:
+  - asks for a gift the terms don't have the other give, or have the wrong way round;
+  - promises a gift that isn't among the terms, or that it makes no deal of at all ("I will give you the droid");
+  - comes with terms that hold nobody to anything. If the second try is no better, the line ends with "[No deal noted]".
+- **Haggling is an offer.** When the model only talks but writes down both sides of a deal, it is sent as an offer with its terms, so the
+  other's "yes" is a yes to them.
+- **"The leader" is explained.** "If I hit the leader for you" had two bots offer their own leader card. The model is now told which player
+  leads whenever a line speaks of them.
+- **Players are called by their own names.** The model is told so, and where a line still calls on someone by their leader's name or
+  rank, the engine puts their name there (`ChatLines.byPlayerNames`).
+- **A plain "yes" seals the offer as it was written.** The model used to write the terms down afresh, and could change or lose one.
+  And a bot that says yes while it writes down no deal, or other terms, gets its answer back.
+- **The bot's own offers are checked the same way** before they are sent: a deal in words alone, or one without the other's part, goes back.
+- **IG-88's price for breaking a deal is 18 points**, up from 12. Hard's new weights (`TRACK-B-BOTS.md`) made the same small gain count for
+  more, and it broke a deal for a 4-cost unit, which its persona says it shouldn't.
+- **L3-37 is warmer:** as fiery, but her sarcasm is a friend's, she rallies only against whoever leads, and she speaks up less
+  often (temper 0.6, from 0.8). She no longer talks of her circuits and sensors.
+
+#### Checked
+
+- **The user's chat with IG-88, replayed** at four tables for three rounds with the real model: a deal in 11 of 12 rounds, and the droid
+  delivered in all 11. In the twelfth it refused, because the stand-in had broken the deal before. The old version delivered 3 of 7.
+- **A truce haggled over** ended as a written deal at 7 tables of 8, and as an offer at the eighth.
+- **Eight full games with Gemma**, the stand-in chatting as the user did: no errors, no failed request, nobody called by a wrong name,
+  and no deal of the bot's own broken. Lines were answered in 3 to 9 s on average. Each batch showed slips in the wording, and the fixes
+  above came of them. The last fixes were checked in the replays only, not in full games.
+- Every spec (11,931), and the game specs again with undo (9,944): 0 failures. `capture-states --check`, `validate-specs`, `validate-cards` and eslint pass.
+
+#### Next
+
+1. Self-play of a Diplomat against Hard on this version, started 2026-12-14: the last part of L4b's gate.
+2. Another play test of the user's, then the one with people.
+
 ### 2026-12-13 — L4b: one running conversation, and the offers put right (on the desktop)
 
 #### Done

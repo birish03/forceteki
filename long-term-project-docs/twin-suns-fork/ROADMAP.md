@@ -396,6 +396,10 @@ Bots fill empty seats and give solo practice. Neither we nor Karabast have any y
     its board score gives a ready resource 0.3 points and a Credit token nothing, so spending the Credit looks like a gain.
   - The fix: a rule for that prompt (no Credits when resources are enough, else the fewest that pay), and one point for a Credit
     token in Hard's score. Track L's bots have it too, as they play by Hard.
+- **B4.7. The leader's action before the counter** (from the user's play test). **Done 2026-12-14.** Hard claimed a counter rather than use its
+  leader's action first. It now counts what it can still claim afterwards, and weighs a rival's units by how much of a rival they are. Count
+  Dooku's action went from 16% to 38% of the rounds it could be used in. In 960 games the new Hard won 26.3% and the old one 24.0%
+  (+2.3 ± 4.2): no weaker, and not proven stronger (`TRACK-B-BOTS.md`, 2026-12-13).
 - **B5 became Track L** (below): rather than an LLM choosing every move, a local model advises Hard and does the table
   talk.
 
@@ -419,8 +423,9 @@ and with people only (bots don't negotiate with each other).
   self-play (31.4% to 31.0%), and no move waits on the model. The plans don't make it stronger than Hard yet.
 - **L4. Table talk** (desktop). **Built 2026-12-13:** the Diplomats answer the chat, make deals and offers, hold grudges, and
   the engine keeps them to their word as each persona would. The user's first
-  play test found it offering deals the other side can't keep, and making up dangers; both are fixed. Still to play: a live
-  game with people.
+  play test found it offering deals the other side can't keep, and making up dangers; both are fixed. Their second found a promised gift
+  that never came, lines that didn't match their terms, and the user called by their leader's rank; those are fixed too. Still to
+  play: a live game with people.
 - **L4b. One bot, one running conversation** (desktop). **Built 2026-12-13.** The user's direction: one Diplomat with the
   model to itself, told what changes instead of sent the whole table each time, and adjusting its plan while the others
   play. An update of its plan takes 2.3 s instead of 7, and a reply 2 s, as long as the conversation has room: that needs a context

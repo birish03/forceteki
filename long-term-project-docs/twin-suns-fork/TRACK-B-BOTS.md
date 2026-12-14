@@ -17,6 +17,55 @@ npm run bot-selfplay -- --games 12 --players 4
 
 ---
 
+## 2026-12-13 — Hard claimed a counter rather than use its leader's action
+
+**What the user saw.** In two games of their play test, IG-88 (a Diplomat, which plays as Hard does) claimed a counter rather than use Count
+Dooku's leader action, though it had promised the Battle Droid from it. The promise is Track L's part (`TRACK-L-LLM-BOTS.md`, same
+date). This is Hard's.
+
+**How often a leader's action was used**, of the rounds the leader began ready and undeployed, in 125 self-play games:
+
+| | Hard | Normal |
+|---|---|---|
+| Count Dooku (a Battle Droid each for the bot and another player) | 18% | 98% |
+| Rex | 21% | 99% |
+| Maul | 43% | 83% |
+
+**Why.** Two things in how Hard weighs an action:
+1. **Claiming was weighed against one action.** The Initiative is worth 4 points, more than most leader actions, so Hard claimed and was out of the
+   round. But there are three counters, and after one more action the bot can mostly still claim another.
+2. **Every rival's units counted the same.** A Battle Droid for the bot and one for the weakest rival came to nothing, though that rival isn't who
+   the bot has to beat. Damage to bases has been weighed by that since b11 (`rivalBaseDamage`).
+
+**Two weights came of it** (`BoardScore.ts`):
+- `laterClaim`: while there are two counters or more to claim, an action that gains the bot something also gets what the second best of them
+  is worth, as someone may take the best first. An action that gains nothing doesn't.
+- `rivalUnitFocus`: a rival's units (and leaders yet to deploy) are weighed by how likely that rival is to finish with the most HP, as their base is. The
+  average stays 1, so units on the whole are worth what they were.
+
+**Tried first, and rejected:** a flat bonus for staying in the round, with rivals' units counted at less than full. Dooku's action rose to 75%, but the bot took poor
+actions to stay in, kept its removal in hand, and was eliminated more often (38% to 27%, +11.7 ± 9.8 points over 134 games).
+
+**The comparison:** four versions of Hard in one game, 960 four-player games with the bots' decks (each deal from all four seats; seed
+`claim`, 12 at once, no errors):
+
+| | Won | Eliminated | Won, against Hard as it was | Eliminated, against Hard as it was | Dooku's action | Maul's |
+|---|---|---|---|---|---|---|
+| Hard as it was | 24.0% | 33% | | | 16% | 41% |
+| `laterClaim` 1 | 22.9% | 31% | −1.1 ± 3.8 | −2.4 ± 4.7 | 20% | 57% |
+| `laterClaim` 1, `rivalUnitFocus` 0.5 | 26.8% | 33% | +2.8 ± 4.1 | −0.6 ± 4.6 | 27% | 57% |
+| **`laterClaim` 1, `rivalUnitFocus` 1** | 26.3% | 30% | +2.3 ± 4.2 | −3.8 ± 4.0 | **38%** | 59% |
+
+**Both weights are 1 by default now.** That version isn't proven stronger: the gain is within chance (halfway, at 480 games, it looked like +5.8 ± 5.6).
+But nothing points to it being weaker, and it does most about what the user saw. `laterClaim` alone gains nothing in wins. Rex's action didn't change (30% to 33%).
+
+**A test position for it:** "uses its leader's action before it claims a counter, while there are enough left to claim" (`HardPositions.spec.ts`).
+Two board score specs assumed that all rivals' units count alike, and now give the rivals the same base.
+
+**Still low:** Dooku's action is used in fewer than half of the rounds it could be. Normal uses it nearly always and still loses to Hard, so more isn't better by itself.
+
+---
+
 ## 2026-12-09 — b12: the tuned weights, looking ahead
 
 The user ran b12 overnight on their desktop: Hard as it is now (looking 3 ahead), with both tuned weights
