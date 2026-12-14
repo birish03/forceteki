@@ -37,15 +37,15 @@ On the user's desktop: one game against each Diplomat, at the 16k context. What 
 
 ### Checked
 - Hard's new weights against the old in 960 games: won 26.3% to 24.0% (+2.3 ± 4.2), eliminated 30% to 33% (−3.8 ± 4.0).
+- **A Diplomat plays level with Hard** on this version, which was the last part of L4b's gate: won 28.9% to 30.8% of 300 games (−1.8 ± 8.3).
 - The user's chat with IG-88, replayed with the real model: the droid came in 11 of 11 deals, against 3 of 7 before.
 - Every spec (11,931), and the game specs again with undo (9,944): 0 failures. `capture-states --check`, `validate-specs`, `validate-cards` and eslint pass.
 
 ### Next
-1. **Self-play of a Diplomat against Hard** on this version (started 2026-12-14): the last part of L4b's gate.
-2. **Another play test** of the user's, then the one with people (L4's gate).
-3. **Track L, L5:** hide the Diplomats while the model doesn't answer, and the droplet reaching the PC.
-4. Set aside by the user for now: the leader combo of Aggressive Negotiations. The voices may get lines from the films later.
-5. The group plays with the slow mode on (session 18's Next) and tries session 19's fixes.
+1. **Another play test** of the user's, then the one with people (L4's gate).
+2. **Track L, L5:** hide the Diplomats while the model doesn't answer, and the droplet reaching the PC.
+3. Set aside by the user for now: the leader combo of Aggressive Negotiations. The voices may get lines from the films later.
+4. The group plays with the slow mode on (session 18's Next) and tries session 19's fixes.
 
 ---
 

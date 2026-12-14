@@ -116,7 +116,7 @@ prompt starts with all of the last one (see L4b). What each task asks for is exp
 | **L2 Model bake-off** | desktop | Install a model server; run 2–3 models on the prompt set for speed, answers in shape, and judgement; pick one | Results logged here | **Done 2026-12-13**: Gemma 4 12B, thinking off |
 | **L3 Silent strategist** | desktop | Stance, `DiplomatStrategy`, background planning in the lobby driver, the stance and deals in Watch Bots | Overnight self-play: Diplomat ≥ Hard (each with 2 Normals, 4 players, seated fairly); no move waits on the model | **Done 2026-12-13**: level with Hard (31.4% to 31.0% of 600 games), so the plans don't make it stronger yet |
 | **L4 Table talk** | desktop | Chat in and out, the deal ledger and what judges it, negotiation and proposals, grudges, the personas' betrayal rules, a rate limit and the profanity filter | Specs with `FakeLlmClient`: K-2SO never breaks a deal; IG-88 only for a win or a big gain. A live game of 3 people and 1 Diplomat | **Built 2026-12-13**, the specs pass. The user has played it alone against bots, and the offers that found wrong are fixed. The game with 3 people is still to play |
-| **L4b One bot, one running conversation** | desktop | One Diplomat at a time; the model gets updates instead of the whole table, and changes its plan as the round goes on | See "L4b" below | **Built 2026-12-13**: the speed, the checks and the board all pass; self-play against Hard still to run |
+| **L4b One bot, one running conversation** | desktop | One Diplomat at a time; the model gets updates instead of the whole table, and changes its plan as the round goes on | See "L4b" below | **Built 2026-12-13**: the speed, the checks and the board all pass; and it plays level with Hard (28.9% to 30.8% of 300 games) |
 | **L5 Lobby and deploy** | either | The level in the lobby and client, shown only while the model server answers and has no other Diplomat; the droplet reaches the PC over Tailscale (`HOSTING.md`); the fallback to Hard | `Bots.spec.ts`: chat to and from a Diplomat; with the model down, it plays as Hard | |
 | **L6 Playtest and tune** | ongoing | Group games, logging every model call, prompt tuning; a LoRA fine-tune only if prompting falls short | The group's verdict | |
 
@@ -215,7 +215,8 @@ If the updates lose track of the table, keep the whole table each time and take 
 - plans after an update take 3 s or less on average, and replies 2.5 s or less (today 5.4 s and 3.4 s);
 - the prompt set's checks pass as often as today (98%), and at a round's last action the model still names the right leader
   and only units that are in play;
-- self-play against Hard is no worse than L3's result. **Not run yet.**
+- self-play against Hard is no worse than L3's result. **Passed 2026-12-14, as far as 300 games can tell:** level with Hard, as in L3 (see the
+  log, 2026-12-14).
 
 ## L2: the model bake-off, on the desktop
 
@@ -313,6 +314,26 @@ for the amount of thinking with `reasoning_effort` (`LLM_BOT_REASONING_EFFORT`, 
 
 ## Log
 
+### 2026-12-14 — L4b's gate: a Diplomat plays level with Hard (on the desktop)
+
+L3's first 300 games again (75 deals, each from all four seats, with the same decks), now with the Diplomat of L4b and both it and Hard playing by
+Hard's new weights. Each game: one Diplomat, one Hard, two Normals; three games at once, sharing the model; 8.6 hours. Bots make deals only with
+people, so this tests its plans and grudges, not its deals.
+
+| | Diplomat won | Hard won | Diplomat − Hard | Eliminated, Diplomat − Hard |
+|---|---|---|---|---|
+| This version | 28.9% | 30.8% | −1.8 ± 8.3 | −2.0 ± 7.7 |
+| L3, the same 300 games | 33.1% | 31.3% | +1.8 ± 8.5 | +9.7 ± 8.3 |
+| L3, all 600 | 31.4% | 31.0% | +0.4 ± 5.9 | +6.3 ± 5.6 |
+
+- **Level with Hard, as in L3.** Deal by deal the change since L3 is −3.7 ± 12.7 points: no sign of a loss, though 300 games could miss one of
+  several points. The plans still don't make it stronger than Hard.
+- **It is no longer eliminated more often than Hard.** In L3 it was, by 6 to 10 points.
+- **The personas can't be told apart** with 100 games each: K-2SO −9.0 ± 13.6, IG-88 0.0 ± 15.1, L3-37 +3.5 ± 14.4.
+- **Count Dooku's action:** the Diplomat used it in 36% of the rounds it could and Hard in 32%. (It was 19% and 18% before Hard's new weights.)
+- **The model:** 9,394 requests, one failed (an error inside Ollama, at 03:06), and the game went on. Bringing a plan up to date took 2.9 s, a
+  round's first plan 4.5 s, without the wait for the other two games. The longest conversation was 15,700 tokens of the 16,384.
+
 ### 2026-12-13 — The user's three games: promises kept, and what was said is what is written (on the desktop)
 
 One game against each persona, on last night's version with the 16k context. K-2SO's was won by another bot, L3-37's by her,
@@ -383,7 +404,7 @@ attack with it into Poggle, the Shield taking the damage. What was wrong:
 
 #### Next
 
-1. Self-play of a Diplomat against Hard on this version, started 2026-12-14: the last part of L4b's gate.
+1. Self-play of a Diplomat against Hard on this version, the last part of L4b's gate: run 2026-12-14, the entry above.
 2. Another play test of the user's, then the one with people.
 
 ### 2026-12-13 — L4b: one running conversation, and the offers put right (on the desktop)
