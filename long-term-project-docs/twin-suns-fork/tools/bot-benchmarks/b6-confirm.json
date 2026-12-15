@@ -1,0 +1,6 @@
+{
+    "hardNow": { "strategy": "hard" },
+    "hardTries100": { "strategy": "hard", "maxTries": 100 },
+    "hardNowB": { "strategy": "hard" },
+    "hardTries100B": { "strategy": "hard", "maxTries": 100 }
+}

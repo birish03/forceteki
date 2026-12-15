@@ -16,6 +16,65 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-14 — Session 26: reading the cards, and the Note box (Track B, B6)
+
+The user changed direction: understanding the game comes before the Diplomats' voices. Track L's L5 is on hold (the user wants a
+way to control when the droplet can reach the PC first). The plan is `ROADMAP.md`, B6; the log is `TRACK-B-BOTS.md`, top.
+
+### Done
+- **Every card read once by the local model** into a short profile: how dangerous its lasting abilities are, how keen to kill it,
+  how much it is worth keeping, when to play it, its roles, and why in a line. 2,113 cards, saved in the repo
+  (`server/game/bots/cardSense/CardProfileData.ts`), so the droplet's bots use them without the PC. People's corrections go in
+  `CardProfileCorrections.ts` (the first: Galen Erso).
+- **Hard can read them** (off by default until measured): a unit is worth its stats plus its threat, on both sides; a card in hand
+  is worth its keep value; Normal resources the cards less worth keeping first.
+- **The Note box** on the play test: "My move" saves why the player is about to move, and the moves they make next; "Bad bot move"
+  saves what a bot should have done, with the bots' last six moves. Each note has the board from the player's seat and their
+  choices, and is saved in `play-test/notes/<day>/` on the user's PC, with a readable list in `notes.md`.
+- **Move now:** while a bot thinks, every player sees "<bot> is thinking… Move now" at the top; a click has it play the best
+  move it has found so far.
+- **A mulligan that reads the cards** (off until measured): only the cards meant to be played early count as early plays.
+- **Hard defeats its own units when that pays** (on by default): it never used an action whose cost is a friendly unit, as
+  Director Krennic's, because its Normal refused to pay it while Hard tried the action out. Now Hard tries what Normal
+  refused. Reading the cards, it also no longer expects an opponent to attack a unit nobody should defeat (K-2SO), and it
+  sends a unit through Saw Gerrera's action when the extra damage defeats a unit worth it.
+- **The user's decks as test positions** (`PlayerDeckPositions.spec.ts`): the plays the user describes for each.
+- **The group's three decks** in the repo (`PlayerDecks.ts`), with how each is played, and self-play with them
+  (`--decks lists`), or with decks built around random leaders (`--decks fitted`).
+- **A plan for each of the seven decks, written by Claude** (`cardSense/DeckPlanData.ts`, the user's idea): how the deck
+  wins, each leader's use and when to deploy it, the cards to play early, to keep and to resource first, combos, the units
+  worth defeating on purpose, and what it fears. A draft for the group to correct; each deck's plan is shown beside the
+  local model's in `llm-bakeoff/b6/deck-plans-v2/<deck>.compare.md` (the index: `llm-bakeoff/b6/PLANS-REVIEW.md`). Hard can resource and keep its opening hand by it (off
+  until measured).
+- **The local model's plans graded against Claude's**, and its instructions made better (a leader deploys for free and
+  comes back when defeated; Plot and Smuggle cards go to the resources): from 29% to 42% of the same cards to resource
+  first, 11 to 7 contradictions. Not good enough yet for a random decklist to get a plan.
+- **Bots never go round in circles:** 44 of 960 self-play games on decks built around random leaders never ended, a bot
+  giving the same answers over and over with nothing happening. A bot now doesn't give an answer again where it is if
+  nothing has happened since it gave it there (every strategy, `BotPlayer`). The five deals replayed all end.
+
+### Found
+- swudb sent one card of the Andor deck as `TS26_18`; a lobby reads it, self-play didn't. Fixed in the list, and the spec checks ids.
+- **The Pilots were read without their Pilot text** (32 cards, read as plain units), and the model rated 74 units "avoid
+  defeating" for any When Defeated, Executor among them, and backwards for the Bounty units and Wartime Profiteer, whose
+  deaths help whoever defeats them. Fixed in the prompt and read again; 27 corrections by hand for what it still got wrong.
+- A self-play lineup can't name a variant "hard" (a strategy's own name); caught by a logged game before the long run.
+
+### Checked
+- Every CI gate, on 2026-12-15 at 08:20, with the fix for going round in circles: lint, `validate-cards`,
+  `validate-specs`, 11,964 specs (0 failures), 9,970 with undo (0 failures), the 13 captures unchanged.
+- Self-play, in `TRACK-B-BOTS.md`, "B6": the card weights, the deck plans and the cards read again, more tries, the
+  mulligan, the declined answers, and more thinking time. Nothing tried is stronger beyond the noise. Valuing units by
+  their threat leans weaker, and the profiles of the first reading were weaker (its many "avoid" ratings, likely).
+  Trying the answers Normal declines is no weaker, and stays on. Every other new option is off. 100 tries rather than
+  40 leans stronger in the second run, and a third settles it (`b6-confirm.json`).
+
+### Next
+- The user reads the seven plans (`llm-bakeoff/b6/PLANS-REVIEW.md` on the PC) and corrects them, especially the four
+  deploy points that differ from the leaders' costs.
+- Notes from the play test, with the Note box, to measure how often Hard plays as the user would.
+- Krennic on a spent Battle Droid (Hard values the 1/1 above the Credit).
+
 ## 2026-12-13 — Session 25: the user's three games, and promises kept (Track L and Track B)
 
 On the user's desktop: one game against each Diplomat, at the 16k context. What was said, what was found and the numbers are in

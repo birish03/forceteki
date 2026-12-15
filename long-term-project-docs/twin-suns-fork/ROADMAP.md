@@ -408,15 +408,25 @@ Bots fill empty seats and give solo practice. Neither we nor Karabast have any y
      is worth beyond its stats, its role, how much it is worth keeping in hand rather than as a resource, and a line on why. The
      profiles are saved in the repo, so the droplet's bots use them without the PC, and people can read and correct them.
      **Done** (2026-12-14): 2,113 cards read by gemma4:12b (`cardSense/CardProfileData.ts`, corrections in `CardProfileCorrections.ts`).
+     Read again the same night where the reading was wrong: the 32 Pilots with their Pilot text, and a narrower "avoid" (264 cards).
   2. **The note button** (play test): the user writes why they make a move, or what a bot should have done. Each note saves the
      board, the choices and the move, and becomes a test position. How often the bot agrees with the user measures understanding,
      not only wins. **Built** (2026-12-14): the Note box on the play test, notes in `play-test/notes/` on the user's PC (`MoveNotes.ts`);
      `NotePositions.spec.ts` sets each note's board up for Hard and writes how often it agrees (`agreement.md`, beside the notes).
   3. **Hard uses the profiles:** units valued by their abilities too, on both sides; cards in hand by what they are worth keeping.
      **Built, off by default** (2026-12-14): weights `cardThreat` and `cardKeep`, option `cardProfiles`; measured in `TRACK-B-BOTS.md`, "B6".
+     **Measured** (2026-12-15, 3,360 self-play games): no version is stronger beyond the noise; valuing units by their threat
+     leans weaker (about −2.5 points), so all stay off. Next: far smaller threat points, or the user's notes to judge by.
   4. **Resources, holding and the mulligan** by the profiles. **Built, off by default** (2026-12-14): resources and holding with
-     step 3 (`cardProfiles`, `cardKeep`); the mulligan counts only the cards to play early (`profileMulligan`).
-  5. **A plan for any decklist**, from its cards' profiles, as the precons' guides give one by hand.
+     step 3 (`cardProfiles`, `cardKeep`); the mulligan counts only the cards to play early (`profileMulligan`). **Measured**
+     (2026-12-15): no change beyond the noise; off.
+  5. **A plan for any decklist**, from its cards' profiles, as the precons' guides give one by hand. **Trial** (2026-12-14): the local
+     model's plans read plausibly but get details wrong, so Hard doesn't read them. **Claude's plans for the seven decks** the bots play
+     (`cardSense/DeckPlanData.ts`, the user's idea, a draft for the group to correct): Hard's option `deckPlans` resources and keeps its
+     opening hand by them, measured in `TRACK-B-BOTS.md`, "B6". They are also the yardstick for the model's plans
+     (`llm-bakeoff/b6/grade-plans.js`): it picked 29% to 62% of the same cards, so its plans need to get better before a
+     random decklist can have one; better instructions brought it to 42% to 52%. **Measured** (2026-12-15): resourcing and the
+     mulligan by the plans change nothing beyond the noise; off until the user has corrected the plans.
   6. **A "move now" button** for a bot that thinks too long, and more thinking time. **Built** (2026-12-14): the lobby state names
      the bot thinking, and a player's `hurryBot` has it play the best it has found at its next slice (the client's Move now).
      More thinking time: 100 tries against 40, measured in `TRACK-B-BOTS.md`, "B6".
