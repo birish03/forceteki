@@ -151,6 +151,9 @@ export class LobbyBotDriver {
     /** The bot whose move is being decided, set once it starts thinking */
     private deciding: string | null = null;
 
+    /** The bot a player asked to move now ({@link hurry}), until it has decided */
+    private hurriedPlayerId: string | null = null;
+
     public constructor(
         game: Game,
         seats: readonly ILobbyBotSeat[],
@@ -259,6 +262,18 @@ export class LobbyBotDriver {
     /** The bot thinking about its move now (Hard), if any */
     public get thinkingPlayerId(): string | null {
         return this._thinkingPlayerId;
+    }
+
+    /**
+     * A player asked the bot thinking about its move ({@link thinkingPlayerId}) to move now: it stops thinking at its next
+     * slice and plays the best it has found. Returns whether a bot was thinking.
+     */
+    public hurry(): boolean {
+        if (this._thinkingPlayerId == null || this.disposed) {
+            return false;
+        }
+        this.hurriedPlayerId = this._thinkingPlayerId;
+        return true;
     }
 
     /** How long a bot waits before each move, in milliseconds (default {@link MoveDelayMs}) */
@@ -379,6 +394,7 @@ export class LobbyBotDriver {
         } finally {
             this.thinking = false;
             this.deciding = null;
+            this.hurriedPlayerId = null;
             if (this._thinkingPlayerId) {
                 this._thinkingPlayerId = null;
                 this.handlers.onThinkingChanged?.();
@@ -415,6 +431,7 @@ export class LobbyBotDriver {
             this.nextSlice = { task, resume: resolve };
         }),
         now: () => this.scheduler.now(),
+        hurried: () => this.hurriedPlayerId != null && this.hurriedPlayerId === this.deciding,
     };
 
     /** The bot's next message, or null when it has nothing to answer (or the game moved on while it thought) */

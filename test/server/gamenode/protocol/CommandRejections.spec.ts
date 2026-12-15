@@ -369,6 +369,7 @@ const refusedCommands: IRefusedCommand[] = [
 const sendLikeAPlayer: Record<LobbyCommand, (client: TestClient) => Promise<void>> = {
     [LobbyCommand.AddBot]: (client) => client.addBotAsync('rules'),
     [LobbyCommand.ConcedeBo3]: (client) => client.concedeBo3Async(),
+    [LobbyCommand.HurryBot]: (client) => client.hurryBotAsync(),
     [LobbyCommand.MuteChat]: (client) => client.muteChatAsync(),
     [LobbyCommand.NoteMove]: (client) => client.noteMoveAsync('mine', 'a note'),
     [LobbyCommand.ProceedToNextBo3Game]: (client) => client.proceedToNextBo3GameAsync(),

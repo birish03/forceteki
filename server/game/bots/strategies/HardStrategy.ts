@@ -198,7 +198,7 @@ export class HardStrategy implements IBotStrategy {
             return this.answerFollowUp(choices, context);
         }
 
-        const thinking = this.think(choices, context, { now: () => performance.now(), yieldAsync: () => Promise.resolve(true) });
+        const thinking = this.think(choices, context, { now: () => performance.now(), yieldAsync: () => Promise.resolve(true), hurried: () => false });
         let step = thinking.next();
         while (!step.done) {
             step = thinking.next();
@@ -319,8 +319,10 @@ export class HardStrategy implements IBotStrategy {
         const tried: ITry[] = [];
         let tries = 0;
         const inTime = () => tries < tryingTries && clock.now() - started < tryingMs;
-        // on a busy server there may be time for a few tries only: that is no reason to take one its judge is against
-        while (queue.length > 0 && (inTime() || (judge != null && !judge.hasEnough(tried) && tries < this.maxTries))) {
+        // on a busy server there may be time for a few tries only: that is no reason to take one its judge is against,
+        // unless a player is waiting on the bot
+        const judgeWantsMore = () => judge != null && !judge.hasEnough(tried) && tries < this.maxTries;
+        while (queue.length > 0 && !clock.hurried() && (inTime() || judgeWantsMore())) {
             queue.sort((a, b) => b.priority - a.priority || a.order - b.order);
             const { path } = queue.shift();
 
@@ -361,7 +363,7 @@ export class HardStrategy implements IBotStrategy {
         const seenThrough = new Map<ITry, number>();
         for (const candidate of candidates) {
             const { path } = candidate;
-            if (tries >= this.maxTries || clock.now() - started >= this.maxThinkMs) {
+            if (tries >= this.maxTries || clock.now() - started >= this.maxThinkMs || clock.hurried()) {
                 break;
             }
             const outcome = game.simulate(() => this.playOut(game, player, path, ranked, scorer, seed, PlayOutLength.ThroughReplies, judge), { seed, seenBy: player });

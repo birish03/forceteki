@@ -126,6 +126,23 @@ describe('Bots', function () {
             expect(botsIn(owner)).toEqual([]);
         });
 
+        it('are asked to move now only by a player of a game with bots, and with nothing else', async function () {
+            const harness = contextRef.harness;
+            const owner = await lobbyWithBotsAsync(harness, 'rules', 'rules');
+            await owner.hurryBotAsync();
+            await owner.setReadyStatusAsync(true);
+            await owner.startGameAsync();
+            await owner.sendLobbyMessageAsync(LobbyCommand.HurryBot, 'IG-88');
+            const { owner: person } = await harness.startLiveGameAsync();
+            await person.hurryBotAsync();
+
+            expect(owner.rejections).toEqual([
+                { command: LobbyCommand.HurryBot, reason: CommandRejectionReason.NoGame },
+                { command: LobbyCommand.HurryBot, reason: CommandRejectionReason.InvalidArguments },
+            ]);
+            expect(person.rejections).toEqual([{ command: LobbyCommand.HurryBot, reason: CommandRejectionReason.NotAllowed }]);
+        });
+
         it('play their seats in the lobby\'s game, a move at a time and a moment apart, until the person has something to do', async function () {
             const harness = contextRef.harness;
             const owner = await gameWithBotsAsync(harness, 'rules', 'random');
@@ -238,6 +255,28 @@ describe('Bots', function () {
                 // and the bot answers once it is done
                 await harness.clock.advanceAsync(DEFAULT_HARD_MAX_THINK_MS);
                 expect(statesSent(owner)).toBeGreaterThan(before + 1);
+                expect(owner.rejections).toEqual([]);
+            });
+
+            it('show everyone which bot is thinking, and make its move now when a player asks, with the best it has found', async function () {
+                const harness = contextRef.harness;
+                const owner = await hardGameAtFirstActionAsync(harness);
+                expect(owner.lobbyState.thinkingBotId).toBeNull();
+                await claimACounterAsync(owner);
+
+                // the next bot starts thinking once the delay is over: everyone is told which, and it thinks on
+                const before = statesSent(owner);
+                await harness.clock.advanceAsync(LobbyBotDriver.MoveDelayMs);
+                const thinking = owner.lobbyState.thinkingBotId;
+                expect(botsIn(owner).map((bot) => bot.id)).toContain(thinking);
+                await harness.clock.advanceAsync(1);
+                expect(statesSent(owner)).toBe(before);
+
+                // asked to move now, it makes its move at its next slice
+                await owner.hurryBotAsync();
+                await harness.clock.advanceAsync(1);
+                expect(statesSent(owner)).toBeGreaterThan(before);
+                expect(owner.lobbyState.thinkingBotId).toBeNull();
                 expect(owner.rejections).toEqual([]);
             });
 

@@ -82,6 +82,7 @@ export interface ISelfPlayOptions {
 const selfPlayThinking: IBotThinking = {
     yieldAsync: () => Promise.resolve(true),
     now: () => 0,
+    hurried: () => false,
 };
 
 /** The decks the bots play in a self-play game */

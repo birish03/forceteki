@@ -24,6 +24,7 @@ describe('Hard bot', function () {
                     return Promise.resolve(true);
                 },
                 now,
+                hurried: () => false,
             };
             return clock;
         };
@@ -111,7 +112,7 @@ describe('Hard bot', function () {
             const slowClock: IBotThinking = { yieldAsync: () => {
                 time += 400;
                 return clock.yieldAsync();
-            }, now: clock.now };
+            }, now: clock.now, hurried: clock.hurried };
 
             const choice = await botFor(context.player1.player.id, strategy).decideAsync(slowClock);
 

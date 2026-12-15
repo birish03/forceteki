@@ -500,6 +500,11 @@ export class TestClient {
         await this.sendLobbyMessageAsync(LobbyCommand.NoteMove, kind, text);
     }
 
+    /** `hurryBot`: a player asks the bot thinking about its move to make it now (`MoveNowButton`). */
+    public async hurryBotAsync(): Promise<void> {
+        await this.sendLobbyMessageAsync(LobbyCommand.HurryBot);
+    }
+
     /** `stepBots`: while the bots of a watched game are paused, one makes its move (`BotWatchPanel`). */
     public async stepBotsAsync(): Promise<void> {
         await this.sendLobbyMessageAsync(LobbyCommand.StepBots);

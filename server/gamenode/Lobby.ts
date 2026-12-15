@@ -537,6 +537,7 @@ export class Lobby {
             botsAllowed: this.botsAllowed,
             diplomatAllowed: this.diplomatAllowed,
             moveNotesAllowed: this.server.moveNotes != null,
+            thinkingBotId: this.botDriver?.thinkingPlayerId ?? null,
             teamsAllowed: this.teamsAllowed,
             slowModeAllowed: this.slowModeAllowed,
             settings: {
@@ -3143,9 +3144,25 @@ export class Lobby {
             CommandRejectionReason.InvalidArguments,
             `expected a kind of note (${Object.values(MoveNoteKind).join(', ')}) and its text, of 1 to ${MAX_MOVE_NOTE_LENGTH} characters`
         );
-        const isPlayer = this.game.getPlayers().some((player) => player.id === socket.user.getId());
-        rejectCommandUnless(isPlayer, CommandRejectionReason.NotAllowed, 'only a player of the game writes notes on its moves');
+        rejectCommandUnless(this.isPlayerOfGame(socket), CommandRejectionReason.NotAllowed, 'only a player of the game writes notes on its moves');
         notes.addNote(this.game, socket.user.getId(), kind, text);
+    }
+
+    /**
+     * Track B, B6: a player of a game with bots asks the bot thinking about its move (`thinkingBotId` in the lobby state)
+     * to make it now, with the best it has found: the play test's Move now button. If the bot has just finished, nothing
+     * happens.
+     */
+    private hurryBot(socket: Socket, ...args: unknown[]): void {
+        rejectCommandUnless(this.game != null, CommandRejectionReason.NoGame, 'the lobby has no game');
+        rejectCommandUnless(args.length === 0, CommandRejectionReason.InvalidArguments, 'expected no arguments');
+        rejectCommandUnless(this.isPlayerOfGame(socket), CommandRejectionReason.NotAllowed, 'only a player of the game hurries its bots');
+        rejectCommandUnless(this.botDriver != null, CommandRejectionReason.NotAllowed, 'the game has no bots');
+        this.botDriver.hurry();
+    }
+
+    private isPlayerOfGame(socket: Socket): boolean {
+        return this.game.getPlayers().some((player) => player.id === socket.user.getId());
     }
 
     /** Keeps a note of a move (`MoveNotes`): what goes wrong there is logged, and never stops the move */
@@ -3394,7 +3411,11 @@ export class Lobby {
                 logger.error('Lobby: error during a bot move', { error: { message: error.message, stack: error.stack }, lobbyId: this.id });
                 game.recordError(error);
             },
-            onThinkingChanged: () => this.sendBotWatcherState(),
+            onThinkingChanged: () => {
+                // players see who is thinking, for the Move now button; the watcher of a game of bots, in its own view
+                this.sendLobbyState();
+                this.sendBotWatcherState();
+            },
             say: (playerId, text) => {
                 if (this.checkUserCanChat(playerId, 'bot chat message')) {
                     game.chat(playerId, text);

@@ -6,6 +6,7 @@ import { LobbyBotDriver } from '../../../server/game/bots/LobbyBots';
 import { BotPersonaName } from '../../../server/game/bots/llm/Personas';
 import { createBotStrategy } from '../../../server/game/bots/strategies/BotStrategies';
 import { BotStrategyName } from '../../../server/game/bots/strategies/BotStrategyName';
+import { HardStrategy } from '../../../server/game/bots/strategies/HardStrategy';
 import type { IBotStrategy } from '../../../server/game/bots/strategies/IBotStrategy';
 import type { ScheduledCallback } from '../../../server/utils/IScheduler';
 import { NoopScheduler } from '../../../server/utils/NoopScheduler';
@@ -155,6 +156,43 @@ describe('Lobby bot driver', function () {
             expect(moves.length).toBeGreaterThan(0);
             expect(errors.map((error) => error.message)).toEqual(moves.map(() => 'watch failed'));
             expect(new Set(delays)).toEqual(new Set([LobbyBotDriver.MoveDelayMs]));
+        });
+
+        it('has a bot thinking about its move (Hard) make it at its next slice when a player asks it to move now', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {},
+                player2: {
+                    hand: ['atst', 'repair'],
+                    groundArena: ['wampa', 'battlefield-marine'],
+                    resources: 8,
+                    hasInitiative: true,
+                },
+                player3: { groundArena: ['consular-security-force', 'death-star-stormtrooper'] },
+            });
+            const { context } = contextRef;
+            const botId = context.player2.player.id;
+            const { driver, scheduler, moves, errors } = startDriver([botId], () => new HardStrategy({ lookAhead: 0 }));
+            // the bot's move may be the first click of its action: the spec ends there
+            context.ignoreUnresolvedActionPhasePrompts = true;
+
+            // nobody is thinking yet: there is nothing to hurry
+            expect(driver.hurry()).toBeFalse();
+
+            // the move starts with a first try, and the bot thinks on in slices: without being hurried, it goes on
+            driver.onStateChanged();
+            await scheduler.runPendingAsync();
+            expect(driver.thinkingPlayerId).toBe(botId);
+            await scheduler.runPendingAsync();
+            expect(driver.thinkingPlayerId).toBe(botId);
+            expect(moves.length).toBe(0);
+
+            // hurried, it moves at its next slice, with the best it has found
+            expect(driver.hurry()).toBeTrue();
+            await scheduler.runPendingAsync();
+            expect(moves.length).toBe(1);
+            expect(driver.thinkingPlayerId).toBeNull();
+            expect(errors).toEqual([]);
         });
 
         it('stops once disposed: the move it had scheduled is cancelled', async function () {
