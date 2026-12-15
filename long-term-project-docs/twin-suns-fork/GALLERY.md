@@ -9,6 +9,20 @@ Phases 1–4 are engine and server work: they have no new visuals, and their pro
 
 ---
 
+## 2026-12-14 — Move now, while a bot thinks
+
+Folder: [`screenshots/2026-12-14-move-now/`](screenshots/2026-12-14-move-now/)
+
+Track B, B6: while a bot thinks about its action (Hard plays its options out first, for up to 3 seconds), the players
+see which bot it is, with a button that has it move now, with the best it has found so far (`hurryBot`). Taken in the
+in-app browser at 1024×768, on the play test, against two Hard bots, with the local test deck.
+
+| | |
+|---|---|
+| ![Move now](screenshots/2026-12-14-move-now/00-move-now.jpg) | **1. "4-LOM (bot) is thinking… Move now",** top centre, at the bot's first action. Once clicked, the button says **Moving…** until the bot has moved. It is gone when no bot is thinking. |
+
+---
+
 ## 2026-12-14 — The Note box (play test)
 
 Folder: [`screenshots/2026-12-14-note-box/`](screenshots/2026-12-14-note-box/)
