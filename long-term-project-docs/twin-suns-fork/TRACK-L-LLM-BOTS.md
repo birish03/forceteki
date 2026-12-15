@@ -314,6 +314,20 @@ for the amount of thinking with `reasoning_effort` (`LLM_BOT_REASONING_EFFORT`, 
 
 ## Log
 
+### 2026-12-15 — The user's play test with notes: offers they couldn't take up
+
+One game against K-2SO (a Diplomat), a Normal and a Random; K-2SO won. Two of its offers asked for what the user's cards
+can't do:
+
+- To heal K-2SO's unit with the user's leader ability, which heals only friendly units (and the unit had Grit, whose
+  damage makes it stronger: healing it helps nobody but its owner).
+- To defeat 4-LOM's space unit, when nothing the user had could attack in space (Leia's action attacks with Rebel units,
+  and theirs were on the ground).
+
+`DealLedger`'s `canDo` already judges whether a player could attack or defeat a unit, for the bot's own promises; nothing
+checks what a Diplomat asks of a person, and a heal isn't a term it reads at all. The bot side of the game is in
+`TRACK-B-BOTS.md`, the same day.
+
 ### 2026-12-14 — L4b's gate: a Diplomat plays level with Hard (on the desktop)
 
 L3's first 412 games again (103 deals, each from all four seats, with the same decks), now with the Diplomat of L4b and both it and Hard playing by

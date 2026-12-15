@@ -17,6 +17,34 @@ npm run bot-selfplay -- --games 12 --players 4
 
 ---
 
+## 2026-12-15 — The first play test with notes
+
+The user played one game on the play test (their Luke and Leia deck against a Diplomat, Normal and Random; the Diplomat,
+whose moves are Hard's, won) and left seven notes: four on what they resourced and why, three on bad bot moves.
+
+**Their resourcing against the bot's** (each hand ranked as Normal ranks it, the most wanted resource first; Hard
+resources as its Normal does):
+
+| When | The user resourced | Normal as it is | Reading the profiles | Reading Claude's plan |
+|---|---|---|---|---|
+| Setup, 2 cards | Phoenix Squadron Fighters, Green Leader | Phoenix Squadron Fighters, Nightfall | the same | the same |
+| Round 1 | Alphabet Squadron U-Wing, "to save Home One for later" | Home One | Home One | Nightfall |
+| Round 3 | Consular Security Force | Home One | Consular Security Force | Admiral Ackbar (tied with Biggs and the Security Force) |
+| Round 4 | Stay on Target ("no Vehicle in play to use it") | Home One | Stay on Target | Biggs (tied with Stay on Target and Chewbacca) |
+
+- **As it is, the bot resources the card furthest out of reach**, Home One at 8, at every chance: the very card the user
+  holds for later. Reading the profiles agreed with the user twice in four, the plan never (it keeps Home One, but it
+  keeps the U-Wing too, and breaks ties by the order of the hand).
+- **Nightfall** (1 damage; with an Endor base, an attack at +2/+0) is the second card every version resources in setup.
+  The user kept it and attacked with it on their Endor base. Read alone, without the deck's base, the card looks weak:
+  reading the profiles rated it even less worth keeping.
+- Four notes are too few to tune by; they say where to look.
+
+**Bad bot moves:** the Diplomat (Hard's moves) used Anakin's leader action with no legal target, and then Padmé's to no
+effect, rather than pass. Its two offers the user couldn't take up are in `TRACK-L-LLM-BOTS.md`.
+
+---
+
 ## 2026-12-14 — B6: reading the cards
 
 The user's direction (2026-12-14): a bot that knows what its cards do and plays any decklist decently, ahead of Track L's
