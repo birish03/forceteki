@@ -76,6 +76,7 @@ export function buildTestConfig(overrides: TestConfigOverrides = {}): IGameNodeC
         botsEnabled: false,
         cardArtCataloguePath: undefined,
         llmBots: null,
+        moveNotesFolder: null,
         ...overrides,
     };
 }

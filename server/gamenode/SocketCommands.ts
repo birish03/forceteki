@@ -6,6 +6,7 @@ export enum LobbyCommand {
     AddBot = 'addBot',
     ConcedeBo3 = 'concedeBo3',
     MuteChat = 'muteChat',
+    NoteMove = 'noteMove',
     ProceedToNextBo3Game = 'proceedToNextBo3Game',
     Rematch = 'rematch',
     ReportScreenResolution = 'reportScreenResolution',

@@ -370,6 +370,7 @@ const sendLikeAPlayer: Record<LobbyCommand, (client: TestClient) => Promise<void
     [LobbyCommand.AddBot]: (client) => client.addBotAsync('rules'),
     [LobbyCommand.ConcedeBo3]: (client) => client.concedeBo3Async(),
     [LobbyCommand.MuteChat]: (client) => client.muteChatAsync(),
+    [LobbyCommand.NoteMove]: (client) => client.noteMoveAsync('mine', 'a note'),
     [LobbyCommand.ProceedToNextBo3Game]: (client) => client.proceedToNextBo3GameAsync(),
     [LobbyCommand.Rematch]: (client) => client.rematchAsync(),
     [LobbyCommand.RemoveBot]: (client) => client.removeBotAsync('bot-1'),

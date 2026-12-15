@@ -495,6 +495,11 @@ export class TestClient {
         await this.sendLobbyMessageAsync(LobbyCommand.SetBotWatch, change);
     }
 
+    /** `noteMove`: on a server that keeps them, a note on a move in a game against bots (`MoveNoteBox`). */
+    public async noteMoveAsync(kind: string, text: string): Promise<void> {
+        await this.sendLobbyMessageAsync(LobbyCommand.NoteMove, kind, text);
+    }
+
     /** `stepBots`: while the bots of a watched game are paused, one makes its move (`BotWatchPanel`). */
     public async stepBotsAsync(): Promise<void> {
         await this.sendLobbyMessageAsync(LobbyCommand.StepBots);

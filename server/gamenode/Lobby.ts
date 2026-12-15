@@ -45,6 +45,7 @@ import { buildClarityState, defaultSlowModeSettings, parseSlowModeChange, slowMo
 import { BotMoveWatch } from '../game/bots/BotMoveWatch';
 import { Randomness } from '../game/core/Randomness';
 import { chooseBotDecklist } from '../game/bots/BotDecks';
+import { MAX_MOVE_NOTE_LENGTH, MoveNoteKind } from '../game/bots/MoveNotes';
 import {
     AlertType,
     ChatObjectType,
@@ -535,6 +536,7 @@ export class Lobby {
             sideboardTimeoutStatus: this.bo3LobbyReadyTimer?.timeRemainingStatus,
             botsAllowed: this.botsAllowed,
             diplomatAllowed: this.diplomatAllowed,
+            moveNotesAllowed: this.server.moveNotes != null,
             teamsAllowed: this.teamsAllowed,
             slowModeAllowed: this.slowModeAllowed,
             settings: {
@@ -2044,6 +2046,10 @@ export class Lobby {
                 }
             }
 
+            if (command !== GameCommand.Chat && command !== GameCommand.TeamChat) {
+                this.keepingNotes(() => this.server.moveNotes?.onPlayerCommand(this.game, socket.user.getId(), command as GameCommand, args));
+            }
+
             await this.game[command](socket.user.getId(), ...args);
 
             this.game.continue();
@@ -2618,6 +2624,7 @@ export class Lobby {
         if (game !== this.game) {
             return;
         }
+        this.server.moveNotes?.forgetGame(game.id);
 
         // Record winner based on game mode
         this.recordGameResult(this.gamesToWinMode);
@@ -3121,6 +3128,35 @@ export class Lobby {
     }
 
     /** Track L: whether a Diplomat may take a seat here: the server has a model, and no table has a Diplomat yet */
+    /**
+     * Track B, B6: a player's note on a move in a game against bots, on a server that keeps them (the play test): why they
+     * are about to make their next move, or what a bot's last move should have been. It is written with the board, to
+     * become a test position (`MoveNotes`).
+     */
+    private noteMove(socket: Socket, ...args: any[]): void {
+        const notes = this.server.moveNotes;
+        rejectCommandUnless(notes != null, CommandRejectionReason.NotAllowed, 'this server keeps no notes on moves');
+        rejectCommandUnless(this.game != null, CommandRejectionReason.NoGame, 'the lobby has no game');
+        const [kind, text] = args;
+        rejectCommandUnless(
+            args.length === 2 && EnumHelpers.isEnumValue(kind, MoveNoteKind) && typeof text === 'string' && text.trim().length > 0 && text.length <= MAX_MOVE_NOTE_LENGTH,
+            CommandRejectionReason.InvalidArguments,
+            `expected a kind of note (${Object.values(MoveNoteKind).join(', ')}) and its text, of 1 to ${MAX_MOVE_NOTE_LENGTH} characters`
+        );
+        const isPlayer = this.game.getPlayers().some((player) => player.id === socket.user.getId());
+        rejectCommandUnless(isPlayer, CommandRejectionReason.NotAllowed, 'only a player of the game writes notes on its moves');
+        notes.addNote(this.game, socket.user.getId(), kind, text);
+    }
+
+    /** Keeps a note of a move (`MoveNotes`): what goes wrong there is logged, and never stops the move */
+    private keepingNotes(keep: () => void): void {
+        try {
+            keep();
+        } catch (error) {
+            logger.warn('Lobby: could not keep a note of a move', { error: { message: error?.message, stack: error?.stack }, lobbyId: this.id });
+        }
+    }
+
     private get diplomatAllowed(): boolean {
         return this.botsAllowed && this.server.isLlmClientFree;
     }
@@ -3377,6 +3413,7 @@ export class Lobby {
                 this.sendBotWatcherState();
             },
             watchMove: (playerId, command) => {
+                this.keepingNotes(() => this.server.moveNotes?.onBotMove(this.game, playerId, command));
                 const moveApplied = botMoveWatch.watch(playerId, command);
                 return () => {
                     const effect = moveApplied();

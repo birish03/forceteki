@@ -106,6 +106,7 @@ import type { IGameNodeConfig } from './GameNodeConfig';
 import type { IHttpClient } from '../utils/IHttpClient';
 import type { ILlmClient } from '../utils/llm/LlmClient';
 import { LlmClient } from '../utils/llm/LlmClient';
+import { MoveNotes } from '../game/bots/MoveNotes';
 import { RealHttpClient } from '../utils/RealHttpClient';
 import { buildGameNodeConfigFromEnvironment } from './GameNodeConfig';
 
@@ -402,6 +403,9 @@ export class GameServer {
      * is one model. Null when the server has none.
      */
     public readonly llmClient: ILlmClient | null;
+
+    /** Track B, B6: where the players' notes on moves go, on a server that keeps them ({@link IGameNodeConfig.moveNotesFolder}) */
+    public readonly moveNotes: MoveNotes | null;
     private readonly queue: QueueHandler;
     private lastCpuUsage: NodeJS.CpuUsage;
     private lastCpuUsageTime: bigint;
@@ -497,6 +501,7 @@ export class GameServer {
         this.config = config;
         this.httpClient = httpClient;
         this.llmClient = config.llmBots ? new LlmClient(config.llmBots, httpClient, this.scheduler) : null;
+        this.moveNotes = config.moveNotesFolder ? new MoveNotes(config.moveNotesFolder, () => new Date(this.scheduler.now())) : null;
         this.queue = new QueueHandler(this.scheduler, config);
         this.spectatorJoins = new SlidingWindowRateLimiter(spectatorJoinLimit.windowMs, this.scheduler);
         this.spectatingHours = new SlidingWindowRateLimiter(spectatingHoursLimit.windowMs, this.scheduler, { periodMs: spectatingHoursLimit.hourMs });

@@ -87,6 +87,12 @@ export interface IGameNodeConfig {
 
     /** Track L (LLM bots): the language model the Diplomat bots ask. Null, and there is none: they play as Hard. */
     llmBots: ILlmClientConfig | null;
+
+    /**
+     * Track B, B6: the folder the players' notes on moves are written to (the play test's, on the PC that runs it). Null,
+     * and the players have no note box.
+     */
+    moveNotesFolder: string | null;
 }
 
 /**
@@ -102,6 +108,7 @@ export interface IGameNodeConfig {
  *
  * `BOTS_ENABLED=true` lets the host of a private Twin Suns lobby add bots (Track B, `long-term-project-docs/twin-suns-fork/TRACK-B-BOTS.md`).
  * `LLM_BOT_ENDPOINT`, `LLM_BOT_MODEL` and the rest name the model its LLM bots ask ({@link buildLlmClientConfigFromEnvironment}).
+ * `BOT_NOTES_DIR` is a folder for players' notes on moves in games against bots (Track B, B6: the play test on the user's PC).
  * `CARD_ART_CATALOGUE` is the path of the alternate card art catalogue (roadmap Phase 6b.2), for a server that has the arts.
  */
 export function buildGameNodeConfigFromEnvironment(env: NodeJS.ProcessEnv = process.env): IGameNodeConfig {
@@ -123,5 +130,6 @@ export function buildGameNodeConfigFromEnvironment(env: NodeJS.ProcessEnv = proc
         botsEnabled: env.BOTS_ENABLED === 'true',
         cardArtCataloguePath: env.CARD_ART_CATALOGUE || undefined,
         llmBots: buildLlmClientConfigFromEnvironment(env),
+        moveNotesFolder: env.BOT_NOTES_DIR || null,
     };
 }
