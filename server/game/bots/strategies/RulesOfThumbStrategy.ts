@@ -28,6 +28,7 @@ import {
 import { BotStrategyName } from './BotStrategyName';
 import type { IBotDecisionContext, IBotStrategy } from './IBotStrategy';
 import { RandomStrategy } from './RandomStrategy';
+import { resourceShift } from '../cardSense/CardProfiles';
 
 /** What the bot set out to do with the card it clicked in its action window */
 export enum IntentKind {
@@ -83,6 +84,9 @@ const PICKS_PER_CARD_PER_ROUND = 3;
 export class RulesOfThumbStrategy implements IBotStrategy {
     public readonly name = BotStrategyName.RulesOfThumb;
 
+    /** Whether it reads the cards' profiles (Track B, B6): to resource sooner the cards less worth keeping */
+    private readonly cardProfiles: boolean;
+
     private readonly fallback = new RandomStrategy();
 
     /** The round these per-round memories belong to */
@@ -93,6 +97,15 @@ export class RulesOfThumbStrategy implements IBotStrategy {
     private readonly picksThisRound = new Map<string, number>();
 
     private intent: IIntent | null = null;
+
+    public constructor(options: { cardProfiles?: boolean } = {}) {
+        this.cardProfiles = options.cardProfiles ?? false;
+    }
+
+    /** How much it would rather resource a card than keep it: by its cost and the game's stage, and by its profile if it reads them */
+    private resourcePreferenceOf(card: Card, view: BotBoardView): number {
+        return resourcePreference(card, view) + (this.cardProfiles ? resourceShift(card) : 0);
+    }
 
     public choose(choices: IBotChoice[], context: IBotDecisionContext): IBotChoice {
         this.refreshMemory(context.game.roundNumber);
@@ -171,7 +184,7 @@ export class RulesOfThumbStrategy implements IBotStrategy {
 
     /** A copy with the same memory of this round (what it set out to do, what it gave up on), to play on in a simulation */
     public fork(): RulesOfThumbStrategy {
-        const copy = new RulesOfThumbStrategy();
+        const copy = new RulesOfThumbStrategy({ cardProfiles: this.cardProfiles });
         copy.memoryRound = this.memoryRound;
         this.avoided.forEach((uuid) => copy.avoided.add(uuid));
         this.picksThisRound.forEach((picks, uuid) => copy.picksThisRound.set(uuid, picks));
@@ -641,7 +654,7 @@ export class RulesOfThumbStrategy implements IBotStrategy {
                 .filter((choice) => choice.kind === BotChoiceKind.Card && !selected.has(choice.cardUuid))
                 .map((choice) => ({ choice, card: view.visibleCard(choice.cardUuid) }))
                 .filter((entry) => entry.card)
-                .sort((a, b) => resourcePreference(b.card, view) - resourcePreference(a.card, view));
+                .sort((a, b) => this.resourcePreferenceOf(b.card, view) - this.resourcePreferenceOf(a.card, view));
             if (candidates.length > 0) {
                 return candidates[0].choice;
             }

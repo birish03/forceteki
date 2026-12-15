@@ -4,6 +4,7 @@ import type { Player } from '../../core/Player';
 import type { BotBoardView } from '../BotBoardView';
 import type { IBotBias } from './BotBias';
 import { attackPower, baseDamageWeight, eliminationValue, leaderUnitValue, unitValue } from './BotEvaluation';
+import { keepPoints, threatPoints } from '../cardSense/CardProfiles';
 import { LEARNED_UNIT_VALUES } from './LearnedUnitValues';
 
 // The board score (roadmap Track B, B4 step 3): how good a board is for the bot's side, in the points BotEvaluation uses
@@ -35,8 +36,15 @@ export interface IBoardScoreWeights {
      */
     creditToken: number;
 
-    /** A card in the bot's hand. Only the number counts: the score never looks at what the cards are. */
+    /** A card in the bot's hand, any card: what each is worth beyond that is {@link cardKeep}'s */
     handCard: number;
+
+    /**
+     * How much of what each card in the bot's hand is worth keeping by its profile (cardSense/CardProfiles.ts, `KEEP_POINTS`)
+     * to add to {@link handCard}: 0 counts only how many cards there are. Above 0, Hard keeps the cards worth keeping (a
+     * board wipe for later) and plays or resources the others first.
+     */
+    cardKeep: number;
 
     /** A card in another player's hand: an opponent's counts against the bot, a teammate's for it */
     otherHandCard: number;
@@ -90,6 +98,13 @@ export interface IBoardScoreWeights {
     learnedUnitValue: number;
 
     /**
+     * How much of what each unit's lasting abilities are worth by its profile (cardSense/CardProfiles.ts, `THREAT_POINTS`) to
+     * add to its value by its stats, on whichever side it is: 0 values units by their stats alone. Above 0, Hard is keener
+     * to defeat an opponent's unit whose text makes it dangerous, and to keep its own.
+     */
+    cardThreat: number;
+
+    /**
      * What an opponent's leader that can still deploy, and that they have the resources for, is worth to them before it
      * does, as a share of its value as a unit: deploying it gains them the rest. At 0 an opponent's deployment, seen when
      * Hard looks ahead to their replies, looks like a whole unit gained from nothing, and outweighs what led to it
@@ -107,6 +122,7 @@ export const DEFAULT_BOARD_SCORE_WEIGHTS: Readonly<IBoardScoreWeights> = {
     readyResource: 0.3,
     creditToken: 1,
     handCard: 2,
+    cardKeep: 0,
     otherHandCard: 1,
     upgrade: 1,
     initiative: 4,
@@ -116,6 +132,7 @@ export const DEFAULT_BOARD_SCORE_WEIGHTS: Readonly<IBoardScoreWeights> = {
     rivalBaseDamage: 1.5,
     rivalFocus: 6,
     learnedUnitValue: 0,
+    cardThreat: 0,
     leaderInReserve: 0.5,
 };
 
@@ -323,7 +340,8 @@ export class BoardScorer {
             const sign = friendly ? 1 : -1;
             const weight = friendly ? 1 : this.opponentUnitWeight(player);
             for (const unit of view.unitsOf(player)) {
-                score += sign * weight * (unitValue(unit) + (this.learnedUnitValues[unit.internalName] ?? 0) * this.weights.learnedUnitValue);
+                score += sign * weight * (unitValue(unit) + (this.learnedUnitValues[unit.internalName] ?? 0) * this.weights.learnedUnitValue +
+                  (this.weights.cardThreat === 0 ? 0 : threatPoints(unit) * this.weights.cardThreat));
                 score += sign * (this.bias?.unitBonuses.get(unit.uuid) ?? 0);
                 for (const upgrade of unit.upgrades) {
                     if (!upgrade.isTokenUpgrade()) {
@@ -350,6 +368,9 @@ export class BoardScorer {
 
     private potential(view: BotBoardView): number {
         let score = view.me.hand.length * this.weights.handCard + view.me.creditTokenCount * this.weights.creditToken;
+        if (this.weights.cardKeep !== 0) {
+            score += view.me.hand.reduce((total, card) => total + keepPoints(card), 0) * this.weights.cardKeep;
+        }
         for (const player of view.me.team) {
             if (player !== view.me) {
                 score += player.hand.length * this.weights.otherHandCard;

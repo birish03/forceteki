@@ -34,6 +34,12 @@ export interface IHardStrategyOptions {
      * (0: none). Those it saw through then decide between them.
      */
     lookAhead?: number;
+
+    /**
+     * Whether its Normal reads the cards' profiles (cardSense/CardProfiles.ts) where it answers for Hard: which cards to
+     * resource. The board score reads them by its weights (`cardThreat`, `cardKeep`).
+     */
+    cardProfiles?: boolean;
 }
 
 export const DEFAULT_HARD_MAX_TRIES = 40;
@@ -157,7 +163,7 @@ function findChoice(choices: IBotChoice[], key: string): IBotChoice | undefined 
 export class HardStrategy implements IBotStrategy {
     public readonly name: BotStrategyName = BotStrategyName.Hard;
 
-    private readonly normal = new RulesOfThumbStrategy();
+    private readonly normal: RulesOfThumbStrategy;
     private maxTries: number;
     private maxThinkMs: number;
     private readonly weights: Partial<IBoardScoreWeights>;
@@ -174,6 +180,7 @@ export class HardStrategy implements IBotStrategy {
         this.maxThinkMs = options.maxThinkMs ?? DEFAULT_HARD_MAX_THINK_MS;
         this.weights = { ...options.weights };
         this.lookAhead = options.lookAhead ?? DEFAULT_HARD_LOOK_AHEAD;
+        this.normal = new RulesOfThumbStrategy({ cardProfiles: options.cardProfiles ?? false });
     }
 
     public get thinkingBudget(): IBotThinkingBudget {

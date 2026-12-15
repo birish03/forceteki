@@ -400,6 +400,25 @@ Bots fill empty seats and give solo practice. Neither we nor Karabast have any y
   leader's action first. It now counts what it can still claim afterwards, and weighs a rival's units by how much of a rival they are. Count
   Dooku's action went from 16% to 38% of the rounds it could be used in. In 960 games the new Hard won 26.3% and the old one 24.0%
   (+2.3 ± 4.2): no weaker, and not proven stronger (`TRACK-B-BOTS.md`, 2026-12-13).
+- **B6. Reading the cards: any deck played well** (the user's direction, 2026-12-14; started that day). The user's priority now,
+  ahead of Track L's voices and personas: a bot that knows what its cards do and plays any decklist decently. What to
+  resource, what to keep for later, which small unit is worth killing for its ability (Rancor Keeper) and which is better
+  left alive (K-2SO, Cassian's Counterpart). Some more thinking time is fine. Plan and log in `TRACK-B-BOTS.md`, "B6".
+  1. **Card profiles.** The model on the user's PC reads every card once, ahead of time, and fills in a short profile: what its ability
+     is worth beyond its stats, its role, how much it is worth keeping in hand rather than as a resource, and a line on why. The
+     profiles are saved in the repo, so the droplet's bots use them without the PC, and people can read and correct them.
+     **Done** (2026-12-14): 2,113 cards read by gemma4:12b (`cardSense/CardProfileData.ts`, corrections in `CardProfileCorrections.ts`).
+  2. **The note button** (play test): the user writes why they make a move, or what a bot should have done. Each note saves the
+     board, the choices and the move, and becomes a test position. How often the bot agrees with the user measures understanding,
+     not only wins. **Built** (2026-12-14): the Note box on the play test, notes in `play-test/notes/` on the user's PC (`MoveNotes.ts`).
+  3. **Hard uses the profiles:** units valued by their abilities too, on both sides; cards in hand by what they are worth keeping.
+     **Built, off by default** (2026-12-14): weights `cardThreat` and `cardKeep`, option `cardProfiles`; measured in `TRACK-B-BOTS.md`, "B6".
+  4. **Resources, holding and the mulligan** by the profiles.
+  5. **A plan for any decklist**, from its cards' profiles, as the precons' guides give one by hand.
+  6. **A "move now" button** for a bot that thinks too long, and more thinking time. (Hard already plays its best so far when
+     its time is up; the button needs the server to tell players when a bot is thinking, which it tells only a bot watcher now.)
+  - Measured by: agreement with the user's notes; self-play with the precons, the user's three decks (`PlayerDecks.ts`) and decks built
+    around random leaders; and wins against Hard as it was, so that it never gets weaker.
 - **B5 became Track L** (below): rather than an LLM choosing every move, a local model advises Hard and does the table
   talk.
 
@@ -431,7 +450,8 @@ and with people only (bots don't negotiate with each other).
   play. An update of its plan takes 2.3 s instead of 7, and a reply 2 s, as long as the conversation has room: that needs a context
   of 16k in Ollama. It keeps track of the board better than by rereading it. It plays level with Hard (28.7% to 32.0% of 412 games), as in L3.
 - **L5. Lobby and deploy.** The level in the lobby while the PC answers (over Tailscale) and no other table has the Diplomat,
-  and Hard when it doesn't.
+  and Hard when it doesn't. **On hold** (the user, 2026-12-14) for B6. Before the droplet can reach the PC, the user wants
+  control over it: the Diplomat available only while they turn it on at the PC, or confirm each use there.
 - **L6. Playtest and tune.**
 
 ## Beyond the private site — under discussion (started 2026-12-08)
