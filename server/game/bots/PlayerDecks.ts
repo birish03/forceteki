@@ -30,7 +30,7 @@ export const playerDecks: readonly ISwuDbFormatDecklist[] = [
             'SEC_146', 'SEC_148', 'SEC_150', 'SEC_152', 'SEC_153', 'SEC_156', 'SEC_157', 'SEC_158',
             'SEC_172', 'SEC_174', 'SEC_180', 'SEC_198', 'SEC_207', 'SEC_210', 'SEC_224', 'SEC_229',
             'SEC_248', 'SEC_252', 'SEC_257', 'SHD_105', 'SHD_148', 'SOR_074', 'SOR_094', 'SOR_096',
-            'SOR_125', 'SOR_145', 'SOR_156', 'SOR_237', 'SOR_241', 'SOR_242', 'TS26_18', 'TWI_143',
+            'SOR_125', 'SOR_145', 'SOR_156', 'SOR_237', 'SOR_241', 'SOR_242', 'TS26_018', 'TWI_143',
         ]),
     },
 
