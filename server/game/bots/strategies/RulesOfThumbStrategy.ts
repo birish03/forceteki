@@ -28,9 +28,11 @@ import {
 import { BotStrategyName } from './BotStrategyName';
 import type { IBotDecisionContext, IBotStrategy } from './IBotStrategy';
 import { RandomStrategy } from './RandomStrategy';
-import { isPlayedEarly, killPoints, resourceShift } from '../cardSense/CardProfiles';
+import { isPlayedEarly, killPoints, RESOURCE_SHIFT, resourceShift } from '../cardSense/CardProfiles';
+import type { IDeckPlan } from '../cardSense/DeckPlan';
+import { deckPlanOf, isPlannedEarlyPlay, plannedKeepValue } from '../cardSense/DeckPlans';
 
-/** What Normal reads beyond the board (Track B, B6: the cards' profiles, cardSense/CardProfiles.ts) */
+/** What Normal reads beyond the board (Track B, B6: the cards' profiles, cardSense/CardProfiles.ts, and the decks' plans, DeckPlanData.ts) */
 export interface IRulesOfThumbOptions {
 
     /** To resource sooner the cards less worth keeping, and to attack the units most worth defeating */
@@ -38,6 +40,12 @@ export interface IRulesOfThumbOptions {
 
     /** To count only the cards to play early as plays for the first turns, when it decides on its mulligan */
     profileMulligan?: boolean;
+
+    /**
+     * To read its deck's plan, if its deck has one: the cards to keep and to resource first come before the profiles and the
+     * cost when it resources, and its mulligan counts the plan's cards to play early
+     */
+    deckPlans?: boolean;
 }
 
 /** What the bot set out to do with the card it clicked in its action window */
@@ -111,8 +119,21 @@ export class RulesOfThumbStrategy implements IBotStrategy {
         this.options = { ...options };
     }
 
-    /** How much it would rather resource a card than keep it: by its cost and the game's stage, and by its profile if it reads them */
+    /** Its deck's plan, if it reads the plans and its deck has one */
+    private deckPlan(view: BotBoardView): IDeckPlan | undefined {
+        return this.options.deckPlans ? deckPlanOf(view.me) : undefined;
+    }
+
+    /**
+     * How much it would rather resource a card than keep it: by its cost and the game's stage, and by its deck's plan or its
+     * profile if it reads them
+     */
     private resourcePreferenceOf(card: Card, view: BotBoardView): number {
+        const plan = this.deckPlan(view);
+        const planned = plan ? plannedKeepValue(plan, card) : undefined;
+        if (planned) {
+            return resourcePreference(card, view) + RESOURCE_SHIFT[planned];
+        }
         return resourcePreference(card, view) + (this.options.cardProfiles ? resourceShift(card) : 0);
     }
 
@@ -638,9 +659,15 @@ export class RulesOfThumbStrategy implements IBotStrategy {
 
     // ---------------------------------------------------------------- setup and regroup
 
-    /** Keeps a hand with two plays for the first turns: two cards it can pay for by then (and, reading the profiles, would play then) */
+    /**
+     * Keeps a hand with two plays for the first turns: two cards it can pay for by then (and, reading the profiles, would play
+     * then), or reading its deck's plan, two of its cards to play early or of its cheap cards not to resource first
+     */
     private chooseMulligan(choices: IBotChoice[], view: BotBoardView): IBotChoice | null {
-        const earlyPlays = view.me.hand.filter((card) => view.effectiveCost(card) <= 3 && (!this.options.profileMulligan || isPlayedEarly(card))).length;
+        const plan = this.deckPlan(view);
+        const earlyPlays = view.me.hand.filter((card) => (plan
+            ? isPlannedEarlyPlay(plan, card, view.effectiveCost(card))
+            : view.effectiveCost(card) <= 3 && (!this.options.profileMulligan || isPlayedEarly(card)))).length;
         return choices.find((choice) => choice.label === (earlyPlays >= 2 ? 'Keep' : 'Mulligan')) ?? null;
     }
 

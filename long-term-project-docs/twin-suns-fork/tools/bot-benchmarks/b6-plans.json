@@ -1,0 +1,6 @@
+{
+    "hard": { "strategy": "hard" },
+    "hardPlans": { "strategy": "hard", "deckPlans": true },
+    "hardProfiles2": { "strategy": "hard", "cardProfiles": true },
+    "hardPlansProfiles2": { "strategy": "hard", "deckPlans": true, "cardProfiles": true }
+}

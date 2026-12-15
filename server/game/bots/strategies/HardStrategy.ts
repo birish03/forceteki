@@ -44,6 +44,9 @@ export interface IHardStrategyOptions {
     /** Whether its Normal reads the cards' profiles for its mulligan: only the cards to play early count as early plays */
     profileMulligan?: boolean;
 
+    /** Whether its Normal reads its deck's plan (cardSense/DeckPlanData.ts), if its deck has one, to resource and for its mulligan */
+    deckPlans?: boolean;
+
     /**
      * Whether, when Normal backs out of an action it tries (a cost it won't pay, such as defeating a friendly unit for
      * Director Krennic), it tries the answers Normal declined there (default; B6, 2026-12-14). False is Hard as it was.
@@ -197,7 +200,7 @@ export class HardStrategy implements IBotStrategy {
         this.lookAhead = options.lookAhead ?? DEFAULT_HARD_LOOK_AHEAD;
         this.cardProfiles = options.cardProfiles ?? false;
         this.tryDeclinedAnswers = options.tryDeclinedAnswers ?? true;
-        this.normal = new RulesOfThumbStrategy({ cardProfiles: this.cardProfiles, profileMulligan: options.profileMulligan });
+        this.normal = new RulesOfThumbStrategy({ cardProfiles: this.cardProfiles, profileMulligan: options.profileMulligan, deckPlans: options.deckPlans });
     }
 
     public get thinkingBudget(): IBotThinkingBudget {
