@@ -64,6 +64,30 @@ describe('Player deck positions', function () {
             // it the same damage without spending Krennic, and claims Blast. Reading the cards fixes it (above).
         });
 
+        describe('Krennic and Thrawn, with a spent Devastator and an enemy Home One', function () {
+            it('deploy Krennic for his When Deployed hit: the Devastator\'s 9 defeats Home One, in space, without attacking', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        leader: 'director-krennic#amidst-my-achievement',
+                        secondLeader: 'grand-admiral-thrawn#how-unfortunate',
+                        spaceArena: [{ card: 'devastator#hunting-the-rebellion', exhausted: true }],
+                        resources: 7,
+                        hasInitiative: true,
+                    },
+                    player2: { spaceArena: ['home-one#alliance-flagship'] },
+                    player3: { groundArena: ['wampa'] },
+                });
+                const { context } = contextRef;
+
+                expect(takeAction({})).toEqual(['Director Krennic', 'Deploy Director Krennic', 'Devastator', 'Home One']);
+                expect(context.homeOne).toBeInZone('discard');
+            });
+
+            // TODO (B6): with only a Battlefield Marine to hit with, Hard deploys Krennic all the same, for 3 damage that
+            // defeats nothing. He deploys once a game, and the deck's plan (DeckPlanData.ts) waits for a big hitter.
+        });
+
         describe('Saw Gerrera (Bring Down the Empire), with a Battlefield Marine ready', function () {
             const setupAgainstAsync = (enemy: string) => contextRef.setupTestAsync({
                 phase: 'action',

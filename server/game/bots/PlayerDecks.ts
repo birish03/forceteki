@@ -65,7 +65,9 @@ export const playerDecks: readonly ISwuDbFormatDecklist[] = [
      * Krennic and Thrawn, Defeat It All (https://swudb.com/deck/DVRlGGtsmVRR): aggressive, and among the strongest. It
      * defeats its own units for Credit tokens: nearly every unit has a good When Defeated ability, which Thrawn's leader ability can use twice. A unit attacks first if it can, and then Krennic
      * defeats it for a Credit; sometimes it is worth playing one only to defeat it. A Battle Droid another player gives it with
-     * Count Dooku is always defeated so. The Credits pay for big units early, and for wiping the board.
+     * Count Dooku is always defeated so. The Credits pay for big units early, and for wiping the board. Krennic's unit side is
+     * huge with another high-power friendly unit: its When Deployed hit deals damage without attacking, a good way to get rid
+     * of a big ship.
      */
     {
         metadata: { name: 'Krennic and Thrawn, Defeat It All', author },

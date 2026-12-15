@@ -100,6 +100,11 @@ and claimed Blast instead (1 each), though the Krennic line scored 3 points more
   unit worth it (Rancor Keeper), and otherwise attacks a base. Hard as it was attacked a base in both.
 - **Still missing:** Krennic on a spent Battle Droid token, which the user always does. Hard values the 1/1 at 3 points and
   a Credit at 1, so it claims Blast. A higher `creditToken` weight is for self-play to decide, or the user's notes.
+- **Krennic's unit side** (the user, 2026-12-15: huge with another high-power unit, as its When Deployed hit deals damage
+  without attacking, in either arena): with a spent Devastator and an enemy Home One at 7 resources, Hard deploys him and
+  the Devastator's 9 defeats Home One, with or without the cards or look-ahead. But with only a Battlefield Marine to hit
+  with, it deploys him all the same, for 3 damage that defeats nothing. He deploys once a game (an Epic Action), and
+  three moves ahead Hard can't see a bigger hit to come.
 
 ### A plan for any decklist: a trial (step 5)
 
@@ -140,7 +145,9 @@ one and that it names only its deck's cards (and the Battle Droid token).
   keep, 29% of the cards to resource first and 62% of the units to defeat, with 11 contradictions (a card one keeps and the
   other resources first). The largest disagreement: for Krennic and Thrawn, the model deploys Krennic at 7 and keeps Thrawn
   on his leader side; Claude keeps Krennic's Credit engine on the leader side and deploys Thrawn at 6, whose unit side
-  repeats a When Defeated ability once a round as his leader side does. For the user to settle.
+  repeats a When Defeated ability once a round as his leader side does. For the user to settle. **Settled (2026-12-15):**
+  the user rates Krennic's When Deployed hit highly, so Claude's plan deploys him at 7 or later, once a big unit of his can
+  defeat a big enemy unit with it.
 - **The model's instructions, a second version** (`deck-plans-v2.js`): that a leader deploys for free and comes back to its
   leader side when defeated, that most leaders deploy as soon as they can, that Plot and Smuggle cards go to the resources
   first, and what each list and style is for. Against Claude's plans: deploy points within one resource 12 of 14 (from

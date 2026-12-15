@@ -13,8 +13,8 @@ export const DECK_PLANS: readonly IDeckPlan[] = [
             {
                 leader: 'director-krennic#amidst-my-achievement',
                 use: 'Each round, defeat a friendly unit for a Credit token: a unit that has attacked already, whose When Defeated ability pays (Thrawn repeats it). Always a Battle Droid another player gave you.',
-                deploy: 'His leader side is the deck\'s engine, so keep him there while there are units worth defeating. Deploy him late, when his When Deployed hit (another unit\'s power to an enemy unit) removes a big threat.',
-                deployAt: 0,
+                deploy: 'Deploy him for his When Deployed hit: another friendly unit deals damage equal to its power to an enemy unit, in either arena and without attacking, so a big unit of yours defeats a big enemy unit, a capital ship most of all. He deploys once a game, so wait for a hitter that defeats something worth it (Devastator, Persecutor, Lawbringer), not a 3-power hit; until then his leader side makes Credits. (The user, 2026-12-15: the flip is huge.)',
+                deployAt: 7,
             },
             {
                 leader: 'grand-admiral-thrawn#how-unfortunate',
