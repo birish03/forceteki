@@ -341,6 +341,11 @@ function describePlans(plans) {
     ]);
 }
 
+/** A stalled game's last answers, to show what went round in circles: none for a game that didn't stall */
+function describeLastAnswers(lastAnswers) {
+    return lastAnswers ? ['', 'The last answers before it stalled:', ...lastAnswers.map((answer) => `  ${answer}`)] : [];
+}
+
 /** Writes a game's log, headed by who played what and how it ended */
 function writeGameLog(result, lineup, gameLog) {
     fs.mkdirSync(logDir, { recursive: true });
@@ -350,7 +355,7 @@ function writeGameLog(result, lineup, gameLog) {
         `${result.outcome}, round ${result.rounds}. Winners: ${result.winners.join(', ') || 'none'}. Bases: ${result.finalBases.map((base, seat) => `bot${seat + 1} ${base.hp}/${base.maxHp}${base.eliminated ? ' (out)' : ''}`).join(', ')}`,
         '',
     ];
-    fs.writeFileSync(path.join(logDir, `${result.seed}-${lineup.join('-')}.txt`), header.concat(gameLog, describePlans(result.plans)).join('\n') + '\n');
+    fs.writeFileSync(path.join(logDir, `${result.seed}-${lineup.join('-')}.txt`), header.concat(gameLog, describeLastAnswers(result.lastAnswers), describePlans(result.plans)).join('\n') + '\n');
 }
 
 /** A stance with its maps and sets as arrays, which JSON can write */

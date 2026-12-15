@@ -16,6 +16,15 @@ export class BotPlayer {
     private lastPromptUuid: string | null = null;
     private answersToThisPrompt = 0;
 
+    /** Where it is now, as of its latest look at its choices (see {@link situationOf}) */
+    private situation = '';
+
+    /** The answers it has given since the game's log last grew, by where it gave them */
+    private answersSinceProgress = new Map<string, Set<string>>();
+
+    /** How long the game's log was then */
+    private logLengthAtProgress = -1;
+
     public constructor(game: Game, playerId: string, strategy: IBotStrategy, random: RandomSource) {
         this.game = game;
         this.playerId = playerId;
@@ -43,7 +52,7 @@ export class BotPlayer {
         }
 
         const choice = this.strategy.choose(choices, this.decisionContext());
-        this.answersToThisPrompt++;
+        this.answered(choice);
         return choice;
     }
 
@@ -61,7 +70,7 @@ export class BotPlayer {
             ? await this.strategy.chooseAsync(choices, this.decisionContext(), thinking)
             : this.strategy.choose(choices, this.decisionContext());
         if (choice) {
-            this.answersToThisPrompt++;
+            this.answered(choice);
         }
         return choice;
     }
@@ -80,7 +89,46 @@ export class BotPlayer {
             this.lastPromptUuid = promptUuid;
             this.answersToThisPrompt = 0;
         }
-        return choices;
+        return this.withoutAnswersGoingNowhere(choices);
+    }
+
+    /**
+     * The choices less the answers it has already given here since anything happened (since the game's log last grew).
+     * Back where it was with nothing done meanwhile, the same answer would only lead round the same circle again, as
+     * choosing an attacker and then backing out of its attack would. Never all of them: if it has given every one, it
+     * may give any.
+     */
+    private withoutAnswersGoingNowhere(choices: IBotChoice[]): IBotChoice[] {
+        const logLength = this.game.messages.length;
+        if (logLength !== this.logLengthAtProgress) {
+            this.logLengthAtProgress = logLength;
+            this.answersSinceProgress.clear();
+        }
+        this.situation = this.situationOf(choices);
+        const given = this.answersSinceProgress.get(this.situation);
+        if (!given) {
+            return choices;
+        }
+        const fresh = choices.filter((choice) => !given.has(BotPlayer.keyOf(choice)));
+        return fresh.length > 0 ? fresh : choices;
+    }
+
+    /** Where it is: its prompt, and the choices it has there (with which are selected) */
+    private situationOf(choices: IBotChoice[]): string {
+        const prompt = this.player.currentPrompt();
+        const listed = choices.map((choice) => `${BotPlayer.keyOf(choice)}${choice.selected ? '+' : ''}`).join('|');
+        return `${prompt.menuTitle ?? ''}#${prompt.promptTitle ?? ''}#${listed}`;
+    }
+
+    private static keyOf(choice: IBotChoice): string {
+        return `${choice.kind}:${choice.cardUuid ?? ''}:${choice.label}`;
+    }
+
+    private answered(choice: IBotChoice): void {
+        this.answersToThisPrompt++;
+        const given = this.answersSinceProgress.get(this.situation) ?? new Set<string>();
+        given.add(BotPlayer.keyOf(choice));
+        this.answersSinceProgress.set(this.situation, given);
     }
 
     private decisionContext(): IBotDecisionContext {

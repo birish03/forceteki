@@ -163,6 +163,9 @@ export interface ISelfPlayResult {
     finalBases: ISelfPlayFinalBase[];
     errors: ISelfPlayError[];
 
+    /** When the game stalled, the latest answers before it stopped (newest last), to see what went round in circles */
+    lastAnswers?: string[];
+
     /** The game's log, one line a message, when {@link ISelfPlayOptions.keepGameLog} asked for it */
     gameLog?: string[];
 
@@ -400,6 +403,7 @@ export async function runSelfPlayGameAsync(options: ISelfPlayOptions): Promise<I
             eliminated: player.isOutOfTeamGame,
         })),
         errors,
+        lastAnswers: outcome === SelfPlayOutcome.Stalled ? [...recentAnswers] : undefined,
         gameLog: options.keepGameLog ? gameLogLines(game) : undefined,
         roundEnds: options.recordRoundEnds ? roundEnds : undefined,
     };

@@ -40,11 +40,20 @@ class StepScheduler extends NoopScheduler {
     }
 }
 
-/** A strategy that never gets anywhere: it clicks the same card over and over */
-const stubbornStrategy: IBotStrategy = {
-    name: BotStrategyName.Random,
-    choose: (choices: IBotChoice[]) => choices.find((choice) => choice.kind === BotChoiceKind.Card) ?? choices[0],
-};
+/**
+ * A strategy that clicks the first card it was offered, over and over, whatever it is offered then (as a bug would): the
+ * bot player keeps its strategies from giving an answer again where it is with nothing done since, and this gets past it
+ */
+function stubbornStrategy(): IBotStrategy {
+    let card: IBotChoice | undefined;
+    return {
+        name: BotStrategyName.Random,
+        choose: (choices: IBotChoice[]) => {
+            card ??= choices.find((choice) => choice.kind === BotChoiceKind.Card);
+            return card ?? choices[0];
+        },
+    };
+}
 
 // Bots (roadmap Track B, B3): how a lobby's bots play their seats, one move at a time and a moment after each new state
 describe('Lobby bot driver', function () {
@@ -268,7 +277,7 @@ describe('Lobby bot driver', function () {
             context.moveToRegroupPhase();
 
             // player2's bot toggles the same card to resource, over and over
-            const createStrategy = (name: BotStrategyName) => (name === BotStrategyName.RulesOfThumb ? stubbornStrategy : createBotStrategy(name));
+            const createStrategy = (name: BotStrategyName) => (name === BotStrategyName.RulesOfThumb ? stubbornStrategy() : createBotStrategy(name));
             const { driver, scheduler, errors } = startDriver([context.player2.player.id], createStrategy);
             driver.onStateChanged();
             let runs = 0;
