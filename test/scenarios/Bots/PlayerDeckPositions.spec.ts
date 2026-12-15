@@ -64,6 +64,38 @@ describe('Player deck positions', function () {
             // it the same damage without spending Krennic, and claims Blast. Reading the cards fixes it (above).
         });
 
+        describe('Saw Gerrera (Bring Down the Empire), with a Battlefield Marine ready', function () {
+            const setupAgainstAsync = (enemy: string) => contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    leader: 'saw-gerrera#bring-down-the-empire',
+                    secondLeader: 'vel-sartha#aldhani-insurgent',
+                    groundArena: ['battlefield-marine'],
+                    resources: 0,
+                    hasInitiative: true,
+                },
+                player2: { groundArena: [enemy] },
+                player3: {},
+            });
+
+            it('sends it to its end when the 2 more damage defeat a unit worth it: reading the cards, Rancor Keeper', async function () {
+                await setupAgainstAsync('rancor-keeper');
+                const { context } = contextRef;
+
+                expect(takeAction(readingTheCards)).toEqual(['Saw Gerrera', 'Battlefield Marine', 'Rancor Keeper']);
+                expect(context.rancorKeeper).toBeInZone('discard');
+                expect(context.battlefieldMarine).toBeInZone('discard');
+            });
+
+            it('and otherwise keeps it, and attacks a base', async function () {
+                await setupAgainstAsync('wampa');
+                const { context } = contextRef;
+
+                expect(takeAction(readingTheCards)[0]).toBe('Battlefield Marine');
+                expect(context.battlefieldMarine).toBeInZone('groundArena');
+            });
+        });
+
         describe('Leia and Luke (I Can Save Him)', function () {
             it('deploy Luke as soon as there are 7 resources, to heal on every attack from then on', async function () {
                 await contextRef.setupTestAsync({
