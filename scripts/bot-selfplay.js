@@ -3,13 +3,15 @@
 //
 //   node scripts/bot-selfplay.js [--games 20] [--players 4] [--teams] [--seed base] [--max-answers 4000]
 //                                [--json out.json] [--game-timeout 120] [--parallel 1] [--strategies random]
-//                                [--no-rotate] [--fixed-order] [--replay <seed>] [--decks random|bot]
+//                                [--no-rotate] [--fixed-order] [--replay <seed>] [--decks random|bot|lists|fitted]
 //                                [--variants variants.json] [--logs <dir>] [--round-ends]
 //
 // --teams plays 2v2 Twin Suns (4 players): bot1 and bot3 against bot2 and bot4.
 //
 // --decks bot gives each bot the deck it would get in a lobby (a ready-made deck, or one built around its leaders), to
 // judge how well the bots play; the default, random, brings the most different cards into play, to find crashes.
+// --decks lists gives each seat one of the precons and the group's own decks (PlayerDecks.ts), and --decks fitted a deck
+// built around random leaders: decks the bots were not tuned for (B6).
 //
 // Each game's seed is `<seed>-<n>`; the same seed and strategies replay the same game exactly (decks, shuffles and the
 // bots' choices). Each game runs in its own process, so a game caught in an endless loop is stopped after

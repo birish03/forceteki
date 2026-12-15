@@ -15,7 +15,8 @@ import { buildTestDecklist } from '../../utils/deck/TestDecklistBuilder';
 import type { IBotChoice } from './BotChoices';
 import { BotPlayer } from './BotPlayer';
 import { gameLogLines } from './GameLogText';
-import { chooseBotDecklist } from './BotDecks';
+import { chooseBotDecklist, readyMadeBotDecks } from './BotDecks';
+import { playerDecks } from './PlayerDecks';
 import { createBotStrategy } from './strategies/BotStrategies';
 import { unitValue } from './strategies/BotEvaluation';
 import { BotStrategyName } from './strategies/BotStrategyName';
@@ -91,6 +92,12 @@ export enum SelfPlayDecks {
 
     /** The decks bots get in a lobby (see `chooseBotDecklist`), for judging how well they play */
     Bot = 'bot',
+
+    /** Each seat one of the precons and the group's own decks (`PlayerDecks.ts`), all different: decks the bots were not tuned for */
+    Lists = 'lists',
+
+    /** Decks built around random leaders and their aspects, as a bot gets when no ready-made deck is legal: any deck at all */
+    Fitted = 'fitted',
 }
 
 /** Something that went wrong in a self-play game, with what is needed to replay it */
@@ -200,6 +207,31 @@ const RECENT_ANSWERS_KEPT = 15;
  * bots answer prompts exactly as browsers would, so every crash it finds is one a real game could hit. Errors are
  * collected rather than thrown, so one run can play many games.
  */
+/** A seat's deck, as {@link ISelfPlayOptions.decks} says; `chosen` are the seats' decks before it */
+function chooseSelfPlayDecklist(
+    options: ISelfPlayOptions,
+    deckOptions: { format: SwuGameFormat; cardPool: CardPool; randomness: Randomness },
+    playerId: string,
+    chosen: readonly ISwuDbFormatDecklist[],
+): ISwuDbFormatDecklist {
+    const decksInUse = chosen.map((decklist) => decklist.metadata?.name);
+    switch (options.decks ?? SelfPlayDecks.Random) {
+        case SelfPlayDecks.Bot:
+            return chooseBotDecklist(options.deckValidator, { ...deckOptions, name: `${playerId}'s deck`, decksInUse });
+        case SelfPlayDecks.Lists:
+            return chooseBotDecklist(options.deckValidator, {
+                ...deckOptions,
+                name: `${playerId}'s deck`,
+                decksInUse,
+                readyMadeDecks: [...readyMadeBotDecks, ...playerDecks],
+            });
+        case SelfPlayDecks.Fitted:
+            return buildTestDecklist(options.deckValidator, { ...deckOptions, name: `${playerId}'s deck`, fitToLeaders: true });
+        case SelfPlayDecks.Random:
+            return buildTestDecklist(options.deckValidator, { ...deckOptions, name: `${playerId}'s random deck` });
+    }
+}
+
 export async function runSelfPlayGameAsync(options: ISelfPlayOptions): Promise<ISelfPlayResult> {
     const playerCount = options.playerCount ?? 4;
     const format = options.format ?? SwuGameFormat.TwinSuns;
@@ -231,13 +263,7 @@ export async function runSelfPlayGameAsync(options: ISelfPlayOptions): Promise<I
     const decklists: ISwuDbFormatDecklist[] = [];
     for (const playerId of playerIds) {
         const deckOptions = { format, cardPool, randomness: new Randomness(`${options.seed}:${playerId}:deck`) };
-        decklists.push((options.decks ?? SelfPlayDecks.Random) === SelfPlayDecks.Bot
-            ? chooseBotDecklist(options.deckValidator, {
-                ...deckOptions,
-                name: `${playerId}'s deck`,
-                decksInUse: decklists.map((decklist) => decklist.metadata?.name),
-            })
-            : buildTestDecklist(options.deckValidator, { ...deckOptions, name: `${playerId}'s random deck` }));
+        decklists.push(chooseSelfPlayDecklist(options, deckOptions, playerId, decklists));
     }
 
     const router = {
