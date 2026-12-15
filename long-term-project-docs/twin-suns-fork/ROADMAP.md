@@ -429,7 +429,8 @@ Bots fill empty seats and give solo practice. Neither we nor Karabast have any y
      mulligan by the plans change nothing beyond the noise; off until the user has corrected the plans.
   6. **A "move now" button** for a bot that thinks too long, and more thinking time. **Built** (2026-12-14): the lobby state names
      the bot thinking, and a player's `hurryBot` has it play the best it has found at its next slice (the client's Move now).
-     More thinking time: 100 tries against 40, measured in `TRACK-B-BOTS.md`, "B6".
+     More thinking time: 100 tries against 40, measured in `TRACK-B-BOTS.md`, "B6": **measured** (2026-12-15, three runs): no
+     more wins (+0.7 ± 2.5), for a quarter more time; the default stays at 40.
   - Measured by: agreement with the user's notes; self-play with the precons, the user's three decks (`PlayerDecks.ts`) and decks built
     around random leaders; and wins against Hard as it was, so that it never gets weaker.
 - **B5 became Track L** (below): rather than an LLM choosing every move, a local model advises Hard and does the table

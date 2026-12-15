@@ -67,7 +67,7 @@ way to control when the droplet can reach the PC first). The plan is `ROADMAP.md
   mulligan, the declined answers, and more thinking time. Nothing tried is stronger beyond the noise. Valuing units by
   their threat leans weaker, and the profiles of the first reading were weaker (its many "avoid" ratings, likely).
   Trying the answers Normal declines is no weaker, and stays on. Every other new option is off. 100 tries rather than
-  40 leans stronger in the second run, and a third settles it (`b6-confirm.json`).
+  40 won no more over three runs (+0.7 ± 2.5), so the default stays at 40.
 
 ### Next
 - The user reads the seven plans (`llm-bakeoff/b6/PLANS-REVIEW.md` on the PC) and corrects them, especially the four

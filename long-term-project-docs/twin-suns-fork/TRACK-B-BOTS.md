@@ -204,7 +204,14 @@ raise `maxThinkMs` with them. Neither becomes a default.
 
 The three took the same time: neither the time nor the tries stopped them, but running out of actions and answers to try.
 So they are one version, measured three times, leaning stronger (+0.8 to +3.9) and eliminated less (−2.9 to −4.8), none
-beyond the noise; and 100 tries was −1.8 ± 5.4 in the first run, on a busier PC. A run to settle it: `b6-confirm.json`.
+beyond the noise; and 100 tries was −1.8 ± 5.4 in the first run, on a busier PC.
+
+**To settle it** (`b6-confirm.json`, 480 games, the build with the fix below, 12 at a time): two seats of Hard now and two
+with 100 tries in every game. Each version's two seats together: 100 tries won −1.6 ± 4.2 points a seat, and was
+eliminated −2.8 ± 4.5. The two seats of Hard now, the same bot, differed by +2.7 ± 3.4 from each other: the size of the
+noise. Over the three runs, 100 tries won about +0.7 ± 2.5 more, for a quarter more thinking time (1.4 s an action
+window against 1.1 s here). It was eliminated a little less in every run (−1.3, −4.8, −2.8), and won no more. **The
+default stays at 40 tries.**
 
 **The card weights** (`b6-variants.json`, 960 games, the first reading of the cards, 12 games at a time):
 
