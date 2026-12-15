@@ -1,6 +1,6 @@
 import type { Card } from '../../core/card/Card';
 import type { ICardProfile } from './CardProfile';
-import { CardThreat, KeepValue, NEUTRAL_CARD_PROFILE } from './CardProfile';
+import { CardThreat, KeepValue, NEUTRAL_CARD_PROFILE, PlayTiming } from './CardProfile';
 import { CARD_PROFILE_CORRECTIONS } from './CardProfileCorrections';
 import { CARD_PROFILES } from './CardProfileData';
 
@@ -55,6 +55,15 @@ export function threatPoints(card: Card): number {
 /** {@link KEEP_POINTS} for a card in hand */
 export function keepPoints(card: Card): number {
     return KEEP_POINTS[cardProfile(card.internalName).keep];
+}
+
+/**
+ * Whether a card is one to play as soon as it can be paid for: not one to hold for later, for a target or in answer to
+ * something (its profile's timing)
+ */
+export function isPlayedEarly(card: Card): boolean {
+    const timing = cardProfile(card.internalName).timing;
+    return timing === PlayTiming.Early || timing === PlayTiming.Any;
 }
 
 /** {@link RESOURCE_SHIFT} for a card in hand */

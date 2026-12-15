@@ -28,7 +28,17 @@ import {
 import { BotStrategyName } from './BotStrategyName';
 import type { IBotDecisionContext, IBotStrategy } from './IBotStrategy';
 import { RandomStrategy } from './RandomStrategy';
-import { resourceShift } from '../cardSense/CardProfiles';
+import { isPlayedEarly, resourceShift } from '../cardSense/CardProfiles';
+
+/** What Normal reads beyond the board (Track B, B6: the cards' profiles, cardSense/CardProfiles.ts) */
+export interface IRulesOfThumbOptions {
+
+    /** To resource sooner the cards less worth keeping */
+    cardProfiles?: boolean;
+
+    /** To count only the cards to play early as plays for the first turns, when it decides on its mulligan */
+    profileMulligan?: boolean;
+}
 
 /** What the bot set out to do with the card it clicked in its action window */
 export enum IntentKind {
@@ -84,8 +94,7 @@ const PICKS_PER_CARD_PER_ROUND = 3;
 export class RulesOfThumbStrategy implements IBotStrategy {
     public readonly name = BotStrategyName.RulesOfThumb;
 
-    /** Whether it reads the cards' profiles (Track B, B6): to resource sooner the cards less worth keeping */
-    private readonly cardProfiles: boolean;
+    private readonly options: Readonly<IRulesOfThumbOptions>;
 
     private readonly fallback = new RandomStrategy();
 
@@ -98,13 +107,13 @@ export class RulesOfThumbStrategy implements IBotStrategy {
 
     private intent: IIntent | null = null;
 
-    public constructor(options: { cardProfiles?: boolean } = {}) {
-        this.cardProfiles = options.cardProfiles ?? false;
+    public constructor(options: IRulesOfThumbOptions = {}) {
+        this.options = { ...options };
     }
 
     /** How much it would rather resource a card than keep it: by its cost and the game's stage, and by its profile if it reads them */
     private resourcePreferenceOf(card: Card, view: BotBoardView): number {
-        return resourcePreference(card, view) + (this.cardProfiles ? resourceShift(card) : 0);
+        return resourcePreference(card, view) + (this.options.cardProfiles ? resourceShift(card) : 0);
     }
 
     public choose(choices: IBotChoice[], context: IBotDecisionContext): IBotChoice {
@@ -184,7 +193,7 @@ export class RulesOfThumbStrategy implements IBotStrategy {
 
     /** A copy with the same memory of this round (what it set out to do, what it gave up on), to play on in a simulation */
     public fork(): RulesOfThumbStrategy {
-        const copy = new RulesOfThumbStrategy({ cardProfiles: this.cardProfiles });
+        const copy = new RulesOfThumbStrategy(this.options);
         copy.memoryRound = this.memoryRound;
         this.avoided.forEach((uuid) => copy.avoided.add(uuid));
         this.picksThisRound.forEach((picks, uuid) => copy.picksThisRound.set(uuid, picks));
@@ -623,9 +632,10 @@ export class RulesOfThumbStrategy implements IBotStrategy {
 
     // ---------------------------------------------------------------- setup and regroup
 
+    /** Keeps a hand with two plays for the first turns: two cards it can pay for by then (and, reading the profiles, would play then) */
     private chooseMulligan(choices: IBotChoice[], view: BotBoardView): IBotChoice | null {
-        const cheap = view.me.hand.filter((card) => view.effectiveCost(card) <= 3).length;
-        return choices.find((choice) => choice.label === (cheap >= 2 ? 'Keep' : 'Mulligan')) ?? null;
+        const earlyPlays = view.me.hand.filter((card) => view.effectiveCost(card) <= 3 && (!this.options.profileMulligan || isPlayedEarly(card))).length;
+        return choices.find((choice) => choice.label === (earlyPlays >= 2 ? 'Keep' : 'Mulligan')) ?? null;
     }
 
     /**

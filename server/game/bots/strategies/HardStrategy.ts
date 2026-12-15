@@ -40,6 +40,9 @@ export interface IHardStrategyOptions {
      * resource. The board score reads them by its weights (`cardThreat`, `cardKeep`).
      */
     cardProfiles?: boolean;
+
+    /** Whether its Normal reads the cards' profiles for its mulligan: only the cards to play early count as early plays */
+    profileMulligan?: boolean;
 }
 
 export const DEFAULT_HARD_MAX_TRIES = 40;
@@ -180,7 +183,7 @@ export class HardStrategy implements IBotStrategy {
         this.maxThinkMs = options.maxThinkMs ?? DEFAULT_HARD_MAX_THINK_MS;
         this.weights = { ...options.weights };
         this.lookAhead = options.lookAhead ?? DEFAULT_HARD_LOOK_AHEAD;
-        this.normal = new RulesOfThumbStrategy({ cardProfiles: options.cardProfiles ?? false });
+        this.normal = new RulesOfThumbStrategy({ cardProfiles: options.cardProfiles, profileMulligan: options.profileMulligan });
     }
 
     public get thinkingBudget(): IBotThinkingBudget {

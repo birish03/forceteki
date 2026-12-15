@@ -410,13 +410,16 @@ Bots fill empty seats and give solo practice. Neither we nor Karabast have any y
      **Done** (2026-12-14): 2,113 cards read by gemma4:12b (`cardSense/CardProfileData.ts`, corrections in `CardProfileCorrections.ts`).
   2. **The note button** (play test): the user writes why they make a move, or what a bot should have done. Each note saves the
      board, the choices and the move, and becomes a test position. How often the bot agrees with the user measures understanding,
-     not only wins. **Built** (2026-12-14): the Note box on the play test, notes in `play-test/notes/` on the user's PC (`MoveNotes.ts`).
+     not only wins. **Built** (2026-12-14): the Note box on the play test, notes in `play-test/notes/` on the user's PC (`MoveNotes.ts`);
+     `NotePositions.spec.ts` sets each note's board up for Hard and writes how often it agrees (`agreement.md`, beside the notes).
   3. **Hard uses the profiles:** units valued by their abilities too, on both sides; cards in hand by what they are worth keeping.
      **Built, off by default** (2026-12-14): weights `cardThreat` and `cardKeep`, option `cardProfiles`; measured in `TRACK-B-BOTS.md`, "B6".
-  4. **Resources, holding and the mulligan** by the profiles.
+  4. **Resources, holding and the mulligan** by the profiles. **Built, off by default** (2026-12-14): resources and holding with
+     step 3 (`cardProfiles`, `cardKeep`); the mulligan counts only the cards to play early (`profileMulligan`).
   5. **A plan for any decklist**, from its cards' profiles, as the precons' guides give one by hand.
-  6. **A "move now" button** for a bot that thinks too long, and more thinking time. (Hard already plays its best so far when
-     its time is up; the button needs the server to tell players when a bot is thinking, which it tells only a bot watcher now.)
+  6. **A "move now" button** for a bot that thinks too long, and more thinking time. **Built** (2026-12-14): the lobby state names
+     the bot thinking, and a player's `hurryBot` has it play the best it has found at its next slice (the client's Move now).
+     More thinking time: 100 tries against 40, measured in `TRACK-B-BOTS.md`, "B6".
   - Measured by: agreement with the user's notes; self-play with the precons, the user's three decks (`PlayerDecks.ts`) and decks built
     around random leaders; and wins against Hard as it was, so that it never gets weaker.
 - **B5 became Track L** (below): rather than an LLM choosing every move, a local model advises Hard and does the table

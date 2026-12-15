@@ -90,5 +90,27 @@ describe('Card profiles', function () {
                 expect(await resourceWithNormalAsync(false)).toEqual(['superlaser-blast']);
             });
         });
+
+        describe('read by Normal\'s mulligan', function () {
+            /** What player1's bot answers to its opening hand: two cheap tricks to hold for the right moment, and four AT-STs */
+            async function mulliganWithNormalAsync(profileMulligan: boolean): Promise<string> {
+                await contextRef.setupTestAsync({
+                    phase: 'setup',
+                    player1: { deck: ['shoot-first', 'precision-fire', 'atst', 'atst', 'atst', 'atst'] },
+                    player2: { deck: ['wampa', 'wampa', 'wampa', 'wampa', 'wampa', 'wampa'] },
+                });
+                const { context } = contextRef;
+                context.selectInitiativePlayer(context.player1);
+                return botFor(context.player1.player.id, new RulesOfThumbStrategy({ profileMulligan })).decide().label;
+            }
+
+            it('count as plays for the first turns only the cards to play as soon as they can be paid for', async function () {
+                expect(await mulliganWithNormalAsync(true)).toBe('Mulligan');
+            });
+
+            it('and without them, any two cards it can pay for by then make a hand to keep', async function () {
+                expect(await mulliganWithNormalAsync(false)).toBe('Keep');
+            });
+        });
     });
 });
