@@ -28,12 +28,12 @@ import {
 import { BotStrategyName } from './BotStrategyName';
 import type { IBotDecisionContext, IBotStrategy } from './IBotStrategy';
 import { RandomStrategy } from './RandomStrategy';
-import { isPlayedEarly, resourceShift } from '../cardSense/CardProfiles';
+import { isPlayedEarly, killPoints, resourceShift } from '../cardSense/CardProfiles';
 
 /** What Normal reads beyond the board (Track B, B6: the cards' profiles, cardSense/CardProfiles.ts) */
 export interface IRulesOfThumbOptions {
 
-    /** To resource sooner the cards less worth keeping */
+    /** To resource sooner the cards less worth keeping, and to attack the units most worth defeating */
     cardProfiles?: boolean;
 
     /** To count only the cards to play early as plays for the first turns, when it decides on its mulligan */
@@ -358,11 +358,17 @@ export class RulesOfThumbStrategy implements IBotStrategy {
         }
     }
 
+    /** What an attack on `target` gains (`judgeAttack`); reading the profiles, also by how keen anyone should be to defeat it */
+    private attackGain(attacker: IUnitCard, target: Card, view: BotBoardView): number {
+        const judgement = judgeAttack(attacker, target, view);
+        return judgement.gain + (this.options.cardProfiles && judgement.defeatsTarget && target.isUnit() ? killPoints(target) : 0);
+    }
+
     /** The best target among `targets` for an attack by `attacker`, and what attacking it gains */
     private bestAttack(attacker: IUnitCard, targets: Card[], view: BotBoardView): { gain: number; target: Card | null } {
         let best: { gain: number; target: Card | null } = { gain: Number.NEGATIVE_INFINITY, target: null };
         for (const target of targets) {
-            const { gain } = judgeAttack(attacker, target, view);
+            const gain = this.attackGain(attacker, target, view);
             if (gain > best.gain) {
                 best = { gain, target };
             }
@@ -393,7 +399,7 @@ export class RulesOfThumbStrategy implements IBotStrategy {
             .filter((entry) => entry.card);
         let best: IScoredChoice | null = null;
         for (const { choice, card } of targets) {
-            const score = view.isFriendly(card) ? -100 : judgeAttack(attacker, card, view).gain;
+            const score = view.isFriendly(card) ? -100 : this.attackGain(attacker, card, view);
             if (!best || score > best.score) {
                 best = { choice, score };
             }

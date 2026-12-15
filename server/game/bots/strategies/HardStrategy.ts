@@ -43,6 +43,12 @@ export interface IHardStrategyOptions {
 
     /** Whether its Normal reads the cards' profiles for its mulligan: only the cards to play early count as early plays */
     profileMulligan?: boolean;
+
+    /**
+     * Whether, when Normal backs out of an action it tries (a cost it won't pay, such as defeating a friendly unit for
+     * Director Krennic), it tries the answers Normal declined there (default; B6, 2026-12-14). False is Hard as it was.
+     */
+    tryDeclinedAnswers?: boolean;
 }
 
 export const DEFAULT_HARD_MAX_TRIES = 40;
@@ -95,7 +101,11 @@ interface IPlayOut {
     /** The board score after the action, or null when the action went nowhere or failed */
     score: number | null;
 
-    /** The other answers at the bot's first follow-up prompt that Normal answered with a choice to make: to try next */
+    /**
+     * The other answers at the bot's first follow-up prompt that Normal answered with a choice to make: to try next. Also
+     * when Normal backed out of the action there (a cost it won't pay, such as defeating a friendly unit): what it would
+     * not choose may be the point of the action.
+     */
     alternatives: string[];
 
     /** What the action did to the other players and for them, if someone asks ({@link ITry.deeds}) */
@@ -171,6 +181,8 @@ export class HardStrategy implements IBotStrategy {
     private maxThinkMs: number;
     private readonly weights: Partial<IBoardScoreWeights>;
     private lookAhead: number;
+    private readonly cardProfiles: boolean;
+    private readonly tryDeclinedAnswers: boolean;
 
     /** The answers chosen for the follow-up prompts of the action it is taking */
     protected plan: Path = [];
@@ -183,7 +195,9 @@ export class HardStrategy implements IBotStrategy {
         this.maxThinkMs = options.maxThinkMs ?? DEFAULT_HARD_MAX_THINK_MS;
         this.weights = { ...options.weights };
         this.lookAhead = options.lookAhead ?? DEFAULT_HARD_LOOK_AHEAD;
-        this.normal = new RulesOfThumbStrategy({ cardProfiles: options.cardProfiles, profileMulligan: options.profileMulligan });
+        this.cardProfiles = options.cardProfiles ?? false;
+        this.tryDeclinedAnswers = options.tryDeclinedAnswers ?? true;
+        this.normal = new RulesOfThumbStrategy({ cardProfiles: this.cardProfiles, profileMulligan: options.profileMulligan });
     }
 
     public get thinkingBudget(): IBotThinkingBudget {
@@ -345,6 +359,11 @@ export class HardStrategy implements IBotStrategy {
                         queue.push({ path: [...path, key], priority: rank > 0 ? Number.POSITIVE_INFINITY : score, order: order++ });
                     }
                 }
+            } else if (playOut && this.tryDeclinedAnswers && path.length < MAX_PATH_LENGTH) {
+                // Normal backed out of the action: tried with the answers it declined, after the actions not yet tried
+                for (const { key } of this.worthTrying(playOut.alternatives, judge)) {
+                    queue.push({ path: [...path, key], priority: Number.POSITIVE_INFINITY, order: order++ });
+                }
             }
             yield;
         }
@@ -438,7 +457,8 @@ export class HardStrategy implements IBotStrategy {
         const myBot = new BotPlayer(game, me.id, myAnswers, random);
         const others = game.getPlayers()
             .filter((player) => player !== me)
-            .map((player) => new BotPlayer(game, player.id, new RulesOfThumbStrategy(), random));
+            // the others as Normal plays: reading the profiles too, a unit to avoid defeating is spared, as a person would
+            .map((player) => new BotPlayer(game, player.id, new RulesOfThumbStrategy({ cardProfiles: this.cardProfiles }), random));
         const bots = [myBot, ...others];
 
         // an action that ends the action phase is scored as the phase ends, before the regroup phase draws and readies
@@ -491,7 +511,7 @@ export class HardStrategy implements IBotStrategy {
             }
 
             if (this.backedOut(game, actionNumber, me)) {
-                return failed;
+                return { ...failed, alternatives: alternatives ?? [] };
             }
             if (length === PlayOutLength.ThroughReplies && !this.playRepliesOut(game, me, bots, actionNumber)) {
                 return failed;

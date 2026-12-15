@@ -1,6 +1,6 @@
 import type { Card } from '../../core/card/Card';
 import type { ICardProfile } from './CardProfile';
-import { CardThreat, KeepValue, NEUTRAL_CARD_PROFILE, PlayTiming } from './CardProfile';
+import { CardThreat, KeepValue, KillPriority, NEUTRAL_CARD_PROFILE, PlayTiming } from './CardProfile';
 import { CARD_PROFILE_CORRECTIONS } from './CardProfileCorrections';
 import { CARD_PROFILES } from './CardProfileData';
 
@@ -29,6 +29,17 @@ export const THREAT_POINTS: Readonly<Record<CardThreat, number>> = {
     [CardThreat.Severe]: 6,
 };
 
+/**
+ * How much more than its value an enemy unit is worth defeating, in the same points: a unit to avoid defeating (its When
+ * Defeated hurts whoever does, K-2SO, Cassian's Counterpart) is worth about nothing, a 4/4 being worth 12
+ */
+export const KILL_POINTS: Readonly<Record<KillPriority, number>> = {
+    [KillPriority.Avoid]: -12,
+    [KillPriority.Normal]: 0,
+    [KillPriority.High]: 3,
+    [KillPriority.Urgent]: 6,
+};
+
 /** What a card in hand is worth beyond any card, in the same points: a card in hand is worth 2 (`handCard`) */
 export const KEEP_POINTS: Readonly<Record<KeepValue, number>> = {
     [KeepValue.Resource]: -1,
@@ -50,6 +61,11 @@ export const RESOURCE_SHIFT: Readonly<Record<KeepValue, number>> = {
 /** {@link THREAT_POINTS} for a unit in play */
 export function threatPoints(card: Card): number {
     return THREAT_POINTS[cardProfile(card.internalName).threat];
+}
+
+/** {@link KILL_POINTS} for an enemy unit */
+export function killPoints(card: Card): number {
+    return KILL_POINTS[cardProfile(card.internalName).kill];
 }
 
 /** {@link KEEP_POINTS} for a card in hand */
