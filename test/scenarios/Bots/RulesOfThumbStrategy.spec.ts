@@ -198,6 +198,23 @@ describe('Rules-of-thumb bot', function () {
             expect(context.player2).toBeActivePlayer();
         });
 
+        it('gives the Credit an ability makes an opponent create to the opponent furthest behind', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { leader: 'vel-sartha#aldhani-insurgent', groundArena: ['battlefield-marine'], resources: 0, hasInitiative: true },
+                player2: { base: { card: 'jabbas-palace', damage: 20 } },
+                player3: { groundArena: ['wampa'] },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.velSartha);
+            context.player1.clickCard(context.battlefieldMarine);
+            playTurn(botFor(context.player1.player.id));
+
+            expect(context.player2.player.creditTokenCount).toBe(1);
+            expect(context.player3.player.creditTokenCount).toBe(0);
+        });
+
         it('splits divided damage to defeat what it can', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',
