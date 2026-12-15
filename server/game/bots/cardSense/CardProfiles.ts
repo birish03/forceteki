@@ -1,4 +1,5 @@
 import type { Card } from '../../core/card/Card';
+import { KeywordName } from '../../core/Constants';
 import type { ICardProfile } from './CardProfile';
 import { CardThreat, KeepValue, KillPriority, NEUTRAL_CARD_PROFILE, PlayTiming } from './CardProfile';
 import { CARD_PROFILE_CORRECTIONS } from './CardProfileCorrections';
@@ -82,7 +83,14 @@ export function isPlayedEarly(card: Card): boolean {
     return timing === PlayTiming.Early || timing === PlayTiming.Any;
 }
 
-/** {@link RESOURCE_SHIFT} for a card in hand */
+/**
+ * {@link RESOURCE_SHIFT} for a card in hand. A Plot or Smuggle card can still be played from the resources, so it goes there
+ * first unless it is key to its deck, whatever the model read.
+ */
 export function resourceShift(card: Card): number {
-    return RESOURCE_SHIFT[cardProfile(card.internalName).keep];
+    const keep = cardProfile(card.internalName).keep;
+    if (keep !== KeepValue.Key && card.hasSomeKeyword([KeywordName.Plot, KeywordName.Smuggle])) {
+        return RESOURCE_SHIFT[KeepValue.Resource];
+    }
+    return RESOURCE_SHIFT[keep];
 }

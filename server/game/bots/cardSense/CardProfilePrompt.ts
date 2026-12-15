@@ -25,11 +25,14 @@ export interface ICardText {
     text?: string | null;
     deployBox?: string | null;
     epicAction?: string | null;
+
+    /** A Pilot's text as an upgrade on a Vehicle: Piloting and what the attached unit gains */
+    pilotText?: string | null;
 }
 
 /** Whether a card has anything to read beyond its stats: a card without would get the same profile every time */
 export function hasCardText(card: ICardText): boolean {
-    return [card.text, card.deployBox, card.epicAction].some((part) => (part ?? '').trim().length > 0);
+    return [card.text, card.deployBox, card.epicAction, card.pilotText].some((part) => (part ?? '').trim().length > 0);
 }
 
 /** A paragraph of text that happens once, when the card is played or defeated, rather than while it is in play */
@@ -98,6 +101,9 @@ export function describeCardText(card: ICardText): string {
     if (card.text?.trim()) {
         lines.push(`${isLeader ? 'Leader side' : 'Text'}: ${card.text.trim().replace(/\s*\n+\s*/g, ' ')}`);
     }
+    if (card.pilotText?.trim()) {
+        lines.push(`As a Pilot: ${card.pilotText.trim().replace(/\s*\n+\s*/g, ' ')}`);
+    }
     if (card.epicAction?.trim()) {
         lines.push(card.epicAction.trim());
     }
@@ -125,15 +131,19 @@ Answer in JSON:
   listed above). Don't count When Played or When Defeated: a unit whose text is only those and the keywords above has threat
   none, however strong it is. Events: always none. Upgrades: what the ability gives the unit
   it is on, beyond its +power/+HP. Leaders: what their abilities are worth each round, on the leader side and the unit side.
+  Pilots (As a Pilot): rate threat on the unit's own text, and count what it gives a Vehicle as a Pilot in keep and why.
   - none: nothing beyond its stats.
   - minor: a small edge now and then.
   - moderate: a clear edge every round or nearly.
   - major: a lot every round: a card, damage to every opponent, a unit made stronger, protection for the whole board.
   - severe: wins the game if left alone.
-- kill: for a unit, how much the other players want it gone. avoid: defeating it helps its controller or hurts whoever
-  defeats it. normal. high: worth spending an attack or removal on, beyond its stats. urgent: remove it as soon as you can.
+- kill: for a unit, how much the other players want it gone. avoid: only when its When Defeated pays its controller more than
+  the unit is worth, or badly hurts whoever defeats it (K-2SO). A small When Defeated (a card, a token, a little healing or
+  damage) is normal, and a big unit is worth defeating whatever it does when defeated. A Bounty goes to whoever defeats it:
+  high. normal. high: worth spending an attack or removal on, beyond its stats. urgent: remove it as soon as you can.
   Not a unit: normal.
-- keep: how much its owner loses by putting it into resources instead of keeping it to play. resource: weak or rarely useful.
+- keep: how much its owner loses by putting it into resources instead of keeping it to play. resource: weak or rarely useful,
+  or a Plot or Smuggle card, which can be played from the resources.
   low. medium. high. key: the best answer the deck has, or a card the deck is built around. Leaders: key.
 - timing: early (cheap, better the sooner it is in play), any, on-target (wait for a target worth it), reactive (hold it for
   the right moment or a combination), late (big, or best once the board is full).

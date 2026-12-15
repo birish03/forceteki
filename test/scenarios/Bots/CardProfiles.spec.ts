@@ -1,7 +1,7 @@
 import seedrandom from 'seedrandom';
 import { BotPlayer } from '../../../server/game/bots/BotPlayer';
 import { CardThreat, KeepValue, NEUTRAL_CARD_PROFILE } from '../../../server/game/bots/cardSense/CardProfile';
-import { cardProfile } from '../../../server/game/bots/cardSense/CardProfiles';
+import { cardProfile, RESOURCE_SHIFT, resourceShift } from '../../../server/game/bots/cardSense/CardProfiles';
 import type { IBoardScoreWeights } from '../../../server/game/bots/strategies/BoardScore';
 import { HardStrategy } from '../../../server/game/bots/strategies/HardStrategy';
 import type { IBotStrategy } from '../../../server/game/bots/strategies/IBotStrategy';
@@ -89,6 +89,19 @@ describe('Card profiles', function () {
             it('and without them, early on, the card that can\'t be played for several rounds goes first', async function () {
                 expect(await resourceWithNormalAsync(false)).toEqual(['superlaser-blast']);
             });
+        });
+
+        it('send a Plot or Smuggle card to the resources first, as it can still be played from there', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['armor-of-fortune', 'cassian-andor#rebellions-are-built-on-hope', 'wampa'] },
+                player2: {},
+            });
+            const { context } = contextRef;
+
+            expect(resourceShift(context.armorOfFortune)).toBe(RESOURCE_SHIFT[KeepValue.Resource]);
+            expect(resourceShift(context.cassianAndor)).toBe(RESOURCE_SHIFT[KeepValue.Resource]);
+            expect(resourceShift(context.wampa)).toBe(RESOURCE_SHIFT[cardProfile('wampa').keep]);
         });
 
         describe('read by Normal\'s mulligan', function () {
