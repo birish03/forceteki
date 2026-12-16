@@ -44,9 +44,14 @@ Details in `TRACK-B-BOTS.md` and `TRACK-L-LLM-BOTS.md`, top of each.
 1. **The user:** merge both pull requests (engine, then client) and run `./deploy.sh` on the droplet. No new settings:
    without a language model the droplet offers no Diplomat, and without `BOT_NOTES_DIR` no Note box.
 2. **Track L, L5** (taken off hold by the user, 2026-12-15): the Diplomat on the droplet, with the model on the PC
-   reached over Tailscale. Proposed: Tailscale's own Connect and Disconnect on the PC as the user's on/off switch, the
-   server offering a Diplomat only while the model answers, Tailscale's access rules letting the droplet reach only the
-   model's port, and the model shared with the tailnet alone. The user has yet to say whether that switch is enough.
+   reached over Tailscale, and Tailscale's own Connect and Disconnect on the PC as the switch (the user: "will work fine").
+
+### Then (the same day)
+- **Merged** by the user: engine #14 and client #11.
+- **L5 built:** the server offers a Diplomat only while the model answers (checked every 10 seconds); a gate on the PC
+  passes on only the Diplomat's two requests; the droplet's engine reads the model's settings from `.env`. Setup steps for
+  the user in `HOSTING.md`, "The Diplomats". Details in `TRACK-L-LLM-BOTS.md`, top.
+- `C:\karabast\play-test\Model gate.cmd` (not in the repo) starts Ollama and the gate on the PC.
 
 ## 2026-12-14 — Session 26: reading the cards, and the Note box (Track B, B6)
 

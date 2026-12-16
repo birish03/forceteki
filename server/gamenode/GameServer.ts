@@ -105,7 +105,7 @@ import { SlidingWindowRateLimiter } from '../utils/SlidingWindowRateLimiter';
 import type { IGameNodeConfig } from './GameNodeConfig';
 import type { IHttpClient } from '../utils/IHttpClient';
 import type { ILlmClient } from '../utils/llm/LlmClient';
-import { LlmClient } from '../utils/llm/LlmClient';
+import { LLM_HEALTH_CHECK_INTERVAL_MS, LlmClient } from '../utils/llm/LlmClient';
 import { MoveNotes } from '../game/bots/MoveNotes';
 import { RealHttpClient } from '../utils/RealHttpClient';
 import { buildGameNodeConfigFromEnvironment } from './GameNodeConfig';
@@ -404,6 +404,9 @@ export class GameServer {
      */
     public readonly llmClient: ILlmClient | null;
 
+    /** Track L, L5: whether {@link llmClient}'s model answered its last health check (false until the first answer) */
+    private llmAnswering = false;
+
     /** Track B, B6: where the players' notes on moves go, on a server that keeps them ({@link IGameNodeConfig.moveNotesFolder}) */
     public readonly moveNotes: MoveNotes | null;
     private readonly queue: QueueHandler;
@@ -592,6 +595,8 @@ export class GameServer {
             3600000, // 1 hour
             { message: 'GameServer: error logging user cache stats' }
         );
+
+        this.watchLlmHealth();
 
         // STALE GAME CLEANUP
         this.scheduler.setInterval(
@@ -3156,11 +3161,46 @@ export class GameServer {
     }
 
     /**
-     * Track L: whether a Diplomat bot may take a seat at some table: there is a model for it, and no other Diplomat that
-     * has its conversation with the model. Two would each make the model read their whole table again at every turn.
+     * Track L: whether a Diplomat bot may take a seat at some table: there is a model for it, it answers, and no other
+     * Diplomat has its conversation with the model. Two would each make the model read their whole table again at every turn.
      */
     public get isLlmClientFree(): boolean {
-        return this.llmClient != null && !Array.from(this.lobbies.values()).some((lobby) => lobby.hasDiplomat);
+        return this.isLlmAnswering && !Array.from(this.lobbies.values()).some((lobby) => lobby.hasDiplomat);
+    }
+
+    /** Track L, L5: whether the server has a model, and it answered its last health check */
+    public get isLlmAnswering(): boolean {
+        return this.llmClient != null && this.llmAnswering;
+    }
+
+    /**
+     * Track L, L5: checks that the model answers, now and every {@link LLM_HEALTH_CHECK_INTERVAL_MS}, and tells every lobby
+     * when that changes, so that the Add bot menu offers a Diplomat only while it does. The model may be on another machine
+     * that is not always there (HOSTING.md, "The Diplomats").
+     */
+    private watchLlmHealth(): void {
+        if (!this.llmClient) {
+            return;
+        }
+
+        const checkAsync = async () => {
+            const answering = await this.llmClient.checkHealthAsync();
+            if (answering === this.llmAnswering) {
+                return;
+            }
+
+            this.llmAnswering = answering;
+            logger.info(`GameServer: the language model ${answering ? 'answers' : 'does not answer'}, so Diplomat bots are ${answering ? 'offered' : 'not offered'}`);
+            for (const lobby of this.lobbies.values()) {
+                lobby.sendLobbyState();
+            }
+        };
+        const check = () => {
+            checkAsync().catch((error) => logger.error('GameServer: error checking the language model', { error: { message: error?.message, stack: error?.stack } }));
+        };
+
+        check();
+        this.scheduler.setInterval(check, LLM_HEALTH_CHECK_INTERVAL_MS, { message: 'GameServer: error checking the language model' });
     }
 
     private lobbiesWithOpenSeat() {

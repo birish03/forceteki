@@ -205,6 +205,81 @@ The friend flow, the nickname and the home page were checked end to end with fou
 - **Security:** keep the droplet patched (enable unattended-upgrades), SSH keys only, and only 80/443/22 open. Don't advertise
   the URL; it is meant for friends.
 
+## The Diplomats: the model on the PC, over Tailscale (Track L, L5)
+
+The Diplomats (K-2SO, IG-88, L3-37: bots that talk at the table) need a language model, and the droplet is far too small to
+run one. The model stays on the user's PC, and the droplet reaches it over Tailscale, a private network between the two:
+
+```
+ droplet: engine ── Tailscale ──► PC: port 11435 ──► model gate (127.0.0.1:11435) ──► Ollama (127.0.0.1:11434), Gemma
+```
+
+- **The switch is Tailscale's, on the PC:** Connect and Disconnect in its tray menu. The engine checks every 10 seconds that
+  the model answers, and the Add bot menu offers the Diplomats only while it does: within about 15 seconds of Connect they
+  are offered, and of Disconnect (or the PC asleep or off) they are not. A Diplomat already at a table when the model goes
+  stays, says nothing more and plays on as Hard.
+- **The droplet can use the model and nothing else on the PC.** Tailscale's rules let it reach one port of the PC, the
+  gate's, which passes on only the two things a Diplomat asks: the list of models (the engine's check) and questions for
+  Gemma, two at a time at most. Ollama's other requests (downloading, deleting or making models) are refused, and Ollama
+  itself, port 11434, can't be reached from the droplet. If someone took over the droplet, the most they could do to the PC
+  is ask Gemma questions.
+- **What goes to the PC:** what the players say to a Diplomat in chat, and what is on the table, as the Diplomat sees it.
+
+### What the user does (once)
+
+1. **A Tailscale account** (free): https://login.tailscale.com/start, with any sign-in.
+2. **On the PC:** install Tailscale for Windows from https://tailscale.com/download/windows (the installer downloads about
+   165 MB) and sign in. Its address on the tailnet, `100.x.y.z`, is in its tray menu and in the admin console's Machines page.
+3. **Tailscale's rules** (admin console, Access controls): add the droplet's tag and the PC's address, and replace the rule that
+   lets every device reach every other with these two:
+
+   ```jsonc
+   "tagOwners": { "tag:game-server": ["autogroup:admin"] },
+   "hosts": { "model-pc": "100.x.y.z" },   // the PC's address
+   "grants": [
+       // the user's own devices reach each other, and the droplet
+       { "src": ["autogroup:member"], "dst": ["*"], "ip": ["*"] },
+       // the droplet reaches the model gate on the PC, and nothing else
+       { "src": ["tag:game-server"], "dst": ["model-pc"], "ip": ["tcp:11435"] },
+   ],
+   ```
+
+   (An older tailnet has `"acls"` rather than `"grants"`: replace its `{"action": "accept", "src": ["*"], "dst": ["*:*"]}`.)
+4. **On the PC, once:** have Tailscale forward the gate's port to the gate. It keeps this through restarts (if it asks to
+   turn on Serve for the tailnet, follow its link):
+
+   ```powershell
+   tailscale serve --bg --tcp 11435 tcp://127.0.0.1:11435
+   ```
+5. **On the PC, while the Diplomats may play:** the gate, from the engine's folder with its build, and Ollama with Gemma:
+
+   ```powershell
+   node scripts/model-gate.js --model gemma4:12b
+   ```
+
+   It listens on the PC only, so it may as well run whenever the PC is on (a shortcut in the Startup folder), and Tailscale stays
+   the one switch.
+6. **On the droplet:** install Tailscale (about 40 MB) and join the tailnet as the game server, keeping the droplet's own DNS:
+
+   ```bash
+   curl -fsSL https://tailscale.com/install.sh | sh
+   sudo tailscale up --advertise-tags=tag:game-server --accept-dns=false
+   ```
+
+   It prints a link: open it and sign in. A tagged device stays signed in (no key expiry).
+7. **The droplet's `.env`:** `BOTS_ENABLED=true`, and `LLM_BOT_ENDPOINT=http://100.x.y.z:11435/v1` with the PC's address
+   (`.env.example` has the rest). Then `./deploy.sh`.
+8. **Check it, from the droplet,** with the PC connected and the gate running:
+
+   ```bash
+   curl -s http://100.x.y.z:11435/v1/models                     # the PC's models: the gate answers
+   curl -s -m 5 http://100.x.y.z:11434/ || echo "no answer"     # Ollama itself: no answer, as the rules say
+   docker compose --project-directory ~/forceteki/selfhost logs engine | grep "language model"
+   ```
+
+   The engine's log says "the language model answers, so Diplomat bots are offered" (its container reaches the tailnet
+   through the droplet). Disconnect on the PC, and within 15 seconds it says they are not.
+
 ## Caveats
 
 - **Card images** are still served from Karabast's public S3 bucket. That's fine for a handful of friends, but moving to our

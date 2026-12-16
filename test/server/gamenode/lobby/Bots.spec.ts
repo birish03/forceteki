@@ -6,6 +6,7 @@ import { BotDeckChangeRefusal } from '../../../../server/gamenode/Lobby';
 import { CommandRejectionReason, LobbyCommand, LobbySettingKeys } from '../../../../server/gamenode/SocketCommands';
 import { InOrderStepMs } from '../../../../server/gamenode/SlowMode';
 import { DeckValidationFailureReason } from '../../../../server/utils/deck/DeckInterfaces';
+import { LLM_HEALTH_CHECK_INTERVAL_MS } from '../../../../server/utils/llm/LlmClient';
 import { twinSunsBestOfOne } from '../../../helpers/server/MatchConfigs';
 import { serverIntegration } from '../../../helpers/server/ServerIntegrationHelper';
 import type { ServerTestHarness } from '../../../helpers/server/ServerTestHarness';
@@ -663,7 +664,11 @@ describe('Bots', function () {
                 status: 200,
                 body: { choices: [{ message: { content: JSON.stringify({ understood: 'A line.', from: 'P1', to: 'P1', decision: 'talk', terms: [], reply }) } }] },
             });
-            const questions = (harness: ServerTestHarness) => harness.statsHttpClient.requestsTo('model.test').map(({ body }) => body);
+            const questions = (harness: ServerTestHarness) => harness.statsHttpClient.requestsTo('model.test/v1/chat/completions').map(({ body }) => body);
+
+            /** The model's server answers the health check, or doesn't */
+            const modelAnswers = (harness: ServerTestHarness, answers: boolean) =>
+                harness.statsHttpClient.setResponse('model.test/v1/models', answers ? { status: 200, body: { data: [{ id: 'some-model' }] } } : { networkError: true });
 
             it('are a Diplomat by name, the one the owner asks for, whose name no other bot takes', async function () {
                 const owner = await lobbyWithBotsAsync(contextRef.harness, 'rules');
@@ -695,6 +700,27 @@ describe('Bots', function () {
                 expect(botsIn(other).map((bot) => bot.username)).toContain('L3-37 (bot)');
             });
 
+            // L5: the model may be on a PC that comes and goes
+            it('are offered only while the model answers, and every lobby is told when that changes', async function () {
+                const harness = contextRef.harness;
+                const owner = await lobbyWithBotsAsync(harness, 'rules');
+                const other = await lobbyWithBotsAsync(harness);
+                expect(owner.lobbyState.diplomatAllowed).toBeTrue();
+
+                modelAnswers(harness, false);
+                await harness.clock.advanceAsync(LLM_HEALTH_CHECK_INTERVAL_MS);
+                expect([owner.lobbyState.diplomatAllowed, other.lobbyState.diplomatAllowed]).toEqual([false, false]);
+                await owner.addBotAsync('diplomat');
+                expect(owner.rejections).toEqual([{ command: LobbyCommand.AddBot, reason: CommandRejectionReason.NotAllowed }]);
+                expect(botsIn(owner).map((bot) => bot.botStrategy)).toEqual(['rules']);
+
+                modelAnswers(harness, true);
+                await harness.clock.advanceAsync(LLM_HEALTH_CHECK_INTERVAL_MS);
+                expect([owner.lobbyState.diplomatAllowed, other.lobbyState.diplomatAllowed]).toEqual([true, true]);
+                await owner.addBotAsync('diplomat', 'l337');
+                expect(botsIn(owner).map((bot) => bot.username)).toEqual(['4-LOM (bot)', 'L3-37 (bot)']);
+            });
+
             it('are only the Diplomats there are', async function () {
                 const owner = await lobbyWithBotsAsync(contextRef.harness);
                 await owner.addBotAsync('diplomat', 'c3po');
@@ -723,7 +749,8 @@ describe('Bots', function () {
 
             it('say nothing while the model is away, and play on', async function () {
                 const harness = contextRef.harness;
-                harness.statsHttpClient.setResponse('model.test', { networkError: true });
+                // the model went away after the Diplomat sat down: its server still answers the health check, but not questions
+                harness.statsHttpClient.setResponse('model.test/v1/chat/completions', { networkError: true });
                 const owner = await gameWithBotsForAsync(harness, { authenticated: true }, ['diplomat', 'rules']);
 
                 await owner.sendGameChatAsync('K-2SO, truce?');

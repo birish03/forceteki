@@ -58,6 +58,13 @@ services:
             SELF_HOSTED: "true"
             # "true" in .env lets the host of a private Twin Suns lobby fill its empty seats with bots
             BOTS_ENABLED: ${BOTS_ENABLED:-false}
+            # the Diplomats' language model, on a PC reached over Tailscale (HOSTING.md, "The Diplomats"): none unless the
+            # endpoint and the model are both set, and Diplomats are offered only while it answers
+            LLM_BOT_ENDPOINT: ${LLM_BOT_ENDPOINT:-}
+            LLM_BOT_MODEL: ${LLM_BOT_MODEL:-}
+            LLM_BOT_CONTEXT_TOKENS: ${LLM_BOT_CONTEXT_TOKENS:-}
+            LLM_BOT_REASONING_EFFORT: ${LLM_BOT_REASONING_EFFORT:-}
+            LLM_BOT_TIMEOUT_MS: ${LLM_BOT_TIMEOUT_MS:-}
             CLIENT_BASE_URL: https://${PLAY_HOST}
             ADDITIONAL_CORS_ORIGINS: https://${PLAY_HOST}
             NEXTAUTH_SECRET: ${NEXTAUTH_SECRET}
