@@ -16,6 +16,38 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-15 — Session 27: the first play test with notes, a fix from it, and the push
+
+The user played a game on the play test with the Note box, and the work of December 13–15 went to GitHub for the droplet.
+Details in `TRACK-B-BOTS.md` and `TRACK-L-LLM-BOTS.md`, top of each.
+
+### Done
+- **Krennic's plan, corrected by the user:** his When Deployed hit is huge with another high-power unit, so Claude's plan
+  deploys him at 7 or later, once a big unit can defeat a big enemy unit with it. A position spec: Hard does so with a
+  spent Devastator against Home One. With only a small unit to hit with it deploys him all the same (a TODO); the user
+  doesn't want time spent on the bot playing that deck.
+- **The user's notes:** four on what they resourced and why, three on bad bot moves. As it is, the bot would have
+  resourced Home One, the card they were saving, every time; reading the profiles agreed with them twice in four.
+  Better resourcing is for later (the user).
+- **Hard passes rather than use an ability the game says will do nothing** (the user's note: Anakin's and Padmé's
+  leader actions, used to no effect). It came from trying the answers Normal declines.
+- **Pushed** (the user's go-ahead): the engine's `claude/epic-heisenberg-46k1wm` and the client's
+  `diplomats-play-test`, for pull requests into `main`.
+
+### Checked
+- Self-play, the build before the fix and with it on the same 240 games: Hard won +0.6 ± 3.0 points a seat, and used no
+  leader action with no legal target (118 before).
+- Every CI gate on the pushed engine branch: lint, `validate-cards`, `validate-specs`, 11,966 specs and 9,972 with undo
+  (0 failures each), the 13 captures unchanged.
+
+### Next
+1. **The user:** merge both pull requests (engine, then client) and run `./deploy.sh` on the droplet. No new settings:
+   without a language model the droplet offers no Diplomat, and without `BOT_NOTES_DIR` no Note box.
+2. **Track L, L5** (taken off hold by the user, 2026-12-15): the Diplomat on the droplet, with the model on the PC
+   reached over Tailscale. Proposed: Tailscale's own Connect and Disconnect on the PC as the user's on/off switch, the
+   server offering a Diplomat only while the model answers, Tailscale's access rules letting the droplet reach only the
+   model's port, and the model shared with the tailnet alone. The user has yet to say whether that switch is enough.
+
 ## 2026-12-14 — Session 26: reading the cards, and the Note box (Track B, B6)
 
 The user changed direction: understanding the game comes before the Diplomats' voices. Track L's L5 is on hold (the user wants a
