@@ -43,7 +43,9 @@ const lobbyCommands: Record<LobbyCommand, CommandEntry> = {
             }
         },
     },
+    [LobbyCommand.HurryBot]: { coveredBy: 'Bots' },
     [LobbyCommand.MuteChat]: { coveredBy: 'ChatPermissions' },
+    [LobbyCommand.NoteMove]: { coveredBy: 'MoveNotes' },
     [LobbyCommand.ProceedToNextBo3Game]: {
         does: 'starts the next game of a set once both players have sent it',
         runAsync: async (harness) => {

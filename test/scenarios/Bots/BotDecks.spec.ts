@@ -1,4 +1,5 @@
 import { chooseBotDecklist, readyMadeBotDecks } from '../../../server/game/bots/BotDecks';
+import { playerDecks } from '../../../server/game/bots/PlayerDecks';
 import { CardPool, CardType, SwuGameFormat } from '../../../server/game/core/Constants';
 import { Randomness } from '../../../server/game/core/Randomness';
 import { Helpers } from '../../../server/game/core/utils/Helpers';
@@ -72,6 +73,22 @@ describe('Bot decks', function () {
         it('are the four 2026 Twin Suns precons: legal, 80 cards each, every card implemented', function () {
             expect(readyMadeBotDecks.map((decklist) => decklist.metadata.name)).toEqual(preconNames);
             for (const decklist of readyMadeBotDecks) {
+                expect(deckValidator.validateSwuDbDeck(structuredClone(decklist), twinSuns)).withContext(decklist.metadata.name)
+                    .toEqual({});
+                expect(decklist.deck.reduce((total, entry) => total + entry.count, 0)).withContext(decklist.metadata.name)
+                    .toBe(80);
+                expect(deckValidator.getUnimplementedCardsInDeck(decklist)).withContext(decklist.metadata.name)
+                    .toEqual([]);
+            }
+        });
+
+        it('and the decks of the group\'s players, for testing bots on other decks, are too', function () {
+            expect(playerDecks.length).toBe(3);
+            for (const decklist of playerDecks) {
+                // a lobby reads `TS26_18` as `TS26_018`, which swudb may send, but self-play takes the ids as they are
+                const cardIds = [decklist.leader, decklist.secondleader, decklist.base, ...decklist.deck].map((entry) => entry.id);
+                expect(cardIds.filter((id) => !(/^[A-Z0-9]+_\d{3}$/).test(id))).withContext(decklist.metadata.name)
+                    .toEqual([]);
                 expect(deckValidator.validateSwuDbDeck(structuredClone(decklist), twinSuns)).withContext(decklist.metadata.name)
                     .toEqual({});
                 expect(decklist.deck.reduce((total, entry) => total + entry.count, 0)).withContext(decklist.metadata.name)

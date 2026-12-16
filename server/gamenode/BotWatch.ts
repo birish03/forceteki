@@ -1,5 +1,9 @@
+import type { Diplomat } from '../game/bots/llm/Diplomat';
+import type { BotPersonaName } from '../game/bots/llm/Personas';
+import type { PlanStance } from '../game/bots/llm/Prompts';
 import { isBotStrategyName } from '../game/bots/strategies/BotStrategies';
 import type { BotStrategyName } from '../game/bots/strategies/BotStrategyName';
+import type { Game } from '../game/core/Game';
 import type { IBotThinkingBudget } from '../game/bots/strategies/IBotStrategy';
 import { parsePartialSettings } from './PartialSettings';
 
@@ -43,6 +47,67 @@ export interface IBotWatchSeat {
     /** The bot's own name (the game log names it by seat) */
     name: string;
     strategy: BotStrategyName;
+
+    /** What a Diplomat makes of the table (Track L): absent for any other bot, and for one with no model to ask */
+    diplomat?: IDiplomatWatch;
+}
+
+/** A Diplomat's plan, as its watcher reads it */
+export interface IDiplomatWatch {
+    persona: BotPersonaName;
+
+    /** Whether it is waiting for a new plan from its model */
+    planning: boolean;
+
+    /** Why its model gave no plan the last time it asked: null when it gave one */
+    failure: string | null;
+
+    /** The plan it plays by: null while it has none, and plays as Hard */
+    plan: IDiplomatPlanWatch | null;
+
+    /** The deals it has made that still hold, and those it has offered, in words */
+    deals: string[];
+}
+
+export interface IDiplomatPlanWatch {
+
+    /** The round and action of the table it was made for */
+    round: number;
+    action: number;
+    read: string;
+    players: { seatId: string; stance: PlanStance; why: string }[];
+
+    /** Cards by their names */
+    protect: string[];
+    focus: string[];
+    play: string[];
+    hold: string[];
+
+    /** Something it thought of saying: to one seat, or to the whole table (null) */
+    proposal: { seatId: string | null; say: string } | null;
+}
+
+/** A Diplomat as its watcher sees it, with players by seat and cards by name */
+export function diplomatWatch(diplomat: Diplomat, game: Game, seatOf: (playerId: string) => string): IDiplomatWatch {
+    const stance = diplomat.stance;
+    const names = (uuids: ReadonlySet<string>) => [...uuids].map((uuid) => game.findAnyCardInAnyList(uuid)?.title).filter((title) => title != null);
+    return {
+        persona: diplomat.persona.name,
+        planning: diplomat.isPlanning,
+        failure: diplomat.lastFailure ? `${diplomat.lastFailure.failure}: ${diplomat.lastFailure.detail}` : null,
+        plan: stance && {
+            round: stance.roundNumber,
+            action: stance.actionNumber,
+            read: stance.read,
+            players: [...stance.players].map(([playerId, towards]) => ({ seatId: seatOf(playerId), ...towards })),
+            protect: names(stance.protect),
+            focus: names(stance.focus),
+            play: names(stance.play),
+            hold: names(stance.hold),
+            proposal: stance.proposal && { seatId: stance.proposal.to && seatOf(stance.proposal.to), say: stance.proposal.say },
+        },
+        deals: diplomat.talk.dealsInWords,
+    };
 }
 
 /** What the watcher is told about the bots, in their `gamestate` as `botWatch` */

@@ -3,13 +3,15 @@
 //
 //   node scripts/bot-selfplay.js [--games 20] [--players 4] [--teams] [--seed base] [--max-answers 4000]
 //                                [--json out.json] [--game-timeout 120] [--parallel 1] [--strategies random]
-//                                [--no-rotate] [--fixed-order] [--replay <seed>] [--decks random|bot]
+//                                [--no-rotate] [--fixed-order] [--replay <seed>] [--decks random|bot|lists|fitted]
 //                                [--variants variants.json] [--logs <dir>] [--round-ends]
 //
 // --teams plays 2v2 Twin Suns (4 players): bot1 and bot3 against bot2 and bot4.
 //
 // --decks bot gives each bot the deck it would get in a lobby (a ready-made deck, or one built around its leaders), to
 // judge how well the bots play; the default, random, brings the most different cards into play, to find crashes.
+// --decks lists gives each seat one of the precons and the group's own decks (PlayerDecks.ts), and --decks fitted a deck
+// built around random leaders: decks the bots were not tuned for (B6).
 //
 // Each game's seed is `<seed>-<n>`; the same seed and strategies replay the same game exactly (decks, shuffles and the
 // bots' choices). Each game runs in its own process, so a game caught in an endless loop is stopped after
@@ -36,6 +38,15 @@
 // --variants names strategies with settings of their own, to compare them: a JSON file of
 // `{ "<name>": { "strategy": "hard", "maxTries": 40, "weights": { "handCard": 1 } } }`, whose names --strategies can
 // then use beside the strategies' own (a Hard bot's settings are its IHardStrategyOptions).
+//
+// The strategy `diplomat` (Track L) asks a language model for its plans: LLM_BOT_ENDPOINT and LLM_BOT_MODEL say where it
+// is, as for the server. The game waits for each plan, and games played at once share the model, so requests get 5 minutes
+// unless LLM_BOT_TIMEOUT_MS says otherwise. Besides Hard's settings a variant may have:
+// - "persona": k2so, ig88, l337, or "any" for one of them by the deal (the default);
+// - "planning": "round" (before its first action of each round, the default), "action" (before every action) or
+//   "never" (it asks no model, and plays as Hard but for its grudges);
+// - "stanceWeights": how far the plan leans it (IStanceWeights).
+// --json has each game's plans, and --logs writes them after the game's log.
 //
 // --logs writes each game's log to <dir>/<seed>-<strategies>.txt, to read what the bots did.
 //
@@ -75,6 +86,11 @@ const { createBotStrategy, isBotStrategyName } = require(path.join(buildRoot, 'g
 const { BotStrategyName } = require(path.join(buildRoot, 'game/bots/strategies/BotStrategyName'));
 const { LocalFolderCardDataGetter } = require(path.join(buildRoot, 'utils/cardData/LocalFolderCardDataGetter'));
 const { DeckValidator } = require(path.join(buildRoot, 'utils/deck/DeckValidator'));
+const { LlmClient, buildLlmClientConfigFromEnvironment } = require(path.join(buildRoot, 'utils/llm/LlmClient'));
+const { RealHttpClient } = require(path.join(buildRoot, 'utils/RealHttpClient'));
+const { RealScheduler } = require(path.join(buildRoot, 'utils/RealScheduler'));
+const { allBotPersonas, getBotPersona, isBotPersonaName } = require(path.join(buildRoot, 'game/bots/llm/Personas'));
+const { SelfPlayDiplomat, SelfPlayPlanning } = require(path.join(buildRoot, 'game/bots/llm/SelfPlayDiplomat'));
 
 // the engine logs every handled error; the report below already lists them
 process.env.ENVIRONMENT = process.env.ENVIRONMENT ?? 'development';
@@ -98,23 +114,55 @@ function loadVariants() {
 
 const variants = loadVariants();
 
+/** The strategy a name stands for: its own, or its variant's */
+const strategyOf = (name) => variants[name]?.strategy ?? name;
+
+/** The language model the Diplomats in this process ask, made when the first is */
+let llmClient = null;
+function getLlmClient() {
+    if (!llmClient) {
+        const config = buildLlmClientConfigFromEnvironment({ LLM_BOT_TIMEOUT_MS: '300000', ...process.env });
+        if (!config) {
+            throw new Error('A diplomat needs a model: set LLM_BOT_ENDPOINT and LLM_BOT_MODEL');
+        }
+        llmClient = new LlmClient(config, new RealHttpClient(), new RealScheduler());
+    }
+    return llmClient;
+}
+
+/** Where a Diplomat's plans come from, for one seat of the game with this seed */
+function createStanceSource(name, gameSeed) {
+    const { persona = 'any', planning = SelfPlayPlanning.Round } = variants[name] ?? {};
+    if (persona !== 'any' && !isBotPersonaName(persona)) {
+        throw new Error(`Unknown persona '${persona}'`);
+    }
+    if (!Object.values(SelfPlayPlanning).includes(planning)) {
+        throw new Error(`"planning" is one of ${Object.values(SelfPlayPlanning).join(', ')}, not '${planning}'`);
+    }
+    // by the deal's number, so that a persona plays its deal from every seat; and another one only every few deals, as the
+    // seating order changes with each: changing together, each persona would always have the same neighbours
+    const deal = Math.max(Number(gameSeed.match(/(\d+)$/)?.[1] ?? 1), 1);
+    const turn = Math.floor((deal - 1) / allBotPersonas.length);
+    const chosen = persona === 'any' ? allBotPersonas[turn % allBotPersonas.length] : getBotPersona(persona);
+    const client = planning === SelfPlayPlanning.Never ? null : getLlmClient();
+    return new SelfPlayDiplomat(chosen, client, new RealScheduler(), planning);
+}
+
 /** How long a game may take before it's taken to be stuck in a loop: much longer with a Hard bot, which thinks */
 function gameTimeoutSecondsFor(lineup) {
     if (gameTimeoutOption !== null) {
         return Number(gameTimeoutOption);
     }
-    const thinks = lineup.some((name) => (variants[name]?.strategy ?? name) === BotStrategyName.Hard);
-    return thinks ? 1800 : 120;
+    if (lineup.some((name) => strategyOf(name) === BotStrategyName.Diplomat)) {
+        return 7200;
+    }
+    return lineup.some((name) => strategyOf(name) === BotStrategyName.Hard) ? 1800 : 120;
 }
 
-/** A new strategy for a seat, by a strategy's name or a variant's */
-function createStrategy(name) {
-    const variant = variants[name];
-    if (!variant) {
-        return createBotStrategy(name);
-    }
-    const { strategy, ...options } = variant;
-    return createBotStrategy(strategy, options);
+/** A new strategy for a seat, by a strategy's name or a variant's. A Diplomat's plans come from `stanceSource`. */
+function createStrategy(name, stanceSource) {
+    const { strategy, ...options } = variants[name] ?? { strategy: name };
+    return createBotStrategy(strategy, options, stanceSource);
 }
 
 /** Each seat's strategy, in seat order */
@@ -205,6 +253,7 @@ function playInOwnProcessAsync(seed, lineup) {
                 decisionTimes: [],
                 firstPlayer: null,
                 finalBases: [],
+                plans: [],
                 errors: [{ message: hung ? `no result after ${timeoutSeconds}s: an endless loop?` : `the game's process failed: ${stderr.split('\n').filter((l) => l.trim())
                     .slice(-3)
                     .join(' / ')}`, answerIndex: 0, recentAnswers: [] }],
@@ -282,6 +331,21 @@ function summariseStandings(results) {
     return [...byStrategy.values()].map((entry) => ({ ...entry, mean: entry.total / entry.seats }));
 }
 
+/** The Diplomats' plans in a game, as text */
+function describePlans(plans) {
+    return plans.flatMap(({ seat, persona, stats }) => [
+        '',
+        `${seat} (${persona}): ${stats.plans} plans, ${stats.failures.length} failed, ${(stats.planningMs / 1000).toFixed(1)}s`,
+        ...stats.failures.map((failure) => `  failed: ${failure}`),
+        ...stats.stances.map((stance) => `  round ${stance.roundNumber}, action ${stance.actionNumber}: ${stance.read} ${stance.players.map(([id, { stance: towards, why }]) => `[${id} ${towards}: ${why}]`).join(' ')}`),
+    ]);
+}
+
+/** A stalled game's last answers, to show what went round in circles: none for a game that didn't stall */
+function describeLastAnswers(lastAnswers) {
+    return lastAnswers ? ['', 'The last answers before it stalled:', ...lastAnswers.map((answer) => `  ${answer}`)] : [];
+}
+
 /** Writes a game's log, headed by who played what and how it ended */
 function writeGameLog(result, lineup, gameLog) {
     fs.mkdirSync(logDir, { recursive: true });
@@ -291,7 +355,12 @@ function writeGameLog(result, lineup, gameLog) {
         `${result.outcome}, round ${result.rounds}. Winners: ${result.winners.join(', ') || 'none'}. Bases: ${result.finalBases.map((base, seat) => `bot${seat + 1} ${base.hp}/${base.maxHp}${base.eliminated ? ' (out)' : ''}`).join(', ')}`,
         '',
     ];
-    fs.writeFileSync(path.join(logDir, `${result.seed}-${lineup.join('-')}.txt`), header.concat(gameLog).join('\n') + '\n');
+    fs.writeFileSync(path.join(logDir, `${result.seed}-${lineup.join('-')}.txt`), header.concat(gameLog, describeLastAnswers(result.lastAnswers), describePlans(result.plans)).join('\n') + '\n');
+}
+
+/** A stance with its maps and sets as arrays, which JSON can write */
+function stanceAsJson(stance) {
+    return Object.fromEntries(Object.entries(stance).map(([key, value]) => [key, value instanceof Map || value instanceof Set ? [...value] : value]));
 }
 
 /** Each strategy's decisions and the time they took, over every game (whether or not it ended) */
@@ -328,14 +397,18 @@ function summariseDecisionTimes(results) {
     if (playOneSeed) {
         const cardDataGetter = await LocalFolderCardDataGetter.createAsync(path.join(__dirname, '../test/json'), false);
         const deckValidator = await DeckValidator.createAsync(cardDataGetter);
+        const stanceSources = lineup.map((name) => (strategyOf(name) === BotStrategyName.Diplomat ? createStanceSource(name, playOneSeed) : null));
         const result = await runSelfPlayGameAsync({
             cardDataGetter, deckValidator, seed: playOneSeed, playerCount, teams, maxAnswers, decks,
-            strategies: lineup.map(createStrategy),
+            strategies: lineup.map((name, seat) => createStrategy(name, stanceSources[seat])),
             keepGameLog: !!logDir,
             recordRoundEnds,
         });
         // a variant is reported by its own name, not its strategy's
         result.strategies = lineup;
+        result.plans = stanceSources.flatMap((source, seat) => (source
+            ? [{ seat: `bot${seat + 1}`, persona: source.persona.name, stats: { ...source.stats, stances: source.stats.stances.map(stanceAsJson) } }]
+            : []));
         const { gameLog, ...reported } = result;
         if (logDir) {
             writeGameLog(result, lineup, gameLog);
@@ -410,6 +483,12 @@ function summariseDecisionTimes(results) {
         const describe = (entries) => entries.map((entry, index) => `${index + 1}: ${entry.wins.toFixed(1)}/${entry.games}`).join(', ');
         console.log(`Wins by seat: ${describe(seats.bySeat)}`);
         console.log(`Wins by place in the first round's turn order (1 had the initiative): ${describe(seats.byTurnPlace)}`);
+    }
+
+    const planStats = results.flatMap((result) => result.plans ?? []).map((plan) => plan.stats);
+    if (planStats.length > 0) {
+        const sum = (key) => planStats.reduce((total, stats) => total + stats[key], 0);
+        console.log(`Plans: ${sum('plans')} asked for, ${planStats.reduce((total, stats) => total + stats.failures.length, 0)} failed, ${(sum('planningMs') / Math.max(1, sum('plans')) / 1000).toFixed(1)}s each, the wait for other games' plans included (a Diplomat's times below count it)`);
     }
 
     const decisionTimes = summariseDecisionTimes(results);

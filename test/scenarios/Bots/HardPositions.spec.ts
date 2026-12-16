@@ -168,6 +168,26 @@ describe('Bot test positions', function () {
             expect(context.p1Leader.isDeployableLeader() && context.p1Leader.deployed).toBeTrue();
         });
 
+        // Normal uses the action too, but any counter would be worth more to Hard than that alone
+        it('uses its leader\'s action before it claims a counter, while there are enough left to claim', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { leader: 'count-dooku#offering-aid', base: { card: 'dagobah-swamp', damage: 5 }, resources: 0 },
+                player2: { groundArena: ['wampa'], base: { card: 'dagobah-swamp', damage: 3 } },
+                player3: { groundArena: ['atst'], base: { card: 'dagobah-swamp', damage: 8 } },
+                player4: { groundArena: ['battlefield-marine'], base: { card: 'dagobah-swamp', damage: 2 }, hasInitiative: true },
+            });
+            const { context } = contextRef;
+            context.player4.clickCard(context.battlefieldMarine);
+            context.player4.clickCard(context.p3Base);
+
+            takeAction(botFor(context.player1.player.id));
+
+            expect(context.p1Leader.exhausted).toBeTrue();
+            expect(context.player1.findCardsByName('battle-droid').length).toBe(1);
+            context.ignoreUnresolvedActionPhasePrompts = true;
+        });
+
         it('with no unit in play, plays its unit before the upgrade that needs one', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',
@@ -244,6 +264,39 @@ describe('Bot test positions', function () {
             takeAction(botFor(context.player1.player.id));
 
             expect(context.repair).toBeInZone('hand');
+        });
+
+        // The user's play test (2026-12-15): Hard tried the answer Normal declines at the game's "will have no effect"
+        // prompt, scored it level with passing, and used both leader actions to no effect
+        it('passes rather than use leader actions the game says will have no effect', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    leader: 'anakin-skywalker#protect-her-at-all-costs',
+                    secondLeader: 'padme-amidala#follow-my-lead',
+                    groundArena: [{ card: '501st-veteran', exhausted: true }],
+                    hand: ['relief-frigate'],
+                    resources: 1,
+                },
+                player2: { groundArena: ['wampa'], hasInitiative: true },
+                player3: { groundArena: ['battlefield-marine'] },
+                player4: { spaceArena: ['tieln-fighter'], hand: ['atst'] },
+            });
+            const { context } = contextRef;
+
+            // every counter is claimed: what is left to player1 is passing, or Anakin's and Padmé's actions, which need two
+            // friendly units that entered play this phase
+            context.player2.claimInitiative();
+            context.player3.clickPrompt('Claim Blast');
+            context.player4.clickPrompt('Claim Plan');
+            context.player4.clickCard(context.atst);
+
+            const bot = botFor(context.player1.player.id);
+            const choice = bot.decide();
+
+            expect(choice.label).toBe('Pass');
+            expect(context.p1Leader.exhausted).toBeFalse();
+            expect(context.padmeAmidala.exhausted).toBeFalse();
         });
     });
 });

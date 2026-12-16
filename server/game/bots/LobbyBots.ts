@@ -1,16 +1,26 @@
 import type { Game } from '../core/Game';
 import { GameCommand } from '../../gamenode/SocketCommands';
 import type { IScheduledTask, IScheduler } from '../../utils/IScheduler';
+import type { ILlmClient } from '../../utils/llm/LlmClient';
 import type { IBotCommand, RandomSource } from './BotChoices';
 import { BotPlayer } from './BotPlayer';
+import { DeedLog } from './Deeds';
+import type { ISpeaker } from './llm/ChatLines';
+import { addresseeOf, callNames, playersNamedIn } from './llm/ChatLines';
+import { Diplomat } from './llm/Diplomat';
+import type { BotPersonaName } from './llm/Personas';
+import { getBotPersona } from './llm/Personas';
 import { createBotStrategy } from './strategies/BotStrategies';
-import type { BotStrategyName } from './strategies/BotStrategyName';
+import { BotStrategyName } from './strategies/BotStrategyName';
 import type { IBotStrategy, IBotThinking, IBotThinkingBudget } from './strategies/IBotStrategy';
 
 /** A seat a bot plays in a lobby's game (roadmap Track B, B3) */
 export interface ILobbyBotSeat {
     playerId: string;
     strategy: BotStrategyName;
+
+    /** Who a Diplomat is (Track L): it needs one to plan, and plays as Hard without */
+    persona?: BotPersonaName;
 }
 
 /** What the driver needs from the lobby */
@@ -24,6 +34,18 @@ export interface ILobbyBotHandlers {
 
     /** Called when a bot starts thinking about a move and when it stops ({@link LobbyBotDriver.thinkingPlayerId}) */
     onThinkingChanged?(): void;
+
+    /**
+     * Called when a Diplomat starts asking its model for a plan, gets one, or fails to, and when its deals change
+     * ({@link LobbyBotDriver.diplomats})
+     */
+    onPlanChanged?(diplomat: Diplomat): void;
+
+    /** Sends a bot's line to the table's chat (Track L, L4): without it, the bots keep silent */
+    say?(playerId: string, text: string): void;
+
+    /** Called when a bot starts or stops writing a line */
+    onTypingChanged?(playerId: string, isTyping: boolean): void;
 
     /**
      * Called just before a bot's move is applied. The function it returns is called once the move has been applied, and
@@ -41,7 +63,10 @@ export interface ILobbyBotDriverOptions {
     errorMetadata?: Record<string, unknown>;
 
     /** Makes each seat's strategy from its name (default {@link createBotStrategy}); a spec may play one of its own */
-    createStrategy?: (name: BotStrategyName) => IBotStrategy;
+    createStrategy?: typeof createBotStrategy;
+
+    /** The language model the Diplomats ask (Track L): without one they play as Hard */
+    llmClient?: ILlmClient | null;
 }
 
 /** The names bots get in a lobby, in order: the first one not taken. Each has " (bot)" after it, so nobody mistakes one for a person. */
@@ -52,6 +77,11 @@ export function nextBotName(takenNames: readonly string[]): string {
     const taken = new Set(takenNames.map((name) => name.toLowerCase()));
     const name = botNames.map((droid) => `${droid} (bot)`).find((candidate) => !taken.has(candidate.toLowerCase()));
     return name ?? `Bot ${takenNames.length + 1} (bot)`;
+}
+
+/** The name of a Diplomat with this persona (Track L): its droid's own */
+export function personaBotName(persona: BotPersonaName): string {
+    return `${getBotPersona(persona).droidName} (bot)`;
 }
 
 /**
@@ -66,12 +96,27 @@ export class LobbyBotDriver {
     /** How long a bot waits before each move, so that its moves can be followed at the table */
     public static readonly MoveDelayMs = 800;
 
+    /** For so long after a bot has said something to a person, a line of theirs that names nobody goes to that bot */
+    public static readonly ConversationMs = 90_000;
+
     /** Answers to one prompt after which a bot gives up and concedes (the self-play runs never needed more than a few) */
     public static readonly MaxAnswersToOnePrompt = 60;
 
     private readonly game: Game;
     private readonly bots: BotPlayer[];
     private readonly strategies: IBotStrategy[];
+
+    /** The model's side of each Diplomat seat that has a model to ask (Track L) */
+    public readonly diplomats: readonly Diplomat[];
+
+    /** What the players do to each other, for the Diplomats' deals and grudges: null without any */
+    private readonly deeds: DeedLog | null;
+
+    /** Which Diplomat last talked to each person, by the person's id, and when */
+    private readonly conversations = new Map<string, { diplomat: Diplomat; at: number }>();
+
+    /** Whose turn it is to hear the next line said to nobody in particular */
+    private nextListener = 0;
     private readonly scheduler: IScheduler;
     private readonly handlers: ILobbyBotHandlers;
     private readonly errorMetadata: Record<string, unknown>;
@@ -106,6 +151,9 @@ export class LobbyBotDriver {
     /** The bot whose move is being decided, set once it starts thinking */
     private deciding: string | null = null;
 
+    /** The bot a player asked to move now ({@link hurry}), until it has decided */
+    private hurriedPlayerId: string | null = null;
+
     public constructor(
         game: Game,
         seats: readonly ILobbyBotSeat[],
@@ -116,11 +164,71 @@ export class LobbyBotDriver {
         const createStrategy = options.createStrategy ?? createBotStrategy;
         const random = options.random ?? Math.random;
         this.game = game;
-        this.strategies = seats.map((seat) => createStrategy(seat.strategy));
-        this.bots = seats.map((seat, index) => new BotPlayer(game, seat.playerId, this.strategies[index], random));
         this.scheduler = scheduler;
         this.handlers = handlers;
         this.errorMetadata = options.errorMetadata ?? {};
+        const people = game.getPlayers().map((player) => player.id)
+            .filter((playerId) => !seats.some((seat) => seat.playerId === playerId));
+        const talkers = options.llmClient ? seats.filter((seat) => seat.strategy === BotStrategyName.Diplomat && seat.persona) : [];
+        this.deeds = talkers.length > 0 ? new DeedLog(game) : null;
+        this.diplomats = talkers.map((seat) => this.createDiplomat(seat, options.llmClient, people, random));
+        this.strategies = seats.map((seat) => createStrategy(seat.strategy, {}, this.diplomats.find((diplomat) => diplomat.playerId === seat.playerId) ?? null));
+        this.bots = seats.map((seat, index) => new BotPlayer(game, seat.playerId, this.strategies[index], random));
+    }
+
+    private createDiplomat(seat: ILobbyBotSeat, llmClient: ILlmClient, people: readonly string[], random: RandomSource): Diplomat {
+        const diplomat: Diplomat = new Diplomat(this.game, seat.playerId, getBotPersona(seat.persona), llmClient, this.scheduler, {
+            onChanged: () => this.handlers.onPlanChanged?.(diplomat),
+            onError: (error) => this.handlers.onError(error),
+            onTypingChanged: (isTyping) => this.handlers.onTypingChanged?.(seat.playerId, isTyping),
+            ...(this.handlers.say && {
+                say: (text: string, to: string | null) => {
+                    if (to) {
+                        this.conversations.set(to, { diplomat, at: this.scheduler.now() });
+                    }
+                    this.handlers.say(seat.playerId, text);
+                },
+            }),
+        }, { errorMetadata: this.errorMetadata, deeds: this.deeds, people, random });
+        return diplomat;
+    }
+
+    /**
+     * Called with each line a player says in the table's chat, once it is there: the Diplomat it is to may answer. One to
+     * someone else, or to the table, goes to the Diplomats it names. One to nobody in particular that names none goes to
+     * whichever talked to them last, if that was just now, or else to one of them in turn.
+     */
+    public onChatLine(from: string, text: string): void {
+        const isPerson = this.game.getPlayers().some((player) => player.id === from) && !this.bots.some((bot) => bot.playerId === from);
+        if (this.disposed || this.diplomats.length === 0 || !isPerson) {
+            return;
+        }
+
+        const speakers: ISpeaker[] = this.game.getPlayers().filter((player) => player.id !== from)
+            .map((player) => this.diplomatOf(player.id)?.talk.speaker ?? { playerId: player.id, names: callNames(player) });
+        const to = addresseeOf(text, speakers);
+        if (this.diplomatOf(to)) {
+            this.diplomatOf(to).hear({ from, text, to });
+            return;
+        }
+        const named = playersNamedIn(text, speakers).map(({ playerId }) => this.diplomatOf(playerId))
+            .filter((diplomat) => !!diplomat);
+        if (to || named.length > 0) {
+            named.forEach((diplomat) => diplomat.hear({ from, text, to }));
+            return;
+        }
+
+        const conversation = this.conversations.get(from);
+        if (conversation && this.scheduler.now() - conversation.at < LobbyBotDriver.ConversationMs) {
+            conversation.diplomat.hear({ from, text, to: null, mayBeReply: true });
+            return;
+        }
+        this.diplomats[this.nextListener % this.diplomats.length].hear({ from, text, to: null });
+        this.nextListener++;
+    }
+
+    private diplomatOf(playerId: string): Diplomat | undefined {
+        return this.diplomats.find((diplomat) => diplomat.playerId === playerId);
     }
 
     /** Called whenever the lobby has sent a new game state: a bot moves after {@link MoveDelayMs} if one has something to do */
@@ -128,6 +236,10 @@ export class LobbyBotDriver {
         // what the last move did lengthens only the wait for the move after it
         const extraDelayMs = this.extraDelayMs;
         this.extraDelayMs = 0;
+        if (!this.disposed) {
+            // each asks its model in the background, whatever the bots' moves are doing: no move waits for a plan
+            this.diplomats.forEach((diplomat) => diplomat.onStateChanged());
+        }
         if (this.thinking) {
             this.stateChangedWhileThinking = true;
             return;
@@ -150,6 +262,18 @@ export class LobbyBotDriver {
     /** The bot thinking about its move now (Hard), if any */
     public get thinkingPlayerId(): string | null {
         return this._thinkingPlayerId;
+    }
+
+    /**
+     * A player asked the bot thinking about its move ({@link thinkingPlayerId}) to move now: it stops thinking at its next
+     * slice and plays the best it has found. Returns whether a bot was thinking.
+     */
+    public hurry(): boolean {
+        if (this._thinkingPlayerId == null || this.disposed) {
+            return false;
+        }
+        this.hurriedPlayerId = this._thinkingPlayerId;
+        return true;
     }
 
     /** How long a bot waits before each move, in milliseconds (default {@link MoveDelayMs}) */
@@ -223,6 +347,8 @@ export class LobbyBotDriver {
     /** Stops the driver: nothing it scheduled runs afterwards */
     public dispose(): void {
         this.disposed = true;
+        this.diplomats.forEach((diplomat) => diplomat.dispose());
+        this.deeds?.dispose();
         this.task?.cancel();
         this.task = undefined;
         // a bot in the middle of thinking stops there
@@ -268,6 +394,7 @@ export class LobbyBotDriver {
         } finally {
             this.thinking = false;
             this.deciding = null;
+            this.hurriedPlayerId = null;
             if (this._thinkingPlayerId) {
                 this._thinkingPlayerId = null;
                 this.handlers.onThinkingChanged?.();
@@ -304,6 +431,7 @@ export class LobbyBotDriver {
             this.nextSlice = { task, resume: resolve };
         }),
         now: () => this.scheduler.now(),
+        hurried: () => this.hurriedPlayerId != null && this.hurriedPlayerId === this.deciding,
     };
 
     /** The bot's next message, or null when it has nothing to answer (or the game moved on while it thought) */

@@ -16,6 +16,286 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-15 — Session 27: the first play test with notes, a fix from it, and the push
+
+The user played a game on the play test with the Note box, and the work of December 13–15 went to GitHub for the droplet.
+Details in `TRACK-B-BOTS.md` and `TRACK-L-LLM-BOTS.md`, top of each.
+
+### Done
+- **Krennic's plan, corrected by the user:** his When Deployed hit is huge with another high-power unit, so Claude's plan
+  deploys him at 7 or later, once a big unit can defeat a big enemy unit with it. A position spec: Hard does so with a
+  spent Devastator against Home One. With only a small unit to hit with it deploys him all the same (a TODO); the user
+  doesn't want time spent on the bot playing that deck.
+- **The user's notes:** four on what they resourced and why, three on bad bot moves. As it is, the bot would have
+  resourced Home One, the card they were saving, every time; reading the profiles agreed with them twice in four.
+  Better resourcing is for later (the user).
+- **Hard passes rather than use an ability the game says will do nothing** (the user's note: Anakin's and Padmé's
+  leader actions, used to no effect). It came from trying the answers Normal declines.
+- **Pushed** (the user's go-ahead): the engine's `claude/epic-heisenberg-46k1wm` and the client's
+  `diplomats-play-test`, for pull requests into `main`.
+
+### Checked
+- Self-play, the build before the fix and with it on the same 240 games: Hard won +0.6 ± 3.0 points a seat, and used no
+  leader action with no legal target (118 before).
+- Every CI gate on the pushed engine branch: lint, `validate-cards`, `validate-specs`, 11,966 specs and 9,972 with undo
+  (0 failures each), the 13 captures unchanged.
+
+### Next
+1. **The user:** merge both pull requests (engine, then client) and run `./deploy.sh` on the droplet. No new settings:
+   without a language model the droplet offers no Diplomat, and without `BOT_NOTES_DIR` no Note box.
+2. **Track L, L5** (taken off hold by the user, 2026-12-15): the Diplomat on the droplet, with the model on the PC
+   reached over Tailscale. Proposed: Tailscale's own Connect and Disconnect on the PC as the user's on/off switch, the
+   server offering a Diplomat only while the model answers, Tailscale's access rules letting the droplet reach only the
+   model's port, and the model shared with the tailnet alone. The user has yet to say whether that switch is enough.
+
+## 2026-12-14 — Session 26: reading the cards, and the Note box (Track B, B6)
+
+The user changed direction: understanding the game comes before the Diplomats' voices. Track L's L5 is on hold (the user wants a
+way to control when the droplet can reach the PC first). The plan is `ROADMAP.md`, B6; the log is `TRACK-B-BOTS.md`, top.
+
+### Done
+- **Every card read once by the local model** into a short profile: how dangerous its lasting abilities are, how keen to kill it,
+  how much it is worth keeping, when to play it, its roles, and why in a line. 2,113 cards, saved in the repo
+  (`server/game/bots/cardSense/CardProfileData.ts`), so the droplet's bots use them without the PC. People's corrections go in
+  `CardProfileCorrections.ts` (the first: Galen Erso).
+- **Hard can read them** (off by default until measured): a unit is worth its stats plus its threat, on both sides; a card in hand
+  is worth its keep value; Normal resources the cards less worth keeping first.
+- **The Note box** on the play test: "My move" saves why the player is about to move, and the moves they make next; "Bad bot move"
+  saves what a bot should have done, with the bots' last six moves. Each note has the board from the player's seat and their
+  choices, and is saved in `play-test/notes/<day>/` on the user's PC, with a readable list in `notes.md`.
+- **Move now:** while a bot thinks, every player sees "<bot> is thinking… Move now" at the top; a click has it play the best
+  move it has found so far.
+- **A mulligan that reads the cards** (off until measured): only the cards meant to be played early count as early plays.
+- **Hard defeats its own units when that pays** (on by default): it never used an action whose cost is a friendly unit, as
+  Director Krennic's, because its Normal refused to pay it while Hard tried the action out. Now Hard tries what Normal
+  refused. Reading the cards, it also no longer expects an opponent to attack a unit nobody should defeat (K-2SO), and it
+  sends a unit through Saw Gerrera's action when the extra damage defeats a unit worth it.
+- **The user's decks as test positions** (`PlayerDeckPositions.spec.ts`): the plays the user describes for each.
+- **The group's three decks** in the repo (`PlayerDecks.ts`), with how each is played, and self-play with them
+  (`--decks lists`), or with decks built around random leaders (`--decks fitted`).
+- **A plan for each of the seven decks, written by Claude** (`cardSense/DeckPlanData.ts`, the user's idea): how the deck
+  wins, each leader's use and when to deploy it, the cards to play early, to keep and to resource first, combos, the units
+  worth defeating on purpose, and what it fears. A draft for the group to correct; each deck's plan is shown beside the
+  local model's in `llm-bakeoff/b6/deck-plans-v2/<deck>.compare.md` (the index: `llm-bakeoff/b6/PLANS-REVIEW.md`). Hard can resource and keep its opening hand by it (off
+  until measured).
+- **The local model's plans graded against Claude's**, and its instructions made better (a leader deploys for free and
+  comes back when defeated; Plot and Smuggle cards go to the resources): from 29% to 42% of the same cards to resource
+  first, 11 to 7 contradictions. Not good enough yet for a random decklist to get a plan.
+- **Bots never go round in circles:** 44 of 960 self-play games on decks built around random leaders never ended, a bot
+  giving the same answers over and over with nothing happening. A bot now doesn't give an answer again where it is if
+  nothing has happened since it gave it there (every strategy, `BotPlayer`). The five deals replayed all end.
+
+### Found
+- swudb sent one card of the Andor deck as `TS26_18`; a lobby reads it, self-play didn't. Fixed in the list, and the spec checks ids.
+- **The Pilots were read without their Pilot text** (32 cards, read as plain units), and the model rated 74 units "avoid
+  defeating" for any When Defeated, Executor among them, and backwards for the Bounty units and Wartime Profiteer, whose
+  deaths help whoever defeats them. Fixed in the prompt and read again; 27 corrections by hand for what it still got wrong.
+- A self-play lineup can't name a variant "hard" (a strategy's own name); caught by a logged game before the long run.
+
+### Checked
+- Every CI gate, on 2026-12-15 at 08:20, with the fix for going round in circles: lint, `validate-cards`,
+  `validate-specs`, 11,964 specs (0 failures), 9,970 with undo (0 failures), the 13 captures unchanged.
+- Self-play, in `TRACK-B-BOTS.md`, "B6": the card weights, the deck plans and the cards read again, more tries, the
+  mulligan, the declined answers, and more thinking time. Nothing tried is stronger beyond the noise. Valuing units by
+  their threat leans weaker, and the profiles of the first reading were weaker (its many "avoid" ratings, likely).
+  Trying the answers Normal declines is no weaker, and stays on. Every other new option is off. 100 tries rather than
+  40 won no more over three runs (+0.7 ± 2.5), so the default stays at 40.
+
+### Next
+- The user reads the seven plans (`llm-bakeoff/b6/PLANS-REVIEW.md` on the PC) and corrects them, especially the four
+  deploy points that differ from the leaders' costs.
+- Notes from the play test, with the Note box, to measure how often Hard plays as the user would.
+- Krennic on a spent Battle Droid (Hard values the 1/1 above the Credit).
+
+## 2026-12-13 — Session 25: the user's three games, and promises kept (Track L and Track B)
+
+On the user's desktop: one game against each Diplomat, at the 16k context. What was said, what was found and the numbers are in
+`TRACK-L-LLM-BOTS.md`, top of the log; Hard's part is in `TRACK-B-BOTS.md`.
+
+### Done
+- **A bot's promised gift reaches the player it was promised to.** IG-88 kept agreeing to give the user a Battle Droid with Count
+  Dooku's action and never did: the action always went to the weakest opponent, so no move of its kept the deal.
+- **A bot that breaks its word says so**, in its own voice and at once.
+- **What a bot says is what it writes down:** a gift asked for or promised in a line has to be in the terms, and haggling that names
+  both sides is sent as an offer.
+- **Players are called by their names.** L3-37 called the user "Director" after their leader, Director Krennic. She is also warmer.
+- **Hard, and so every Diplomat, uses its leader's action more** before it claims a counter: Count Dooku's in 38% of the rounds it could, from
+  16%. It wins no less for it.
+
+### Found
+- **Hard, and so every Diplomat, claimed a counter rather than use its leader's action first:** Dooku's in 18% of the rounds it could,
+  against Normal's 98%.
+
+### Checked
+- Hard's new weights against the old in 960 games: won 26.3% to 24.0% (+2.3 ± 4.2), eliminated 30% to 33% (−3.8 ± 4.0).
+- **A Diplomat plays level with Hard** on this version, which was the last part of L4b's gate: won 28.7% to 32.0% of 412 games (−3.3 ± 6.9).
+  K-2SO did worst of the three, but always sat right after Hard, a poor seat. A run of K-2SO alone, in every seating order, will tell.
+- The user's chat with IG-88, replayed with the real model: the droid came in 11 of 11 deals, against 3 of 7 before.
+- Every spec (11,931), and the game specs again with undo (9,944): 0 failures. `capture-states --check`, `validate-specs`, `validate-cards` and eslint pass.
+
+### Next
+1. **Another play test** of the user's, then the one with people (L4's gate).
+2. **Track L, L5:** hide the Diplomats while the model doesn't answer, and the droplet reaching the PC.
+3. Set aside by the user for now: the leader combo of Aggressive Negotiations. The voices may get lines from the films later.
+4. The group plays with the slow mode on (session 18's Next) and tries session 19's fixes.
+
+---
+
+## 2026-12-13 — Session 24: one Diplomat, one running conversation (Track L, L4b), and Credits last
+
+On the user's desktop, after the first play test. The numbers are in `TRACK-L-LLM-BOTS.md`, top of the log.
+
+### Done
+- **K-2SO's offers are put right.** A Diplomat asks only for a gift the other player has a card on the table for, speaks of danger only
+  when the engine sees it, and never names a card of its own deck that nobody has seen.
+- **One Diplomat at a time** for each server, and the client's menu hides the three while one is seated.
+- **The model gets updates instead of the whole table**, adjusts its plan after each action, and plans the next round during the
+  regroup phase.
+- **Bots keep their Credits** until resources can't pay (`ROADMAP.md`, B4.6).
+
+### Found
+- **The model follows the board better from updates** than by rereading it: the whole board right in 52 of 69 quizzes, against 40.
+- **The time gained needs a longer context.** At Ollama's 8k a person waits about 4 s for an answer, as before; at 16k about 2 s, for
+  160 MB more graphics memory and some 3 to 4 GB more system memory (11 to 14 GB in all).
+- **Bots that save their Credits win more:** 30.0% to 20.0% in 120 games with the Credit counter (± 8.3 points).
+
+### Checked
+- Every spec (11,880), 0 failures; `capture-states --check`, `validate-specs`, `validate-cards` and eslint. Eight full games with
+  Gemma at real speed: no errors, and no request to the model failed.
+
+### Next
+1. **Ollama's context to 16k** (the user's setting), then another play test. After that the one with people (L4's gate).
+2. **Self-play of a Diplomat against Hard** on this version: the last part of L4b's gate.
+3. **Track L, L5:** hide the Diplomats while the model doesn't answer, and the droplet reaching the PC.
+4. Set aside by the user for now: the leader combo of Aggressive Negotiations. The voices may get lines from the films later.
+5. The group plays with the slow mode on (session 18's Next) and tries session 19's fixes.
+
+---
+
+## 2026-12-13 — Session 23: LLM bots, table talk (Track L, L4)
+
+On the user's desktop. The design, the gate and what went wrong on the way are in `TRACK-L-LLM-BOTS.md`.
+
+### Done
+- **The Diplomats talk and make deals.** They answer people by name, accept or haggle, make offers of their own, speak up when
+  someone breaks a deal or wipes their board, and end a line with the deal they wrote down.
+- **The engine holds them to it:** K-2SO never breaks a deal, IG-88 only for the win or a big gain, L3-37 only with the leader.
+- **The user's examples work:** gifts (a Credit, a Shield, Count Dooku's droid), "if I shield you, will you kill it?", the
+  biggest threat on the table, and grudges for a board wipe.
+- **The lobby takes a Diplomat** (`addBot diplomat k2so`) on a server with a model. The client's menu has the three
+  on its local branch `diplomats-play-test`.
+
+### Found
+- **K-2SO broke deals at first**, when the processor was too busy for Hard to look at enough moves. A stress test of truces
+  struck at random moments found that and four smaller holes; all are closed.
+- **Grudges don't measurably weaken the bots:** over 480 games L3-37's won 1.8 points more than Hard (±7.1), K-2SO's 3.4
+  fewer (±6.3).
+- **The first games in the real client** found four faults in how deals were written down, such as a truce one round too
+  short. All are fixed.
+
+### Checked
+- The game suite (10,063 specs) and the non-game suite (1,787), 0 failures; `capture-states --check`, `validate-specs`,
+  `validate-cards` and eslint. Full games with Gemma at real speed: no errors, and no request to the model failed.
+
+### Next
+1. **The user's first play test** (against bots, 2026-12-13): fix K-2SO's offers, which asked for what the user couldn't give and
+   made up a danger (`TRACK-L-LLM-BOTS.md`, top of the log). For later: bots should spend Credits last (`ROADMAP.md`, B4.6).
+   Then the play test with people (L4's gate), on the desktop or the droplet.
+2. **Track L, L4b** (the user's direction, 2026-12-13): one Diplomat with the model to itself, sent updates instead of the whole
+   table, and planning as the round goes on. First a check that the model keeps track of the table from updates alone.
+3. **Track L, L5:** the Diplomats in the client's menu only while the model answers, and the droplet reaching the PC.
+4. Set aside by the user for now: the leader combo of Aggressive Negotiations. The voices may get lines from the films later.
+5. The group plays with the slow mode on (session 18's Next) and tries session 19's fixes.
+
+---
+
+## 2026-12-13 — Session 22: LLM bots, the silent strategist (Track L, L3)
+
+Overnight on the user's desktop, after session 21. The design, the numbers and the controls are in `TRACK-L-LLM-BOTS.md`.
+
+### Done
+- **The Diplomat plays.** It is Hard, with a plan from Gemma 4 12B that shifts which player it presses, which units it
+  protects or goes after, and which cards it plays or holds. Planning runs in the background after each action, and the
+  bot plays as Hard whenever there is no recent plan.
+- **Watch Bots can seat it** (`POST /api/start-bot-game` with `diplomat`), and the server sends each one's plan. The client
+  doesn't show that yet, and the lobby doesn't offer the level until L5.
+- **Self-play can seat it too** (`bot-selfplay.js --strategies diplomat,hard,rules,rules`).
+
+### Found
+- **It is as strong as Hard, not stronger:** 31.4% of 600 games to Hard's 31.0% (±6 points), and it is knocked out a little
+  more often. Random plans did as well, so the model's plans don't help yet.
+- **No move waits on the model.** In a game at real speed with three Diplomats, plans took 12 s and the longest move 2.9 s.
+- **"Hold" misled the model** into holding nearly its whole hand. The prompt now explains it and allows two cards.
+
+### Checked
+- The game suite (9,933 specs) and the non-game suite (1,783), 0 failures; `capture-states --check`, `validate-specs` and eslint.
+
+### Next
+1. **Track L, L4**, table talk. The user has given notes on Aggressive Negotiations and examples of the deals and grudges
+   a Diplomat should grasp; both are in the track doc, and the voices are fine for now.
+   - First, perhaps: let the bots use the leader combo from those notes. The guide alone can't make them (track doc, newest log).
+2. Optional: better plans, so that the Diplomat beats Hard (two ideas in the track doc's L3 log).
+3. The group plays with the slow mode on (session 18's Next) and tries session 19's fixes.
+
+---
+
+## 2026-12-13 — Session 21: LLM bots, the model bake-off (Track L, L2)
+
+On the user's desktop, in Claude Code. The full results and what each model got wrong are in `TRACK-L-LLM-BOTS.md`.
+
+### Done
+- **The model is picked: Gemma 4 12B in Ollama, with thinking off.** It takes about 4.4 s to make a plan and 3.1 s to
+  answer a chat line, and uses 9 GB of the RTX 4070's 12 GB. Qwen3.5 9B was as fast and smaller, but often took the
+  weakest player for the leader. Qwen3 14B was slower and called nearly everyone a rival.
+- **Prompt and check fixes** that the first runs showed were needed: who leads is now stated, markup is gone from the
+  card text, the answer says who a chat line is from as well as to, and a bot can only choose its own units to protect.
+
+### Found
+- **Thinking has to be off.** With it on, Gemma used up its 3,800 tokens thinking and gave no answer 26 times out of 30,
+  and Qwen3.5 all 30 times. Qwen3 14B answered, and better than without, but took a minute a plan and 21 s a reply.
+- **Deals to give something** (a Credit token, a heal, a card) have no term the engine can check. L4 has to settle that;
+  the user's own example deal is one.
+- **Ollama's window is set in its app** (Settings, Context length), not only by `OLLAMA_CONTEXT_LENGTH`. Both are now
+  8192 on this PC.
+
+### Checked
+- eslint (whole repo), `validate-cards` and `validate-specs`.
+- The non-game suite (1,777 specs) and the bot specs (119), 0 failures.
+
+### Next
+1. **Track L, L3**, the silent strategist.
+2. The user reads the dossiers (`Dossiers.ts`) and the personas' voices (`Personas.ts`) before L4. One line of K-2SO's
+   voice changed here: it quoted the same odds every time.
+3. The group plays with the slow mode on (session 18's Next) and tries session 19's fixes.
+
+---
+
+## 2026-12-13 — Session 20: LLM bots, L1 foundations (Track L)
+
+The user decided on a fourth bot level, the "Diplomats". These bots talk and make deals in the table chat, read the
+card text, and run on a model on the user's RTX 4070. The plan, the decisions and this session's log are in
+`TRACK-L-LLM-BOTS.md`, and the ROADMAP has a Track L.
+
+### Done
+- **The model client:** OpenAI-compatible, giving JSON held to a schema, with a priority queue, timeouts, cancellation
+  and a health check. Its non-game spec has 18 specs.
+- **The table as text** for a bot's seat, built from `BotBoardView` only. A spec checks that no hidden card shows.
+  - `Card.printedText` gives a card's text.
+  - The game log now reads icon tokens as words.
+- **Data:** the three personas (K-2SO, IG-88, L3-37) and the four precon dossiers, all for the user to review.
+- **The bake-off:** `scripts/llm-bot-prompts.js` writes real prompts from self-play and scores a model's answers to
+  them.
+
+### Checked
+- eslint (whole repo), `validate-cards` and `validate-specs`.
+- The non-game suite (1,775 specs) and the whole game suite (11,680), 0 failures.
+
+### Next
+1. **Track L, L2**, on the user's desktop: run the model bake-off (`TRACK-L-LLM-BOTS.md`, "L2: the model bake-off").
+2. The group plays with the slow mode on (session 18's Next) and tries session 19's fixes.
+
+---
+
 ## 2026-12-13 — Session 19: two bugs, another player's Credit tokens and choosing 2 players
 
 The group reported two bugs. Pictures: `GALLERY.md`, 2026-12-13.

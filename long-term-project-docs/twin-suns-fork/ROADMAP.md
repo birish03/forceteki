@@ -389,7 +389,52 @@ Bots fill empty seats and give solo practice. Neither we nor Karabast have any y
     comparison was tilted; self-play now seats each deal in another order, and the tuner needs a gain to beat chance.
   - **Learned unit values:** tried and left off. From 1,500 games the values are mostly noise (two halves of the games
     agree on them by 0.3); about four times the games would be needed, and they would still be Normal's.
-- **B5 (only if B4 disappoints).** An LLM choosing among the legal moves. Smarter at strategy, but slower and costs money per game.
+- **B4.6. Credits last** (the user's request). **Done 2026-12-13.** Every bot but Easy pays with resources first, and uses Credits only for
+  what those can't cover, so that they pay for a second card or carry over to the next round. In 120 games with the Credit
+  counter, the bots that save won 30.0% and the old ones 20.0% (a difference of 10.0 ± 8.3 points).
+  - Why they didn't: asked "Use 1 Credit" or "Pay costs without Credit tokens", Normal takes the first button. Hard picks the same:
+    its board score gives a ready resource 0.3 points and a Credit token nothing, so spending the Credit looks like a gain.
+  - The fix: a rule for that prompt (no Credits when resources are enough, else the fewest that pay), and one point for a Credit
+    token in Hard's score. Track L's bots have it too, as they play by Hard.
+- **B4.7. The leader's action before the counter** (from the user's play test). **Done 2026-12-14.** Hard claimed a counter rather than use its
+  leader's action first. It now counts what it can still claim afterwards, and weighs a rival's units by how much of a rival they are. Count
+  Dooku's action went from 16% to 38% of the rounds it could be used in. In 960 games the new Hard won 26.3% and the old one 24.0%
+  (+2.3 ± 4.2): no weaker, and not proven stronger (`TRACK-B-BOTS.md`, 2026-12-13).
+- **B6. Reading the cards: any deck played well** (the user's direction, 2026-12-14; started that day). The user's priority now,
+  ahead of Track L's voices and personas: a bot that knows what its cards do and plays any decklist decently. What to
+  resource, what to keep for later, which small unit is worth killing for its ability (Rancor Keeper) and which is better
+  left alive (K-2SO, Cassian's Counterpart). Some more thinking time is fine. Plan and log in `TRACK-B-BOTS.md`, "B6".
+  1. **Card profiles.** The model on the user's PC reads every card once, ahead of time, and fills in a short profile: what its ability
+     is worth beyond its stats, its role, how much it is worth keeping in hand rather than as a resource, and a line on why. The
+     profiles are saved in the repo, so the droplet's bots use them without the PC, and people can read and correct them.
+     **Done** (2026-12-14): 2,113 cards read by gemma4:12b (`cardSense/CardProfileData.ts`, corrections in `CardProfileCorrections.ts`).
+     Read again the same night where the reading was wrong: the 32 Pilots with their Pilot text, and a narrower "avoid" (264 cards).
+  2. **The note button** (play test): the user writes why they make a move, or what a bot should have done. Each note saves the
+     board, the choices and the move, and becomes a test position. How often the bot agrees with the user measures understanding,
+     not only wins. **Built** (2026-12-14): the Note box on the play test, notes in `play-test/notes/` on the user's PC (`MoveNotes.ts`);
+     `NotePositions.spec.ts` sets each note's board up for Hard and writes how often it agrees (`agreement.md`, beside the notes).
+  3. **Hard uses the profiles:** units valued by their abilities too, on both sides; cards in hand by what they are worth keeping.
+     **Built, off by default** (2026-12-14): weights `cardThreat` and `cardKeep`, option `cardProfiles`; measured in `TRACK-B-BOTS.md`, "B6".
+     **Measured** (2026-12-15, 3,360 self-play games): no version is stronger beyond the noise; valuing units by their threat
+     leans weaker (about −2.5 points), so all stay off. Next: far smaller threat points, or the user's notes to judge by.
+  4. **Resources, holding and the mulligan** by the profiles. **Built, off by default** (2026-12-14): resources and holding with
+     step 3 (`cardProfiles`, `cardKeep`); the mulligan counts only the cards to play early (`profileMulligan`). **Measured**
+     (2026-12-15): no change beyond the noise; off.
+  5. **A plan for any decklist**, from its cards' profiles, as the precons' guides give one by hand. **Trial** (2026-12-14): the local
+     model's plans read plausibly but get details wrong, so Hard doesn't read them. **Claude's plans for the seven decks** the bots play
+     (`cardSense/DeckPlanData.ts`, the user's idea, a draft for the group to correct): Hard's option `deckPlans` resources and keeps its
+     opening hand by them, measured in `TRACK-B-BOTS.md`, "B6". They are also the yardstick for the model's plans
+     (`llm-bakeoff/b6/grade-plans.js`): it picked 29% to 62% of the same cards, so its plans need to get better before a
+     random decklist can have one; better instructions brought it to 42% to 52%. **Measured** (2026-12-15): resourcing and the
+     mulligan by the plans change nothing beyond the noise; off until the user has corrected the plans.
+  6. **A "move now" button** for a bot that thinks too long, and more thinking time. **Built** (2026-12-14): the lobby state names
+     the bot thinking, and a player's `hurryBot` has it play the best it has found at its next slice (the client's Move now).
+     More thinking time: 100 tries against 40, measured in `TRACK-B-BOTS.md`, "B6": **measured** (2026-12-15, three runs): no
+     more wins (+0.7 ± 2.5), for a quarter more time; the default stays at 40.
+  - Measured by: agreement with the user's notes; self-play with the precons, the user's three decks (`PlayerDecks.ts`) and decks built
+    around random leaders; and wins against Hard as it was, so that it never gets weaker.
+- **B5 became Track L** (below): rather than an LLM choosing every move, a local model advises Hard and does the table
+  talk.
 
 **Limits to expect.** Weak at long plans and table politics. Unusual cards (control swaps, rotations, Vermillion) are played poorly unless given hints.
 
@@ -397,6 +442,31 @@ Bots fill empty seats and give solo practice. Neither we nor Karabast have any y
 1. merge `main` into `ts/bots` one last time;
 2. run the full suites, the bot self-play run, and a live game with a bot;
 3. then merge to `main`. The code keeps `BOTS_ENABLED` off by default; the group's droplet turns it on in its `.env`.
+
+## Track L — LLM bots, "Diplomats" (decided 2026-12-13; plan and log in `TRACK-L-LLM-BOTS.md`)
+A fourth level after Hard, for Twin Suns. It talks in the table chat, makes and keeps deals (or breaks them, as its
+persona allows), and reads the card text. A model on the user's RTX 4070 advises from the background while Hard's
+search makes every move, so no move waits on the model. The host picks a persona as they would a difficulty: K-2SO keeps
+every deal, IG-88 breaks one for a win or a big gain, and L3-37 rallies the table against the leader. Table chat only,
+and with people only (bots don't negotiate with each other).
+- **L1. Foundations** (cloud). **Done 2026-12-13.** The model client, the table as text, personas, precon dossiers, and
+  the bake-off prompt set.
+- **L2. Model bake-off** (desktop). **Done 2026-12-13:** Gemma 4 12B with thinking off, about 4.4 s a plan and 3.1 s a reply.
+- **L3. Silent strategist** (desktop). **Done 2026-12-13:** the model's plan biases Hard. Level with Hard in 600 games of
+  self-play (31.4% to 31.0%), and no move waits on the model. The plans don't make it stronger than Hard yet.
+- **L4. Table talk** (desktop). **Built 2026-12-13:** the Diplomats answer the chat, make deals and offers, hold grudges, and
+  the engine keeps them to their word as each persona would. The user's first
+  play test found it offering deals the other side can't keep, and making up dangers; both are fixed. Their second found a promised gift
+  that never came, lines that didn't match their terms, and the user called by their leader's rank; those are fixed too. Still to
+  play: a live game with people.
+- **L4b. One bot, one running conversation** (desktop). **Built 2026-12-13.** The user's direction: one Diplomat with the
+  model to itself, told what changes instead of sent the whole table each time, and adjusting its plan while the others
+  play. An update of its plan takes 2.3 s instead of 7, and a reply 2 s, as long as the conversation has room: that needs a context
+  of 16k in Ollama. It keeps track of the board better than by rereading it. It plays level with Hard (28.7% to 32.0% of 412 games), as in L3.
+- **L5. Lobby and deploy.** The level in the lobby while the PC answers (over Tailscale) and no other table has the Diplomat,
+  and Hard when it doesn't. **On hold** (the user, 2026-12-14) for B6. Before the droplet can reach the PC, the user wants
+  control over it: the Diplomat available only while they turn it on at the PC, or confirm each use there.
+- **L6. Playtest and tune.**
 
 ## Beyond the private site — under discussion (started 2026-12-08)
 The user's next ideas are being talked through in `BRAINSTORM.md`, with reality checks and open questions. Nothing there is decided. An idea moves here as a phase or track once the user decides it. The ideas are:

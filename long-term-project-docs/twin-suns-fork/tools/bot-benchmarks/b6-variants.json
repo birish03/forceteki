@@ -1,0 +1,6 @@
+{
+    "hardAsItWas": { "strategy": "hard" },
+    "hardThreat": { "strategy": "hard", "weights": { "cardThreat": 1 } },
+    "hardKeep": { "strategy": "hard", "cardProfiles": true, "weights": { "cardKeep": 1 } },
+    "hardCards": { "strategy": "hard", "cardProfiles": true, "weights": { "cardThreat": 1, "cardKeep": 1 } }
+}

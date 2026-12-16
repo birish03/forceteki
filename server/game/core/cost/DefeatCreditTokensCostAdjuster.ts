@@ -9,7 +9,7 @@ import type { Player } from '../Player';
 import { CostAdjustType, type ITriggerStageTargetSelection } from './CostAdjuster';
 import { CostAdjusterWithGameSteps } from './CostAdjusterWithGameSteps';
 import type { ICostAdjustmentResolutionProperties, ICostAdjustResult, ICostAdjustTriggerResult } from './CostInterfaces';
-import { CostAdjustStage, ResourceCostType } from './CostInterfaces';
+import { CostAdjustStage, CreditPaymentText, ResourceCostType } from './CostInterfaces';
 import type { ICostResult } from './ICost';
 import { Contract } from '../utils/Contract';
 import { ChatHelpers } from '../chat/ChatHelpers';
@@ -118,7 +118,7 @@ export class DefeatCreditTokensCostAdjuster extends CostAdjusterWithGameSteps {
 
         // Offer the choice to skip using credit tokens if possible
         if (canPlayWithoutAdjuster) {
-            choices.push('Pay costs without Credit tokens');
+            choices.push(CreditPaymentText.WithoutCredits);
             handlers.push(() => undefined);
         }
 
@@ -194,7 +194,7 @@ export class DefeatCreditTokensCostAdjuster extends CostAdjusterWithGameSteps {
         onSelect: (chosenAmount: number) => void
     ): void {
         const props: INumberPromptProperties = {
-            promptTitle: 'Select amount of Credit tokens',
+            promptTitle: CreditPaymentText.AmountTitle,
             min,
             max,
             source: context.source,

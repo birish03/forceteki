@@ -24,6 +24,12 @@ export interface IBotThinking {
 
     /** The time now, in milliseconds, for the strategy's thinking budget */
     now(): number;
+
+    /**
+     * Whether a player asked the bot to move now (the play test's Move now button): it stops thinking, however much of
+     * its budget is left, and plays the best it has found
+     */
+    hurried(): boolean;
 }
 
 /** How long a strategy that thinks may think about one decision: it stops at whichever limit it reaches first */

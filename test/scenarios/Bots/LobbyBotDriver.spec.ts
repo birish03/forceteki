@@ -3,11 +3,14 @@ import type { IBotChoice } from '../../../server/game/bots/BotChoices';
 import { BotChoiceKind, listBotChoices } from '../../../server/game/bots/BotChoices';
 import type { ILobbyBotHandlers } from '../../../server/game/bots/LobbyBots';
 import { LobbyBotDriver } from '../../../server/game/bots/LobbyBots';
+import { BotPersonaName } from '../../../server/game/bots/llm/Personas';
 import { createBotStrategy } from '../../../server/game/bots/strategies/BotStrategies';
 import { BotStrategyName } from '../../../server/game/bots/strategies/BotStrategyName';
+import { HardStrategy } from '../../../server/game/bots/strategies/HardStrategy';
 import type { IBotStrategy } from '../../../server/game/bots/strategies/IBotStrategy';
 import type { ScheduledCallback } from '../../../server/utils/IScheduler';
 import { NoopScheduler } from '../../../server/utils/NoopScheduler';
+import { FakeLlmClient } from '../../helpers/server/FakeLlmClient';
 
 /** A scheduler that runs nothing on its own: the spec runs what the driver schedules, one task at a time */
 class StepScheduler extends NoopScheduler {
@@ -37,11 +40,20 @@ class StepScheduler extends NoopScheduler {
     }
 }
 
-/** A strategy that never gets anywhere: it clicks the same card over and over */
-const stubbornStrategy: IBotStrategy = {
-    name: BotStrategyName.Random,
-    choose: (choices: IBotChoice[]) => choices.find((choice) => choice.kind === BotChoiceKind.Card) ?? choices[0],
-};
+/**
+ * A strategy that clicks the first card it was offered, over and over, whatever it is offered then (as a bug would): the
+ * bot player keeps its strategies from giving an answer again where it is with nothing done since, and this gets past it
+ */
+function stubbornStrategy(): IBotStrategy {
+    let card: IBotChoice | undefined;
+    return {
+        name: BotStrategyName.Random,
+        choose: (choices: IBotChoice[]) => {
+            card ??= choices.find((choice) => choice.kind === BotChoiceKind.Card);
+            return card ?? choices[0];
+        },
+    };
+}
 
 // Bots (roadmap Track B, B3): how a lobby's bots play their seats, one move at a time and a moment after each new state
 describe('Lobby bot driver', function () {
@@ -155,6 +167,43 @@ describe('Lobby bot driver', function () {
             expect(new Set(delays)).toEqual(new Set([LobbyBotDriver.MoveDelayMs]));
         });
 
+        it('has a bot thinking about its move (Hard) make it at its next slice when a player asks it to move now', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {},
+                player2: {
+                    hand: ['atst', 'repair'],
+                    groundArena: ['wampa', 'battlefield-marine'],
+                    resources: 8,
+                    hasInitiative: true,
+                },
+                player3: { groundArena: ['consular-security-force', 'death-star-stormtrooper'] },
+            });
+            const { context } = contextRef;
+            const botId = context.player2.player.id;
+            const { driver, scheduler, moves, errors } = startDriver([botId], () => new HardStrategy({ lookAhead: 0 }));
+            // the bot's move may be the first click of its action: the spec ends there
+            context.ignoreUnresolvedActionPhasePrompts = true;
+
+            // nobody is thinking yet: there is nothing to hurry
+            expect(driver.hurry()).toBeFalse();
+
+            // the move starts with a first try, and the bot thinks on in slices: without being hurried, it goes on
+            driver.onStateChanged();
+            await scheduler.runPendingAsync();
+            expect(driver.thinkingPlayerId).toBe(botId);
+            await scheduler.runPendingAsync();
+            expect(driver.thinkingPlayerId).toBe(botId);
+            expect(moves.length).toBe(0);
+
+            // hurried, it moves at its next slice, with the best it has found
+            expect(driver.hurry()).toBeTrue();
+            await scheduler.runPendingAsync();
+            expect(moves.length).toBe(1);
+            expect(driver.thinkingPlayerId).toBeNull();
+            expect(errors).toEqual([]);
+        });
+
         it('stops once disposed: the move it had scheduled is cancelled', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',
@@ -175,6 +224,48 @@ describe('Lobby bot driver', function () {
             expect(moves.length).toBe(0);
         });
 
+        it('asks a Diplomat\'s model for a plan in the background, and no move waits for it', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {},
+                player2: { hasInitiative: true, hand: ['wampa'], resources: 4 },
+                player3: {},
+            });
+            const { context } = contextRef;
+            const scheduler = new StepScheduler();
+            const llmClient = new FakeLlmClient();
+            const errors: Error[] = [];
+            let moves = 0;
+            let planChanges = 0;
+            const seats = [{ playerId: context.player2.player.id, strategy: BotStrategyName.Diplomat, persona: BotPersonaName.L337 }];
+            const driver: LobbyBotDriver = new LobbyBotDriver(context.game, seats, scheduler, {
+                afterMove: () => {
+                    moves++;
+                    driver.onStateChanged();
+                },
+                onError: (error) => errors.push(error),
+                onPlanChanged: () => planChanges++,
+            }, { random: seedrandom('lobby-bot-driver'), llmClient });
+            driver.setThinkingBudget({ maxTries: 5, maxThinkMs: 1000, lookAhead: 0 });
+
+            driver.onStateChanged();
+            for (let runs = 0; runs < 100 && hasSomethingToDo(context.player2); runs++) {
+                await scheduler.runPendingAsync();
+            }
+
+            // it has played its action while the model still hasn't answered the first question
+            expect(hasSomethingToDo(context.player2)).toBeFalse();
+            expect(moves).toBeGreaterThan(0);
+            expect(llmClient.requests.length).toBe(1);
+            expect(planChanges).toBe(1);
+            expect(driver.diplomats.map((diplomat) => [diplomat.persona.name, diplomat.isPlanning, diplomat.stance])).toEqual([[BotPersonaName.L337, true, null]]);
+            expect(errors).toEqual([]);
+
+            driver.dispose();
+            expect(llmClient.lastRequest.request.signal.aborted).toBeTrue();
+            expect(scheduler.pending.length).toBe(0);
+        });
+
         it('has a bot that keeps answering the same prompt without getting anywhere concede, so the table plays on', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',
@@ -186,7 +277,7 @@ describe('Lobby bot driver', function () {
             context.moveToRegroupPhase();
 
             // player2's bot toggles the same card to resource, over and over
-            const createStrategy = (name: BotStrategyName) => (name === BotStrategyName.RulesOfThumb ? stubbornStrategy : createBotStrategy(name));
+            const createStrategy = (name: BotStrategyName) => (name === BotStrategyName.RulesOfThumb ? stubbornStrategy() : createBotStrategy(name));
             const { driver, scheduler, errors } = startDriver([context.player2.player.id], createStrategy);
             driver.onStateChanged();
             let runs = 0;

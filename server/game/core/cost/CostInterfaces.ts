@@ -17,6 +17,12 @@ export enum CostAdjustStage {
     Increase_8 = 'increase_8'
 }
 
+/** What a player is asked when they may pay with Credit tokens, as a bot reads it too */
+export enum CreditPaymentText {
+    WithoutCredits = 'Pay costs without Credit tokens',
+    AmountTitle = 'Select amount of Credit tokens',
+}
+
 export enum ResourceCostType {
     Ability = 'ability',
     PlayCard = 'playCard',

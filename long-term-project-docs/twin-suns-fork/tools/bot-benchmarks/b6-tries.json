@@ -1,0 +1,6 @@
+{
+    "hardAsItWas": { "strategy": "hard" },
+    "hardTries100": { "strategy": "hard", "maxTries": 100 },
+    "hardMulligan": { "strategy": "hard", "profileMulligan": true },
+    "hardTries100Mulligan": { "strategy": "hard", "maxTries": 100, "profileMulligan": true }
+}

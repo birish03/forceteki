@@ -1,0 +1,6 @@
+{
+    "hardAsItWas": { "strategy": "hard", "tryDeclinedAnswers": false },
+    "hardDeclined": { "strategy": "hard" },
+    "hardProfiles": { "strategy": "hard", "cardProfiles": true },
+    "hardCards": { "strategy": "hard", "cardProfiles": true, "weights": { "cardThreat": 1, "cardKeep": 1 } }
+}

@@ -1,0 +1,6 @@
+{
+    "hardNow": { "strategy": "hard" },
+    "hardTime6": { "strategy": "hard", "maxThinkMs": 6000, "maxTries": 100 },
+    "hardTime10": { "strategy": "hard", "maxThinkMs": 10000, "maxTries": 200 },
+    "hardTries100": { "strategy": "hard", "maxTries": 100 }
+}

@@ -1,5 +1,6 @@
 import { BotBoardView } from '../../../server/game/bots/BotBoardView';
 import type { IBoardScore, IBoardScoreWeights } from '../../../server/game/bots/strategies/BoardScore';
+import type { IBotBias } from '../../../server/game/bots/strategies/BotBias';
 import type { IDeployableLeaderCard } from '../../../server/game/core/card/LeaderUnitCard';
 import { BoardScorer, DEFAULT_BOARD_SCORE_WEIGHTS } from '../../../server/game/bots/strategies/BoardScore';
 import { EventName } from '../../../server/game/core/Constants';
@@ -31,6 +32,89 @@ describe('Bot board score', function () {
 
             context.player1.moveCard(context.battlefieldMarine, 'discard');
             expect(score()).toBeLessThan(enemyDefeated);
+        });
+
+        it('weighs a rival\'s units by how they stand, as it does damage to their base', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {},
+                player2: { groundArena: ['wampa'], base: { card: 'dagobah-swamp', damage: 12 } },
+                player3: { groundArena: ['wampa'] },
+            });
+            const { context } = contextRef;
+            const [weakest, leading] = [context.player2, context.player3];
+
+            /** What defeating a rival's Wampa is worth to player1 */
+            const worth = (rival: typeof weakest, rivalUnitFocus: number) => {
+                const score = scorerForPlayer1({ rivalUnitFocus });
+                const start = score();
+                const wampa = rival.findCardByName('wampa');
+                rival.moveCard(wampa, 'hand');
+                const gain = score() - start;
+                rival.moveCard(wampa, 'groundArena');
+                return gain;
+            };
+            expect(worth(weakest, 0)).toBeCloseTo(worth(leading, 0), 6);
+            expect(worth(weakest, 0.5)).toBeLessThan(worth(leading, 0.5));
+            expect(worth(weakest, 1)).toBeLessThan(worth(weakest, 0.5));
+        });
+
+        it('knows what claiming a counter later is worth: the second best of those open, where there is one', async function () {
+            await contextRef.setupTestAsync({ phase: 'action', player1: {}, player2: {}, player3: {} });
+            const scorer = new BoardScorer(new BotBoardView(contextRef.context.game, contextRef.context.player1.player), { laterClaim: 1 });
+            expect(scorer.laterClaim([10, 14.5, 14], 10)).toBe(4);
+            expect(scorer.laterClaim([14], 10)).toBe(0);
+            expect(scorer.laterClaim([], 10)).toBe(0);
+            // an army that could still attack is worth more than any of them
+            expect(scorer.laterClaim([2, 6, 7], 10)).toBe(0);
+        });
+
+        it('leans towards a plan: the players it goes after count more, and so do the units it picks out', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { groundArena: ['wampa'] },
+                player2: { groundArena: ['battlefield-marine'] },
+                player3: { groundArena: ['battlefield-marine'] },
+            });
+            const { context } = contextRef;
+            const [p2Marine] = context.player2.player.getArenaUnits();
+            const [p3Marine] = context.player3.player.getArenaUnits();
+
+            /** What losing `unit` and 3 damage to `base` are worth to player1, each on its own */
+            const worth = (bias: Partial<IBotBias>, unit: any, base: any) => {
+                const view = new BotBoardView(context.game, context.player1.player);
+                const scorer = new BoardScorer(view, {}, {}, { playerWeights: new Map(), unitBonuses: new Map(), handCardBonuses: new Map(), ...bias });
+                const start = scorer.score(view).total;
+                context.setDamage(base, 3);
+                const damaged = scorer.score(view).total - start;
+                context.setDamage(base, 0);
+                const { controller } = unit;
+                const units = controller.getArenaUnits.bind(controller);
+                spyOn(controller, 'getArenaUnits').and.callFake((filter: any) => units(filter).filter((other: any) => other !== unit));
+                const removed = scorer.score(view).total - start;
+                controller.getArenaUnits = units;
+                return { damaged, removed };
+            };
+
+            const plain = worth({}, p2Marine, context.p2Base);
+            const weights = (p2: number, p3: number) => ({ playerWeights: new Map([[context.player2.player.id, p2], [context.player3.player.id, p3]]) });
+            const targeted = worth(weights(1.5, 0.5), p2Marine, context.p2Base);
+            const spared = worth(weights(0.5, 1.5), p2Marine, context.p2Base);
+            expect(targeted.damaged).toBeGreaterThan(plain.damaged);
+            expect(targeted.removed).toBeGreaterThan(plain.removed);
+            expect(spared.damaged).toBeLessThan(plain.damaged);
+            expect(spared.removed).toBeLessThan(plain.removed);
+
+            // only how they compare matters
+            const allTargets = worth(weights(1.5, 1.5), p2Marine, context.p2Base);
+            expect(allTargets.damaged).toBeCloseTo(plain.damaged, 6);
+            expect(allTargets.removed).toBeCloseTo(plain.removed, 6);
+
+            const focused = { unitBonuses: new Map([[p2Marine.uuid, 2]]) };
+            expect(worth(focused, p2Marine, context.p2Base).removed).toBeCloseTo(plain.removed + 2, 6);
+            expect(worth(focused, p3Marine, context.p3Base).removed).toBeCloseTo(worth({}, p3Marine, context.p3Base).removed, 6);
+            const kept = { unitBonuses: new Map([[context.wampa.uuid, 2]]) };
+            expect(worth(kept, context.wampa, context.p2Base).removed).toBeCloseTo(worth({}, context.wampa, context.p2Base).removed - 2, 6);
         });
 
         it('counts a unit lost as worse than the same unit damaged', async function () {
@@ -313,9 +397,10 @@ describe('Bot board score', function () {
                 phase: 'action',
                 // the bot's own leader doesn't count, though it could deploy
                 player1: { leader: 'darth-vader#dark-lord-of-the-sith', resources: 10 },
-                player2: { leader: 'iden-versio#inferno-squad-commander', resources: 10 },
+                // the rivals' bases are the same, so that they count alike
+                player2: { leader: 'iden-versio#inferno-squad-commander', resources: 10, base: 'dagobah-swamp' },
                 // too few resources to deploy
-                player3: { leader: 'han-solo#audacious-smuggler', resources: 1 },
+                player3: { leader: 'han-solo#audacious-smuggler', resources: 1, base: 'dagobah-swamp' },
             });
             const { context } = contextRef;
             const leader = context.p2Leader as IDeployableLeaderCard;

@@ -304,6 +304,16 @@ export class Card extends OngoingEffectSourceBase implements IGameStatisticsTrac
         return this.cardData.setId;
     }
 
+    /**
+     * The rules text printed on the card, as its card data has it: `text` (a leader's leader side), a leader's unit side
+     * (`deployBox`) and Epic Action, and a pilot's upgrade side (`pilotText`). For reading the card as a player does (the
+     * LLM bots, Track L), never for rules: what a card does is its class's abilities.
+     */
+    public get printedText(): Readonly<Pick<ICardDataJson, 'text' | 'deployBox' | 'epicAction' | 'pilotText'>> {
+        const { text, deployBox, epicAction, pilotText } = this.cardData;
+        return { text, deployBox, epicAction, pilotText };
+    }
+
     public get trackingId(): string {
         return this.id;
     }

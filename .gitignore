@@ -39,3 +39,6 @@ selfhost/card-art-build/
 
 # The card image tool's local working folder (npm run card-images)
 card-images/
+
+# The LLM bots' model bake-off: prompts and results scripts/llm-bot-prompts.js writes
+llm-bakeoff/

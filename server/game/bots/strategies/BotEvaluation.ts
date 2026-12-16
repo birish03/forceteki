@@ -282,6 +282,20 @@ export function readEffect(text: string): IEffectReading {
     };
 }
 
+/** How many players a prompt asks for ("Choose 2 players. They each draw a card"): null when it names no number */
+export function playersAskedFor(text: string): number | null {
+    const count = (/\bchoose (\d+) players\b/i).exec(text);
+    return count ? Number(count[1]) : null;
+}
+
+/**
+ * Whether a prompt is the game asking a player to confirm an ability or event it says will have no effect ("Use it
+ * anyway", "Play anyway"): a bot always backs out there, as using it would only spend the card or its cost
+ */
+export function asksToConfirmNoEffect(text: string): boolean {
+    return (/will have no effect/i).test(text);
+}
+
 /** Whether an ability's text has its own player damage their own base, which in Twin Suns is points lost (e.g. Satine Kryze's leader ability) */
 export function harmsOwnBase(text: string): boolean {
     return (/\bdeal\b[^.]*\bdamage to your base\b/i).test(text);

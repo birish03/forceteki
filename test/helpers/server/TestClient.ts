@@ -486,13 +486,23 @@ export class TestClient {
     }
 
     /** `addBot`: the owner fills an empty seat with a bot playing this strategy, on a server with bots (`LobbyBotSeats`). */
-    public async addBotAsync(strategy: string): Promise<void> {
-        await this.sendLobbyMessageAsync(LobbyCommand.AddBot, strategy);
+    public async addBotAsync(strategy: string, ...persona: string[]): Promise<void> {
+        await this.sendLobbyMessageAsync(LobbyCommand.AddBot, strategy, ...persona);
     }
 
     /** `setBotWatch`: the watcher of a game of bots changes how they play (`BotWatchPanel`). */
     public async setBotWatchAsync(change: Record<string, unknown>): Promise<void> {
         await this.sendLobbyMessageAsync(LobbyCommand.SetBotWatch, change);
+    }
+
+    /** `noteMove`: on a server that keeps them, a note on a move in a game against bots (`MoveNoteBox`). */
+    public async noteMoveAsync(kind: string, text: string): Promise<void> {
+        await this.sendLobbyMessageAsync(LobbyCommand.NoteMove, kind, text);
+    }
+
+    /** `hurryBot`: a player asks the bot thinking about its move to make it now (`MoveNowButton`). */
+    public async hurryBotAsync(): Promise<void> {
+        await this.sendLobbyMessageAsync(LobbyCommand.HurryBot);
     }
 
     /** `stepBots`: while the bots of a watched game are paused, one makes its move (`BotWatchPanel`). */

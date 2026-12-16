@@ -45,4 +45,13 @@ describe('Self-hosted game node configuration', function () {
         expect(buildGameNodeConfigFromEnvironment({ ...production, SELF_HOSTED: 'true' }).botsEnabled).toBeFalse();
         expect(buildGameNodeConfigFromEnvironment({ ...production, SELF_HOSTED: 'true', BOTS_ENABLED: 'true' }).botsEnabled).toBeTrue();
     });
+
+    it('has a model for its LLM bots only when it is given both an endpoint and a model', function () {
+        const llm = { LLM_BOT_ENDPOINT: 'http://localhost:11434/v1', LLM_BOT_MODEL: 'some-model' };
+
+        expect(buildGameNodeConfigFromEnvironment(production).llmBots).toBeNull();
+        expect(buildGameNodeConfigFromEnvironment({ ...production, LLM_BOT_ENDPOINT: llm.LLM_BOT_ENDPOINT }).llmBots).toBeNull();
+        expect(buildGameNodeConfigFromEnvironment({ ...production, ...llm }).llmBots)
+            .toEqual(jasmine.objectContaining({ endpoint: llm.LLM_BOT_ENDPOINT, model: llm.LLM_BOT_MODEL }));
+    });
 });

@@ -2,10 +2,20 @@ import type { Game } from '../core/Game';
 import type { Player } from '../core/Player';
 import type { Card } from '../core/card/Card';
 import type { IUnitCard } from '../core/card/propertyMixins/UnitProperties';
-import { KeywordName, ZoneName } from '../core/Constants';
+import { KeywordName, PhaseName, ZoneName } from '../core/Constants';
 
 /** Below this much base HP a player is close to being eliminated, which starts the end of a Twin Suns game (CR 12.7.1) */
 export const LOW_BASE_HP = 6;
+
+/** The round being played, or the one about to begin: between two action phases, the next */
+export function roundAtHand({ roundNumber, currentPhase }: Game): number {
+    return currentPhase === PhaseName.Regroup ? roundNumber + 1 : Math.max(1, roundNumber);
+}
+
+/** Whether a player is choosing their next action: no action is being played out */
+export function isActionWindowOpen(game: Game): boolean {
+    return game.currentActionWindow != null && game.getCurrentOpenPrompt() === game.currentActionWindow;
+}
 
 /**
  * What a bot may know about the game (roadmap Track B): everything a player sees on the table, plus its own hand and
