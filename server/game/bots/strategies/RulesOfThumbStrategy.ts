@@ -10,6 +10,7 @@ import type { IBotChoice } from '../BotChoices';
 import { BotChoiceKind, plannedDistributionChoice } from '../BotChoices';
 import type { IEffectReading } from './BotEvaluation';
 import {
+    asksToConfirmNoEffect,
     baseDamageValue,
     baseDamageWeight,
     cardValue,
@@ -169,7 +170,7 @@ export class RulesOfThumbStrategy implements IBotStrategy {
         if (choices.some((choice) => choice.label === 'Keep') && choices.some((choice) => choice.label === 'Mulligan')) {
             return this.chooseMulligan(choices, view);
         }
-        if ((/will have no effect/i).test(text)) {
+        if (asksToConfirmNoEffect(text)) {
             return this.backOut(choices) ?? null;
         }
 

@@ -11,6 +11,7 @@ import type { IDeed } from '../Deeds';
 import { DeedSource, observeDeeds } from '../Deeds';
 import type { IBoardScoreWeights } from './BoardScore';
 import { BoardScorer } from './BoardScore';
+import { asksToConfirmNoEffect } from './BotEvaluation';
 import type { IBotBias } from './BotBias';
 import { BotStrategyName } from './BotStrategyName';
 import type { IBotDecisionContext, IBotStrategy, IBotThinking, IBotThinkingBudget } from './IBotStrategy';
@@ -502,9 +503,12 @@ export class HardStrategy implements IBotStrategy {
                     }
                 } else {
                     const offered = bot.getChoices();
+                    // the game says the action will have no effect: no answer here is worth trying (B6, the user's play
+                    // test of 2026-12-15: Anakin's and Padmé's leader actions, used to no effect rather than pass)
+                    const noEffect = bot === myBot && asksToConfirmNoEffect(me.currentPrompt().menuTitle ?? '');
                     choice = bot.decide();
                     if (bot === myBot && alternatives === null && choice) {
-                        alternatives = this.alternativesTo(choice, offered, tempting);
+                        alternatives = noEffect ? [] : this.alternativesTo(choice, offered, tempting);
                     }
                 }
                 if (!choice) {
