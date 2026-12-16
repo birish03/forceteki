@@ -43,6 +43,17 @@ resources as its Normal does):
 **Bad bot moves:** the Diplomat (Hard's moves) used Anakin's leader action with no legal target, and then Padmé's to no
 effect, rather than pass. Its two offers the user couldn't take up are in `TRACK-L-LLM-BOTS.md`.
 
+- **Why:** both need two friendly units that entered play this phase, and its one had been defeated. The game asks
+  whether to use an ability it says will have no effect; Normal backs out, but Hard tries the answers Normal declines
+  (`tryDeclinedAnswers`, B6), and "Use it anyway" exhausted the leader to no effect, which scored level with passing.
+- **The fix (the user's call):** Hard tries no other answer at that prompt (`asksToConfirmNoEffect`, shared with
+  Normal). `HardPositions.spec.ts` has the position, which fails without it.
+- **Self-play** (`--decks lists`, two Hards and two Normals, the build before the fix and the build with it on the same
+  240 games): Hard won 31.2% of its seats with the fix and 30.6% without, +0.6 ± 3.0 points a seat, game by game, and was
+  eliminated in 105 of 480 seats rather than 118. Leader actions used with no legal target: 118 log lines without the fix
+  (Saw Gerrera, Anakin, Asajj Ventress, Leia), none by Hard with it. Normal used Vel Sartha's so twice, in both builds:
+  that action doesn't ask first.
+
 ---
 
 ## 2026-12-14 — B6: reading the cards
