@@ -256,12 +256,13 @@ describe('BotWatch', function () {
             hold: [],
         };
 
-        /** Lets the bots play until the model has been asked this many times */
+        /** Lets the bots play until the model has been asked this many questions (its health checks aside) */
         const playUntilAskedAsync = async (harness: ServerTestHarness, times: number) => {
-            for (let step = 0; step < 2000 && harness.statsHttpClient.requestsTo('model.test').length < times; step++) {
+            const asked = () => harness.statsHttpClient.requestsTo('model.test/v1/chat/completions').length;
+            for (let step = 0; step < 2000 && asked() < times; step++) {
                 await harness.clock.advanceAsync(100);
             }
-            expect(harness.statsHttpClient.requestsTo('model.test').length).toBeGreaterThanOrEqual(times);
+            expect(asked()).toBeGreaterThanOrEqual(times);
             await harness.clock.advanceAsync(1);
         };
 

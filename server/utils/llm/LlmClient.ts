@@ -93,6 +93,9 @@ export const DEFAULT_LLM_CONTEXT_TOKENS = 8192;
 /** How long the health check waits for the server */
 export const LLM_HEALTH_CHECK_TIMEOUT_MS = 3_000;
 
+/** How often a game server checks that its model answers (Track L, L5: the model may be on a PC that comes and goes) */
+export const LLM_HEALTH_CHECK_INTERVAL_MS = 10_000;
+
 /**
  * The model's settings from the environment, or null when there is no model: `LLM_BOT_ENDPOINT` and `LLM_BOT_MODEL` are
  * both needed; `LLM_BOT_TIMEOUT_MS` (default {@link DEFAULT_LLM_TIMEOUT_MS}), `LLM_BOT_CONTEXT_TOKENS` (default

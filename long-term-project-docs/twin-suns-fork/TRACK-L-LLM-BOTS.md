@@ -117,7 +117,7 @@ prompt starts with all of the last one (see L4b). What each task asks for is exp
 | **L3 Silent strategist** | desktop | Stance, `DiplomatStrategy`, background planning in the lobby driver, the stance and deals in Watch Bots | Overnight self-play: Diplomat ≥ Hard (each with 2 Normals, 4 players, seated fairly); no move waits on the model | **Done 2026-12-13**: level with Hard (31.4% to 31.0% of 600 games), so the plans don't make it stronger yet |
 | **L4 Table talk** | desktop | Chat in and out, the deal ledger and what judges it, negotiation and proposals, grudges, the personas' betrayal rules, a rate limit and the profanity filter | Specs with `FakeLlmClient`: K-2SO never breaks a deal; IG-88 only for a win or a big gain. A live game of 3 people and 1 Diplomat | **Built 2026-12-13**, the specs pass. The user has played it alone against bots, and the offers that found wrong are fixed. The game with 3 people is still to play |
 | **L4b One bot, one running conversation** | desktop | One Diplomat at a time; the model gets updates instead of the whole table, and changes its plan as the round goes on | See "L4b" below | **Built 2026-12-13**: the speed, the checks and the board all pass; and it plays level with Hard (28.7% to 32.0% of 412 games) |
-| **L5 Lobby and deploy** | either | The level in the lobby and client, shown only while the model server answers and has no other Diplomat; the droplet reaches the PC over Tailscale (`HOSTING.md`); the fallback to Hard | `Bots.spec.ts`: chat to and from a Diplomat; with the model down, it plays as Hard | |
+| **L5 Lobby and deploy** | either | The level in the lobby and client, shown only while the model server answers and has no other Diplomat; the droplet reaches the PC over Tailscale (`HOSTING.md`); the fallback to Hard | `Bots.spec.ts`: chat to and from a Diplomat; with the model down, it plays as Hard | **Built 2026-12-15**: the specs pass; the user sets up Tailscale |
 | **L6 Playtest and tune** | ongoing | Group games, logging every model call, prompt tuning; a LoRA fine-tune only if prompting falls short | The group's verdict | |
 
 ### The parts of L3 to L5
@@ -134,7 +134,7 @@ prompt starts with all of the last one (see L4b). What each task asks for is exp
 | `TableTalk.ts`, `ChatLines.ts` (built) | Who a chat line is said to, when the bot answers, its offers and remarks, the limits, and making the model's line fit to send. |
 | `Diplomat.ts` (built) | One per seat: its plans, and its `TableTalk`. Debounced; cancelled on undo, at the game's end, or when the lobby goes. Never runs inside `game.simulate`. `SelfPlayDiplomat.ts` wraps it for self-play, where the game waits for each plan. |
 | `strategies/DiplomatStrategy.ts` (built) | Hard plus the stance, the grudges and the deals. For a persona that may betray, it compares Hard's best try that keeps the deal with its best try that breaks it, and breaks the deal only when the rule allows. `BotStrategyName.Diplomat`. |
-| `LobbyBots.ts`, `Lobby.ts` (chat and Watch Bots built) | The driver plans on each state change, and hands each chat line a person says to the Diplomat it is for. `addBot diplomat <persona>` works on a server that has a model set up. The lobby state's `diplomatAllowed` says whether this table may have the model. Still to come (L5): it should also be false while the model doesn't answer. |
+| `LobbyBots.ts`, `Lobby.ts` (chat and Watch Bots built) | The driver plans on each state change, and hands each chat line a person says to the Diplomat it is for. `addBot diplomat <persona>` works on a server that has a model set up. The lobby state's `diplomatAllowed` says whether this table may have the model. It is also false while the model doesn't answer (L5): the server checks every 10 seconds, and tells every lobby when that changes. |
 | Configuration | `LLM_BOT_ENDPOINT`, `LLM_BOT_MODEL`, `LLM_BOT_TIMEOUT_MS`, `LLM_BOT_REASONING_EFFORT`, `LLM_BOT_CONTEXT_TOKENS` (what the model server allows, 8,192 unless set), `LLM_BOT_API_KEY`, in `GameNodeConfig` (built; one `LlmClient` a server), and still to add to `selfhost/docker-compose.yml`. |
 | Client | Watch Bots offers `diplomat` and shows `botWatch.seats[].diplomat` (`IDiplomatWatch`), which the server already sends. `LobbyBotSeats.tsx` lists the personas after Hard, only while `diplomatAllowed` (built). `BotWatchPanel` shows the stances and deals. |
 
@@ -313,6 +313,39 @@ for the amount of thinking with `reasoning_effort` (`LLM_BOT_REASONING_EFFORT`, 
 ---
 
 ## Log
+
+### 2026-12-15 — L5: the Diplomats on the droplet, with the model on the PC
+
+The user's direction: Tailscale's own Connect and Disconnect on the PC are the switch for the Diplomats. How to set it up is
+in `HOSTING.md`, "The Diplomats"; the user does it.
+
+- **Offered only while the model answers.** The game server checks the model (`checkHealthAsync`, its list of models) at
+  startup and every 10 seconds, and sends every lobby its state when the answer changes, so the Add bot menu shows the
+  Diplomats within 15 seconds of Connect and hides them as soon after Disconnect. Adding one while it doesn't answer is
+  refused. A Diplomat already seated stays, says nothing and plays as Hard.
+- **The model gate** (`server/utils/llm/ModelGate.ts`, run by `scripts/model-gate.js` on the PC): Tailscale forwards
+  the droplet's requests to it, and it passes on only the list of models and questions for the one model, two at a time at
+  most, addressed so that Ollama accepts them. Tailscale's rules let the droplet reach that one port of the PC.
+- **Found:** the PC's Ollama listens on all its network connections, not only on the PC itself. So the gate has a port of
+  its own (11435) rather than Ollama's, and Tailscale's rules keep the droplet off Ollama's.
+- **The droplet's engine** gets the model's settings from `.env` (`docker-compose.yml`, `.env.example`); without them, as
+  now, there is no model and no Diplomat.
+
+#### Checked
+- `ModelGate.spec.ts`: the two requests pass, addressed as Ollama wants; ten others are refused (downloads, deletions,
+  new models, other paths and methods), and so are another model, a question that isn't JSON or is too long, and a third
+  question while two are waiting; a model server that is away is reported, and the gate is free afterwards.
+- `Bots.spec.ts`: with the model away, two lobbies are told the Diplomats are not offered, and adding one is refused; once it
+  answers again, both are told, and one can be added.
+- The gate in front of the PC's own Ollama: the list of models and a question to Gemma passed (it answered "OK"); a question
+  for Qwen, Ollama's own list and a deletion were refused.
+- Every CI gate: lint, `validate-cards`, `validate-specs`, 9,972 specs with undo and the 13 captures pass. Of the 11,972
+  specs, two in `BotWatch.spec.ts` failed: they counted the health checks as questions to the model. They count questions
+  now, and the 1,801 non-game specs pass.
+
+#### Next
+1. **The user:** Tailscale on the PC and the droplet, its rules, and the droplet's `.env` (`HOSTING.md`, "The Diplomats").
+2. Then the check from the droplet in that section, and a game with a Diplomat on the droplet: L6, play test and tune.
 
 ### 2026-12-15 — The user's play test with notes: offers they couldn't take up
 

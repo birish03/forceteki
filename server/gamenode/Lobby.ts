@@ -3128,7 +3128,6 @@ export class Lobby {
         return this.users.some((user) => user.bot?.strategy === BotStrategyName.Diplomat);
     }
 
-    /** Track L: whether a Diplomat may take a seat here: the server has a model, and no table has a Diplomat yet */
     /**
      * Track B, B6: a player's note on a move in a game against bots, on a server that keeps them (the play test): why they
      * are about to make their next move, or what a bot's last move should have been. It is written with the board, to
@@ -3174,6 +3173,7 @@ export class Lobby {
         }
     }
 
+    /** Track L: whether a Diplomat may take a seat here: the server's model answers, and no table has a Diplomat yet */
     private get diplomatAllowed(): boolean {
         return this.botsAllowed && this.server.isLlmClientFree;
     }
@@ -3202,6 +3202,7 @@ export class Lobby {
         rejectCommandUnless(!this.game, CommandRejectionReason.NotAllowed, 'bots are added between games');
         rejectCommandUnless(!this.isFilled(), CommandRejectionReason.NotAllowed, 'the lobby has no empty seat');
 
+        rejectCommandUnless(!isDiplomat || this.server.isLlmAnswering, CommandRejectionReason.NotAllowed, 'the language model does not answer just now');
         rejectCommandUnless(!isDiplomat || this.diplomatAllowed, CommandRejectionReason.NotAllowed, 'the language model has a Diplomat already');
         const persona = isDiplomat ? args[1] as BotPersonaName ?? allBotPersonas[0].name : undefined;
 

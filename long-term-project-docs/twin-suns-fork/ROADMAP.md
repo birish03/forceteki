@@ -464,8 +464,9 @@ and with people only (bots don't negotiate with each other).
   play. An update of its plan takes 2.3 s instead of 7, and a reply 2 s, as long as the conversation has room: that needs a context
   of 16k in Ollama. It keeps track of the board better than by rereading it. It plays level with Hard (28.7% to 32.0% of 412 games), as in L3.
 - **L5. Lobby and deploy.** The level in the lobby while the PC answers (over Tailscale) and no other table has the Diplomat,
-  and Hard when it doesn't. **On hold** (the user, 2026-12-14) for B6. Before the droplet can reach the PC, the user wants
-  control over it: the Diplomat available only while they turn it on at the PC, or confirm each use there.
+  and Hard when it doesn't. **Built 2026-12-15.** The switch is Tailscale's Connect and Disconnect on the PC (the user's
+  choice): the server offers a Diplomat only while the model answers, and a gate on the PC lets the droplet use the model and
+  nothing else. The user sets up Tailscale (`HOSTING.md`, "The Diplomats").
 - **L6. Playtest and tune.**
 
 ## Beyond the private site — under discussion (started 2026-12-08)
