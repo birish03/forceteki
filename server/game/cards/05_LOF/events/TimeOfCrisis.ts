@@ -1,7 +1,8 @@
 import type { IAbilityHelper } from '../../../AbilityHelper';
 import { EventCard } from '../../../core/card/EventCard';
 import type { IEventAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
-import { RelativePlayer, WildcardCardType, WildcardZoneName } from '../../../core/Constants';
+import { WildcardCardType } from '../../../core/Constants';
+import { eachPlayerSelectsAUnit, unitsEachPlayerSelected } from '../../../core/utils/PlayerChoices';
 
 export default class TimeOfCrisis extends EventCard {
     protected override getImplementationId() {
@@ -14,27 +15,22 @@ export default class TimeOfCrisis extends EventCard {
     public override setupCardAbilities(registrar: IEventAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.setEventAbility({
             title: 'Each player chooses a unit they control. Deal 3 damage to each unit not chosen this way',
-            targetResolvers: {
-                selfChoice: {
-                    choosingPlayer: RelativePlayer.Self,
-                    cardTypeFilter: WildcardCardType.Unit,
-                    zoneFilter: WildcardZoneName.AnyArena,
-                    controller: RelativePlayer.Self
-                },
-                opponentChoice: {
-                    choosingPlayer: RelativePlayer.Opponent,
-                    cardTypeFilter: WildcardCardType.Unit,
-                    zoneFilter: WildcardZoneName.AnyArena,
-                    controller: RelativePlayer.Opponent
-                }
-            },
-            then: (thenContext) => ({
-                title: 'Deal 3 damage to each unit not chosen this way',
-                immediateEffect: AbilityHelper.immediateEffects.damage({
-                    amount: 3,
-                    target: thenContext.game.getArenaUnits({ condition: (card) => card !== thenContext.targets.opponentChoice && card !== thenContext.targets.selfChoice })
-                })
-            })
+            immediateEffect: AbilityHelper.immediateEffects.simultaneous((context) => eachPlayerSelectsAUnit(context, {
+                AbilityHelper,
+                activePromptTitle: 'Choose a unit you control. Each unit not chosen is dealt 3 damage',
+                cardTypeFilter: WildcardCardType.Unit,
+                abilityPlayerChooses: 'first'
+            })),
+            then: (thenContext) => {
+                const chosenUnits = unitsEachPlayerSelected(thenContext);
+                return {
+                    title: 'Deal 3 damage to each unit not chosen this way',
+                    immediateEffect: AbilityHelper.immediateEffects.damage({
+                        amount: 3,
+                        target: thenContext.game.getArenaUnits({ condition: (card) => !chosenUnits.includes(card) })
+                    })
+                };
+            }
         });
     }
 }
