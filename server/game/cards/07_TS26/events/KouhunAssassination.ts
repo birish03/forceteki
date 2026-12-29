@@ -24,9 +24,6 @@ export default class KouhunAssassination extends EventCard {
                 zoneFilter: ZoneName.Hand,
                 controller: RelativePlayer.Opponent,
                 choosingPlayer: RelativePlayer.Opponent,
-                // "a card from their hand": only the chosen opponent's own hand, not another opponent's (Twin Suns). Before
-                // an opponent is chosen (checking whether the event can do anything), any opponent's card counts.
-                cardCondition: (card, context) => context.chosenOpponent == null || card.controller === context.chosenOpponent,
                 canChooseNoCards: true,
                 immediateEffect: abilityHelper.immediateEffects.discardSpecificCard()
             },

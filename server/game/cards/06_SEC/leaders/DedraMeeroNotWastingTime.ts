@@ -27,7 +27,7 @@ export default class DedraMeeroNotWastingTime extends LeaderUnitCard {
                 opponentsChoice: {
                     mode: TargetMode.SelectUnless,
                     dependsOn: 'targetUnit',
-                    choosingPlayer: RelativePlayer.Opponent,
+                    choosingPlayer: (context) => context.targets.targetUnit.controller,
                     activePromptTitle: (context) => `${context.targets.targetUnit.title} takes 2 [Damage] or Opponent [Draws] a card`,
                     unlessEffect: {
                         effect: (context) => abilityHelper.immediateEffects.damage({

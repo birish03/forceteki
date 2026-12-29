@@ -23,7 +23,7 @@ export default class APrecariousPredicament extends EventCard {
                 opponentsChoice: {
                     mode: TargetMode.Select,
                     dependsOn: 'targetUnit',
-                    choosingPlayer: RelativePlayer.Opponent,
+                    choosingPlayer: (context) => context.targets.targetUnit.controller,
                     showUnresolvable: true,
                     activePromptTitle: (context) => `[Return] ${context.targets.targetUnit.title} to ${context.targets.targetUnit.owner === context.player ? 'opponent\'s' : 'your'} hand or Opponent can [Play] It\'s Worse from their hand or resources for free`,
                     choices: (context) => ({
