@@ -19,22 +19,22 @@ describe('Fire Across the Galaxy', function () {
             context.player1.clickCard(context.fireAcrossTheGalaxy);
 
             expect(context.player1).toBeAbleToSelectExactly([context.ezraBridger, context.chopper, context.theGhost]);
-            expect(context.player1).toHaveEnabledPromptButton('Cancel');
+            expect(context.player1).toHaveChooseNothingButton();
             context.player1.clickCard(context.ezraBridger);
-            expect(context.player1).toHaveEnabledPromptButton('Done');
-            context.player1.clickCard(context.chopper);
-            context.player1.clickCard(context.theGhost);
-            context.player1.clickPrompt('Done');
 
             // Ezra ability should be first
             expect(context.player1).toHavePrompt('Heal 4 damage from a unit');
             context.player1.clickCard(context.ezraBridger);
             expect(context.ezraBridger.damage).toBe(0);
 
-            // Chopper trigger and resolve after
+            // Chopper after
+            expect(context.player1).toBeAbleToSelectExactly([context.chopper, context.theGhost]);
+            context.player1.clickCard(context.chopper);
             expect(context.chopper).toHaveExactUpgradeNames(['experience', 'experience']);
 
             // Ghost last
+            expect(context.player1).toBeAbleToSelectExactly([context.theGhost]);
+            context.player1.clickCard(context.theGhost);
             context.player1.clickCard(context.ezraBridger);
             expect(context.ezraBridger).toHaveExactUpgradeNames(['shield']);
 
@@ -60,11 +60,8 @@ describe('Fire Across the Galaxy', function () {
             context.player1.clickCard(context.fireAcrossTheGalaxy);
 
             expect(context.player1).toBeAbleToSelectExactly([context.ezraBridger, context.chopper, context.theGhost]);
-            expect(context.player1).toHaveEnabledPromptButton('Cancel');
+            expect(context.player1).toHaveChooseNothingButton();
             context.player1.clickCard(context.ezraBridger);
-            expect(context.player1).toHaveEnabledPromptButton('Done');
-            context.player1.clickCard(context.theGhost);
-            context.player1.clickPrompt('Done');
 
             // Ezra ability should be first
             expect(context.player1).toHavePrompt('Heal 4 damage from a unit');
@@ -72,8 +69,10 @@ describe('Fire Across the Galaxy', function () {
             expect(context.ezraBridger.damage).toBe(0);
 
             // Ghost last
+            context.player1.clickCard(context.theGhost);
             context.player1.clickCard(context.ezraBridger);
             expect(context.ezraBridger).toHaveExactUpgradeNames(['shield']);
+            context.player1.clickPrompt('Choose nothing');
 
             expect(context.player2).toBeActivePlayer();
             // Chopper trigger and resolve shouldn't have happened
@@ -99,11 +98,8 @@ describe('Fire Across the Galaxy', function () {
             context.player1.clickCard(context.fireAcrossTheGalaxy);
 
             expect(context.player1).toBeAbleToSelectExactly([context.ezraBridger, context.theGhost]);
-            expect(context.player1).toHaveEnabledPromptButton('Cancel');
+            expect(context.player1).toHaveChooseNothingButton();
             context.player1.clickCard(context.ezraBridger);
-            expect(context.player1).toHaveEnabledPromptButton('Done');
-            context.player1.clickCard(context.theGhost);
-            context.player1.clickPrompt('Done');
 
             // Ezra ability should be first
             expect(context.player1).toHavePrompt('Heal 4 damage from a unit');
@@ -111,6 +107,7 @@ describe('Fire Across the Galaxy', function () {
             expect(context.ezraBridger.damage).toBe(0);
 
             // Ghost last
+            context.player1.clickCard(context.theGhost);
             context.player1.clickCard(context.ezraBridger);
             expect(context.ezraBridger).toHaveExactUpgradeNames(['shield']);
 
@@ -126,11 +123,34 @@ describe('Fire Across the Galaxy', function () {
         // front (see the passing tests above, which click all chosen units then 'Done' before any
         // ability resolves) and only then resolves them. This documents the intended choose-as-you-go
         // behavior.
-        xit('lets the player resolve one Spectre When Played ability and see the result before choosing the next', function () {
-            pending('Not yet implemented');
-            // Play Fire Across the Galaxy with multiple friendly Spectre units that have When Played
-            // abilities. The player chooses and resolves one ability, observes its outcome, and only
-            // then chooses the next ability to use (rather than committing to the whole set up front).
+        it('lets the player resolve one Spectre When Played ability and see the result before choosing the next', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['fire-across-the-galaxy'],
+                    groundArena: ['sabine-wren#liberator-of-krownest', 'chopper#spectre-three', 'zeb-orrelios#spectre-four'],
+                    deck: ['wampa', 'atst']
+                },
+                player2: {
+                    groundArena: ['coastal-catamarans']
+                }
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.fireAcrossTheGalaxy);
+            context.player1.clickCard(context.zebOrrelios);
+            context.player1.clickCard(context.coastalCatamarans);
+            expect(context.coastalCatamarans.damage).toBe(5);
+
+            expect(context.player1).toBeAbleToSelectExactly([context.sabineWren, context.chopper]);
+            context.player1.clickCard(context.chopper);
+            expect(context.chopper).toHaveExactUpgradeNames(['experience', 'experience']);
+
+            expect(context.player1).toBeAbleToSelectExactly([context.sabineWren]);
+            context.player1.clickPrompt('Choose nothing');
+            expect(context.player1.deck.length).toBe(2);
+            expect(context.player2).toBeActivePlayer();
         });
     });
 });

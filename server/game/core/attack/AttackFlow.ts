@@ -1,5 +1,5 @@
 import type { AbilityContext } from '../ability/AbilityContext';
-import { DamageType, EventName } from '../Constants';
+import { DamageType, EventName, MetaEventName } from '../Constants';
 import { RelativeDamageTiming, type Attack } from './Attack';
 import { BaseStepWithPipeline } from '../gameSteps/BaseStepWithPipeline';
 import { SimpleStep } from '../gameSteps/SimpleStep';
@@ -45,9 +45,9 @@ export class AttackFlow extends BaseStepWithPipeline {
     }
 
     private setCurrentAttack() {
+        this.attack.previousAttack = this.game.currentAttack ?? null;
         this.attack.attacker.setActiveAttack(this.attack);
         this.attack.getAllTargets().forEach((target) => target.setActiveAttack(this.attack));
-        this.attack.previousAttack = this.game.currentAttack;
         this.game.currentAttack = this.attack;
         this.game.resolveGameState(true);
     }
@@ -258,15 +258,19 @@ export class AttackFlow extends BaseStepWithPipeline {
         }
 
         damageWindows.push(() => {
-            const events = this.attack.isAttackerLegal()
-                ? [
+            const events: GameEvent[] = [];
+
+            if (this.attack.isAttackerLegal()) {
+                const defenders = inPlayTargets.filter((target) => this.attack.isTargetStillInPlay(target));
+                events.push(
                     ...directOverwhelmDamageEvents,
-                    ...inPlayTargets
-                        .filter((target) => this.attack.isTargetStillInPlay(target))
-                        .map((target) => this.createAttackerDamageEvent(target))
-                        .filter((event) => event !== null)
-                ]
-                : [];
+                    ...defenders.map((target) => this.createAttackerDamageEvent(target)).filter((event) => event !== null)
+                );
+
+                if (defenders.length > 1 && this.attack.hasOverwhelm()) {
+                    events.push(this.createOverwhelmEventForReplacedDefenders(defenders));
+                }
+            }
 
             return [...events, ...this.createDefenderDamageEvents(defendersWithAttacker)];
         });
@@ -288,6 +292,28 @@ export class AttackFlow extends BaseStepWithPipeline {
 
     private createAttackerDamageEvent(target: IAttackableCard): GameEvent | null {
         return createAttackerCombatDamageEvent(this.attack, target, this.context);
+    }
+
+    /**
+     * A replacement effect may defeat one of two defenders before the damage is dealt (Queen Amidala, preventing the damage
+     * to her). That defender is defeated and dealt its damage simultaneously, so the excess damage still goes to the base.
+     * The event for the damage to that defender is cancelled, so this event takes care of it.
+     */
+    private createOverwhelmEventForReplacedDefenders(defenders: IAttackableCard[]): GameEvent {
+        const combatDamage = this.attack.getAttackerCombatDamage(this.context) ?? 0;
+        const excessDamage = new Map(defenders.map((defender) => [defender, combatDamage - defender.remainingHp]));
+
+        const event = new GameEvent(MetaEventName.NoAction, this.context, {});
+        event.setContingentEventsGenerator(() => defenders
+            .filter((defender) => !this.attack.isTargetStillInPlay(defender) && excessDamage.get(defender) > 0)
+            .map((defender) => new DamageSystem({
+                type: DamageType.Overwhelm,
+                amount: excessDamage.get(defender),
+                sourceAttack: this.attack,
+                target: this.attack.getDefendingPlayerOf(defender).base
+            }).generateEvent(this.context)));
+
+        return event;
     }
 
     /**
@@ -317,7 +343,7 @@ export class AttackFlow extends BaseStepWithPipeline {
     }
 
     private cleanUpAttack() {
-        this.game.ongoingEffectEngine.unregisterOnAttackEffects();
+        this.game.ongoingEffectEngine.unregisterOnAttackEffects(this.attack.nestingDepth);
 
         this.game.currentAttack = this.attack.previousAttack;
         this.checkUnsetActiveAttack(this.attack.attacker);
@@ -327,7 +353,7 @@ export class AttackFlow extends BaseStepWithPipeline {
     private checkUnsetActiveAttack(card: IAttackableCard) {
         // isUnit() check needed for pilots that may have become attached during the attack
         if ((EnumHelpers.isArena(card.zoneName) && card.isUnit()) || card.isBase()) {
-            card.unsetActiveAttack();
+            card.unsetActiveAttack(this.attack);
         }
     }
 }

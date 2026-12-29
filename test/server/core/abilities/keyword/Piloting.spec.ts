@@ -398,27 +398,71 @@ describe('Piloting keyword', function() {
         // Ruling (JTL): when a Pilot leader deploys as an upgrade and grants leader status to the
         // attached unit, it does not alter the aspects provided by your deck construction (the
         // deckbuilding aspect bonus from your leader is unaffected).
-        xit('a Pilot leader granting leader status as an upgrade does not alter deck-construction aspects', function () {
-            pending('Not yet implemented');
-            // Deploy a Pilot leader as an upgrade that grants "Attached unit is a leader unit". The
-            // aspect penalties/bonuses derived from deck construction should remain unchanged.
+        it('a Pilot leader granting leader status as an upgrade does not alter deck-construction aspects', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    // Command and Heroism
+                    leader: 'wedge-antilles#leader-of-red-squadron',
+                    // Aggression
+                    base: 'kestro-city',
+                    resources: 10,
+                    // Cunning
+                    spaceArena: ['cartel-spacer'],
+                    hand: ['battlefield-marine', 'greedo#slow-on-the-draw']
+                }
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.wedgeAntilles);
+            context.player1.clickPrompt('Deploy Wedge Antilles as a Pilot');
+            context.player1.clickCard(context.cartelSpacer);
+            expect(context.cartelSpacer.isLeader()).toBeTrue();
+            context.player2.passAction();
+
+            context.player1.clickCard(context.battlefieldMarine);
+            expect(context.player1.exhaustedResourceCount).toBe(2);
+            context.player2.passAction();
+
+            // 1, and 2 for the missing Cunning, although the leader unit he's on is Cunning
+            context.player1.clickCard(context.greedo);
+            expect(context.player1.exhaustedResourceCount).toBe(5);
         });
 
         // Ruling 2025: a Pilot attached as an upgrade does not grant its own traits to the attached
         // unit unless the card explicitly states so.
-        xit('a pilot upgrade does not grant its traits to the attached unit unless explicitly stated', function () {
-            pending('Not yet implemented');
-            // Attach a Pilot (with a distinctive trait) as an upgrade to a vehicle. The vehicle should
-            // not gain the pilot's traits, so trait-based effects targeting that trait do not see it.
+        it('a pilot upgrade does not grant its traits to the attached unit unless explicitly stated', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { groundArena: [], spaceArena: [{ card: 'alliance-xwing', upgrades: ['iden-versio#adapt-or-die'] }] },
+                player2: {},
+            });
+
+            const { context } = contextRef;
+
+            expect(context.allianceXwing.traits.has('imperial')).toBeFalse();
+            expect(context.allianceXwing.traits.has('pilot')).toBeFalse();
+            expect(context.idenVersio.traits.has('imperial')).toBeTrue();
         });
 
         // Ruling 2025: a Pilot already in play as an upgrade can only be moved to another Vehicle unit,
         // not to a non-Vehicle unit.
-        xit('a pilot already in play cannot be moved to a friendly non-vehicle unit', function () {
-            pending('Not yet implemented');
-            // A pilot is attached to a friendly vehicle. Use a move-upgrade effect (e.g. Survivors'
-            // Gauntlet) while a friendly non-Vehicle unit is also in play. The non-Vehicle unit is not a
-            // legal destination for the pilot — only friendly Vehicle units are selectable.
+        it('a pilot already in play cannot be moved to a friendly non-vehicle unit', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { groundArena: ['wampa'], spaceArena: ['survivors-gauntlet', 'cartel-spacer', { card: 'alliance-xwing', upgrades: ['dagger-squadron-pilot'] }] },
+                player2: {},
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.survivorsGauntlet);
+            context.player1.clickCard(context.p2Base);
+            context.player1.clickCard(context.daggerSquadronPilot);
+            expect(context.player1).toBeAbleToSelectExactly([context.survivorsGauntlet, context.cartelSpacer]);
+            context.player1.clickCard(context.cartelSpacer);
+            expect(context.cartelSpacer).toHaveExactUpgradeNames(['dagger-squadron-pilot']);
         });
     });
 });

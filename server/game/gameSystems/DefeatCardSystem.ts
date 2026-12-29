@@ -141,7 +141,7 @@ export class DefeatCardSystem<TContext extends AbilityContext = AbilityContext, 
             if (eventDefeatSource.card.isUnit()) {
                 event.isDefeatedByAttacker = eventDefeatSource.card.isInPlay() &&
                   eventDefeatSource.card.isAttacking() &&
-                  eventDefeatSource.card.activeAttack.targetIsUnit((unit) => unit === card);
+                  eventDefeatSource.card.attackAsAttacker.targetIsUnit((unit) => unit === card);
             }
         }
     }

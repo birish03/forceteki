@@ -30,7 +30,7 @@ export default class Condemn extends UpgradeCard {
                     return buildTitle(defendingPlayers.length > 1 ? defendingPlayers[defenderIndex].name : discloser);
                 },
                 gainCondition: (context) => context.source.parentUnit?.isAttacking() &&
-                  context.source.parentUnit.activeAttack.getDefendingPlayers().length > defenderIndex,
+                  context.source.parentUnit.attackAsAttacker.getDefendingPlayers().length > defenderIndex,
                 immediateEffect: AbilityHelper.immediateEffects.disclose((context) => ({
                     activePromptTitle: `Disclose ${TextHelper.aspectList(aspects)} to give ${context.source.title} -6/-0 for this attack`,
                     aspects: aspects,

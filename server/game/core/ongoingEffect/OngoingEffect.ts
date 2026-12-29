@@ -56,6 +56,10 @@ export abstract class OngoingEffect<TTarget extends GameObject = GameObject> ext
     public readonly ongoingEffect: IOngoingEffectProps<TTarget>;
     public context: AbilityContext;
 
+    /** For an effect "for this attack": the {@link Attack.nestingDepth} of that attack, set when the effect is added to the engine */
+    @statePrimitive()
+    public accessor attackNestingDepth: number | null = null;
+
     @stateRefArray()
     public accessor targets: readonly TTarget[] = [];
 

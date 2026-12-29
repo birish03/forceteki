@@ -268,11 +268,33 @@ describe('Let\'s Talk', function () {
         // Ruling 2026-02-10: Let's Talk does not force a player to attempt to capture IG-11 multiple
         // times — captures can be directed at other units (to be errata'd to "different enemy non-leader
         // unit"). So the player can avoid triggering IG-11's defeat-and-damage replacement.
-        xit('does not force the player to attempt capturing IG-11 (can direct captures to other units)', function () {
-            pending('Not yet implemented');
-            // With multiple friendly units and an enemy IG-11 ("I Cannot Be Captured") plus other
-            // enemy units, the player can choose to capture the other enemy units instead of IG-11,
-            // avoiding IG-11's "defeat him and deal 3 to each enemy ground unit" replacement.
+        it('does not force the player to attempt capturing IG-11 (can direct captures to other units)', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['lets-talk'],
+                    resources: 20,
+                    groundArena: ['wampa', 'atst']
+                },
+                player2: {
+                    groundArena: ['ig11#i-cannot-be-captured', 'battlefield-marine', 'pyke-sentinel']
+                }
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.letsTalk);
+            context.player1.clickCard(context.wampa);
+            context.player1.clickCard(context.atst);
+            context.player1.clickDone();
+            context.player1.clickCard(context.battlefieldMarine);
+            expect(context.player1).toBeAbleToSelectExactly([context.ig11, context.pykeSentinel]);
+            context.player1.clickCard(context.pykeSentinel);
+
+            expect(context.battlefieldMarine).toBeCapturedBy(context.wampa);
+            expect(context.pykeSentinel).toBeCapturedBy(context.atst);
+            expect(context.ig11).toBeInZone('groundArena', context.player2);
+            expect(context.wampa.damage).toBe(0);
         });
     });
 });

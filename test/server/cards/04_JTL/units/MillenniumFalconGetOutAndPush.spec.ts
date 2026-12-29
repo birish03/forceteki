@@ -50,12 +50,41 @@ describe('Millennium Falcon, Get Out And Push', function() {
         // Ruling 2024: two pilots (e.g. Chewbacca and Han) can be attached to the Millennium Falcon in
         // either order, including when one is a leader pilot (deployed as an upgrade) and one is a
         // non-leader pilot (played via Piloting).
-        xit('allows a leader pilot and a non-leader pilot to be attached to the Falcon in either order', function () {
-            pending('Not yet implemented');
-            // With the Millennium Falcon (Get Out And Push, which can hold an additional pilot), attach
-            // a leader pilot (deployed as an upgrade) and a non-leader pilot (played via Piloting).
-            // Both orders — leader first then non-leader, and non-leader first then leader — should be
-            // legal and result in both pilots attached to the Falcon.
-        });
+        for (const leaderFirst of [true, false]) {
+            it(`allows a leader pilot and a non-leader pilot to be attached to the Falcon in either order (${leaderFirst ? 'leader' : 'non-leader'} first)`, async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        leader: 'han-solo#never-tell-me-the-odds',
+                        base: 'echo-base',
+                        resources: 12,
+                        hand: ['chewbacca#faithful-first-mate'],
+                        spaceArena: ['millennium-falcon#get-out-and-push']
+                    }
+                });
+
+                const { context } = contextRef;
+
+                const deployHan = () => {
+                    context.player1.clickCard(context.hanSolo);
+                    context.player1.clickPrompt('Deploy Han Solo as a Pilot');
+                    context.player1.clickCard(context.millenniumFalcon);
+                };
+                const playChewbacca = () => {
+                    context.player1.clickCard(context.chewbacca);
+                    context.player1.clickPrompt('Play Chewbacca with Piloting');
+                    context.player1.clickCard(context.millenniumFalcon);
+                };
+
+                const [first, second] = leaderFirst ? [deployHan, playChewbacca] : [playChewbacca, deployHan];
+                first();
+                context.player2.passAction();
+                second();
+
+                expect(context.millenniumFalcon).toHaveExactUpgradeNames(['han-solo#never-tell-me-the-odds', 'chewbacca#faithful-first-mate']);
+                // 3/4, Han Solo 3/4, Chewbacca 3/3, and +1/+0 for each Pilot
+                expect(context.player2).toBeActivePlayer();
+            });
+        }
     });
 });

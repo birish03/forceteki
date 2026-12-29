@@ -39,7 +39,7 @@ export function createAttackerCombatDamageEvent(attack: Attack, target: IAttacka
         attackerDamageEvent.setContingentEventsGenerator((event) => {
             const attackTarget: Card = event.card;
 
-            if (!attackTarget.isUnit() || event.damage <= attackTarget.remainingHp) {
+            if (!attackTarget.isUnit() || event.amount <= attackTarget.remainingHp) {
                 return [];
             }
 

@@ -26,7 +26,7 @@ export default class JabbaTheHuttBountiesLeftAndRight extends NonLeaderUnitCard 
                         targetController: RelativePlayer.Opponent,
                         matchTarget: (card, context) =>
                             card.isUnit() && card.isInPlay() && card.isAttacking() &&
-                            context.source.isUnit() && card.activeAttack.getAllTargets().includes(context.source),
+                            context.source.isUnit() && card.attackAsAttacker.getAllTargets().includes(context.source),
                         ongoingEffect: abilityHelper.ongoingEffects.modifyStats({ power: 4, hp: 0 })
                     })
                 })

@@ -247,11 +247,28 @@ describe('Corvus, Inferno Squadron Raider', function() {
             // Ruling 2025-11-25: Corvus's attachment restriction is just "Attach to Corvus" with no
             // one-pilot limit, so if its When Played ability is doubled (e.g. by Qui-Gon Jinn's
             // Aethersprite), two friendly Pilots can be attached to Corvus as upgrades.
-            xit('can attach two pilots when its When Played ability is doubled', function () {
-                pending('Not yet implemented');
-                // With Qui-Gon Jinn's Aethersprite in play, attack with the Aethersprite to set up its
-                // "use the next When Played ability again" effect, then play Corvus. Corvus's When
-                // Played resolves twice, attaching two different friendly Pilot units as upgrades.
+            it('can attach two pilots when its When Played ability is doubled', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        resources: 10,
+                        hand: ['corvus#inferno-squadron-raider'],
+                        spaceArena: ['quigon-jinns-aethersprite#guided-by-the-force'],
+                        groundArena: ['iden-versio#adapt-or-die', 'dagger-squadron-pilot']
+                    }
+                });
+
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.quigonJinnsAethersprite);
+                context.player1.clickCard(context.p2Base);
+                context.player2.passAction();
+
+                context.player1.clickCard(context.corvus);
+                context.player1.clickCard(context.idenVersio);
+                context.player1.clickPrompt('Trigger');
+                context.player1.clickCard(context.daggerSquadronPilot);
+                expect(context.corvus).toHaveExactUpgradeNames(['shield', 'iden-versio#adapt-or-die', 'dagger-squadron-pilot']);
             });
         });
     });

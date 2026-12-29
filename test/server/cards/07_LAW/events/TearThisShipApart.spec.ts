@@ -280,13 +280,37 @@ describe('Tear This Ship Apart', function() {
             // NOT have access to the card the opponent resources afterward.
             // See the related TODO at ~line 191 ("follow clarifications for the order of resolving
             // nested and if you do") with its commented-out expectations.
-            xit('finishes playing the selected card before the "If you do" resources the top card (recursive Tear This Ship Apart)', function () {
-                pending('Not yet implemented');
-                // Player 1 plays Tear This Ship Apart and chooses to play a second Tear This Ship Apart
-                // from the opponent's resources. That second Tear This Ship Apart resolves fully (looking
-                // only at the resources present at that moment) before the first one's "If you do" causes
-                // the opponent to resource the top card of their deck — so the newly-resourced card is
-                // not available to the second Tear This Ship Apart.
+            it('finishes playing the selected card before the "If you do" resources the top card (recursive Tear This Ship Apart)', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        leader: 'jabba-the-hutt#crime-boss',
+                        base: 'echo-base',
+                        hand: ['tear-this-ship-apart']
+                    },
+                    player2: {
+                        deck: ['awing', 'yoda#old-master'],
+                        resources: ['tear-this-ship-apart', 'wampa', 'confiscate']
+                    }
+                });
+
+                const { context } = contextRef;
+
+                const theirs = context.player2.findCardByName('tear-this-ship-apart', 'resource');
+                context.player1.clickCard(context.player1.findCardByName('tear-this-ship-apart', 'hand'));
+                context.player1.clickCardInDisplayCardPrompt(theirs);
+                expect(theirs).toBeInZone('discard', context.player2);
+
+                // the first one hasn't resourced a card yet
+                expect(context.player1).toHaveExactSelectableDisplayPromptCards([context.wampa, context.confiscate]);
+                expect(context.awing).toBeInZone('deck', context.player2);
+                context.player1.clickCardInDisplayCardPrompt(context.wampa);
+                expect(context.wampa).toBeInZone('groundArena', context.player1);
+
+                // one card for each of the two events
+                expect(context.awing).toBeInZone('resource', context.player2);
+                expect(context.yoda).toBeInZone('resource', context.player2);
+                expect(context.player2).toBeActivePlayer();
             });
         });
     });

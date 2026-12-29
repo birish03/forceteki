@@ -473,12 +473,39 @@ describe('Kylo Ren, We\'re Not Done Yet', function () {
             // Ruling 2025-09-29: "Play any number of upgrades" does not fix the legal set at the start;
             // it re-checks legal choices each time you play one. So an upgrade that entered the discard
             // pile during resolution (e.g. discarded from hand by a nested trigger) can then be played.
-            xit('can play an upgrade that entered the discard pile during resolution of the When Deployed trigger', function () {
-                pending('Not yet implemented');
-                // Deploy Kylo with upgrades in discard whose triggers, when played, discard another
-                // upgrade from hand (e.g. Snapshot Reflexes' on-attack via Battle Fury discards Sith
-                // Holocron). That newly-discarded upgrade can then be played on Kylo as the same
-                // "play any number" ability continues resolving.
+            it('can play an upgrade that entered the discard pile during resolution of the When Deployed trigger', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        leader: 'kylo-ren#were-not-done-yet',
+                        base: 'kestro-city',
+                        resources: 12,
+                        hand: ['sith-holocron'],
+                        discard: ['battle-fury', 'snapshot-reflexes']
+                    }
+                });
+
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.kyloRen);
+                context.player1.clickPrompt('Deploy Kylo Ren');
+                expect(context.player1).toBeAbleToSelectExactly([context.battleFury, context.snapshotReflexes]);
+                context.player1.clickCard(context.battleFury);
+                context.player1.clickCard(context.kyloRen);
+
+                // Battle Fury's On Attack ability discards Sith Holocron
+                context.player1.clickCard(context.snapshotReflexes);
+                context.player1.clickCard(context.kyloRen);
+                context.player1.clickPrompt('Trigger');
+                context.player1.clickCard(context.p2Base);
+                context.player1.clickCard(context.sithHolocron);
+                expect(context.sithHolocron).toBeInZone('discard');
+
+                expect(context.player1).toBeAbleToSelectExactly([context.sithHolocron]);
+                context.player1.clickCard(context.sithHolocron);
+                context.player1.clickCard(context.kyloRen);
+                expect(context.kyloRen).toHaveExactUpgradeNames(['battle-fury', 'snapshot-reflexes', 'sith-holocron']);
+                expect(context.player2).toBeActivePlayer();
             });
         });
     });

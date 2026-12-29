@@ -22,6 +22,7 @@ export default class VonregsTieInterceptorAceOfTheFirstOrder extends NonLeaderUn
         registrar.addConstantAbility({
             title: `While this unit has 6 or more power, it gains ${TextHelper.Raid(1)}.`,
             condition: (context) => context.source.getPower() >= 6,
+            conditionReadsStats: true,
             ongoingEffect: AbilityHelper.ongoingEffects.gainKeyword({ keyword: KeywordName.Raid, amount: 1 })
         });
     }

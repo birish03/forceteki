@@ -266,6 +266,10 @@ export class OngoingEffectEngine extends GameObjectBase {
 
     public add(effect: OngoingEffect<any>) {
         this.effects = [...this.effects, effect];
+        if (effect.duration === Duration.UntilEndOfAttack) {
+            const currentNestingDepth = this.game.currentAttack?.nestingDepth ?? 0;
+            effect.attackNestingDepth = effect.ongoingEffect.forUpcomingAttack ? currentNestingDepth + 1 : Math.max(currentNestingDepth, 1);
+        }
         if (effect.duration === Duration.Custom) {
             this.registerCustomDurationEvents(effect);
         }
@@ -465,13 +469,23 @@ export class OngoingEffectEngine extends GameObjectBase {
         let stateChanged = this.checkWhileSourceInPlayEffectExpirations();
 
         // Check each effect's condition and find new targets
-        stateChanged = this.effects.reduce((stateChanged, effect) => effect.resolveEffectTargets() || stateChanged, stateChanged);
+        stateChanged = this.resolveTargetsOfEffects({ conditionReadsStats: false }) || stateChanged;
+        if (!stateChanged) {
+            stateChanged = this.resolveTargetsOfEffects({ conditionReadsStats: true });
+        }
+
         if (loops === 10) {
             throw new Error('OngoingEffectEngine.resolveEffects looped 10 times');
         } else {
             this.resolveEffects(stateChanged, loops + 1);
         }
         return stateChanged;
+    }
+
+    private resolveTargetsOfEffects({ conditionReadsStats }: { conditionReadsStats: boolean }): boolean {
+        return this.effects
+            .filter((effect) => !!effect.ongoingEffect.conditionReadsStats === conditionReadsStats)
+            .reduce((stateChanged, effect) => effect.resolveEffectTargets() || stateChanged, false);
     }
 
     private checkWhileSourceInPlayEffectExpirations() {
@@ -516,8 +530,11 @@ export class OngoingEffectEngine extends GameObjectBase {
         return anyEffectRemoved;
     }
 
-    public unregisterOnAttackEffects() {
-        this.effectsChangedSinceLastCheck = this.unapplyAndRemove((effect) => effect.duration === Duration.UntilEndOfAttack);
+    /** Removes the effects "for this attack" of the attack with the given nesting depth, and not those of the attacks it is nested in */
+    public unregisterOnAttackEffects(attackNestingDepth: number) {
+        this.effectsChangedSinceLastCheck = this.unapplyAndRemove((effect) =>
+            effect.duration === Duration.UntilEndOfAttack && effect.attackNestingDepth >= attackNestingDepth
+        );
     }
 
     private onPhaseEnded() {

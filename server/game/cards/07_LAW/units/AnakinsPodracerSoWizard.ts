@@ -23,7 +23,7 @@ export default class AnakinsPodracerSoWizard extends NonLeaderUnitCard {
             title: 'While attacking, if no other units have attacked this phase, this unit deals combat damage before the defender.',
             condition: (context) =>
                 context.source.isAttacking() &&
-                this.attacksThisPhaseWatcher.noOtherUnitAttacked(context.source.activeAttack),
+                this.attacksThisPhaseWatcher.noOtherUnitAttacked(context.source.attackAsAttacker),
             ongoingEffect: AbilityHelper.ongoingEffects.dealsCombatDamageFirst(),
         });
     }

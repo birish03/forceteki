@@ -178,11 +178,23 @@ describe('Chirrut Îmwe, One with the Force', function() {
             // Ruling 2025: because a deployed Chirrut leader can't be defeated by damage during the
             // action phase, indirect damage can only be assigned to him up to his remaining HP — it
             // can't be over-assigned (wasted) onto him beyond that amount.
-            xit('can only have indirect damage assigned to it up to its remaining HP', function () {
-                pending('Not yet implemented');
-                // With a deployed Chirrut leader unit in play, an opponent distributes indirect damage.
-                // The amount assignable to Chirrut is capped at his remaining HP (excess must go to other
-                // valid targets), since he can't be defeated by damage during the action phase.
+            it('can only have indirect damage assigned to it up to its remaining HP', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { leader: { card: 'chirrut-imwe#one-with-the-force', deployed: true, damage: 3 } },
+                    player2: { spaceArena: ['red-squadron-ywing'], hasInitiative: true },
+                });
+
+                const { context } = contextRef;
+
+                context.player2.clickCard(context.redSquadronYwing);
+                context.player2.clickCard(context.p1Base);
+
+                // 2 remaining HP, so no more than 2 of the 3 damage
+                expect(() => context.player1.setDistributeIndirectDamagePromptState(new Map([[context.chirrutImwe, 3]]))).toThrowError();
+                context.player1.setDistributeIndirectDamagePromptState(new Map([[context.chirrutImwe, 2], [context.p1Base, 1]]));
+                expect(context.chirrutImwe.damage).toBe(5);
+                expect(context.chirrutImwe).toBeInZone('groundArena');
             });
         });
     });

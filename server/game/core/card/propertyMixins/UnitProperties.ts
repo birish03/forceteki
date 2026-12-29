@@ -77,6 +77,9 @@ export interface IUnitCard extends IInPlayCard, ICardWithDamageProperty, ICardWi
     isClone(): this is Clone;
     getCaptor(): ICaptorCard | null;
     isAttacking(): boolean;
+
+    /** The attack this unit is making, if any */
+    get attackAsAttacker(): Attack | null;
     isCaptured(): boolean;
     hasExperience(): boolean;
     hasWeakness(): boolean;
@@ -268,7 +271,11 @@ export function WithUnitProperties<TBaseClass extends InPlayCardConstructor>(Bas
         }
 
         public isAttacking(): boolean {
-            return this === this.activeAttack?.attacker;
+            return this.attackAsAttacker !== null;
+        }
+
+        public get attackAsAttacker(): Attack | null {
+            return this.findAttack(this.activeAttack, (attack) => attack.attacker === this);
         }
 
         public isCaptured(): boolean {
@@ -561,8 +568,8 @@ export function WithUnitProperties<TBaseClass extends InPlayCardConstructor>(Bas
         public override takeControl(newController: Player, moveTo: ZoneName.SpaceArena | ZoneName.GroundArena | ZoneName.Resource = null) {
             const changedController = super.takeControl(newController, moveTo);
 
-            if (changedController && this.isInPlay() && this.isActiveAttackEnabledForZone() && this.activeAttack) {
-                this.activeAttack.unitChangedController(this);
+            if (changedController && this.isInPlay() && this.isActiveAttackEnabledForZone()) {
+                this.activeAttacks.forEach((attack) => attack.unitChangedController(this));
             }
 
             return changedController;

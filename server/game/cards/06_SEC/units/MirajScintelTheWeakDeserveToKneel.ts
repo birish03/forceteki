@@ -28,7 +28,7 @@ export default class MirajScintelTheWeakDeserveToKneel extends NonLeaderUnitCard
             matchTarget: (card, context) =>
                 context.player.isFriendlyCard(card) &&
                 card.isUnit() && card.isInPlay() && card.isAttacking() &&
-                card.activeAttack.getAllTargets().some((x) => x.isUnit() && x.isInPlay() && x.damage > 0),
+                card.attackAsAttacker.getAllTargets().some((x) => x.isUnit() && x.isInPlay() && x.damage > 0),
             ongoingEffect: abilityHelper.ongoingEffects.gainKeyword(KeywordName.Overwhelm)
         });
     }

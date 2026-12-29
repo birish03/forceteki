@@ -295,9 +295,6 @@ export class AttackStepsSystem<TContext extends AbilityContext = AbilityContext>
         return true;
     }
 
-    // TODO ATTACKS: change attack effects so that they check the specific attack they are affecting,
-    // in case we have have a situation when multiple attacks are happening in parallel but an effect
-    // only applies to one of them.
     private registerAttackEffects(
         context: TContext,
         attackerLastingEffects: IAttackLastingEffectPropertiesOrFactory<TContext> | IAttackLastingEffectPropertiesOrFactory<TContext>[],
@@ -406,6 +403,7 @@ export class AttackStepsSystem<TContext extends AbilityContext = AbilityContext>
 
         const effectSystem = new CardLastingEffectSystem<TContext>({
             duration: Duration.UntilEndOfAttack,
+            forUpcomingAttack: true,
             target: attacker,
             effect: entries.flatMap((entry) => Helpers.asArray(entry.effect))
         });
@@ -422,6 +420,7 @@ export class AttackStepsSystem<TContext extends AbilityContext = AbilityContext>
     private buildCardLastingEffectSystem(lastingEffects: IAttackLastingEffectPropertiesOrFactory<TContext>[], context: TContext, attack: Attack, target: Card) {
         return new CardLastingEffectSystem({
             duration: Duration.UntilEndOfAttack,
+            forUpcomingAttack: true,
             target: target,
             effect: lastingEffects
                 .map((lastingEffect) => (typeof lastingEffect === 'function' ? lastingEffect(context, attack) : lastingEffect))

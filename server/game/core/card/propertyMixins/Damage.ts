@@ -1,6 +1,6 @@
 import type { Attack } from '../../attack/Attack';
 import { Contract } from '../../utils/Contract';
-import type { Card, CardConstructor } from '../Card';
+import type { CardConstructor } from '../Card';
 import type { Player } from '../../Player';
 import type { ICardWithPrintedHpProperty } from './PrintedHp';
 import { WithPrintedHp } from './PrintedHp';
@@ -11,10 +11,18 @@ import { registerStateBase, statePrimitive, stateRef } from '../../GameObjectUti
 
 export interface ICardWithDamageProperty extends ICardWithPrintedHpProperty {
     setActiveAttack(attack: Attack);
-    unsetActiveAttack();
+    unsetActiveAttack(attack: Attack);
     isDefending(): boolean;
     isActiveAttackEnabledForZone(): boolean;
-    get activeAttack(): Attack;
+
+    /** The attack this card is part of. If it's part of an attack and of one nested in it (e.g. by Ambush), the nested one. */
+    get activeAttack(): Attack | null;
+
+    /** Every attack this card is part of, the innermost first */
+    get activeAttacks(): Attack[];
+
+    /** The attack this card is defending in, if any */
+    get attackAsDefender(): Attack | null;
     get damage(): number;
     get remainingHp(): number;
 
@@ -55,20 +63,43 @@ export function WithDamage<TBaseClass extends CardConstructor>(BaseClass: TBaseC
             this._activeAttack = attack;
         }
 
-        public unsetActiveAttack() {
+        /** Ends this card's part in the attack. It's still part of the attack that one was nested in, if it was before. */
+        public unsetActiveAttack(attack: Attack) {
             this.assertPropertyEnabledForZoneBoolean(this._attackEnabled, 'activeAttack');
-            if (this._activeAttack !== null) {
-                this._activeAttack = null;
+            if (this._activeAttack === attack) {
+                this._activeAttack = this.findAttack(attack.previousAttack, () => true);
             }
         }
 
         public isDefending(): boolean {
-            return (this.activeAttack?.getAllTargets().some((target) => (target as Card) === (this as Card))) ?? false;
+            return this.attackAsDefender !== null;
         }
 
-        public get activeAttack() {
+        public get activeAttack(): Attack | null {
             this.assertPropertyEnabledForZoneBoolean(this._attackEnabled, 'activeAttack');
             return this._activeAttack;
+        }
+
+        public get activeAttacks(): Attack[] {
+            const attacks: Attack[] = [];
+            for (let attack = this.activeAttack; attack !== null; attack = this.findAttack(attack.previousAttack, () => true)) {
+                attacks.push(attack);
+            }
+            return attacks;
+        }
+
+        public get attackAsDefender(): Attack | null {
+            return this.findAttack(this.activeAttack, (attack) => attack.isTarget(this));
+        }
+
+        /** The first attack this card is part of that meets the condition, from the given attack outwards through those it is nested in */
+        protected findAttack(innermostAttack: Attack | null, condition: (attack: Attack) => boolean): Attack | null {
+            for (let attack = innermostAttack; attack != null; attack = attack.previousAttack) {
+                if (attack.isInvolved(this) && condition(attack)) {
+                    return attack;
+                }
+            }
+            return null;
         }
 
         public get damage(): number {
@@ -156,9 +187,7 @@ export function WithDamage<TBaseClass extends CardConstructor>(BaseClass: TBaseC
 
         protected setActiveAttackEnabled(enabledStatus: boolean) {
             if (!enabledStatus) {
-                if (this._activeAttack !== null) {
-                    this.unsetActiveAttack();
-                }
+                this._activeAttack = null;
             } else {
                 Contract.assertIsNullLike(this._activeAttack, `Moved ${this.internalName} to ${this.zoneName} but it has an active attack set`);
             }

@@ -19,6 +19,9 @@ interface ILastingEffectPropertiesAnyDuration extends IGameSystemProperties {
      * the ongoing effect summary.
      */
     title?: string;
+
+    /** See {@link IOngoingEffectProps.forUpcomingAttack} */
+    forUpcomingAttack?: boolean;
 }
 
 interface ILastingEffectPropertiesSetDuration extends ILastingEffectPropertiesAnyDuration {

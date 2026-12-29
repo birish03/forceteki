@@ -30,7 +30,8 @@ export class Attack {
     /** The player who controlled each target when the attack was declared */
     private readonly targetControllers: ReadonlyMap<IAttackableCard, Player>;
 
-    public previousAttack: Attack;
+    /** The attack this one is nested in, if any (e.g. a unit with Ambush that enters play during an attack) */
+    public previousAttack: Attack | null = null;
 
     public constructor(
         game: Game,
@@ -86,8 +87,8 @@ export class Attack {
         );
 
         const previousAttacker = this._attacker;
-        if (previousAttacker.isInPlay() && previousAttacker.activeAttack === this) {
-            previousAttacker.unsetActiveAttack();
+        if (previousAttacker.isInPlay()) {
+            previousAttacker.unsetActiveAttack(this);
         }
         this.unitControllersChanged.delete(previousAttacker);
 
@@ -229,10 +230,19 @@ export class Attack {
         );
     }
 
+    public isTarget(card: Card): boolean {
+        return this.targets.some((target) => target === card && this.isTargetStillInPlay(target));
+    }
+
+    /** Whether the card is the attacker or a target of this attack, and hasn't left play since */
     public isInvolved(card: Card): boolean {
-        return (
-            ([this.attacker as Card, this.targets as Card[]].includes(card))
-        );
+        return this.isTarget(card) ||
+          (card === this.attacker && this.attacker.isInPlay() && this.attacker.inPlayId === this.attackerInPlayId);
+    }
+
+    /** 1 for an attack that isn't nested in another one, 2 for an attack nested in that one, and so on */
+    public get nestingDepth(): number {
+        return (this.previousAttack?.nestingDepth ?? 0) + 1;
     }
 
     private getUnitPower(involvedUnit: IUnitCard): number {

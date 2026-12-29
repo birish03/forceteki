@@ -120,6 +120,12 @@ export interface IOngoingEffectProps<TTarget> {
     delayedEffectType?: DelayedEffectType;
     isLastingEffect?: boolean;
     gainAbilitySource?: Card;
+
+    /** See {@link IConstantAbilityProps.conditionReadsStats} */
+    conditionReadsStats?: boolean;
+
+    /** Whether an effect "for this attack" is for an attack that is still being declared, not for the one in progress (if any) */
+    forUpcomingAttack?: boolean;
 }
 
 export type IOngoingCardOrPlayerEffectProps<TTarget extends Card | Player> = TTarget extends Card ? IOngoingCardEffectProps : IOngoingPlayerEffectProps;
@@ -294,6 +300,13 @@ export interface IConstantAbilityProps<TSource extends Card = Card> {
      * card's controller's teammate as well (2v2 Twin Suns). An effect on cards does so anyway. Default false.
      */
     includeTeammate?: boolean;
+
+    /**
+     * Set when the condition reads a unit's power or HP and the effect can change that same value, such as "while this
+     * unit has 6 or more power, it gains Raid 1". All modifiers of a unit apply simultaneously, so the condition is only
+     * checked once every other effect is up to date: it must never see the power with some of them still missing.
+     */
+    conditionReadsStats?: boolean;
     targetZoneFilter?: ZoneFilter;
     targetCardTypeFilter?: CardTypeFilter | CardTypeFilter[];
     cardName?: string;

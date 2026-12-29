@@ -15,7 +15,7 @@ export default class AwakenedExogorth extends NonLeaderUnitCard {
         registrar.addConstantAbility({
             title: 'While this unit is attacking, the defending unit gets -3/-0',
             targetController: RelativePlayer.Opponent,
-            matchTarget: (card, context) => card.isUnit() && card.isInPlay() && card.isDefending() && card.activeAttack.attacker === context.source,
+            matchTarget: (card, context) => card.isUnit() && card.isInPlay() && card.isDefending() && card.attackAsDefender.attacker === context.source,
             ongoingEffect: abilityHelper.ongoingEffects.modifyStats({ power: -3, hp: 0 })
         });
     }

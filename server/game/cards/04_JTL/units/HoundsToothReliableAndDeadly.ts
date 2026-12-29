@@ -23,7 +23,7 @@ export default class HoundsToothReliableAndDeadly extends NonLeaderUnitCard {
             title: 'While attacking an exhausted unit that didn\'t enter play this phase, this unit deals combat damage before the defender',
             condition: (context) =>
                 context.source.isAttacking() &&
-                context.source.activeAttack?.targetIsUnit((card) =>
+                context.source.attackAsAttacker?.targetIsUnit((card) =>
                     card.exhausted && !this.cardsEnteredPlayThisPhaseWatcher.someCardEnteredPlay((entry) => entry.card === card)
                 ),
             ongoingEffect: AbilityHelper.ongoingEffects.dealsCombatDamageFirst()

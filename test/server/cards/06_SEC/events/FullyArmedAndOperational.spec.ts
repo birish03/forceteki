@@ -294,12 +294,36 @@ describe('Fully Armed And Operational', function() {
         // previous action". If a unit attacks the base and then, via its own nested trigger, plays a
         // card (e.g. Ezra Bridger completing an attack on the base and then playing the top card of the
         // deck), the opponent is still considered to have attacked the base during their previous action.
-        xit('still counts as attacking the base when a card was played via a nested trigger during that same attack (Ezra)', function () {
-            pending('Not yet implemented');
-            // The opponent attacks the base with Ezra Bridger (Resourceful Troublemaker). His "when this
-            // unit completes an attack" trigger plays the top card of the deck (a nested play within the
-            // attack action). On the player's turn, Fully Armed and Operational still triggers, because
-            // the opponent attacked the base during their previous action despite the nested play.
+        it('still counts as attacking the base when a card was played via a nested trigger during that same attack (Ezra)', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['fully-armed-and-operational', 'wampa'],
+                    leader: 'jabba-the-hutt#his-high-exaltedness',
+                    resources: 10
+                },
+                player2: {
+                    groundArena: ['ezra-bridger#resourceful-troublemaker'],
+                    deck: ['battlefield-marine'],
+                    resources: 10,
+                    hasInitiative: true
+                }
+            });
+
+            const { context } = contextRef;
+
+            context.player2.clickCard(context.ezraBridger);
+            context.player2.clickCard(context.p1Base);
+            context.player2.clickDisplayCardPromptButton(context.battlefieldMarine.uuid, 'play');
+            expect(context.battlefieldMarine).toBeInZone('groundArena', context.player2);
+
+            context.player1.clickCard(context.fullyArmedAndOperational);
+            context.player1.clickCard(context.wampa);
+            expect(context.wampa).toBeInZone('groundArena', context.player1);
+            expect(context.player1).toHavePassAbilityPrompt('Ambush');
+            context.player1.clickPrompt('Trigger');
+            context.player1.clickCard(context.battlefieldMarine);
+            expect(context.battlefieldMarine).toBeInZone('discard');
         });
     });
 });
