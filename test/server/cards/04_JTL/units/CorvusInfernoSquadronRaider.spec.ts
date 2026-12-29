@@ -140,6 +140,50 @@ describe('Corvus, Inferno Squadron Raider', function() {
             });
         });
 
+        describe('Corvus\'s ability with a Pilot that has an ability when it attaches', function() {
+            it('uses the ability of a unit that becomes an upgrade "when this upgrade attaches to a unit" (Iden Versio)', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        groundArena: ['iden-versio#adapt-or-die'],
+                        hand: ['corvus#inferno-squadron-raider']
+                    }
+                });
+
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.corvus);
+                context.player1.clickCard(context.idenVersio);
+
+                expect(context.corvus).toHaveExactUpgradeNames(['shield', 'iden-versio#adapt-or-die']);
+                expect(context.player2).toBeActivePlayer();
+            });
+
+            // official clarification "Iden Versio, Corvus, and Kazuda Xiono"
+            it('doesn\'t use that ability if the unit has lost its abilities (Iden Versio, Kazuda Xiono)', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        leader: 'kazuda-xiono#best-pilot-in-the-galaxy',
+                        groundArena: ['iden-versio#adapt-or-die'],
+                        hand: ['corvus#inferno-squadron-raider']
+                    }
+                });
+
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.kazudaXiono);
+                context.player1.clickPrompt('Remove all abilities from a friendly unit, then take another action');
+                context.player1.clickCard(context.idenVersio);
+
+                context.player1.clickCard(context.corvus);
+                context.player1.clickCard(context.idenVersio);
+
+                expect(context.corvus).toHaveExactUpgradeNames(['iden-versio#adapt-or-die']);
+                expect(context.player2).toBeActivePlayer();
+            });
+        });
+
         describe('Corvus\'s ability with damaged pilot leader unit', function() {
             it('can attach pilot leader deployed as a unit when damage is over pilot hp', async function() {
                 await contextRef.setupTestAsync({

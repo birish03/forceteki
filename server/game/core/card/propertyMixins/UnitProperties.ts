@@ -95,6 +95,7 @@ export interface IUnitCard extends IInPlayCard, ICardWithDamageProperty, ICardWi
     checkDefeatedByOngoingEffect();
     refreshWhileInPlayKeywordAbilityEffects();
     canAttachPilot(pilot: IUnitCard): boolean;
+    hasTriggeredAbilityAsUpgrade(ability: TriggeredAbilityBase): boolean;
     getNumericKeywordTotal(keywordName: NumericKeywordName): number | null;
     getMaxUnitAttackLimit(): number;
 }
@@ -635,6 +636,11 @@ export function WithUnitProperties<TBaseClass extends InPlayCardConstructor>(Bas
             }
 
             return triggeredAbilities as TriggeredAbilityBase[];
+        }
+
+        /** Whether `ability` is one this unit would have as an upgrade (e.g. from its Piloting text), but doesn't have as a unit */
+        public hasTriggeredAbilityAsUpgrade(ability: TriggeredAbilityBase): boolean {
+            return !EnumHelpers.isUnitUpgrade(this.getType()) && this.pilotingTriggeredAbilities.includes(ability);
         }
 
         public override getConstantAbilities(): ConstantAbility[] {

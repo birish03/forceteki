@@ -156,6 +156,12 @@ export abstract class TriggeredAbilityBase extends CardAbility {
         // an ability held by a lasting effect isn't on its card's ability list, and stays active for as long as the effect applies
         const isOnCard = this.lastingEffectSource != null || this.card.getTriggeredAbilities().includes(this);
 
+        // a Pilot's ability as an upgrade isn't on the card while it is a unit, so it hasn't missed the event that makes the card
+        // an upgrade ("When this upgrade attaches to a unit", attached by Corvus)
+        if (!isOnCard && this.card.isUnit() && this.card.hasTriggeredAbilityAsUpgrade(this)) {
+            return false;
+        }
+
         if (!isOnCard || this.isLostWhenDefeatedTrigger(events)) {
             for (const event of events) {
                 window.markTriggerMissed(this, event);
