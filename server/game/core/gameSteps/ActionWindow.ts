@@ -299,8 +299,8 @@ export class ActionWindow extends UiPrompt {
     private getSelectableCards() {
         let allPossibleCards: Card[] = this.game.findAnyCardsInPlay();
         allPossibleCards = allPossibleCards.concat(
-            this.activePlayer.discardZone.cards,
-            ...this.activePlayer.opponents.flatMap((opponent) => opponent.discardZone.cards),
+            // every player's: an effect may let the player play a card from another's, in 2v2 their teammate's too (Stolen AT-Hauler)
+            ...this.activePlayer.playersInTurnOrder.map((player) => player.discardZone.cards),
             this.activePlayer.resourceZone.cards,
             this.activePlayer.handZone.cards,
             this.activePlayer.baseZone.cards

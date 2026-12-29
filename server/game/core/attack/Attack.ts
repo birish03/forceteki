@@ -71,14 +71,16 @@ export class Attack {
      * Makes `newAttacker` the attacker for the rest of this attack. The previous attacker stops being part of
      * the attack; if it is still in play it stays where it is. Anything tied to the previous attacker's
      * declaration (such as a combat damage override from the ability that initiated the attack) is dropped.
+     * The attacking player stays the one who initiated the attack (CR 6.3.1.a), so in 2v2 the new attacker may be the
+     * teammate's.
      */
     public replaceAttacker(newAttacker: IUnitCard): void {
         Contract.assertTrue(newAttacker.isInPlay(), `Attempting to replace the attacker with ${newAttacker.internalName} but it is not in play`);
         Contract.assertFalse(newAttacker === this._attacker, `${newAttacker.internalName} is already the attacker`);
         Contract.assertFalse(this.targets.includes(newAttacker), `Attempting to replace the attacker with ${newAttacker.internalName} but it is a target of the attack`);
         Contract.assertTrue(
-            newAttacker.controller === this.attackingPlayer,
-            `Attempting to replace the attacker with ${newAttacker.internalName} but it is not controlled by the attacking player`
+            this.attackingPlayer.isFriendlyTo(newAttacker.controller),
+            `Attempting to replace the attacker with ${newAttacker.internalName} but it is not friendly to the attacking player`
         );
 
         const previousAttacker = this._attacker;

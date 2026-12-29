@@ -54,19 +54,54 @@ export interface IPlayerShare {
     amount: number;
 }
 
-/** Every way to take `amount` resources from `players`, none giving more than they have */
-function waysToShareResources(amount: number, players: Player[]): IPlayerShare[][] {
+/** What an effect takes from several players, such as "2 enemy resources" */
+interface ISharedCards<TContext extends AbilityContext> {
+    players: Player[];
+
+    /** How many cards are taken in all, or every one there is if that is fewer */
+    amount: number;
+
+    /** How many such cards a player has */
+    available: (player: Player) => number;
+
+    /** The verb and the noun of the choices: "Exhaust 2 of Leia's resources" */
+    verb: string;
+    noun: string;
+    effectFor: (shares: IPlayerShare[]) => GameSystem<TContext>;
+}
+
+/** Every way to take `amount` cards from `players`, none giving more than they have */
+function waysToShare(amount: number, players: Player[], available: (player: Player) => number): IPlayerShare[][] {
     if (players.length === 0) {
         return amount === 0 ? [[]] : [];
     }
 
     const [player, ...others] = players;
     const ways: IPlayerShare[][] = [];
-    for (let taken = Math.min(amount, player.resources.length); taken >= 0; taken--) {
+    for (let taken = Math.min(amount, available(player)); taken >= 0; taken--) {
         const share = taken > 0 ? [{ player, amount: taken }] : [];
-        ways.push(...waysToShareResources(amount - taken, others).map((rest) => [...share, ...rest]));
+        ways.push(...waysToShare(amount - taken, others, available).map((rest) => [...share, ...rest]));
     }
     return ways;
+}
+
+/** Select-prompt choices with one option for each way to share the cards out, such as "Ready 1 of your and 1 of Leia's resources" */
+function choicesOfShares<TContext extends AbilityContext>(context: TContext, sharedCards: ISharedCards<TContext>): IChoicesInterface<TContext> {
+    const { players, amount, available, verb, noun, effectFor } = sharedCards;
+    const total = Math.min(amount, players.reduce((sum, player) => sum + available(player), 0));
+    if (total === 0) {
+        return {};
+    }
+
+    const labelFor = (shares: IPlayerShare[]) => {
+        const parts = shares.map((share) => `${share.amount} of ${share.player === context.player ? 'your' : `${share.player.name}'s`}`);
+        const last = parts.pop();
+        return `${verb} ${parts.length > 0 ? `${parts.join(', ')} and ` : ''}${last} ${noun}`;
+    };
+
+    // all from one player first, then those that mix two, and so on
+    const ways = waysToShare(total, players, available).sort((a, b) => a.length - b.length);
+    return Object.fromEntries(ways.map((shares) => [labelFor(shares), effectFor(shares)]));
 }
 
 /**
@@ -80,21 +115,93 @@ export function choicesOfEnemyResources<TContext extends AbilityContext>(
     verb: string,
     effectFor: (shares: IPlayerShare[]) => GameSystem<TContext>
 ): IChoicesInterface<TContext> {
-    const opponents = context.player.opponents;
-    const total = Math.min(amount, opponents.reduce((sum, opponent) => sum + opponent.resources.length, 0));
-    if (total === 0) {
-        return {};
-    }
+    return choicesOfShares(context, {
+        players: context.player.opponents,
+        amount,
+        available: (opponent) => opponent.resources.length,
+        verb,
+        noun: 'resources',
+        effectFor
+    });
+}
 
-    const labelFor = (shares: IPlayerShare[]) => {
-        const parts = shares.map((share) => `${share.amount} of ${share.player.name}'s`);
-        const last = parts.pop();
-        return `${verb} ${parts.length > 0 ? `${parts.join(', ')} and ` : ''}${last} resources`;
-    };
+/** An amount that is fixed, or read from the game when the effect resolves */
+type AmountOrFactory<TContext extends AbilityContext> = number | ((context: TContext) => number);
 
-    // all from one opponent first, then those that mix two, and so on
-    const ways = waysToShareResources(total, opponents).sort((a, b) => a.length - b.length);
-    return Object.fromEntries(ways.map((shares) => [labelFor(shares), effectFor(shares)]));
+interface IFriendlyCardsProperties<TContext extends AbilityContext> extends Omit<ISharedCards<TContext>, 'players' | 'amount' | 'effectFor'> {
+    amount: AmountOrFactory<TContext>;
+    activePromptTitle: string;
+
+    /** The effect on `amount` of one player's cards */
+    effectOn: (player: Player, amount: number) => GameSystem<TContext>;
+}
+
+/**
+ * An effect on a number of friendly cards that aren't chosen one by one. In 2v2 Twin Suns the teammate's are friendly too
+ * (RULES.md T4), so the ability's player chooses how many of them come from each. In a game without teams it is simply the
+ * effect on the player's own cards.
+ */
+function effectOnFriendlyCards<TContext extends AbilityContext>(
+    AbilityHelper: IAbilityHelper,
+    properties: IFriendlyCardsProperties<TContext>
+): GameSystem<TContext> {
+    const { activePromptTitle, effectOn, ...sharedCards } = properties;
+
+    return AbilityHelper.immediateEffects.conditional<TContext>((context) => {
+        const amount = typeof properties.amount === 'function' ? properties.amount(context) : properties.amount;
+        const choices = context.player.teammates.length === 0 ? {} : choicesOfShares(context, {
+            ...sharedCards,
+            players: [context.player, ...context.player.teammates],
+            amount,
+            effectFor: (shares) => AbilityHelper.immediateEffects.simultaneous<TContext>(shares.map((share) => effectOn(share.player, share.amount)))
+        });
+        const [onlyWay, ...otherWays] = Object.values(choices);
+
+        return {
+            condition: otherWays.length > 0,
+            onTrue: AbilityHelper.immediateEffects.selectChoice<TContext>({ activePromptTitle, choices }),
+            onFalse: onlyWay ?? effectOn(context.player, amount)
+        };
+    });
+}
+
+/**
+ * "Ready N friendly resources", and "ready N resources": the text would allow an opponent's too, which no one would choose.
+ * See {@link effectOnFriendlyCards}.
+ */
+export function readyFriendlyResources<TContext extends AbilityContext>(AbilityHelper: IAbilityHelper, amount: AmountOrFactory<TContext>): GameSystem<TContext> {
+    return effectOnFriendlyCards(AbilityHelper, {
+        amount,
+        available: (player) => player.exhaustedResourceCount,
+        activePromptTitle: 'Choose whose resources to ready',
+        verb: 'Ready',
+        noun: 'resources',
+        effectOn: (player, playerAmount) => AbilityHelper.immediateEffects.readyResources({ target: player, amount: playerAmount })
+    });
+}
+
+/** "Exhaust a ready friendly resource": see {@link effectOnFriendlyCards} */
+export function exhaustFriendlyResources<TContext extends AbilityContext>(AbilityHelper: IAbilityHelper, amount: AmountOrFactory<TContext>): GameSystem<TContext> {
+    return effectOnFriendlyCards(AbilityHelper, {
+        amount,
+        available: (player) => player.readyResourceCount,
+        activePromptTitle: 'Choose whose resources to exhaust',
+        verb: 'Exhaust',
+        noun: 'resources',
+        effectOn: (player, playerAmount) => AbilityHelper.immediateEffects.exhaustResources({ target: player, amount: playerAmount })
+    });
+}
+
+/** "Defeat a friendly Credit token" as an effect (ruling R23): see {@link effectOnFriendlyCards} */
+export function defeatFriendlyCreditTokens<TContext extends AbilityContext>(AbilityHelper: IAbilityHelper, amount: AmountOrFactory<TContext>): GameSystem<TContext> {
+    return effectOnFriendlyCards(AbilityHelper, {
+        amount,
+        available: (player) => player.creditTokenCount,
+        activePromptTitle: 'Choose whose Credit tokens to defeat',
+        verb: 'Defeat',
+        noun: 'Credit tokens',
+        effectOn: (player, playerAmount) => AbilityHelper.immediateEffects.defeat({ target: player.baseZone.credits.slice(0, playerAmount) })
+    });
 }
 
 /**

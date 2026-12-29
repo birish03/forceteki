@@ -106,6 +106,34 @@ describe('Twin Suns "3 enemy resources"', function () {
             });
         });
 
+        it('readies one opponent\'s resource, and asks for no opponent when a friendly one is chosen instead (Leia Organa, Defiant Princess)', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['leia-organa#defiant-princess', 'waylay'], resources: 30, hasInitiative: true },
+                player2: { resources: { readyCount: 0, exhaustedCount: 2 } },
+                player3: { resources: { readyCount: 0, exhaustedCount: 2 } },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.leiaOrgana);
+            context.player1.clickPrompt('Ready an enemy resource');
+            expect(context.player1).toHavePrompt('Choose an opponent for \'Ready an enemy resource\'');
+            context.player1.clickPrompt('player3');
+            expect(context.player2.exhaustedResourceCount).toBe(2);
+            expect(context.player3.exhaustedResourceCount).toBe(1);
+
+            // played again: her own resource, without another question
+            context.player2.claimInitiative();
+            context.player3.clickPrompt('Claim Blast');
+            context.player1.clickCard(context.waylay);
+            context.player1.clickCard(context.leiaOrgana);
+            context.player1.clickCard(context.leiaOrgana);
+            const paid = context.player1.exhaustedResourceCount;
+            context.player1.clickPrompt('Ready a friendly resource');
+            expect(context.player1.exhaustedResourceCount).toBe(paid - 1);
+            expect(context.player1).toBeActivePlayer();
+        });
+
         it('never offers the teammate\'s resources in 2v2 (Scanning Officer)', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',

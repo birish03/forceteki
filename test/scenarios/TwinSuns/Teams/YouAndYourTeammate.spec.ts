@@ -347,6 +347,74 @@ describe('2v2 Twin Suns: what is yours alone, and what is every player\'s', func
                 expect(context.player2).toBeActivePlayer();
             });
 
+            it('the chosen opponent may play a unit "from its owner\'s discard pile", their teammate\'s too (Stolen AT-Hauler)', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    teams: true,
+                    player1: { hand: ['takedown'], hasInitiative: true },
+                    player2: { spaceArena: [{ card: 'stolen-athauler', owner: 'player3' }] },
+                    player4: { groundArena: ['battlefield-marine'] },
+                });
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.takedown);
+                context.player1.clickCard(context.stolenAthauler);
+                context.player2.clickPrompt('player1');
+                expect(context.stolenAthauler).toBeInZone('discard', context.player3);
+
+                context.player2.claimInitiative();
+                context.player3.clickPrompt('Claim Blast');
+                context.player4.clickCard(context.battlefieldMarine);
+                context.player4.clickCard(context.p1Base);
+
+                const readyResources = context.player1.readyResourceCount;
+                context.player1.clickCard(context.stolenAthauler);
+                expect(context.stolenAthauler).toBeInZone('spaceArena', context.player1);
+                expect(context.player1.readyResourceCount).toBe(readyResources);
+            });
+
+            it('the owner of a returned unit may play it for free (A New Adventure)', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    teams: true,
+                    player1: { hand: ['a-new-adventure'], hasInitiative: true },
+                    player3: { groundArena: [{ card: 'battlefield-marine', damage: 2 }], resources: 0 },
+                });
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.aNewAdventure);
+                context.player1.clickCard(context.battlefieldMarine);
+                expect(context.battlefieldMarine).toBeInZone('hand', context.player3);
+                expect(context.player3).toHavePassAbilityPrompt('Play Battlefield Marine for free');
+                context.player3.clickPrompt('Trigger');
+                expect(context.battlefieldMarine).toBeInZone('groundArena', context.player3);
+                expect(context.battlefieldMarine.damage).toBe(0);
+                expect(context.player2).toBeActivePlayer();
+            });
+
+            it('"a player chooses a non-leader unit they control" (Mysterious Disappearance)', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    teams: true,
+                    player1: { hand: ['mysterious-disappearance'], groundArena: ['wampa'], hasInitiative: true },
+                    player2: { groundArena: ['pyke-sentinel'] },
+                    player3: { groundArena: ['battlefield-marine', 'atst'] },
+                });
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.mysteriousDisappearance);
+                context.player1.clickPrompt('Teammate: player3');
+                expect(context.player3).toHavePrompt('Choose a non-leader unit. Your teammate may defeat it.');
+                expect(context.player3).toBeAbleToSelectExactly([context.battlefieldMarine, context.atst]);
+                context.player3.clickCard(context.battlefieldMarine);
+
+                expect(context.player1).toHavePassAbilityPrompt('Defeat Battlefield Marine');
+                context.player1.clickPrompt('Trigger');
+                expect(context.battlefieldMarine).toBeInZone('discard', context.player3);
+                expect(context.player3.findCardsByName('beast').length).toBe(1);
+                expect(context.player2).toBeActivePlayer();
+            });
+
             it('"deal indirect damage to a player" (Torpedo Barrage)', async function () {
                 await contextRef.setupTestAsync({
                     phase: 'action',

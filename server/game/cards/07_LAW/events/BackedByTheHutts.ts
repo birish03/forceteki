@@ -20,7 +20,7 @@ export default class BackedByTheHutts extends EventCard {
                     title: 'Deal damage to a unit equal to the number of friendly Credit tokens',
                     innerSystem: abilityHelper.immediateEffects.selectCard({
                         cardTypeFilter: WildcardCardType.Unit,
-                        immediateEffect: abilityHelper.immediateEffects.damage((context) => ({ amount: context.player.creditTokenCount }))
+                        immediateEffect: abilityHelper.immediateEffects.damage((context) => ({ amount: context.player.friendlyCreditTokenCount }))
                     })
                 })
             ])

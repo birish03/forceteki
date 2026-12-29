@@ -272,5 +272,136 @@ describe('2v2 Twin Suns cards that say friendly, you control or enemy', function
             expect(context.consularSecurityForce.damage).toBe(0);
             expect(context.kraytDragon.damage).toBe(1);
         });
+
+        it('triggers "when a friendly unit is defeated" on the teammate\'s unit, whose ability the player then uses as their own (Shadow Caster, Just Business)', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                teams: true,
+                player1: { spaceArena: ['shadow-caster#just-business'] },
+                player2: { groundArena: ['wampa'], hasInitiative: true },
+                player3: { groundArena: ['vanguard-infantry', 'atst'] },
+            });
+            const { context } = contextRef;
+
+            context.player2.clickCard(context.wampa);
+            context.player2.clickCard(context.vanguardInfantry);
+
+            // the teammate uses it first, then player1 chooses for themselves (ruling R25)
+            context.player3.clickCard(context.atst);
+            expect(context.player1).toHavePassAbilityPrompt('Use Vanguard Infantry\'s "When Defeated" ability again');
+            context.player1.clickPrompt('Trigger');
+            context.player1.clickCard(context.shadowCaster);
+
+            expect(context.atst).toHaveExactUpgradeNames(['experience']);
+            expect(context.shadowCaster).toHaveExactUpgradeNames(['experience']);
+            expect(context.player3).toBeActivePlayer();
+        });
+
+        it('uses a "When Defeated" ability on the teammate\'s unit as the player\'s own (Chimaera, Reinforcing the Center)', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                teams: true,
+                player1: { hand: ['chimaera#reinforcing-the-center'], resources: 10, hasInitiative: true },
+                player2: { groundArena: ['oomseries-officer'] },
+                player3: { groundArena: ['vanguard-infantry', 'atst'] },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.chimaera);
+            expect(context.player1).toBeAbleToSelectExactly([context.vanguardInfantry]);
+            context.player1.clickCard(context.vanguardInfantry);
+
+            // player1 chooses for it, not the teammate
+            context.player1.clickCard(context.chimaera);
+            expect(context.chimaera).toHaveExactUpgradeNames(['experience']);
+            expect(context.vanguardInfantry).toBeInZone('groundArena', context.player3);
+            expect(context.player2).toBeActivePlayer();
+        });
+
+        it('attaches the teammate\'s Pilot, who keeps control of it (Corvus; ruling R52)', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                teams: true,
+                player1: { hand: ['corvus#inferno-squadron-raider'], resources: 10, hasInitiative: true },
+                player2: { groundArena: ['academy-graduate'] },
+                player3: { groundArena: ['iden-versio#adapt-or-die', 'battlefield-marine'] },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.corvus);
+            expect(context.player1).toBeAbleToSelectExactly([context.idenVersioAdaptOrDie]);
+            context.player1.clickCard(context.idenVersioAdaptOrDie);
+            expect(context.corvus).toHaveExactUpgradeNames(['iden-versio#adapt-or-die', 'shield']);
+            expect(context.idenVersioAdaptOrDie.controller).toBe(context.player3Object);
+            expect(context.player2).toBeActivePlayer();
+        });
+
+        it('uses the "When Played" abilities on the teammate\'s units too (Fire Across the Galaxy)', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                teams: true,
+                player1: { hand: ['fire-across-the-galaxy'], groundArena: ['chopper#spectre-three'], resources: 12, hasInitiative: true },
+                player2: { groundArena: ['kanan-jarrus#spectre-one'] },
+                player3: { groundArena: [{ card: 'ezra-bridger#spectre-six', damage: 3 }] },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.fireAcrossTheGalaxy);
+            expect(context.player1).toBeAbleToSelectExactly([context.ezraBridger, context.chopper]);
+            context.player1.clickCard(context.ezraBridger);
+            context.player1.clickDone();
+
+            expect(context.player1).toHavePrompt('Heal 4 damage from a unit');
+            context.player1.clickCard(context.ezraBridger);
+            expect(context.ezraBridger.damage).toBe(0);
+            expect(context.player2).toBeActivePlayer();
+        });
+
+        it('captures "that unit from your discard pile" when the teammate controlled the player\'s own unit, not one of the teammate\'s (Bothan-5)', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                teams: true,
+                player1: { spaceArena: ['bothan5#new-republic-prison-ship'] },
+                player2: { groundArena: ['wampa'], hand: ['takedown'], hasInitiative: true },
+                player3: { groundArena: [{ card: 'battlefield-marine', owner: 'player1' }, 'pyke-sentinel'] },
+                player4: { hand: ['takedown'] },
+            });
+            const { context } = contextRef;
+
+            // the teammate's own unit goes to their discard pile
+            context.player2.clickCard(context.player2.findCardByName('takedown'));
+            context.player2.clickCard(context.pykeSentinel);
+            expect(context.pykeSentinel).toBeInZone('discard', context.player3);
+            expect(context.player3).toBeActivePlayer();
+            context.player3.claimInitiative();
+
+            context.player4.clickCard(context.player4.findCardByName('takedown'));
+            context.player4.clickCard(context.battlefieldMarine);
+            expect(context.player1).toHavePassAbilityPrompt('Bothan-5 captures Battlefield Marine from your discard pile');
+            context.player1.clickPrompt('Trigger');
+            expect(context.battlefieldMarine).toBeCapturedBy(context.bothan5);
+        });
+
+        it('replaces the teammate\'s attacker, "a friendly non-leader ground unit" (Asajj Ventress, Death From Above)', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                teams: true,
+                player1: { hand: ['asajj-ventress#death-from-above'], leader: 'asajj-ventress#unparalleled-adversary', resources: 10 },
+                player3: { groundArena: ['battlefield-marine'], hasInitiative: true },
+            });
+            const { context } = contextRef;
+
+            context.player3.clickCard(context.battlefieldMarine);
+            context.player3.clickCard(context.p2Base);
+            expect(context.player1).toHavePassAbilityPrompt('Reveal Asajj Ventress and pay 5 resources (Cunning, Villainy) to return Battlefield Marine to its owner\'s hand and put Asajj Ventress into play as the attacker');
+            context.player1.clickPrompt('Trigger');
+
+            expect(context.battlefieldMarine).toBeInZone('hand', context.player3);
+            expect(context.asajjVentressDeathFromAbove).toBeInZone('groundArena', context.player1);
+            expect(context.asajjVentressDeathFromAbove.exhausted).toBeTrue();
+            expect(context.p2Base.damage).toBe(5);
+            expect(context.player1.exhaustedResourceCount).toBe(5);
+            expect(context.player4).toBeActivePlayer();
+        });
     });
 });

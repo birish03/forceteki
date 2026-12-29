@@ -77,7 +77,8 @@ export class UseWhenDefeatedSystem<TContext extends AbilityContext = AbilityCont
         // Mark this as a manually activated ability (not naturally triggered by game events)
         const context = ability.createContext(event.context.player, whenDefeatedEvent);
         context.retriggeredByAbility = true;
-        event.context.game.resolveAbility(context);
+        // the player using the ability needn't control the card: in 2v2 it may be the teammate's (rulings R25 and R47)
+        event.context.game.resolveAbility(context, ['player']);
     }
 
     // Since the actual When Defeated effect is resolved in a sub-window, we don't check its effects here
@@ -102,7 +103,8 @@ export class UseWhenDefeatedSystem<TContext extends AbilityContext = AbilityCont
                     const whenDefeatedEvent = new DefeatCardSystem({ target: card }).generateEvent(context, {}, true);
                     const abilityContext = ability.createContext(context.player, whenDefeatedEvent);
                     abilityContext.stage = Stage.PreTarget;
-                    return ability.meetsRequirements(abilityContext) === '';
+                    // the player using the ability needn't control the card: in 2v2 it may be the teammate's (rulings R25 and R47)
+                    return ability.meetsRequirements(abilityContext, ['player']) === '';
                 });
             }
         } else {
@@ -116,7 +118,7 @@ export class UseWhenDefeatedSystem<TContext extends AbilityContext = AbilityCont
             if (mustChangeGameState !== GameStateChangeRequired.None) {
                 const abilityContext = ability.createContext(context.player, onDefeatEvent);
                 abilityContext.stage = Stage.PreTarget;
-                return ability.meetsRequirements(abilityContext) === '';
+                return ability.meetsRequirements(abilityContext, ['player']) === '';
             }
         }
 

@@ -2,6 +2,7 @@ import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { IUpgradeAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { UpgradeCard } from '../../../core/card/UpgradeCard';
 import { KeywordName } from '../../../core/Constants';
+import { readyFriendlyResources } from '../../../core/utils/PlayerChoices';
 
 export default class Wanted extends UpgradeCard {
     protected override getImplementationId() {
@@ -18,7 +19,7 @@ export default class Wanted extends UpgradeCard {
                 title: 'Ready two friendly resources',
                 // force resolution of this just to skip prompting the player. we can safely assume they will always want to ready resources
                 optional: false,
-                immediateEffect: AbilityHelper.immediateEffects.readyResources({ amount: 2 })
+                immediateEffect: readyFriendlyResources(AbilityHelper, 2)
             }
         });
     }

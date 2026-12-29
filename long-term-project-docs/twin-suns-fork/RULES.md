@@ -24,7 +24,7 @@ Status key:
 | 11.3.2 | An eliminated player can't return, can't be healed, and can't be affected by abilities. | **done** (left out of `opponents` and turn order; `CardTargetSystem` and `PlayerTargetSystem` refuse them) | 2 |
 | 11.3.3 | Lasting and delayed effects the eliminated player created earlier in the round stay active, and the remaining players resolve them as fully as possible. | works by default: effects aren't removed on elimination (needs a card test) | 2 |
 | 11.3.4 | If the eliminated player held the initiative counter, it goes back to the centre, available. | **done** during the action phase (`Elimination.spec.ts`). After an elimination in regroup the game ends at the end of that phase anyway. | 2 |
-| 11.4.2 | "Opponent" means any one other player and "opponents" means every other player. A single-opponent ability lets its player or controller choose the opponent. | **mostly done**: `chooseOpponent` / `context.getOpponent()`, where the player picks the opponent before the ability resolves (`ChooseAnOpponent.spec.ts`). "Choose a player" lists every opponent (`ChooseAPlayer.spec.ts`). "Each opponent" discards target every opponent (`EachOpponent.spec.ts`). Theed Security's "if an opponent controls an upgrade" checks every opponent. Wartime Refugee and Mother Talzin (Stealing the Spirit) let their controller choose the opponent, confirmed by 3-player specs. Constant-ability "an opponent" conditions (R1, *any* opponent) and about 45 cards that read `.opponent` other ways are still todo. | 3 |
+| 11.4.2 | "Opponent" means any one other player and "opponents" means every other player. A single-opponent ability lets its player or controller choose the opponent. | **done**: `chooseOpponent` / `context.getOpponent()`, where the player picks the opponent before the ability resolves (`ChooseAnOpponent.spec.ts`), or `selectOpponent` when only a part of the ability concerns one. A constant ability's "an opponent" is any opponent (R1). "Choose a player" lists every player, in 2v2 the teammate too (`ChooseAPlayer.spec.ts`, `YouAndYourTeammate.spec.ts`). "Each opponent" is every opponent (`EachOpponent.spec.ts`). No card reads the single `.opponent` any more. | 3 |
 | 11.4.3 | Abilities that affect several players resolve simultaneously when possible. Otherwise the controller picks the order (example: Thrawn). | todo | 1, 3 |
 | 11.4.4 | Sentinel only protects its own controller's units and base. | **done** (engine already checked per controller; `MultiplayerAttack.spec.ts`) | 1 |
 | 11.4.5 | If the defending unit changes control to a third player mid-attack, the attack continues with the new controller as the defending player. | todo | 2 |
@@ -94,7 +94,17 @@ Not part of the CR, and not Always Two (Doubles), the official 2v2 format, which
 
 **"A player", "each player" and "another player" include the teammate** (2026-12-29, by the printed text): "choose a player" (`PlayerTargetResolver`, buttons "You", "Opponent: name", "Teammate: name"), "deal indirect damage to a player" (the teammate assigns it, even against a card that lets you assign damage you deal to opponents), "a deck", "ready a resource", and Impropriety Among Thieves, which needs a unit of all four players.
 
-**Card sweep (2026-12-06), what stays the player's own on purpose:** cards whose effect then needs your own discard pile or your own attack keep "friendly" to your own units: Bothan-5, Asajj Ventress (Death From Above), Shadow Caster, Babu Frik. "Friendly Credit tokens" and the resources Synara San readies are your own.
+**The teammate's cards that a player uses up or uses** (2026-12-29; corrects a note of 2026-12-06, which kept these to the player's own):
+- The teammate's resources and Credit tokens are friendly in every use, as a cost too (R21, R23, R46), but a player never spends them (R46) and never defeats a teammate's Credit token to pay 1 less (R56). An effect on "a friendly resource" or "a friendly Credit token" asks whose, unless there is only one way to do it (`readyFriendlyResources` and its neighbours in `PlayerChoices.ts`; `FriendlyResources.spec`). "Ready 2 resources" offers the team's only: an opponent's are allowed by the text, but never useful.
+- A player's own card can use the "When Defeated", "When Played" or "On Attack" ability of the teammate's unit, and "you" in it is the player using it (R25, R47): Shadow Caster, Chimaera (Reinforcing the Center), Fire Across the Galaxy.
+- Asajj Ventress (Death From Above) can replace the teammate's attacker. Corvus can attach the teammate's Pilot, who keeps control of it (R52). Bothan-5 captures from your own discard pile, so only a unit you own, whichever of you controlled it.
+- Babu Frik keeps to your own units: the attack must be yours (T5).
+
+**Other readings of the printed text** (2026-12-29):
+- "3 or more damage to an enemy base" is one base, not all of them together.
+- What happened earlier in the phase still counts after the player it happened to was eliminated; 11.3.2 only stops new effects on them.
+- "The most units" (Crix Madine) compares with every other player, the teammate too.
+- A card "was defeated this phase" only as the type of card it was defeated as (official ruling, 2025-02-18): a Pilot defeated as an upgrade is not "a unit that was defeated this phase" (Spark of Hope, The Emperor's Legion). This changes two-player games too.
 
 ## Questions answered by CR v8.0
 These were open in our plan; the official text settles them.

@@ -387,6 +387,11 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
         return this.baseZone.credits.length;
     }
 
+    /** How many "friendly Credit tokens" there are: this player's and their teammates' (RULES.md T4, ruling R23) */
+    public get friendlyCreditTokenCount(): number {
+        return this.team.reduce((count, player) => count + player.creditTokenCount, 0);
+    }
+
     public incrementRejectedOpponentUndoRequests() {
         this._rejectedOpponentUndoRequests++;
     }

@@ -2,6 +2,7 @@ import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityR
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
 import type { IAbilityHelper } from '../../../AbilityHelper';
 import * as AttackHelpers from '../../../core/attack/AttackHelpers';
+import { readyFriendlyResources } from '../../../core/utils/PlayerChoices';
 import type { StateWatcherRegistrar } from '../../../core/stateWatcher/StateWatcherRegistrar';
 import type { CardsDefeatedThisPhaseWatcher } from '../../../stateWatchers/CardsDefeatedThisPhaseWatcher';
 
@@ -25,7 +26,7 @@ export default class BobaFettCompensatedIfHeDies extends NonLeaderUnitCard {
             optional: true,
             immediateEffect: abilityHelper.immediateEffects.conditional({
                 condition: (context) => AttackHelpers.defenderWasDefeated(context.event.attack, this.cardsDefeatedThisPhaseWatcher),
-                onTrue: abilityHelper.immediateEffects.readyResources({ amount: 2 }),
+                onTrue: readyFriendlyResources(abilityHelper, 2),
             })
         });
     }

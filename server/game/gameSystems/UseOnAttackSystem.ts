@@ -61,7 +61,8 @@ export class UseOnAttackSystem<TContext extends AbilityContext = AbilityContext>
         const onAttackProps = { ...(onAttackAbility.properties as ITriggeredAbilityProps), optional: false, target: onAttackSource };
         const ability = event.context.game.gameObjectManager.createWithoutRefsUnsafe(() => new TriggeredAbility(event.context.game, onAttackSource, onAttackProps));
 
-        event.context.game.resolveAbility(ability.createContext(event.context.player, onAttackDeclaredEvent));
+        // the player using the ability needn't control the card: in 2v2 it may be the teammate's (rulings R25 and R47)
+        event.context.game.resolveAbility(ability.createContext(event.context.player, onAttackDeclaredEvent), ['player']);
     }
 
     // Since the actual On Attack effect is resolved in a sub-window, we don't check its effects here
@@ -88,7 +89,8 @@ export class UseOnAttackSystem<TContext extends AbilityContext = AbilityContext>
                     }).generateEvent(context);
                     const abilityContext = ability.createContext(context.player, attackDeclaredEvent);
                     abilityContext.stage = Stage.PreTarget;
-                    return ability.meetsRequirements(abilityContext) === '';
+                    // the player using the ability needn't control the card: in 2v2 it may be the teammate's (rulings R25 and R47)
+                    return ability.meetsRequirements(abilityContext, ['player']) === '';
                 });
             }
         } else {
@@ -102,7 +104,7 @@ export class UseOnAttackSystem<TContext extends AbilityContext = AbilityContext>
             if (mustChangeGameState !== GameStateChangeRequired.None) {
                 const abilityContext = ability.createContext(context.player, onAttackDeclaredEvent);
                 abilityContext.stage = Stage.PreTarget;
-                return ability.meetsRequirements(abilityContext) === '';
+                return ability.meetsRequirements(abilityContext, ['player']) === '';
             }
         }
 

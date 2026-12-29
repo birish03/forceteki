@@ -3,7 +3,7 @@ import type { AbilityContext } from '../../../core/ability/AbilityContext';
 import type { ILeaderUnitAbilityRegistrar, ILeaderUnitLeaderSideAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { LeaderUnitCard } from '../../../core/card/LeaderUnitCard';
 import { Aspect, EventName, TargetMode } from '../../../core/Constants';
-import { choicesForEachPlayer, DeckChoiceLabels } from '../../../core/utils/PlayerChoices';
+import { choicesForEachPlayer, DeckChoiceLabels, defeatFriendlyCreditTokens } from '../../../core/utils/PlayerChoices';
 import { TextHelper } from '../../../core/utils/TextHelper';
 
 export default class LandoCalrissianFullSabacc extends LeaderUnitCard {
@@ -61,12 +61,7 @@ export default class LandoCalrissianFullSabacc extends LeaderUnitCard {
             when: {
                 onLeaderDeployed: (event, context) => event.card === context.source
             },
-            immediateEffect: AbilityHelper.immediateEffects.conditional((context) => ({
-                condition: context.player.creditTokenCount > 0,
-                onTrue: AbilityHelper.immediateEffects.defeat({
-                    target: context.player.baseZone.credits[0]
-                })
-            })),
+            immediateEffect: defeatFriendlyCreditTokens(AbilityHelper, 1),
             ifYouDo: {
                 title: 'Create 3 Credit tokens',
                 immediateEffect: AbilityHelper.immediateEffects.createCreditToken({

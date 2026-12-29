@@ -1,6 +1,7 @@
 import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
+import { readyFriendlyResources } from '../../../core/utils/PlayerChoices';
 import type { StateWatcherRegistrar } from '../../../core/stateWatcher/StateWatcherRegistrar';
 import type { CardsDefeatedThisPhaseWatcher } from '../../../stateWatchers/CardsDefeatedThisPhaseWatcher';
 
@@ -21,10 +22,10 @@ export default class SanHillChairmanOfTheBankingClan extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addOnAttackAbility({
             title: 'For each friendly unit that was defeated this phase, ready a friendly resource.',
-            immediateEffect: AbilityHelper.immediateEffects.readyResources((context) => ({
-                target: context.player,
-                amount: this.cardsDefeatedThisPhaseWatcher.getDefeatedFriendlyUnits(context.player).length
-            }))
+            immediateEffect: readyFriendlyResources(
+                AbilityHelper,
+                (context) => this.cardsDefeatedThisPhaseWatcher.getDefeatedFriendlyUnits(context.player).length
+            )
         });
     }
 }

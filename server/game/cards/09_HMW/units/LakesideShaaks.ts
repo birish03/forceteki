@@ -1,6 +1,7 @@
 import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
+import { readyFriendlyResources } from '../../../core/utils/PlayerChoices';
 
 export default class LakesideShaaks extends NonLeaderUnitCard {
     protected override getImplementationId () {
@@ -13,10 +14,7 @@ export default class LakesideShaaks extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addWhenPlayedAbility({
             title: 'Ready a friendly resource.',
-            immediateEffect: AbilityHelper.immediateEffects.readyResources((context) => ({
-                target: context.player,
-                amount: 1
-            }))
+            immediateEffect: readyFriendlyResources(AbilityHelper, 1)
         });
     }
 }
