@@ -427,6 +427,34 @@ describe('Dengar, Take Your Shot', function () {
                 expect(context.armyOfTheDead.damage).toBe(5);
                 expect(context.player1.credits).toBe(0);
             });
+
+            it('compares the cost a Clone had while it was in play', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        hand: ['rivals-fall'],
+                        groundArena: ['dengar#take-your-shot']
+                    },
+                    player2: {
+                        hasInitiative: true,
+                        hand: ['clone'],
+                        groundArena: ['porg', 'wampa']
+                    }
+                });
+
+                const { context } = contextRef;
+
+                context.player2.clickCard(context.clone);
+                context.player2.clickCard(context.porg);
+                expect(context.clone).toBeCloneOf(context.porg);
+
+                // Clone costs 7 in the discard pile, but it was a 0-cost unit while Wampa (4) is in play
+                context.player1.clickCard(context.rivalsFall);
+                context.player1.clickCard(context.clone);
+                expect(context.clone).toBeInZone('discard');
+                expect(context.player1.credits).toBe(0);
+                expect(context.player2).toBeActivePlayer();
+            });
         });
     });
 });

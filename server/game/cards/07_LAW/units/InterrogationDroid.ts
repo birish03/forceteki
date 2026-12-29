@@ -13,14 +13,14 @@ export default class InterrogationDroid extends NonLeaderUnitCard {
 
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addWhenPlayedAbility({
-            title: 'Exhaust an enemy unit. If you do, and that costs 3 or less, its owner discards a card from their hand',
+            title: 'Exhaust an enemy unit. If you do and that unit costs 3 or less, its controller discards a card from their hand',
             targetResolver: {
                 controller: RelativePlayer.Opponent,
                 cardTypeFilter: WildcardCardType.Unit,
                 immediateEffect: AbilityHelper.immediateEffects.exhaust()
             },
             ifYouDo: (ifYouDoContext) => ({
-                title: 'If that unit costs 3 or less, its owner discards a card from their hand',
+                title: 'If that unit costs 3 or less, its controller discards a card from their hand',
                 ifYouDoCondition: (ifYouDoContext) => ifYouDoContext?.target.cost <= 3,
                 immediateEffect: AbilityHelper.immediateEffects.discardCardsFromOwnHand({
                     target: ifYouDoContext.target.controller,

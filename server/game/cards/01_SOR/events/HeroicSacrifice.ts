@@ -25,9 +25,11 @@ export default class HeroicSacrifice extends EventCard {
                                 effect: AbilityHelper.ongoingEffects.gainAbility({
                                     type: AbilityType.Triggered,
                                     title: 'When this unit deals combat damage: Defeat it.',
+                                    collectiveTrigger: true,
                                     when: {
+                                        // the excess damage from Overwhelm may be the only damage, if the defender left play before damage
                                         onDamageDealt: (event, context) => (
-                                            event.type === DamageType.Combat &&
+                                            (event.type === DamageType.Combat || event.type === DamageType.Overwhelm) &&
                                             event.damageSource.attack.attacker === context.source &&
                                             event.damageSource.damageDealtBy.includes(context.source))
                                     },

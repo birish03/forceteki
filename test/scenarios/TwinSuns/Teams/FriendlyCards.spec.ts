@@ -445,5 +445,94 @@ describe('2v2 Twin Suns cards that say friendly, you control or enemy', function
             expect(context.p1Base.damage).toBe(5);
             expect(context.player2).toBeActivePlayer();
         });
+
+        it('counts and offers the teammate\'s units for "any number of friendly units" (The Marauder, A New Home)', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                teams: true,
+                player1: {
+                    leader: 'hera-syndulla#spectre-two',
+                    hand: ['the-marauder#a-new-home'],
+                    groundArena: ['battlefield-marine'],
+                    resources: 5,
+                    hasInitiative: true
+                },
+                player2: { groundArena: ['wampa'] },
+                player3: { groundArena: ['atst'] },
+            });
+            const { context } = contextRef;
+
+            // it costs 7, so with 5 resources both friendly units are needed, the teammate's too
+            expect(context.theMarauder).toHaveAvailableActionWhenClickedBy(context.player1);
+            expect(context.player1).toBeAbleToSelectExactly([context.battlefieldMarine, context.atst]);
+            context.player1.clickCard(context.battlefieldMarine);
+            context.player1.clickCard(context.atst);
+            context.player1.clickDone();
+            expect(context.theMarauder).toBeInZone('spaceArena', context.player1);
+            expect(context.player1.exhaustedResourceCount).toBe(5);
+            expect(context.battlefieldMarine.damage).toBe(1);
+            expect(context.atst.damage).toBe(1);
+            expect(context.player2).toBeActivePlayer();
+        });
+
+        it('lets the player pay by exhausting the teammate\'s Droids, but not the enemies\' (Vuutun Palaa)', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                teams: true,
+                player1: {
+                    leader: 'nute-gunray#vindictive-viceroy',
+                    hand: ['pyke-sentinel'],
+                    spaceArena: ['vuutun-palaa#droid-control-ship'],
+                    resources: 0,
+                    hasInitiative: true
+                },
+                player2: { groundArena: ['generals-guardian'] },
+                player3: { groundArena: ['battle-droid', 'separatist-commando', 'wampa'] },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.pykeSentinel);
+            context.player1.clickPrompt('Pay cost by exhausting units');
+            expect(context.player1).toBeAbleToSelectExactly([context.battleDroid, context.separatistCommando]);
+            context.player1.clickCard(context.battleDroid);
+            context.player1.clickCard(context.separatistCommando);
+            context.player1.clickDone();
+            expect(context.pykeSentinel).toBeInZone('groundArena', context.player1);
+            expect(context.battleDroid.exhausted).toBeTrue();
+            expect(context.separatistCommando.exhausted).toBeTrue();
+            expect(context.player2).toBeActivePlayer();
+        });
+
+        it('combines Exploit, only with the player\'s own units, with exhausting the teammate\'s Droids (Vuutun Palaa)', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                teams: true,
+                player1: {
+                    leader: 'nute-gunray#vindictive-viceroy',
+                    hand: ['droideka-security'],
+                    spaceArena: ['vuutun-palaa#droid-control-ship'],
+                    groundArena: ['pyke-sentinel'],
+                    resources: 1,
+                    hasInitiative: true
+                },
+                player3: { groundArena: ['battle-droid', 'separatist-commando', 'generals-guardian'] },
+            });
+            const { context } = contextRef;
+
+            // it costs 6: 2 less for Pyke Sentinel, 3 Droids and 1 resource. Without Vuutun Palaa the Droids can't pay
+            context.player1.clickCard(context.droidekaSecurity);
+            context.player1.clickPrompt('Trigger Exploit');
+            context.player1.clickCard(context.pykeSentinel);
+            context.player1.clickDone();
+            expect(context.player1).toBeAbleToSelectExactly([context.battleDroid, context.separatistCommando, context.generalsGuardian]);
+            context.player1.clickCard(context.battleDroid);
+            context.player1.clickCard(context.separatistCommando);
+            context.player1.clickCard(context.generalsGuardian);
+            context.player1.clickDone();
+            expect(context.pykeSentinel).toBeInZone('discard');
+            expect(context.droidekaSecurity).toBeInZone('groundArena', context.player1);
+            expect(context.player1.exhaustedResourceCount).toBe(1);
+            expect(context.vuutunPalaa).toBeInZone('spaceArena', context.player1);
+        });
     });
 });

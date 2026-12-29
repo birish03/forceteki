@@ -104,7 +104,7 @@ export class ExhaustUnitsCostAdjuster extends TargetedCostAdjuster {
 
         Contract.assertNotNullLike(adjustSourceEntry, `Source card ${this.sourceCard.internalName} of ExhaustUnitsCostAdjuster not found in costAdjusterTargets`);
 
-        const maxTargetableUnits = this.sourcePlayer.getArenaUnits()
+        const maxTargetableUnits = this.sourcePlayer.getFriendlyArenaUnits()
             .filter((unit) => this.isTargetableForExhaust(unit, context))
             .length;
 
