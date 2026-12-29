@@ -16,7 +16,7 @@ export default class CassianAndorLayLow extends NonLeaderUnitCard {
         registrar.addConstantAbility({
             title: 'While this unit is defending, the attacker gets -2/-0',
             targetController: RelativePlayer.Opponent,
-            matchTarget: (card, context) => card.isUnit() && card.isInPlay() && card.isAttacking() && context.source.isDefending(),
+            matchTarget: (card, context) => card.isUnit() && card.isInPlay() && card.isAttacking() && card.attackAsAttacker.getAllTargets().includes(context.source),
             ongoingEffect: AbilityHelper.ongoingEffects.modifyStats({ power: -2, hp: 0 })
 
         });

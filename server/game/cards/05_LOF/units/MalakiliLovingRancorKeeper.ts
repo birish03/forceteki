@@ -63,7 +63,7 @@ export default class MalakiliLovingRancorKeeper extends NonLeaderUnitCard {
         return card.hasSomeTrait(Trait.Creature) &&
           this.cardsPlayedThisPhaseWatcher.hasYetToPlay(player, (playedCardEntry) =>
               playedCardEntry.playedAsType === CardType.BasicUnit &&
-              playedCardEntry.card.hasSomeTrait(Trait.Creature)
+              playedCardEntry.traits.has(Trait.Creature)
           );
     }
 }

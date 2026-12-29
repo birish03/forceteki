@@ -234,5 +234,37 @@ describe('Colonel Yularen, This Is Why We Plan', function() {
                 expect(context.player2).toBeActivePlayer();
             });
         });
+
+        it('should compare with the cost of the unit a Clone copied, when it was defeated by its attack', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    leader: 'colonel-yularen#this-is-why-we-plan',
+                    hand: ['clone'],
+                    groundArena: ['battlefield-marine', { card: 'pyke-sentinel', exhausted: true }, 'wampa'],
+                },
+                player2: {
+                    groundArena: ['atst']
+                }
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.clone);
+            context.player1.clickCard(context.wampa);
+            expect(context.clone).toBeCloneOf(context.wampa);
+            context.moveToNextActionPhase();
+
+            context.player1.clickCard(context.colonelYularen);
+            context.player1.clickPrompt('Attack with a unit');
+            context.player1.clickCard(context.clone);
+            context.player1.clickCard(context.atst);
+            expect(context.clone).toBeInZone('discard');
+
+            // costs less than 4: the Wampa costs as much
+            expect(context.player1).toBeAbleToSelectExactly([context.battlefieldMarine, context.pykeSentinel]);
+            context.player1.clickCard(context.battlefieldMarine);
+            context.player1.clickCard(context.p2Base);
+            expect(context.p2Base.damage).toBe(3);
+        });
     });
 });

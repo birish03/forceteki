@@ -50,7 +50,7 @@ export default class OmegaPartOfTheSquad extends NonLeaderUnitCard {
     private isFirstCloneUnitPlayedThisPhase(card: Card, player: Player) {
         return card.hasSomeTrait(Trait.Clone) && this.cardsPlayedThisPhaseWatcher.hasYetToPlay(player, (playedCardEntry) =>
             playedCardEntry.playedAsType === CardType.BasicUnit &&
-            playedCardEntry.card.hasSomeTrait(Trait.Clone)
+            playedCardEntry.traits.has(Trait.Clone)
         );
     }
 }

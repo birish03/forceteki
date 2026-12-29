@@ -30,7 +30,7 @@ export default class DeathStarPlans extends UpgradeCard {
                     event.attack.getAllTargets().includes(context.source.parentCard),
             },
             targetResolver: {
-                controller: RelativePlayer.Self,
+                controller: (context) => context.player,
                 cardTypeFilter: WildcardCardType.Unit,
                 immediateEffect: AbilityHelper.immediateEffects.attachUpgrade((context) => ({
                     newController: RelativePlayer.Self,

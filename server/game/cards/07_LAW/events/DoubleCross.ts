@@ -1,9 +1,13 @@
 import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { IEventAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
+import type { Card } from '../../../core/card/Card';
 import { EventCard } from '../../../core/card/EventCard';
-import { RelativePlayer, WildcardCardType, WildcardZoneName } from '../../../core/Constants';
+import type { ICardStateGetter } from '../../../core/lki/CardStateGetter';
+import { exchangeControlTargetResolvers } from '../../../core/utils/ExchangeControl';
 
 export default class DoubleCross extends EventCard {
+    public override readonly usesLkiRegistry = true;
+
     protected override getImplementationId() {
         return {
             id: '3933327047',
@@ -11,46 +15,22 @@ export default class DoubleCross extends EventCard {
         };
     }
 
-    public override setupCardAbilities(registrar: IEventAbilityRegistrar, abilityHelper: IAbilityHelper) {
+    public override setupCardAbilities(registrar: IEventAbilityRegistrar, abilityHelper: IAbilityHelper, cardStates: ICardStateGetter) {
         registrar.setEventAbility({
             title: 'Choose a friendly non-leader unit and an enemy non-leader unit. Exchange control of those units.',
-            targetResolvers: {
-                friendlyUnit: {
-                    activePromptTitle: 'Choose a friendly non-leader unit',
-                    controller: RelativePlayer.Self,
-                    cardTypeFilter: WildcardCardType.NonLeaderUnit,
-                    zoneFilter: WildcardZoneName.AnyArena,
-                },
-                enemyUnit: {
-                    dependsOn: 'friendlyUnit',
-                    activePromptTitle: 'Choose an enemy non-leader unit',
-                    controller: RelativePlayer.Opponent,
-                    cardTypeFilter: WildcardCardType.NonLeaderUnit,
-                    zoneFilter: WildcardZoneName.AnyArena,
-                    immediateEffect: abilityHelper.immediateEffects.simultaneous((context) => ([
-                        abilityHelper.immediateEffects.takeControlOfUnit({
-                            target: context.targets.friendlyUnit,
-                            // exchanged with the enemy unit's controller (with several opponents, only that one)
-                            newController: context.targets.enemyUnit.controller,
-                        }),
-                        abilityHelper.immediateEffects.takeControlOfUnit({
-                            target: context.targets.enemyUnit,
-                            // the player who played this (the friendly unit has changed hands by now)
-                            newController: context.player,
-                        }),
-                    ]))
-                }
-            },
+            targetResolvers: exchangeControlTargetResolvers(abilityHelper),
             then: (thenContext) => {
                 // Calculate cost difference and determine who gets the credits
                 const friendlyUnit = thenContext.targets.friendlyUnit;
                 const enemyUnit = thenContext.targets.enemyUnit;
                 const hasTargets = friendlyUnit && enemyUnit;
-                const costDifference = hasTargets ? Math.abs(friendlyUnit.cost - enemyUnit.cost) : 0;
+                // a unit may have been defeated by changing sides (e.g. a second copy of a unique unit)
+                const costOf = (unit: Card) => cardStates.getLastKnownProperties(unit).asUnit().cost;
+                const costDifference = hasTargets ? Math.abs(costOf(friendlyUnit) - costOf(enemyUnit)) : 0;
 
                 // Determine which unit is lower-cost and who took control of it.
                 const lowerCostUnit = hasTargets
-                    ? (friendlyUnit.cost < enemyUnit.cost ? friendlyUnit : enemyUnit)
+                    ? (costOf(friendlyUnit) < costOf(enemyUnit) ? friendlyUnit : enemyUnit)
                     : null;
                 const lowerCostUnitEvent = lowerCostUnit
                     ? thenContext.events.find((event) => event.card === lowerCostUnit)

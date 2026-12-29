@@ -54,7 +54,7 @@ export default class ReyNobody extends LeaderUnitCard {
     private nonUnitForceCardPlayedThisPhase(context): boolean {
         return this.cardsPlayedThisPhaseWatcher.someCardPlayed((playedCardEntry) =>
             playedCardEntry.playedBy === context.player &&
-            playedCardEntry.card.hasSomeTrait(Trait.Force) &&
+            playedCardEntry.traits.has(Trait.Force) &&
             playedCardEntry.playedAsType !== CardType.BasicUnit
         );
     }

@@ -1,6 +1,6 @@
 import type { IStateListenerResetProperties, IStateListenerProperties } from '../../Interfaces';
 import type { IUpgradeCard } from '../card/CardInterfaces';
-import type { CardType, StateWatcherName, Trait, ZoneName } from '../Constants';
+import type { Aspect, CardType, StateWatcherName, Trait, ZoneName } from '../Constants';
 import { GameEvent } from '../event/GameEvent';
 import type { Game } from '../Game';
 import type { IGameObjectBaseState, UnwrapRef } from '../GameObjectBase';
@@ -21,6 +21,7 @@ export interface IStateWatcherState<TState> extends IGameObjectBaseState {
  */
 export interface IStateWatcherLKIEntry {
     traits: Set<Trait>;
+    aspects?: Set<Aspect>;
     type: CardType;
     power?: number;
     arena?: ZoneName;

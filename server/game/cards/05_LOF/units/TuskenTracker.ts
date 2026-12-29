@@ -17,7 +17,7 @@ export default class TuskenTracker extends NonLeaderUnitCard {
             title: `Each enemy unit loses ${TextHelper.Hidden} for this phase`,
             immediateEffect: AbilityHelper.immediateEffects.forThisPhaseCardEffect((context) => ({
                 // every opponent's units
-                target: context.source.controller.opponents.flatMap((opponent) => opponent.getArenaUnits()),
+                target: context.player.getEnemyArenaUnits(),
                 effect: AbilityHelper.ongoingEffects.loseKeyword(KeywordName.Hidden)
             })),
         });

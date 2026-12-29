@@ -1,5 +1,5 @@
 import { StateWatcher } from '../core/stateWatcher/StateWatcher';
-import type { CardType, ZoneName } from '../core/Constants';
+import type { Aspect, CardType, Trait, ZoneName } from '../core/Constants';
 import { StateWatcherName } from '../core/Constants';
 import type { StateWatcherRegistrar } from '../core/stateWatcher/StateWatcherRegistrar';
 import type { Player } from '../core/Player';
@@ -25,6 +25,13 @@ export interface PlayedCardEntry {
     parentCardController?: GameObjectId<Player>;
     hasWhenDefeatedAbilities?: boolean;
     playedAsType: CardType;
+
+    /**
+     * The card's traits and aspects as it was played. Read these rather than the card itself, which may have changed since: a
+     * Clone that left play is no longer the unit it copied.
+     */
+    traits: Set<Trait>;
+    aspects: Set<Aspect>;
 }
 
 @registerState()
@@ -94,6 +101,8 @@ export class CardsPlayedThisPhaseWatcher extends StateWatcher<PlayedCardEntry> {
                     playedBy: event.player.getObjectId(),
                     hasWhenDefeatedAbilities: event.card.canBeInPlay() && event.card.getTriggeredAbilities().some((ability) => ability.isWhenDefeated),
                     playedAsType: event.card.type,
+                    traits: event.card.traits,
+                    aspects: new Set<Aspect>(event.card.aspects),
                 })
         });
     }

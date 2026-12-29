@@ -687,6 +687,25 @@ describe('2v2 Twin Suns: what is yours alone, and what is every player\'s', func
             expect(context.vanguardInfantry.getHp()).toBe(2);
         });
 
+        it('creates tokens for the player of the event, though the teammate\'s unit captures (Prisoner of War)', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                teams: true,
+                player1: { hand: ['prisoner-of-war'], hasInitiative: true },
+                player2: { groundArena: ['battlefield-marine'] },
+                player3: { groundArena: ['wampa'] },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.prisonerOfWar);
+            context.player1.clickCard(context.wampa);
+            context.player1.clickCard(context.battlefieldMarine);
+
+            expect(context.battlefieldMarine).toBeCapturedBy(context.wampa);
+            expect(context.player1.findCardsByName('battle-droid').length).toBe(2);
+            expect(context.player3.findCardsByName('battle-droid').length).toBe(0);
+        });
+
         it('offers only the player\'s own copies for the uniqueness rule, while the teammate has one too', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',
@@ -707,6 +726,66 @@ describe('2v2 Twin Suns: what is yours alone, and what is every player\'s', func
             expect(inPlay).toBeInZone('groundArena');
             expect(teammates).toBeInZone('groundArena');
             expect(context.player2).toBeActivePlayer();
+        });
+
+        describe('exchanging control with a teammate\'s unit gives the enemy unit to the teammate (upstream ruling R22):', function () {
+            it('Choose Sides', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    teams: true,
+                    player1: { hand: ['choose-sides'], groundArena: ['pyke-sentinel'], hasInitiative: true },
+                    player3: { groundArena: ['battlefield-marine'] },
+                    player4: { groundArena: ['wampa'] },
+                });
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.chooseSides);
+                expect(context.player1).toBeAbleToSelectExactly([context.pykeSentinel, context.battlefieldMarine]);
+                context.player1.clickCard(context.battlefieldMarine);
+                context.player1.clickCard(context.wampa);
+
+                expect(context.battlefieldMarine).toBeInZone('groundArena', context.player4);
+                expect(context.wampa).toBeInZone('groundArena', context.player3);
+                expect(context.player2).toBeActivePlayer();
+            });
+
+            it('Double-Cross, with the Credit tokens for whoever takes the unit that costs less', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    teams: true,
+                    player1: { hand: ['doublecross'], hasInitiative: true },
+                    player3: { groundArena: ['atst'] },
+                    player4: { groundArena: ['wampa'] },
+                });
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.doublecross);
+                context.player1.clickCard(context.atst);
+                context.player1.clickCard(context.wampa);
+
+                expect(context.atst).toBeInZone('groundArena', context.player4);
+                expect(context.wampa).toBeInZone('groundArena', context.player3);
+                expect(context.player3.credits).toBe(2);
+                expect(context.player1.credits).toBe(0);
+                expect(context.player4.credits).toBe(0);
+            });
+        });
+
+        it('an attacking player attaches Death Star Plans to a unit of their own, not to a teammate\'s', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                teams: true,
+                player1: { groundArena: ['atst', 'pyke-sentinel'], hasInitiative: true },
+                player2: { groundArena: [{ card: 'wampa', upgrades: ['death-star-plans'] }] },
+                player3: { groundArena: ['battlefield-marine'] },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.atst);
+            context.player1.clickCard(context.wampa);
+            expect(context.player1).toBeAbleToSelectExactly([context.atst, context.pykeSentinel]);
+            context.player1.clickCard(context.pykeSentinel);
+            expect(context.pykeSentinel).toHaveExactUpgradeNames(['death-star-plans']);
         });
     });
 });

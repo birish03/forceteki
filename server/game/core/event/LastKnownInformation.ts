@@ -1,4 +1,4 @@
-import type { CardType, Trait, ZoneName } from '../Constants';
+import type { Aspect, CardType, Trait, ZoneName } from '../Constants';
 import type { Card } from '../card/Card';
 import type { ICardWithUpgrades, IUpgradeCard } from '../card/CardInterfaces';
 import type { Player } from '../Player';
@@ -24,6 +24,7 @@ export interface ILastKnownInformation {
     parentCardController?: Player;
     upgrades?: IUpgradeCard[];
     traits: Set<Trait>;
+    aspects: Set<Aspect>;
     exhausted?: boolean;
     inPlayId?: number;
 }
@@ -42,7 +43,8 @@ export function buildLastKnownInformation(card: Card): ILastKnownInformation {
             cost: card.hasCost() ? card.cost : undefined,
             controller: card.controller,
             arena: card.zoneName,
-            traits: card.traits
+            traits: card.traits,
+            aspects: new Set(card.aspects)
         };
     }
 
@@ -59,6 +61,7 @@ export function buildLastKnownInformation(card: Card): ILastKnownInformation {
             damage: card.damage,
             upgrades: card.upgrades,
             traits: card.traits,
+            aspects: new Set(card.aspects),
             exhausted: card.exhausted,
             inPlayId: card.isInPlay() ? card.inPlayId : card.mostRecentInPlayId,
         };
@@ -77,6 +80,7 @@ export function buildLastKnownInformation(card: Card): ILastKnownInformation {
             parentCard: card.parentCard,
             parentCardController: card.parentCard?.controller,
             traits: card.traits,
+            aspects: new Set(card.aspects),
             inPlayId: card.isInPlay() ? card.inPlayId : card.mostRecentInPlayId,
         };
     }

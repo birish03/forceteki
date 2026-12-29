@@ -21,7 +21,7 @@ export default class MistHunterTheFindsmansPursuit extends NonLeaderUnitCard {
     }
 
     private hasPlayedASpecificTraitThisPhase(controller: Player) {
-        return this.cardsPlayedThisPhaseWatcher.someCardPlayed((entry) => entry.playedBy === controller && entry.card.hasSomeTrait([Trait.BountyHunter, Trait.Pilot]));
+        return this.cardsPlayedThisPhaseWatcher.someCardPlayed((entry) => entry.playedBy === controller && (entry.traits.has(Trait.BountyHunter) || entry.traits.has(Trait.Pilot)));
     }
 
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {

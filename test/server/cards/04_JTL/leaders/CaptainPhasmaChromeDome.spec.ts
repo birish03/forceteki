@@ -111,5 +111,36 @@ describe('Captain Phasma, Chrome Dome', function() {
                 expect(context.player2).toBeActivePlayer();
             });
         });
+
+        it('should count a Clone that was played as a copy of a First Order unit, also after it left play', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    leader: 'captain-phasma#chrome-dome',
+                    hand: ['clone'],
+                    groundArena: ['first-order-stormtrooper'],
+                },
+                player2: {
+                    hand: ['vanquish']
+                }
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.clone);
+            context.player1.clickCard(context.firstOrderStormtrooper);
+            expect(context.clone).toBeCloneOf(context.firstOrderStormtrooper);
+
+            context.player2.clickCard(context.vanquish);
+            context.player2.clickCard(context.clone);
+            // its When Defeated ability
+            context.player1.clickPrompt('Deal indirect damage to opponent');
+            expect(context.clone).toBeInZone('discard');
+
+            context.player1.clickCard(context.captainPhasma);
+            context.player1.clickPrompt('If you played a First Order card this phase, deal 1 damage to a base');
+            expect(context.player1).toBeAbleToSelectExactly([context.p1Base, context.p2Base]);
+            context.player1.clickCard(context.p2Base);
+            expect(context.p2Base.damage).toBe(2);
+        });
     });
 });

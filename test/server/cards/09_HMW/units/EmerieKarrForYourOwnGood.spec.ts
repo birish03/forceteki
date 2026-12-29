@@ -38,6 +38,56 @@ describe('Emerie Karr, For Your Own Good', function() {
             expect(context.player2).toBeActivePlayer();
         });
 
+        it('Emerie Karr\'s ability should reduce the next unit\'s cost also when a Shield prevented the damage', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['emerie-karr#for-your-own-good', 'rebel-pathfinder'],
+                    groundArena: [{ card: 'battlefield-marine', upgrades: ['shield'] }],
+                    leader: 'luke-skywalker#faithful-friend',
+                    base: 'echo-base',
+                    resources: 5
+                }
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.emerieKarr);
+            context.player1.clickCard(context.battlefieldMarine);
+            expect(context.battlefieldMarine.damage).toBe(0);
+            expect(context.battlefieldMarine.isUpgraded()).toBeFalse();
+
+            context.player2.passAction();
+
+            context.player1.clickCard(context.rebelPathfinder);
+            // 1 for Emerie and 2 - 1 for Rebel Pathfinder
+            expect(context.player1.exhaustedResourceCount).toBe(2);
+        });
+
+        it('Emerie Karr\'s ability should count a stolen unit the damage defeated as one its player controlled', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['emerie-karr#for-your-own-good', 'rebel-pathfinder'],
+                    groundArena: [{ card: 'battlefield-marine', damage: 2, owner: 'player2' }],
+                    leader: 'luke-skywalker#faithful-friend',
+                    base: 'echo-base',
+                    resources: 5
+                }
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.emerieKarr);
+            context.player1.clickCard(context.battlefieldMarine);
+            expect(context.battlefieldMarine).toBeInZone('discard', context.player2);
+
+            context.player2.passAction();
+
+            context.player1.clickCard(context.rebelPathfinder);
+            expect(context.player1.exhaustedResourceCount).toBe(2);
+        });
+
         it('Emerie Karr\'s ability should deal 1 damage to an enemy ground unit and not reduce the next unit\'s cost by 1', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',

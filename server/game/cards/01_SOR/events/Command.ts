@@ -41,6 +41,7 @@ export default class Command extends EventCard {
                             cardCondition: (card) => !card.unique,
                             name: 'enemyUnit',
                             immediateEffect: AbilityHelper.immediateEffects.damage((context) => ({
+                                source: context.targets.friendlyUnit,
                                 amount: context.targets.friendlyUnit?.getPower(),
                                 target: context.targets.enemyUnit
                             }))

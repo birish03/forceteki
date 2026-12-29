@@ -334,5 +334,29 @@ describe('Chancellor Palpatine, Playing Both Sides', function () {
                 expect(context.player1.exhaustedResourceCount).toBe(5);
             });
         });
+
+        it('flips when a friendly Clone was defeated that had copied a Heroism unit', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    leader: 'chancellor-palpatine#playing-both-sides',
+                    hand: ['clone'],
+                    groundArena: ['battlefield-marine'],
+                },
+                player2: {
+                    hand: ['vanquish']
+                }
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.clone);
+            context.player1.clickCard(context.battlefieldMarine);
+            context.player2.clickCard(context.vanquish);
+            context.player2.clickCard(context.clone);
+            expect(context.clone).toBeInZone('discard');
+
+            context.player1.clickCard(context.chancellorPalpatine);
+            expect(context.chancellorPalpatine.onStartingSide).toBe(false);
+        });
     });
 });

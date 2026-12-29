@@ -1,10 +1,13 @@
 import type { IAbilityHelper } from '../../../AbilityHelper';
 import { EventCard } from '../../../core/card/EventCard';
 import type { IEventAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
+import type { ICardStateGetter } from '../../../core/lki/CardStateGetter';
 import { RelativePlayer, Trait, WildcardCardType, WildcardZoneName } from '../../../core/Constants';
 import { TextHelper } from '../../../core/utils/TextHelper';
 
 export default class PrisonerOfWar extends EventCard {
+    public override readonly usesLkiRegistry = true;
+
     protected override getImplementationId() {
         return {
             id: '3799780905',
@@ -12,7 +15,7 @@ export default class PrisonerOfWar extends EventCard {
         };
     }
 
-    public override setupCardAbilities(registrar: IEventAbilityRegistrar, AbilityHelper: IAbilityHelper) {
+    public override setupCardAbilities(registrar: IEventAbilityRegistrar, AbilityHelper: IAbilityHelper, cardStates: ICardStateGetter) {
         registrar.setEventAbility({
             title: `A friendly unit captures an enemy non-leader, non-${TextHelper.Trait.Vehicle} unit. If the enemy unit costs less than the friendly unit, create 2 Battle Droid tokens.`,
             targetResolvers: {
@@ -31,9 +34,10 @@ export default class PrisonerOfWar extends EventCard {
                             captor: context.targets.friendlyUnit
                         })),
                         AbilityHelper.immediateEffects.conditional({
-                            condition: (context) => context.targets.captureUnit.cost < context.targets.friendlyUnit.cost,
+                            // the captured unit's cost as it was in play: a captured Clone is an ordinary Clone again
+                            condition: (context) => cardStates.getLastKnownProperties(context.targets.captureUnit).asUnit().cost < context.targets.friendlyUnit.cost,
                             onTrue: AbilityHelper.immediateEffects.createBattleDroid((context) => ({
-                                target: context.targets.friendlyUnit.controller,
+                                target: context.player,
                                 amount: 2
                             })),
                         })

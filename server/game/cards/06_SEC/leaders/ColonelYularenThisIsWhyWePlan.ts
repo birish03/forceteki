@@ -1,8 +1,11 @@
 import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { ILeaderUnitAbilityRegistrar, ILeaderUnitLeaderSideAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { LeaderUnitCard } from '../../../core/card/LeaderUnitCard';
+import type { ICardStateGetter } from '../../../core/lki/CardStateGetter';
 
 export default class ColonelYularenThisIsWhyWePlan extends LeaderUnitCard {
+    public override readonly usesLkiRegistry = true;
+
     protected override getImplementationId() {
         return {
             id: '2334944054',
@@ -10,7 +13,7 @@ export default class ColonelYularenThisIsWhyWePlan extends LeaderUnitCard {
         };
     }
 
-    protected override setupLeaderSideAbilities(registrar: ILeaderUnitLeaderSideAbilityRegistrar, AbilityHelper: IAbilityHelper) {
+    protected override setupLeaderSideAbilities(registrar: ILeaderUnitLeaderSideAbilityRegistrar, AbilityHelper: IAbilityHelper, cardStates: ICardStateGetter) {
         registrar.addActionAbility({
             title: 'Attack with a unit',
             cost: AbilityHelper.costs.exhaustSelf(),
@@ -21,7 +24,9 @@ export default class ColonelYularenThisIsWhyWePlan extends LeaderUnitCard {
                 title: 'Attack with a unit that costs less',
                 optional: true,
                 initiateAttack: {
-                    attackerCondition: (card) => card.isUnit() && card.cost < ifYouDoContext.target.cost,
+                    // the first unit may have been defeated by its attack
+                    attackerCondition: (card) =>
+                        card.isUnit() && card.cost < cardStates.getLastKnownProperties(ifYouDoContext.target).asUnit().cost,
                 }
             })
         });

@@ -37,16 +37,17 @@ export class TakeControlOfUnitSystem<TContext extends AbilityContext = AbilityCo
         }
     }
 
-    public override canAffectInternal(card: Card, context: TContext, _additionalProperties: Partial<ITakeControlOfUnitProperties> = {}, mustChangeGameState = GameStateChangeRequired.None): boolean {
+    public override canAffectInternal(card: Card, context: TContext, additionalProperties: Partial<ITakeControlOfUnitProperties> = {}, mustChangeGameState = GameStateChangeRequired.None): boolean {
         if (!card.canBeInPlay() || !card.isInPlay()) {
             return false;
         }
 
         const properties = this.generatePropertiesFromContext(context);
+        const newController = additionalProperties.newController ?? properties.newController;
 
         if (
             mustChangeGameState !== GameStateChangeRequired.None && (
-                properties.newController === card.controller ||
+                newController === card.controller ||
                 properties.excludeLeaderUnit && card.isLeader()
             )
         ) {
@@ -54,6 +55,11 @@ export class TakeControlOfUnitSystem<TContext extends AbilityContext = AbilityCo
         }
 
         return super.canAffectInternal(card, context);
+    }
+
+    /** Checks with the controller set when the event was created: when units are exchanged, the other one may have changed hands since */
+    public override checkEventCondition(event: any, additionalProperties: Partial<ITakeControlOfUnitProperties> = {}): boolean {
+        return super.checkEventCondition(event, { ...additionalProperties, newController: event.newController });
     }
 
     public override getEffectMessage(context: TContext): [string, any[]] {

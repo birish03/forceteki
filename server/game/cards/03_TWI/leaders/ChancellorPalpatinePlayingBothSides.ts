@@ -57,13 +57,13 @@ export default class ChancellorPalpatinePlayingBothSides extends DoubleSidedLead
     private friendlyHeroismCardDefeatedThisPhase(context): boolean {
         return this.cardsDefeatedThisPhaseWatcher.someUnitDefeatedThisPhase((entry) =>
             context.player.isFriendlyTo(entry.controlledBy) &&
-            entry.card.hasSomeAspect(Aspect.Heroism));
+            entry.lastKnownInformation.aspects.has(Aspect.Heroism));
     }
 
     private villainyCardPlayedThisPhase(context): boolean {
         return this.cardsPlayedThisPhaseWatcher.someCardPlayed((playedCardEntry) =>
             playedCardEntry.playedBy === context.player &&
-            playedCardEntry.card.hasSomeAspect(Aspect.Villainy)
+            playedCardEntry.aspects.has(Aspect.Villainy)
         );
     }
 }

@@ -45,7 +45,7 @@ export default class TheMasterCodebreakerHighStakes extends NonLeaderUnitCard {
 
     private isFirstGambitYouPlayedThisPhase (player: Player): boolean {
         return !this.cardsPlayedThisPhaseWatcher.someCardPlayed((playedCardEntry) =>
-            playedCardEntry.card.hasSomeTrait(Trait.Gambit) && playedCardEntry.playedBy === player
+            playedCardEntry.traits.has(Trait.Gambit) && playedCardEntry.playedBy === player
         );
     }
 }

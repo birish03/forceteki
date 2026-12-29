@@ -46,6 +46,7 @@ export class CardsDefeatedThisPhaseWatcher extends StateWatcher<DefeatedCardEntr
             wasDefeatedWhileAttacking: x.wasDefeatedWhileAttacking,
             lastKnownInformation: {
                 traits: x.lastKnownInformation.traits,
+                aspects: x.lastKnownInformation.aspects,
                 type: x.lastKnownInformation.type,
                 power: x.lastKnownInformation.power,
                 arena: x.lastKnownInformation.arena,
@@ -162,6 +163,7 @@ export class CardsDefeatedThisPhaseWatcher extends StateWatcher<DefeatedCardEntr
                     wasDefeatedWhileAttacking: event.isDefeatedWhileAttacking,
                     lastKnownInformation: {
                         traits: event.lastKnownInformation.traits,
+                        aspects: event.lastKnownInformation.aspects,
                         type: event.lastKnownInformation.type,
                         power: event.lastKnownInformation.power,
                         arena: event.lastKnownInformation.arena,
