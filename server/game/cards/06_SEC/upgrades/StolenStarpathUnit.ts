@@ -1,5 +1,5 @@
 import type { IAbilityHelper } from '../../../AbilityHelper';
-import type { AbilityContext } from '../../../core/ability/AbilityContext';
+import type { TriggeredAbilityContext } from '../../../core/ability/TriggeredAbilityContext';
 import type { IUpgradeAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import type { IUnitCard } from '../../../core/card/propertyMixins/UnitProperties';
 import { UpgradeCard } from '../../../core/card/UpgradeCard';
@@ -38,7 +38,7 @@ export default class StolenStarpathUnit extends UpgradeCard {
     }
 
     /** The cards in the defending player's hand, or in both if two opponents' units are attacked (ruling R60) */
-    private defendingPlayersHands(context: AbilityContext<IUnitCard>) {
-        return context.source.activeAttack.getDefendingPlayers().flatMap((player) => player.hand);
+    private defendingPlayersHands(context: TriggeredAbilityContext<IUnitCard>) {
+        return context.event.attack.getDefendingPlayers().flatMap((player) => player.hand);
     }
 }

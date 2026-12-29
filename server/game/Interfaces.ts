@@ -52,6 +52,12 @@ export type IDamageModificationAbilityProps<TSource extends Card = Card> = Omit<
     replaceWithEffect?: GameSystem<TriggeredAbilityContext>;
 
     /**
+     * For "the first time" or "the next time" damage would be dealt: that damage uses up the limit even if another effect prevents
+     * it before this one can (official ruling on Umbaran Mobile Cannon with Vigil)
+     */
+    usedUpByAnyDamage?: boolean;
+
+    /**
      * This can be used to override the default assumption that modification applies to context.source
      * @param card
      * @param context

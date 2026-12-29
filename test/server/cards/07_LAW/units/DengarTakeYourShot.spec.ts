@@ -161,7 +161,8 @@ describe('Dengar, Take Your Shot', function () {
                 expect(context.player1.credits).toBe(2);
             });
 
-            it('can be used by each player in the same round', async function () {
+            // ruling: the limit belongs to the copy of the card, not to its controller
+            it('cannot be used again in the same round by an opponent who takes control of him', async function () {
                 await contextRef.setupTestAsync({
                     phase: 'action',
                     player1: {
@@ -194,9 +195,9 @@ describe('Dengar, Take Your Shot', function () {
                 context.player2.clickCard(context.dengar);
                 context.player2.clickCard(context.deathStarStormtrooper);
 
-                // Dengar should get a Credit token since Death Star Stormtrooper was the highest cost enemy unit
+                // Death Star Stormtrooper was the highest cost enemy unit, but Dengar was already used this round
                 expect(context.deathStarStormtrooper).toBeInZone('discard');
-                expect(context.player2.credits).toBe(1);
+                expect(context.player2.credits).toBe(0);
             });
 
             it('still triggers if Dengar was defeated simultaneously with the enemy units', async function () {

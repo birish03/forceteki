@@ -18,7 +18,7 @@ export default class PongKrellItsTreasonThen extends NonLeaderUnitCard {
             attackerMustSurvive: true,
             targetResolver: {
                 cardTypeFilter: WildcardCardType.Unit,
-                cardCondition: (card, context) => card.isUnit() && card.remainingHp < context.source.getPower(),
+                cardCondition: (card, context) => card.isUnit() && card.remainingHp < context.thisUnit.power,
                 immediateEffect: AbilityHelper.immediateEffects.defeat()
             }
         });

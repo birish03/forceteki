@@ -19,7 +19,7 @@ export default class DDCDefender extends UpgradeCard {
             optional: true,
             targetResolver: {
                 cardTypeFilter: WildcardCardType.Unit,
-                cardCondition: (card, context) => card.zone.name === context.source.zone.name,
+                cardCondition: (card, context) => card.zoneName === context.thisUnit.arena,
                 immediateEffect: abilityHelper.immediateEffects.sequential([
                     abilityHelper.immediateEffects.damage((context) => ({
                         amount: 1, target: context.target

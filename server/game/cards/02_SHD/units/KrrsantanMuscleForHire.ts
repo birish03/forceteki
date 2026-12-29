@@ -23,13 +23,13 @@ export default class KrrsantanMuscleForHire extends NonLeaderUnitCard {
 
         registrar.addOnAttackAbility({
             title: 'Deal 1 damage to a unit for each damage on this unit',
-            contextTitle: (context) => `Deal ${context.source.damage} damage to a unit`,
+            contextTitle: (context) => `Deal ${context.thisUnit.damage} damage to a unit`,
             optional: true,
             targetResolver: {
                 zoneFilter: ZoneName.GroundArena,
                 cardTypeFilter: WildcardCardType.Unit,
                 immediateEffect: AbilityHelper.immediateEffects.damage((context) => ({
-                    amount: context.source.damage
+                    amount: context.thisUnit.damage
                 }))
             }
         });

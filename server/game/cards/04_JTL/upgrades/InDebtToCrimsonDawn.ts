@@ -15,12 +15,13 @@ export default class InDebtToCrimsonDawn extends UpgradeCard {
     public override setupCardAbilities(registrar: IUpgradeAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addTriggeredAbility({
             title: `Exhaust attached unit unless its controller pays ${TextHelper.resource(2)}`,
-            contextTitle: (context) => `Exhaust ${context.source.parentCard.title} unless its controller pays ${TextHelper.resource(2)}`,
+            contextTitle: (context) => `Exhaust ${context.source.attachedUnit?.title ?? 'attached unit'} unless its controller pays ${TextHelper.resource(2)}`,
             when: {
-                onCardReadied: (event, context) => context.source.parentCard === event.card
+                onCardReadied: (event, context) => context.source.attachedUnit === event.card
             },
             targetResolver: {
                 mode: TargetMode.SelectUnless,
+                condition: (context) => context.source.attachedUnit != null,
                 choosingPlayer: (context) => context.source.parentCard.controller,
                 activePromptTitle: (context) => `[Exhaust] ${context.source.parentCard.title} or [Pay] ${TextHelper.resource(2)}`,
                 unlessEffect: {

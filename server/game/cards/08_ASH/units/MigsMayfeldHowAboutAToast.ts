@@ -13,12 +13,12 @@ export default class MigsMayfeldHowAboutAToast extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addOnAttackAbility({
             title: 'Deal 1 damage to the defending unit. If this unit is upgraded, deal 2 damage to the defending unit instead',
-            contextTitle: (context) => `Deal ${context.source.isUpgraded() ? 2 : 1} damage to the defending unit`,
+            contextTitle: (context) => `Deal ${context.thisUnit.isUpgraded() ? 2 : 1} damage to the defending unit`,
             immediateEffect: AbilityHelper.immediateEffects.conditional((context) => ({
-                condition: () => context.source.activeAttack?.getAllTargets().some((x) => x.isUnit()),
+                condition: () => context.event.attack.getAllTargets().some((x) => x.isUnit()),
                 onTrue: AbilityHelper.immediateEffects.damage({
-                    target: context.source.activeAttack?.getAllTargets().filter((x) => x.isUnit()) ?? [],
-                    amount: context.source.isUpgraded() ? 2 : 1
+                    target: context.event.attack.getAllTargets().filter((x) => x.isUnit()),
+                    amount: context.thisUnit.isUpgraded() ? 2 : 1
                 })
             }))
         });

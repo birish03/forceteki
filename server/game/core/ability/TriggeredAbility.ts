@@ -125,6 +125,11 @@ export abstract class TriggeredAbilityBase extends CardAbility {
         }
     }
 
+    /** Whether triggering counts as a use for this ability's limit, even if it then can't resolve */
+    public isUsedUpWhenTriggered(): boolean {
+        return false;
+    }
+
     public eventHandler(event, window) {
         Contract.assertNotNullLike(window);
         Contract.assertTrue(this.card.canRegisterTriggeredAbilities());
@@ -363,7 +368,8 @@ export abstract class TriggeredAbilityBase extends CardAbility {
         if (parentContext.isTriggered()) {
             return new TriggeredAbilityContext({
                 ...context.getProps(),
-                event: parentContext.event
+                event: parentContext.event,
+                sourceIdentityId: parentContext.sourceIdentityId
             });
         }
         return context;

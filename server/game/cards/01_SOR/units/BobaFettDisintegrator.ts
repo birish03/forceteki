@@ -25,7 +25,7 @@ export default class BobaFettDisintegrator extends NonLeaderUnitCard {
         registrar.addOnAttackAbility({
             title: 'If this unit is attacking an exhausted unit that didn\'t enter play this round, deal 3 damage to the defender.',
             immediateEffect: AbilityHelper.immediateEffects.damage((context) => ({
-                target: context.source.activeAttack?.getAllTargets().filter((defender) => this.checkBobaCondition(defender)) ?? [],
+                target: context.event.attack.getAllTargets().filter((defender) => this.checkBobaCondition(defender)),
                 amount: 3
             })),
         });

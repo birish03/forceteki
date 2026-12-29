@@ -18,7 +18,7 @@ export default class Jetpack extends UpgradeCard {
             title: 'Give a Shield token to attached unit. At the start of the regroup phase, defeat that token.',
             immediateEffect: AbilityHelper.immediateEffects.sequential([
                 AbilityHelper.immediateEffects.giveShield((context) => ({
-                    target: context.source.parentCard,
+                    target: context.source.attachedUnit,
                     highPriorityRemoval: true
                 })),
                 AbilityHelper.immediateEffects.simultaneous((context) =>

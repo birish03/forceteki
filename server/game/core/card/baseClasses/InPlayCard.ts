@@ -151,6 +151,14 @@ export class InPlayCard extends InPlayCardParent implements IInPlayCard {
         return parent;
     }
 
+    /**
+     * "Attached unit" for an ability that is resolving: the unit this upgrade is attached to now, or null if there is none. An upgrade
+     * that has left play has no attached unit, whatever it was attached to before (official ruling, 2025-09-29).
+     */
+    public get attachedUnit(): IUnitCard | null {
+        return this.isInPlay() && this._parentCard?.isUnit() ? this._parentCard : null;
+    }
+
     // NAMING NOTE: Normally underscore is used for TS private only, but this is an exception for UnitProperties.ts
     @statePrimitive()
     protected accessor _pendingDefeat: boolean = null;

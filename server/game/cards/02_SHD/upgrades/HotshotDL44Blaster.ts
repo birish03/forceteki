@@ -20,10 +20,10 @@ export default class HotshotDL44Blaster extends UpgradeCard {
                 whenPlayedUsingSmuggle: true,
             },
             immediateEffect: AbilityHelper.immediateEffects.conditional((context) => ({
-                target: context.source.parentCard,
+                target: context.source.attachedUnit,
                 condition: context.event.playType === PlayType.Smuggle,
                 onTrue: AbilityHelper.immediateEffects.attack((context) => ({
-                    attacker: context.source.parentCard,
+                    attacker: context.source.attachedUnit,
                 })),
             }))
         });

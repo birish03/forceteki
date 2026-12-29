@@ -59,7 +59,7 @@ export default class LandoCalrissianBuyingTime extends LeaderUnitCard {
             optional: true,
             targetResolver: {
                 cardTypeFilter: WildcardCardType.Unit,
-                cardCondition: (card, context) => card.zone !== context.source.parentCard.zone,
+                cardCondition: (card, context) => context.source.attachedUnit != null && card.zone !== context.source.attachedUnit.zone,
                 immediateEffect: AbilityHelper.immediateEffects.giveShield()
             }
         });

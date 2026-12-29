@@ -13,7 +13,7 @@ export default class Preparation extends UpgradeCard {
     public override setupCardAbilities(registrar: IUpgradeAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addWhenPlayedAbility({
             title: 'Exhaust attached unit',
-            immediateEffect: AbilityHelper.immediateEffects.exhaust((context) => ({ target: context.source.parentCard }))
+            immediateEffect: AbilityHelper.immediateEffects.exhaust((context) => ({ target: context.source.attachedUnit }))
         });
     }
 }

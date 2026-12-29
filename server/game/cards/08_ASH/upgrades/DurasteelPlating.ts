@@ -14,7 +14,7 @@ export default class DurasteelPlating extends UpgradeCard {
         registrar.addWhenPlayedAbility({
             title: 'Give a Shield token to attached unit.',
             immediateEffect: AbilityHelper.immediateEffects.giveShield((context) => ({
-                target: context.source.parentCard
+                target: context.source.attachedUnit
             }))
         });
     }

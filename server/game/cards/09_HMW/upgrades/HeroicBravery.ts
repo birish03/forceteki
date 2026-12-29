@@ -14,10 +14,10 @@ export default class HeroicBravery extends UpgradeCard {
     public override setupCardAbilities(registrar: IUpgradeAbilityRegistrar, abilityHelper: IAbilityHelper) {
         registrar.addWhenPlayedAbility({
             title: 'Give a Shield token to the attached unit',
-            contextTitle: (context) => `Give a Shield token to ${context.source.parentUnit?.title ?? 'the attached unit'}`,
+            contextTitle: (context) => `Give a Shield token to ${context.source.attachedUnit?.title ?? 'the attached unit'}`,
             immediateEffect: abilityHelper.immediateEffects.conditional({
-                condition: (context) => context.source.parentUnit?.hasSomeAspect(Aspect.Heroism),
-                onTrue: abilityHelper.immediateEffects.giveShield((context) => ({ target: context.source.parentUnit }))
+                condition: (context) => context.source.attachedUnit?.hasSomeAspect(Aspect.Heroism),
+                onTrue: abilityHelper.immediateEffects.giveShield((context) => ({ target: context.source.attachedUnit }))
             })
         });
     }

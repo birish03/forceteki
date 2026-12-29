@@ -19,7 +19,7 @@ export default class NimbleProwess extends UpgradeCard {
             optional: true,
             targetResolver: {
                 cardTypeFilter: WildcardCardType.Unit,
-                cardCondition: (card, context) => card.zoneName === context.source.parentCard.zoneName,
+                cardCondition: (card, context) => card.zoneName === context.source.attachedUnit?.zoneName,
                 immediateEffect: AbilityHelper.immediateEffects.exhaust()
             }
         });

@@ -1,14 +1,11 @@
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
 import type { IAbilityHelper } from '../../../AbilityHelper';
-import type { AbilityContext } from '../../../core/ability/AbilityContext';
-import type { StateWatcherRegistrar } from '../../../core/stateWatcher/StateWatcherRegistrar';
-import type { CardsLeftPlayThisPhaseWatcher } from '../../../stateWatchers/CardsLeftPlayThisPhaseWatcher';
+import type { TriggeredAbilityContext } from '../../../core/ability/TriggeredAbilityContext';
+import type { ICardStateGetter } from '../../../core/lki/CardStateGetter';
 import { Helpers } from '../../../core/utils/Helpers';
 
 export default class TheGreatProgenitorFirstOfTheDrengir extends NonLeaderUnitCard {
-    private cardsLeftPlayThisPhase: CardsLeftPlayThisPhaseWatcher;
-
     protected override getImplementationId() {
         return {
             id: '1666373167',
@@ -16,19 +13,15 @@ export default class TheGreatProgenitorFirstOfTheDrengir extends NonLeaderUnitCa
         };
     }
 
-    protected override setupStateWatchers(registrar: StateWatcherRegistrar, abilityHelper: IAbilityHelper): void {
-        this.cardsLeftPlayThisPhase = abilityHelper.stateWatchers.cardsLeftPlayThisPhase();
-    }
-
-    public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, abilityHelper: IAbilityHelper) {
+    public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, abilityHelper: IAbilityHelper, cardStates: ICardStateGetter) {
         registrar.addWhenAttackEndsAbility({
             title: 'Give a Weakness token to this unit. If you do, create a Beast token for each Weakness token on this unit',
-            contextTitle: (context) => `Give a Weakness token to this unit. If you do, create ${Helpers.pluralize(this.weaknessTokenCount(context) + 1, '1 Beast token', 'Beast tokens')}`,
+            contextTitle: (context) => `Give a Weakness token to this unit. If you do, create ${Helpers.pluralize(this.weaknessTokenCount(context, cardStates) + 1, '1 Beast token', 'Beast tokens')}`,
             attackerMustSurvive: true,
             optional: true,
             immediateEffect: abilityHelper.immediateEffects.giveWeakness((context) => ({ target: context.source })),
             ifYouDo: (ifYouDoContext) => {
-                const weaknessCount = this.weaknessTokenCount(ifYouDoContext);
+                const weaknessCount = this.weaknessTokenCount(ifYouDoContext, cardStates);
                 return {
                     title: `Create ${weaknessCount} Beast tokens`,
                     immediateEffect: abilityHelper.immediateEffects.createBeast({
@@ -40,12 +33,7 @@ export default class TheGreatProgenitorFirstOfTheDrengir extends NonLeaderUnitCa
         });
     }
 
-    private weaknessTokenCount(context: AbilityContext<NonLeaderUnitCard>): number {
-        const upgrades = context.source.isInPlay()
-            ? context.source.upgrades
-            : (this.cardsLeftPlayThisPhase.getLeftPlayEntry(context.source)?.lastKnownInformation.upgrades ?? [])
-                .map((upgradeId) => this.getObject(upgradeId));
-
-        return upgrades.filter((upgrade) => upgrade.isWeakness()).length;
+    private weaknessTokenCount(context: TriggeredAbilityContext<NonLeaderUnitCard>, cardStates: ICardStateGetter): number {
+        return context.thisUnit.upgrades.filter((upgrade) => cardStates.getLastKnownProperties(upgrade).isWeakness()).length;
     }
 }

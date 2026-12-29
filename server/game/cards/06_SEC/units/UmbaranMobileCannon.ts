@@ -15,7 +15,8 @@ export default class UmbaranMobileCannon extends NonLeaderUnitCard {
         registrar.addDamageModificationAbility({
             title: 'The first time this unit would take damage each phase, prevent that damage',
             modificationType: DamageModificationType.PreventAll,
-            limit: abilityHelper.limit.perPhase(1)
+            limit: abilityHelper.limit.perPhase(1),
+            usedUpByAnyDamage: true
         });
     }
 }

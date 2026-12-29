@@ -18,7 +18,7 @@ export default class FieryAlliance extends UpgradeCard {
             targetResolver: {
                 cardTypeFilter: WildcardCardType.Unit,
                 controller: RelativePlayer.Self,
-                cardCondition: (card, context) => card !== context.source.parentCard,
+                cardCondition: (card, context) => card !== context.source.attachedUnit,
                 immediateEffect: AbilityHelper.immediateEffects.simultaneous([
                     AbilityHelper.immediateEffects.damage({ amount: 1 }),
                     AbilityHelper.immediateEffects.attack()

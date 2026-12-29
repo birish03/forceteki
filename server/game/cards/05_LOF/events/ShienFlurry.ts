@@ -40,7 +40,8 @@ export default class ShienFlurry extends EventCard {
                                     title: 'The next time it would be dealt damage this phase prevent 2 of that damage',
                                     modificationType: DamageModificationType.Reduce,
                                     amount: 2,
-                                    limit: AbilityHelper.limit.perGame(1)
+                                    limit: AbilityHelper.limit.perGame(1),
+                                    usedUpByAnyDamage: true
                                 })
                             ]
                         }),

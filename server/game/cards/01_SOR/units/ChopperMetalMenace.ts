@@ -18,7 +18,7 @@ export default class ChopperMetalMenace extends NonLeaderUnitCard {
             immediateEffect: AbilityHelper.immediateEffects.sequential([
                 AbilityHelper.immediateEffects.discardFromDeck((context) => ({
                     amount: 1,
-                    target: context.source.activeAttack.getDefendingPlayers(),
+                    target: context.event.attack.getDefendingPlayers(),
                 })),
                 AbilityHelper.immediateEffects.exhaustResources((context) => ({
                     amount: 1,

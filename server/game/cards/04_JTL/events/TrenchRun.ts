@@ -30,7 +30,7 @@ export default class TrenchRun extends EventCard {
                                 immediateEffect: AbilityHelper.immediateEffects.sequential([
                                     AbilityHelper.immediateEffects.discardFromDeck((context) => ({
                                         // the gaining unit is the attacker: its defending player's deck
-                                        target: context.source.isUnit() ? context.source.activeAttack.getDefendingPlayer() : null,
+                                        target: context.event.attack.getDefendingPlayer(),
                                         amount: 2
                                     })),
                                     AbilityHelper.immediateEffects.damage((context) => {

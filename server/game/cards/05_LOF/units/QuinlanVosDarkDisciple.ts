@@ -19,7 +19,7 @@ export default class QuinlanVosDarkDisciple extends NonLeaderUnitCard {
                 cardTypeFilter: CardType.Base,
                 controller: RelativePlayer.Opponent,
                 immediateEffect: AbilityHelper.immediateEffects.conditional({
-                    condition: (context) => context.source.getPower() >= 6,
+                    condition: (context) => context.thisUnit.power >= 6,
                     onTrue: AbilityHelper.immediateEffects.damage({ amount: 2 }),
                 })
             },

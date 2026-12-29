@@ -15,8 +15,7 @@ export default class BestialBond extends UpgradeCard {
         registrar.addWhenPlayedAbility({
             title: 'Create a Beast token',
             immediateEffect: abilityHelper.immediateEffects.conditional({
-                condition: (context) => context.source.parentCard != null &&
-                  (context.source.parentCard.hasSomeTrait([Trait.Creature, Trait.Force])),
+                condition: (context) => context.source.attachedUnit?.hasSomeTrait([Trait.Creature, Trait.Force]),
                 onTrue: abilityHelper.immediateEffects.createBeast()
             })
         });

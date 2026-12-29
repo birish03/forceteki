@@ -37,6 +37,11 @@ export default class DamageModificationAbility extends ReplacementAbilityBase {
         super(game, card, properties, replacementSystem, whenTrigger);
     }
 
+    /** See {@link IDamageModificationAbilityProps.usedUpByAnyDamage} */
+    public override isUsedUpWhenTriggered(): boolean {
+        return (this.properties as IDamageModificationAbilityProps).usedUpByAnyDamage ?? false;
+    }
+
     private buildAbilityInitiatedTrigger(event, context, properties: IDamageModificationAbilityProps): boolean {
         const initiatedContext: AbilityContext = event.context;
         const initiatingCard = initiatedContext?.source;

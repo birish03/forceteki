@@ -21,7 +21,7 @@ export default class TamRyvoraSearchingForPurpose extends NonLeaderUnitCard {
             targetResolver: {
                 cardTypeFilter: WildcardCardType.Unit,
                 controller: RelativePlayer.Opponent,
-                cardCondition: (card, context) => card.zone === context.source.zone,
+                cardCondition: (card, context) => card.zoneName === context.thisUnit.arena,
                 immediateEffect: AbilityHelper.immediateEffects.forThisPhaseCardEffect({
                     effect: AbilityHelper.ongoingEffects.modifyStats({ power: -1, hp: -1 })
                 })

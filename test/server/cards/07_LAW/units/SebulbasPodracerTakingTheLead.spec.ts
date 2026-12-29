@@ -109,7 +109,8 @@ describe('Sebulba\'s Podracer, Taking the Lead', () => {
                 expect(context.sebulbasPodracer.exhausted).toBeTrue();
             });
 
-            it('can be used again by the opponent if they take control of Sebulba\'s Podracer', async function() {
+            // ruling: the limit belongs to the copy of the card, not to its controller
+            it('cannot be used again in the same round by an opponent who takes control of Sebulba\'s Podracer', async function() {
                 await contextRef.setupTestAsync({
                     phase: 'action',
                     player1: {
@@ -157,12 +158,9 @@ describe('Sebulba\'s Podracer, Taking the Lead', () => {
                 context.player1.clickPrompt('Trigger');
                 expect(context.restock).toBeInZone('discard', context.player2);
 
-                // Sebulba's Podracer ability triggers for P2
-                expect(context.player2).toHavePassAbilityPrompt('Ready Sebulba\'s Podracer');
-                context.player2.clickPrompt('Trigger');
-
-                // Sebulba's Podracer is readied
-                expect(context.sebulbasPodracer.exhausted).toBeFalse();
+                // Sebulba's Podracer was already used this round
+                expect(context.player2).toBeActivePlayer();
+                expect(context.sebulbasPodracer.exhausted).toBeTrue();
             });
 
             it('is optional and can be passed the first time, but used the second time', async function() {

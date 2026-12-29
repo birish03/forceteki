@@ -30,14 +30,18 @@ export class LkiRegistry {
 
     /** Returns the canonical reference for a card's current identity. */
     public getIdentity(card: Card): CardRef {
-        const key = CardRef.buildKey(card, card.identityId);
-        const existing = this.interned.get(key);
-        if (existing) {
-            return existing;
+        return this.getFormerIdentity(card, card.identityId);
+    }
+
+    /** Returns the canonical reference for the copy of the card that had this identity: now, or before it left play. */
+    public getFormerIdentity(card: Card, identityId: number): CardRef {
+        const key = CardRef.buildKey(card, identityId);
+        let ref = this.interned.get(key);
+        if (!ref) {
+            ref = CardRef.createForRegistry(card, identityId);
+            this.interned.set(key, ref);
         }
 
-        const ref = CardRef.createForRegistry(card, card.identityId);
-        this.interned.set(key, ref);
         return ref;
     }
 

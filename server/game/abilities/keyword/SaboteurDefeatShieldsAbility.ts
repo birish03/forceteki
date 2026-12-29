@@ -25,8 +25,6 @@ export class SaboteurDefeatShieldsAbility extends TriggeredAbilityBase {
             },
             zoneFilter: WildcardZoneName.AnyArena,
             immediateEffect: new DefeatCardSystem((context) => {
-                Contract.assertTrue(context.source.isUnit());
-
                 let target: Shield[] = [];
                 const attack: Attack = context.event.attack;
                 target = attack.getAllTargets().filter((target) => target.isUnit())

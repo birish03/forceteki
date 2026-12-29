@@ -15,7 +15,7 @@ export default class TwiceThePride extends UpgradeCard {
             title: 'Deal 2 damage to attached unit',
             immediateEffect: AbilityHelper.immediateEffects.damage((context) => ({
                 amount: 2,
-                target: context.source.parentCard
+                target: context.source.attachedUnit
             }))
         });
     }

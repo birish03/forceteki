@@ -16,15 +16,15 @@ export default class DengarCrudeAndSlovenly extends NonLeaderUnitCard {
         registrar.addPilotingGainAbilityTargetingAttached({
             type: AbilityType.Triggered,
             title: `Deal 2 indirect damage to a player. If attached unit is ${TextHelper.Trait.Underworld}, deal 3 indirect damage instead.`,
-            contextTitle: (context) => `Deal ${context.source.hasSomeTrait(Trait.Underworld) ? 3 : 2} indirect damage to a player`,
+            contextTitle: (context) => `Deal ${context.thisUnit.hasSomeTrait(Trait.Underworld) ? 3 : 2} indirect damage to a player`,
             when: {
                 onAttack: true,
             },
             targetResolver: {
-                activePromptTitle: (context) => `Choose a player to deal ${context.source.hasSomeTrait(Trait.Underworld) ? '3' : '2'} indirect damage to`,
+                activePromptTitle: (context) => `Choose a player to deal ${context.thisUnit.hasSomeTrait(Trait.Underworld) ? '3' : '2'} indirect damage to`,
                 mode: TargetMode.Player,
                 immediateEffect: AbilityHelper.immediateEffects.indirectDamageToPlayer((context) => ({
-                    amount: context.source.hasSomeTrait(Trait.Underworld) ? 3 : 2,
+                    amount: context.thisUnit.hasSomeTrait(Trait.Underworld) ? 3 : 2,
                 }))
             }
         });
