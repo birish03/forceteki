@@ -148,6 +148,11 @@ const checks = {
     'when-attack-ends': ({ text, code }) => (/When Attack Ends/i).test(text) !== (/WhenAttackEnds|onAttackEnd/).test(code) && !(/attack ends|attack has ended|completing this attack/i).test(text) && [(/When Attack Ends/i).test(text) ? 'missing' : 'extra'],
     bounty: ({ text, code }) => (/Bounty (–|—|-)/).test(text) !== (/[bB]ounty/).test(code) && ['Bounty'],
 
+    /** Code that reads the wrong card or player, whatever the text says (../CARD-AUDIT.md, "For whoever writes or changes a card") */
+    'compares-with-this': ({ code }) => list(code, /(.*(?:[!=]==|otherThan:) this\b(?!\.).*)/g),
+    'event-source-controller': ({ card, code }) => card.types[0] === 'event' && list(code, /(.*\bsource\.controller\b.*)/g),
+    'any-attack': ({ code }) => list(code, /(.*\bonAttack(?:End|Declared): \(\w*\) =>.*)/g),
+
     /** Costs in brackets */
     cost: ({ text, code }) => list(text, /\bAction \[([^\]]+)\]/g).flatMap((cost) => [
         ...((/exhaust/i).test(cost) && !(/exhaustSelf|exhaust/i).test(code) ? ['exhaust'] : []),
@@ -197,6 +202,7 @@ const implemented = walk('server/game/cards').filter((file) => file.endsWith('.t
         const source = own + commonCode.filter(({ name }) => own.includes(`extends ${name}`)).map((common) => common.source)
             .join('\n');
         const rawText = [card.text, card.deployBox, card.epicAction, card.pilotText].filter(Boolean).join(' // ')
+            .replace(/<uq>/g, 'unique ')
             .replace(/<\/?[a-z]+>/g, '')
             .replace(/[’‘]/g, '\'')
             .replace(/\s+/g, ' ');

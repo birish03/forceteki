@@ -13,8 +13,11 @@ the printed text of every card, and the checklist was a second opinion.
 | Group (`tools/card-audit-list.js`) | Cards | How far it was checked |
 |---|---|---|
 | **A.** Text names other players, bases, decks, hands or a card's controller | 423 | every card's text read beside its code |
-| **B.** Text says only "enemy", "friendly" or "you control" | 760 | by wording: triggers, conditions, targets and "you control" read; the rest by the word checks |
-| **C.** Neither | 970 | played by the tool below; read only where a word check or an engine fix pointed at one |
+| **B.** Text says only "enemy", "friendly" or "you control" | 760 | the same |
+| **C.** Neither | 970 | the same |
+
+Every card was also played by the tool below, several times. Reading was finished on 2026-12-29, so only cards that came in
+after that day still have to be read.
 
 ## How it was done
 1. **Read by wording.** `tools/card-audit-list.js` puts the printed text beside the code, for one wording at a time.
@@ -38,6 +41,9 @@ the printed text of every card, and the checklist was a second opinion.
 - **Stolen, copied and replaced:** once-per-round limits after a change of control; Pilots that change sides; a Clone's
   name, cost and traits after it is defeated; a replaced defeat (L3-37, Luke Skywalker as a Pilot) counted as a defeat.
 - **"This phase":** the first card you play, what was defeated as a unit or as an upgrade, and players eliminated since.
+- **Another player's card that you play** (Obi-Wan Kenobi, Mother Talzin, A Fine Addition): "if you ..." looked at its owner.
+- **Group C** had few: its cards say nothing about other players. What was wrong there was a Clone that left out the unit it
+  copied, an attack nested in an attack, and one card that acted a moment too early.
 
 Many of these change two-player games as well. The rulings behind them are in `RULES.md`.
 
@@ -53,7 +59,14 @@ Many of these change two-player games as well. The rulings behind them are in `R
 | `getArenaUnits()` for "friendly units" | `getFriendlyArenaUnits()` | the first is only the player's own |
 | `context.player.opponent` | `chooseOpponent`, or a check of each opponent | there may be three |
 | the live card after it was defeated | `cardStates.getLastKnownProperties(card)`, with `usesLkiRegistry` on the class | a defeated Clone is a Clone again |
+| the live card in a "this phase" watcher's entry | the traits, aspects and type the entry recorded | the same: the card may have changed or left play |
+| `this` for the card itself | `context.source` | in a Clone's copy of the ability, `this` is the card it copied |
+| `context.source.controller` in an event | `context.player` | an event stays its owner's while another player plays it |
+| `onAttackEnd: () => true` in an ability a unit gains for an attack | compare `event.attack.attacker` | the attack that ended may be a nested one |
+| `damage({ amount })` for "a unit deals damage" | also `source: <the unit>` | the unit is responsible for it, not the card with the ability |
 | `DamageType.Combat` alone for "deals combat damage" | also `DamageType.Overwhelm`, with `collectiveTrigger` | if the defender is gone, all the damage is Overwhelm damage |
+
+A card's own "costs less if you ..." is judged for the player who pays for it: use `context.player` in its `condition`.
 
 Two options for constant abilities: `conditionReadsStats` when the condition reads power or HP that other abilities change,
 and `canBeMetByEachOther` when two abilities could each meet the other's condition (CR 7.3.3.a says they don't).
@@ -61,14 +74,13 @@ and `canBeMetByEachOther` when two abilities could each meet the other's conditi
 ## Known gaps
 - **A Pilot guarding captured cards who becomes an upgrade** should keep guarding them. The client can't show captured
   cards on an upgrade yet, so the specs are disabled (Corvus, L3-37).
-- **2v2 Bounties** (T8 in `RULES.md`): who collects when a teammate defeats the unit.
-- **A defender that changes control during the attack** (CR 11.4.5) was not checked.
 - **Evidence of the Crime** can't choose an upgrade on a base (also open at Karabast).
 - **"That card's cost"** for a Clone that was played and has already left play (Krayt Dragon, Quinlan Vos, Tactical Droid
-  Commander, Tobias Beckett) is Clone's own cost.
+  Commander, Tobias Beckett, Grogu (Charming Companion)) is Clone's own cost.
+- **Cad Bane (Hostage Taker)** looks at one defending player when a unit attacks units of two opponents.
 - **Needless questions:** some cards ask which opponent when the answer changes nothing (Poe Dameron (Quick to Improvise),
   Mon Cal Cruiser, Old Access Codes, It's a Trap, Cham Syndulla, Ima-Gun Di, Surveillance Cruiser, Talzin's Shuttle, Helix
-  Starfighter, Elzar Mann, Vanguard Droid Bomber, General Veers).
+  Starfighter, Elzar Mann, Vanguard Droid Bomber, General Veers, Defiant Scrapper).
 - 18 cards of the unreleased set SKY have text but no code yet; Karabast is still adding them.
 
 ## After each merge from Karabast
