@@ -304,6 +304,16 @@ export default tseslint.config(
             'forceteki/no-lki-engine-access': 'error',
         }
     },
+    {
+        // `player.opponent` throws in a game with several opponents (Twin Suns), and code written for 1v1 upstream uses it.
+        files: ["server/game/cards/**/*.ts", "server/game/gameSystems/**/*.ts"],
+        rules: {
+            "no-restricted-syntax": ["error", {
+                selector: "MemberExpression[property.name='opponent']",
+                message: "A player can have several opponents. Use `opponents` (or `getEnemyArenaUnits()` and the like) for all of them, or `context.getOpponent()` with `chooseOpponent: true` for the one an ability chooses."
+            }],
+        }
+    },
     // A selector's candidate, and a card card code takes from a zone, is read with getCurrentProperties (D-38). Only
     // in the sets the LKI codemod has swept (see LKI_SWEPT_SETS); flat config refuses a block with no files.
     ...(LKI_SWEPT_SETS.length === 0 ? [] : [{

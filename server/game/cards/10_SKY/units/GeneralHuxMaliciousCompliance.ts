@@ -24,7 +24,7 @@ export default class GeneralHuxMaliciousCompliance extends NonLeaderUnitCard {
 
         registrar.addConstantAbility({
             title: 'While an opponent controls a ground unit, this unit can\'t attack bases',
-            condition: (context) => context.player.opponent.hasSomeArenaUnit({ arena: ZoneName.GroundArena }),
+            condition: (context) => context.player.opponents.some((opponent) => opponent.hasSomeArenaUnit({ arena: ZoneName.GroundArena })),
             ongoingEffect: abilityHelper.ongoingEffects.cannotAttackBase()
         });
     }

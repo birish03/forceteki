@@ -63,10 +63,6 @@ export class IndirectDamageToPlayerSystem<TContext extends AbilityContext = Abil
         return super.canAffectInternal(player, context);
     }
 
-    public override defaultTargets(context: TContext): Player[] {
-        return [context.getOpponent()];
-    }
-
     protected override addPropertiesToEvent(event, player: Player, context: TContext, additionalProperties: Partial<IIndirectDamageToPlayerProperties>): void {
         super.addPropertiesToEvent(event, player, context, additionalProperties);
 

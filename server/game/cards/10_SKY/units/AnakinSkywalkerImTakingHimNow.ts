@@ -27,7 +27,7 @@ export default class AnakinSkywalkerImTakingHimNow extends NonLeaderUnitCard {
                     ['Deal 2 damage to each enemy unit']:
                         abilityHelper.immediateEffects.damage((context) => ({
                             amount: 2,
-                            target: context.player.opponent.getArenaUnits()
+                            target: context.player.getEnemyArenaUnits()
                         })),
                 }
             })
