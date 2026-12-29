@@ -61,22 +61,22 @@ type ISelfCostAdjusterProperties =
  * Properties for a constant ability that adjusts the cost to play the card itself. The type of adjustment is selected
  * with `costAdjustType`, and the remaining properties are specific to that type.
  */
-export type IAdjustCostAbilityProps<TSource extends Card = Card> = DistributiveOmit<ISelfCostAdjusterProperties, 'cardTypeFilter' | 'match'> & {
+export type IAdjustCostAbilityProps<TSource extends Card = Card> = DistributiveOmit<ISelfCostAdjusterProperties, 'cardTypeFilter' | 'match' | 'condition'> & {
     title: string;
     condition?: (context: AbilityContext<TSource>) => boolean;
 };
 
-export interface IDecreaseCostAbilityProps<TSource extends Card = Card> extends Omit<IIncreaseOrDecreaseCostAdjusterProperties, 'cardTypeFilter' | 'match' | 'costAdjustType'> {
+export interface IDecreaseCostAbilityProps<TSource extends Card = Card> extends Omit<IIncreaseOrDecreaseCostAdjusterProperties, 'cardTypeFilter' | 'match' | 'condition' | 'costAdjustType'> {
     title: string;
     condition?: (context: AbilityContext<TSource>) => boolean;
 }
 
-export interface IIgnoreAllAspectPenaltiesProps<TSource extends Card = Card> extends Omit<IIgnoreAllAspectsCostAdjusterProperties, 'cardTypeFilter' | 'match' | 'costAdjustType'> {
+export interface IIgnoreAllAspectPenaltiesProps<TSource extends Card = Card> extends Omit<IIgnoreAllAspectsCostAdjusterProperties, 'cardTypeFilter' | 'match' | 'condition' | 'costAdjustType'> {
     title: string;
     condition?: (context: AbilityContext<TSource>) => boolean;
 }
 
-export interface IIgnoreSpecificAspectPenaltyProps<TSource extends Card = Card> extends Omit<IIgnoreSpecificAspectsCostAdjusterProperties, 'cardTypeFilter' | 'match' | 'costAdjustType'> {
+export interface IIgnoreSpecificAspectPenaltyProps<TSource extends Card = Card> extends Omit<IIgnoreSpecificAspectsCostAdjusterProperties, 'cardTypeFilter' | 'match' | 'condition' | 'costAdjustType'> {
     title: string;
     ignoredAspect: Aspect;
     condition?: (context: AbilityContext<TSource>) => boolean;
@@ -586,11 +586,15 @@ export class PlayableOrDeployableCard extends Card implements IPlayableOrDeploya
 
         const costAdjusterProps: ICostAdjusterProperties = {
             ...this.buildCostAdjusterGenericProperties(),
-            ...otherProps
+            ...otherProps,
+
+            // checked when the cost is worked out rather than by the constant ability, because the "you" of the condition
+            // is the player playing the card, who may not be its owner (e.g. Obi-Wan Kenobi, Finding What Doesn't Exist)
+            condition
         };
 
         const effect = OngoingEffectLibrary.adjustCost(costAdjusterProps);
-        return this.buildCostAdjusterAbilityProps(condition, title, effect);
+        return this.buildCostAdjusterAbilityProps(title, effect);
     }
 
     /** Create constant ability props on the card that decreases its cost under the given condition */
@@ -619,12 +623,11 @@ export class PlayableOrDeployableCard extends Card implements IPlayableOrDeploya
         };
     }
 
-    private buildCostAdjusterAbilityProps(condition: (context: AbilityContext<this>) => boolean, title: string, ongoingEffect: IOngoingEffectGenerator): IConstantAbilityProps {
+    private buildCostAdjusterAbilityProps(title: string, ongoingEffect: IOngoingEffectGenerator): IConstantAbilityProps {
         const costAdjustAbilityProps: IConstantAbilityProps = {
             title,
             sourceZoneFilter: WildcardZoneName.Any,
             targetController: WildcardRelativePlayer.Any,
-            condition,
             ongoingEffect,
 
             // this adjuster only changes the cost to play the card itself, so it isn't board state worth summarizing

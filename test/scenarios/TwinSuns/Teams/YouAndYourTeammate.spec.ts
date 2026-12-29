@@ -787,5 +787,18 @@ describe('2v2 Twin Suns: what is yours alone, and what is every player\'s', func
             context.player1.clickCard(context.pykeSentinel);
             expect(context.pykeSentinel).toHaveExactUpgradeNames(['death-star-plans']);
         });
+
+        it('counts a teammate\'s damaged units among "each damaged unit" (War Juggernaut)', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                teams: true,
+                player1: { groundArena: [{ card: 'war-juggernaut', damage: 1 }], hasInitiative: true },
+                player2: { groundArena: [{ card: 'wampa', damage: 1 }] },
+                player3: { groundArena: [{ card: 'battlefield-marine', damage: 1 }, 'pyke-sentinel'] },
+            });
+            const { context } = contextRef;
+
+            expect(context.warJuggernaut.getPower()).toBe(6);
+        });
     });
 });

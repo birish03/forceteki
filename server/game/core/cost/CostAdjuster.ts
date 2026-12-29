@@ -52,6 +52,9 @@ export interface ICostAdjusterPropertiesBase {
     /** Conditional card matching for things like aspects, traits, etc. */
     match?: (card: Card, adjusterSource?: Card) => boolean;
 
+    /** Whether the adjustment applies at all, with the player paying the cost as `context.player` */
+    condition?: (context: AbilityContext) => boolean;
+
     /** Whether the cost adjuster should adjust activation costs for abilities. Defaults to false. */
     matchAbilityCosts?: boolean;
 
@@ -190,6 +193,7 @@ export abstract class CostAdjuster extends GameObjectBase {
 
     private readonly amount?: number | ((card: Card, player: Player, context: AbilityContext) => number);
     private readonly match?: (card: Card, adjusterSource?: Card) => boolean;
+    private readonly condition?: (context: AbilityContext) => boolean;
     private readonly cardTypeFilter?: CardTypeFilter | CardTypeFilter[];
     private readonly playType?: PlayType;
     private readonly attachTargetCondition?: (attachTarget: Card, context: AbilityContext<any>, adjusterSource?: Card,) => boolean;
@@ -232,6 +236,7 @@ export abstract class CostAdjuster extends GameObjectBase {
         }
 
         this.match = properties.match;
+        this.condition = properties.condition;
         this.cardTypeFilter = properties.cardTypeFilter ?? WildcardCardType.Any;
         this.playType = properties.playType ?? null;
         this.attachTargetCondition = properties.attachTargetCondition;
@@ -284,6 +289,7 @@ export abstract class CostAdjuster extends GameObjectBase {
 
         return EnumHelpers.cardTypeMatches(cardType, this.cardTypeFilter) &&
           this.checkMatch(card) &&
+          (!this.condition || this.condition(context)) &&
           this.checkAttachTargetCondition(context);
     }
 

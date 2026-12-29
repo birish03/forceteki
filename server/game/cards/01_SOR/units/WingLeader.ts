@@ -17,7 +17,7 @@ export default class WingLeader extends NonLeaderUnitCard {
             title: `Give 2 Experience tokens to another friendly ${TextHelper.Trait.Rebel} unit`,
             targetResolver: {
                 controller: RelativePlayer.Self,
-                cardCondition: (card) => card.hasSomeTrait(Trait.Rebel) && card !== this,
+                cardCondition: (card, context) => card.hasSomeTrait(Trait.Rebel) && card !== context.source,
                 immediateEffect: AbilityHelper.immediateEffects.giveExperience({ amount: 2 })
             }
         });
