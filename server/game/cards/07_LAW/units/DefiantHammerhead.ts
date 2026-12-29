@@ -28,7 +28,7 @@ export default class DefiantHammerhead extends NonLeaderUnitCard {
                         type: AbilityType.Triggered,
                         title: 'Defeat Defiant Hammerhead',
                         when: {
-                            onAttackEnd: () => true,
+                            onAttackEnd: (event, context) => event.attack.attacker === context.source,
                         },
                         immediateEffect: AbilityHelper.immediateEffects.defeat(),
                     })
