@@ -75,12 +75,11 @@ and `canBeMetByEachOther` when two abilities could each meet the other's conditi
 - **A Pilot guarding captured cards who becomes an upgrade** should keep guarding them. The client can't show captured
   cards on an upgrade yet, so the specs are disabled (Corvus, L3-37).
 - **Evidence of the Crime** can't choose an upgrade on a base (also open at Karabast).
-- **"That card's cost"** for a Clone that was played and has already left play (Krayt Dragon, Quinlan Vos, Tactical Droid
-  Commander, Tobias Beckett, Grogu (Charming Companion)) is Clone's own cost.
 - **Cad Bane (Hostage Taker)** looks at one defending player when a unit attacks units of two opponents.
-- **Needless questions:** some cards ask which opponent when the answer changes nothing (Poe Dameron (Quick to Improvise),
-  Mon Cal Cruiser, Old Access Codes, It's a Trap, Cham Syndulla, Ima-Gun Di, Surveillance Cruiser, Talzin's Shuttle, Helix
-  Starfighter, Elzar Mann, Vanguard Droid Bomber, General Veers, Defiant Scrapper).
+- **"If an opponent controls more ..."** (Old Access Codes, It's a Trap, Cham Syndulla, Ima-Gun Di, Surveillance Cruiser, Talzin's
+  Shuttle, Helix Starfighter) asks which opponent first. That is the official rule (R40, CR 11.4.2), not a mistake. A few other
+  cards ask although that part of the ability may not happen (Poe Dameron (Quick to Improvise), Elzar Mann, Vanguard Droid
+  Bomber, General Veers, Defiant Scrapper).
 - 18 cards of the unreleased set SKY have text but no code yet; Karabast is still adding them.
 
 ## After each merge from Karabast

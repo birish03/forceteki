@@ -82,5 +82,33 @@ describe('Tactical Droid Commander', function() {
             expect(context.battlefieldMarine.exhausted).toBeTrue();
             expect(context.player2).toBeActivePlayer();
         });
+
+        it('should use the cost of the Separatist unit that a Clone copied, also when the Clone has been defeated since', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['clone'],
+                    groundArena: ['tactical-droid-commander'],
+                    base: { card: 'kestro-city', upgrades: ['trap-field'] }
+                },
+                player2: {
+                    groundArena: ['droid-commando', 'battlefield-marine', 'consular-security-force']
+                }
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.clone);
+            context.player1.clickCard(context.droidCommando);
+            context.player1.clickPrompt('Defeat this upgrade to deal 3 damage to Droid Commando');
+            expect(context.clone).toBeInZone('discard');
+            context.player1.clickPrompt('You may exhaust a unit that costs the same or less than the played unit.');
+
+            // the Droid Commando that the Clone was costs 3, Clone 7
+            expect(context.player1).toBeAbleToSelectExactly([context.droidCommando, context.battlefieldMarine]);
+            context.player1.clickCard(context.battlefieldMarine);
+            expect(context.battlefieldMarine.exhausted).toBeTrue();
+            expect(context.player2).toBeActivePlayer();
+        });
     });
 });
