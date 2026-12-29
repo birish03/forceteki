@@ -203,13 +203,28 @@ describe('Triple Dark Raid', function () {
             // is an ability of the controlling player. If the unit (with a Chewbacca pilot granting
             // "can't be returned to hand by enemy card abilities") changes control to the opponent, that
             // delayed effect now comes from an enemy card ability and is blocked — the unit is not returned.
-            xit('does not return a unit to hand at end of the phase if it was stolen and has "can\'t be returned by enemy card abilities"', function () {
-                pending('Not yet implemented');
-                // Play a cheap Vehicle via Triple Dark Raid (it must cost 3 or less so Traitorous can take
-                // control of it) and attach Chewbacca (Faithful First Mate) via Piloting (granting "This
-                // unit can't be returned to hand by enemy card abilities"). The opponent plays Traitorous
-                // to take control of the unit. At the end of the phase, Triple Dark Raid's delayed return
-                // effect is now an enemy ability, so the unit is NOT returned to its owner's hand.
+            it('does not return a unit to hand at end of the phase if it was stolen and has "can\'t be returned by enemy card abilities"', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { hand: ['triple-dark-raid', 'chewbacca#faithful-first-mate'], deck: ['alliance-xwing'], resources: 20 },
+                    player2: { hand: ['traitorous'] },
+                });
+
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.tripleDarkRaid);
+                context.player1.clickCardInDisplayCardPrompt(context.allianceXwing);
+                context.player2.passAction();
+                context.player1.clickCard(context.chewbacca);
+                context.player1.clickPrompt('Play Chewbacca with Piloting');
+                context.player1.clickCard(context.allianceXwing);
+
+                context.player2.clickCard(context.traitorous);
+                context.player2.clickCard(context.allianceXwing);
+                expect(context.allianceXwing).toBeInZone('spaceArena', context.player2);
+
+                context.moveToRegroupPhase();
+                expect(context.allianceXwing).toBeInZone('spaceArena', context.player2);
             });
         });
     });

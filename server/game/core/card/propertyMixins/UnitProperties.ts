@@ -1,7 +1,7 @@
 import { InitiateAttackAction } from '../../../actions/InitiateAttackAction';
 import type { Attack } from '../../attack/Attack';
 import type { Arena, MoveZoneDestination } from '../../Constants';
-import { AbilityRestriction, AbilityType, CardType, EffectName, EventName, KeywordName, PlayType, StandardTriggeredAbilityType, StatType, Trait, WildcardRelativePlayer, ZoneName } from '../../Constants';
+import { AbilityRestriction, AbilityType, AttachmentRestriction, CardType, EffectName, EventName, KeywordName, PlayType, StandardTriggeredAbilityType, StatType, Trait, WildcardRelativePlayer, ZoneName } from '../../Constants';
 import StatsModifierWrapper from '../../ongoingEffect/effectImpl/StatsModifierWrapper';
 import { Contract } from '../../utils/Contract';
 import type { IInPlayCard, InPlayCardConstructor } from '../baseClasses/InPlayCard';
@@ -95,6 +95,7 @@ export interface IUnitCard extends IInPlayCard, ICardWithDamageProperty, ICardWi
     checkDefeatedByOngoingEffect();
     refreshWhileInPlayKeywordAbilityEffects();
     canAttachPilot(pilot: IUnitCard): boolean;
+    setAttachmentRestriction(restriction: AttachmentRestriction): void;
     hasTriggeredAbilityAsUpgrade(ability: TriggeredAbilityBase): boolean;
     getNumericKeywordTotal(keywordName: NumericKeywordName): number | null;
     getMaxUnitAttackLimit(): number;
@@ -230,6 +231,10 @@ export function WithUnitProperties<TBaseClass extends InPlayCardConstructor>(Bas
 
         @statePrimitive()
         private accessor _expiredLastingEffectChangedRemainingHp = false;
+
+        /** Where this card may be moved to while it's an upgrade, null for the default: a friendly Vehicle without a Pilot */
+        @statePrimitive()
+        private accessor _attachmentRestriction: AttachmentRestriction | null = null;
 
         public get upgrades(): IUpgradeCard[] {
             this.assertPropertyEnabledForZone(this._upgrades, 'upgrades');
@@ -1141,10 +1146,9 @@ export function WithUnitProperties<TBaseClass extends InPlayCardConstructor>(Bas
                 // a friendly Vehicle, so in 2v2 Twin Suns the teammate's too (RULES.md T4, upstream ruling R36)
                 return targetCard.canAttachPilot(this) && controller.isFriendlyCard(targetCard);
             }
-            if (this.hasSomeTrait(Trait.Pilot) && this.isAttached()) {
-                // A pilot upgrade being moved by an ability (e.g. Survivors' Gauntlet) retains the
-                // "friendly Vehicle without a Pilot upgrade" restriction it acquired when first attached.
-                return targetCard.canAttachPilot(this);
+            if (this.isAttached() && (this._attachmentRestriction || this.hasSomeTrait(Trait.Pilot))) {
+                // moved by an ability (e.g. Survivors' Gauntlet), it keeps the restriction it got when it became an upgrade
+                return this.meetsAttachmentRestriction(targetCard, controller);
             }
 
             // A unit without the Pilot trait or Piloting keyword may still be attached as an upgrade
@@ -1152,8 +1156,35 @@ export function WithUnitProperties<TBaseClass extends InPlayCardConstructor>(Bas
             // unit that has gained L3-37's "would be defeated: attach to a friendly Vehicle without a
             // Pilot" ability via Improvised Identity. The ability's target resolver is responsible for
             // enforcing the restriction; this method just permits the attach to proceed.
-            // TODO: Handle Phantom II and Sidon Ithano (these have card-specific attachment patterns).
             return true;
+        }
+
+        public setAttachmentRestriction(restriction: AttachmentRestriction) {
+            Contract.assertTrue(this.isAttached(), `${this.internalName} is not attached to a unit`);
+            this._attachmentRestriction = restriction;
+        }
+
+        private meetsAttachmentRestriction(targetCard: IUnitCard, controller: Player): boolean {
+            const restriction = this._attachmentRestriction ?? AttachmentRestriction.FriendlyVehicleWithoutPilot;
+
+            switch (restriction) {
+                case AttachmentRestriction.CurrentUnitOnly:
+                    return (targetCard as Card) === this.parentCard;
+                case AttachmentRestriction.EnemyVehicleWithoutPilot:
+                    return targetCard.canAttachPilot(this) && !controller.isFriendlyCard(targetCard);
+                case AttachmentRestriction.FighterOrTransportWithoutPilot:
+                    return targetCard.hasSomeTrait([Trait.Fighter, Trait.Transport]) && targetCard.canAttachPilot(this);
+                case AttachmentRestriction.FriendlyVehicleWithoutPilot:
+                    return targetCard.canAttachPilot(this) && controller.isFriendlyCard(targetCard);
+                default:
+                    return Contract.fail(`Unknown attachment restriction: ${restriction}`);
+            }
+        }
+
+        protected override initializeForCurrentZone(prevZone?: ZoneName): void {
+            super.initializeForCurrentZone(prevZone);
+
+            this._attachmentRestriction = null;
         }
 
         /**
@@ -1163,10 +1194,6 @@ export function WithUnitProperties<TBaseClass extends InPlayCardConstructor>(Bas
          */
         public canAttachPilot(pilot: IUnitCard): boolean {
             if (!this.hasSomeTrait(Trait.Vehicle)) {
-                return false;
-            }
-
-            if (pilot.isAttached() && pilot.hasSomeKeyword(KeywordName.Piloting) && !pilot.controller.isFriendlyCard(this)) {
                 return false;
             }
 

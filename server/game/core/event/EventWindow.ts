@@ -1,5 +1,5 @@
 import type { AbilityContext } from '../ability/AbilityContext';
-import { AbilityType } from '../Constants';
+import { AbilityType, EventName } from '../Constants';
 import { ReplacementEffectWindow } from '../gameSteps/abilityWindow/ReplacementEffectWindow';
 import { TriggeredAbilityWindow } from '../gameSteps/abilityWindow/TriggeredAbilityWindow';
 import { BaseStepWithPipeline } from '../gameSteps/BaseStepWithPipeline';
@@ -338,7 +338,11 @@ export class EventWindow extends BaseStepWithPipeline {
 
         // trigger again here to catch any events for cards that entered play during event resolution
         if (this.triggerHandlingMode !== TriggerHandlingMode.CannotHaveTriggers) {
-            this._triggeredAbilityWindow.emitEvents(this.resolvedEvents);
+            // the start or end of a phase is a single moment: a card that enters play because of it (e.g. rescued when the unit
+            // played with Sneak Attack is defeated) wasn't there to see it
+            this._triggeredAbilityWindow.emitEvents(
+                this.resolvedEvents.filter((event) => ![EventName.OnPhaseStarted, EventName.OnPhaseEnded].includes(event.name))
+            );
         }
     }
 

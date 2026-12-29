@@ -171,22 +171,57 @@ describe('Traitorous', function() {
             // resolves after that action finishes, returning control of the card (now an upgrade)
             // to its owner even though it remains attached to the opponent's unit.
 
-            xit('returns control to the owner after L3-37\'s defeat-replacement attaches her to the controller\'s vehicle', function () {
-                pending('Not yet implemented');
-                // Player 1 plays Traitorous on Player 2's L3-37 (taking control of her).
-                // Player 2 plays Takedown defeating L3-37; Player 1 uses her replacement effect to
-                // attach her as a pilot to a friendly Vehicle. Traitorous is defeated by the attach.
-                // After Takedown finishes resolving, the unattach trigger gives control of L3-37
-                // back to Player 2, while she stays attached to Player 1's vehicle as an upgrade.
+            it('returns control to the owner after L3-37\'s defeat-replacement attaches her to the controller\'s vehicle', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { hand: ['traitorous'], groundArena: ['atst'] },
+                    player2: { hand: ['takedown'], groundArena: ['l337#get-out-of-my-seat'] },
+                });
+
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.traitorous);
+                context.player1.clickCard(context.l337);
+                expect(context.l337).toBeInZone('groundArena', context.player1);
+
+                context.player2.clickCard(context.takedown);
+                context.player2.clickCard(context.l337);
+                context.player1.clickPrompt('Trigger');
+                context.player1.clickCard(context.atst);
+
+                expect(context.atst).toHaveExactUpgradeNames(['l337#get-out-of-my-seat']);
+                expect(context.traitorous).toBeInZone('discard');
+                expect(context.l337.controller).toBe(context.player2Object);
+                expect(context.atst.controller).toBe(context.player1Object);
+                expect(context.player1).toBeActivePlayer();
             });
 
-            xit('returns control to the owner after Corvus\'s When Played attaches a stolen pilot, who can later redeploy under the owner\'s control', function () {
-                pending('Not yet implemented');
-                // Player 1 plays Traitorous on Player 2's Luke Skywalker (You Still With Me?) pilot
-                // unit, then plays Corvus and attaches Luke with its When Played ability. Once the
-                // When Played finishes resolving, Luke's owner (Player 2) takes control of the
-                // upgrade. If Luke would later be defeated, Player 2 may instead move him to the
-                // ground arena as a unit under their control, exhausted.
+            it('returns control to the owner after Corvus\'s When Played attaches a stolen pilot, who can later redeploy under the owner\'s control', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { hand: ['traitorous', 'corvus#inferno-squadron-raider'], resources: 20 },
+                    player2: { hand: ['confiscate'], groundArena: ['luke-skywalker#you-still-with-me'] },
+                });
+
+                const { context } = contextRef;
+
+                const luke = context.player2.findCardByName('luke-skywalker#you-still-with-me');
+                context.player1.clickCard(context.traitorous);
+                context.player1.clickCard(luke);
+                expect(luke).toBeInZone('groundArena', context.player1);
+                context.player2.passAction();
+
+                context.player1.clickCard(context.corvus);
+                context.player1.clickCard(luke);
+                expect(context.corvus).toHaveExactUpgradeNames(['luke-skywalker#you-still-with-me']);
+                expect(luke.controller).toBe(context.player2Object);
+
+                context.player2.clickCard(context.confiscate);
+                context.player2.clickCard(luke);
+                context.player2.clickPrompt('Trigger');
+                expect(luke).toBeInZone('groundArena', context.player2);
+                expect(luke.exhausted).toBeTrue();
+                expect(context.player1).toBeActivePlayer();
             });
         });
     });

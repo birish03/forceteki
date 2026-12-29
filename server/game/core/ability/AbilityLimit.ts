@@ -216,7 +216,7 @@ export abstract class PerPlayerPerGameAbilityLimitBase extends AbilityLimit {
         return this.useCount.get(this.getKey(player.name)) ?? 0;
     }
 
-    private getKey(player: string): string {
+    protected getKey(player: string): string {
         return player;
     }
 
@@ -255,6 +255,11 @@ export class RepeatableAbilityLimit extends PerPlayerPerGameAbilityLimitBase {
 
     public override isRepeatable(): boolean {
         return true;
+    }
+
+    /** "Once each round" belongs to the copy of the card: after a change of control, it's still used up (official ruling) */
+    protected override getKey(_player: string): string {
+        return 'any player';
     }
 }
 

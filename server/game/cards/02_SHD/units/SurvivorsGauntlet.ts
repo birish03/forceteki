@@ -38,7 +38,7 @@ export default class SurvivorsGauntlet extends NonLeaderUnitCard {
                         card.controller === context.targets.chooseUpgrade.parentCard.controller &&
                         context.targets.chooseUpgrade.isUpgrade() &&
                         context.targets.chooseUpgrade.parentCard !== card &&
-                        context.targets.chooseUpgrade.canAttach(card, context, context.targets.chooseUpgrade.parentCard.controller),
+                        context.targets.chooseUpgrade.canAttach(card, context),
                     immediateEffect: AbilityHelper.immediateEffects.attachUpgrade((context) => ({
                         upgrade: context.targets.chooseUpgrade,
                         target: context.targets.chooseUnit,

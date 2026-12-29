@@ -76,10 +76,7 @@ export default class ImproprietyAmongThieves extends EventCard {
             when: {
                 onPhaseStarted: (context) => context.phase === PhaseName.Regroup
             },
-            immediateEffect: AbilityHelper.immediateEffects.takeControlOfUnit({
-                newController: unit.owner,
-                excludeLeaderUnit: false
-            })
+            immediateEffect: AbilityHelper.immediateEffects.ownerTakesControl()
         }));
 
         return [...takeControl, ...returnToOwners];

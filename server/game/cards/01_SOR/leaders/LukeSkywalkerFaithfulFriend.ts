@@ -2,6 +2,7 @@ import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { ILeaderUnitAbilityRegistrar, ILeaderUnitLeaderSideAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { LeaderUnitCard } from '../../../core/card/LeaderUnitCard';
 import { Aspect, RelativePlayer } from '../../../core/Constants';
+import { EnumHelpers } from '../../../core/utils/EnumHelpers';
 import type { StateWatcherRegistrar } from '../../../core/stateWatcher/StateWatcherRegistrar';
 import type { CardsPlayedThisPhaseWatcher } from '../../../stateWatchers/CardsPlayedThisPhaseWatcher';
 
@@ -30,8 +31,12 @@ export default class LukeSkywalkerFaithfulFriend extends LeaderUnitCard {
                         return false;
                     }
 
-                    const playedThisTurn = this.cardsPlayedThisPhaseWatcher.getCardsPlayed((playedCardEntry) => playedCardEntry.playedBy === context.player);
-                    return playedThisTurn.includes(card);
+                    // a Pilot played as an upgrade wasn't played as a unit, even if it has become one since
+                    return this.cardsPlayedThisPhaseWatcher.someCardPlayed((entry) =>
+                        entry.playedBy === context.player &&
+                        entry.card === card &&
+                        EnumHelpers.isUnit(entry.playedAsType)
+                    );
                 },
                 immediateEffect: AbilityHelper.immediateEffects.giveShield()
             }

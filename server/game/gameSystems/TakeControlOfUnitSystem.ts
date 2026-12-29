@@ -30,8 +30,10 @@ export class TakeControlOfUnitSystem<TContext extends AbilityContext = AbilityCo
     public eventHandler(event): void {
         event.card.takeControl(event.newController);
 
-        for (const upgrade of event.card.upgrades.filter((u) => u.isTokenUpgrade())) {
-            upgrade.takeControl(event.newController);
+        if (event.card.isUnit()) {
+            for (const upgrade of event.card.upgrades.filter((u) => u.isTokenUpgrade())) {
+                upgrade.takeControl(event.newController);
+            }
         }
     }
 

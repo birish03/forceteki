@@ -1,7 +1,7 @@
 import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
-import { RelativePlayer, Trait } from '../../../core/Constants';
+import { AttachmentRestriction, RelativePlayer, Trait } from '../../../core/Constants';
 import { TextHelper } from '../../../core/utils/TextHelper';
 
 export default class SidonIthanoTheCrimsonCorsair extends NonLeaderUnitCard {
@@ -22,6 +22,7 @@ export default class SidonIthanoTheCrimsonCorsair extends NonLeaderUnitCard {
                 cardCondition: (card) => card.isUnit() && card.hasSomeTrait(Trait.Vehicle) && !card.upgrades.some((upgrade) => upgrade.hasSomeTrait(Trait.Pilot)),
                 immediateEffect: AbilityHelper.immediateEffects.attachUpgrade((context) => ({
                     upgrade: context.source,
+                    attachmentRestriction: AttachmentRestriction.EnemyVehicleWithoutPilot,
                 })),
             }
         });

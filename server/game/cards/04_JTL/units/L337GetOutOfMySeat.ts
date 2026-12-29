@@ -4,7 +4,7 @@ import type { TriggeredAbilityContext } from '../../../core/ability/TriggeredAbi
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import type { Card } from '../../../core/card/Card';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
-import { AbilityType, EventName, RelativePlayer, Trait } from '../../../core/Constants';
+import { AbilityType, AttachmentRestriction, EventName, RelativePlayer, Trait } from '../../../core/Constants';
 import { Contract } from '../../../core/utils/Contract';
 import { TextHelper } from '../../../core/utils/TextHelper';
 
@@ -36,7 +36,8 @@ export default class L337GetOutOfMySeat extends NonLeaderUnitCard {
                             !this.isDefeatedAtTheSameTime(card, context),
                         immediateEffect: AbilityHelper.immediateEffects.attachUpgrade<TriggeredAbilityContext<this>>((context) => ({
                             target: context.target,
-                            upgrade: context.source
+                            upgrade: context.source,
+                            attachmentRestriction: AttachmentRestriction.FriendlyVehicleWithoutPilot
                         }))
                     }),
                 },

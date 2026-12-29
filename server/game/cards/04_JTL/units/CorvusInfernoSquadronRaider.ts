@@ -1,7 +1,7 @@
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
 import type { IAbilityHelper } from '../../../AbilityHelper';
-import { RelativePlayer, Trait } from '../../../core/Constants';
+import { AttachmentRestriction, RelativePlayer, Trait } from '../../../core/Constants';
 import { TextHelper } from '../../../core/utils/TextHelper';
 
 export default class CorvusInfernoSquadronRaider extends NonLeaderUnitCard {
@@ -23,6 +23,7 @@ export default class CorvusInfernoSquadronRaider extends NonLeaderUnitCard {
                 immediateEffect: AbilityHelper.immediateEffects.attachUpgrade((context) => ({
                     target: context.source,
                     upgrade: context.target,
+                    attachmentRestriction: AttachmentRestriction.CurrentUnitOnly,
                 }))
             }
         });

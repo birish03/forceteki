@@ -163,7 +163,8 @@ describe('Hondo Ohnaka, Plays By His Own Rules', function() {
                 expect(context.resupply).toBeInZone('resource', context.player1);
             });
 
-            it('can be used once per round by each player', async function () {
+            // ruling: the limit belongs to the copy of the card, not to its controller
+            it('can be used only once per round, also after another player takes control of it', async function () {
                 await contextRef.setupTestAsync({
                     phase: 'action',
                     player1: {
@@ -191,10 +192,11 @@ describe('Hondo Ohnaka, Plays By His Own Rules', function() {
 
                 context.player1.passAction();
 
-                // P2 uses Hondo's action ability to play Battlefield Marine from the top of their deck
+                // P2 can only attack with Hondo this round
                 context.player2.clickCard(context.hondoOhnaka);
-                context.player2.clickPrompt('Play the top card of your deck');
-                expect(context.battlefieldMarine).toBeInZone('groundArena', context.player2);
+                expect(context.player2).toHavePrompt('Choose a target for attack');
+                context.player2.clickCard(context.p1Base);
+                expect(context.player1).toBeActivePlayer();
             });
 
             it('cannot be used if the controller\'s deck is empty', async function () {

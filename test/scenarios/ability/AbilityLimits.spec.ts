@@ -5,12 +5,25 @@ describe('Ability limits', function() {
         // then control of the card changes to another player in the same round, the new controller
         // cannot use that ability again this round — the limit already counted for that card copy.
         describe('When a card with a once-per-round ability changes control after using it', function() {
-            xit('does not let the new controller use the once-per-round ability again in the same round', function () {
-                pending('Not yet implemented');
-                // A unit with a "use this ability only once each round" ability uses it. An opponent then
-                // takes control of that unit in the same round (e.g. Change of Heart). The new controller
-                // cannot use the once-per-round ability again this round, because the limit is tracked on
-                // the card copy, not per controller.
+            it('does not let the new controller use the once-per-round ability again in the same round', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { groundArena: [{ card: 'hondo-ohnaka#plays-by-his-own-rules', exhausted: true }], deck: ['battlefield-marine', 'wampa'] },
+                    player2: { hand: ['change-of-heart'], deck: ['pyke-sentinel'] },
+                });
+
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.hondoOhnaka);
+                expect(context.battlefieldMarine).toBeInZone('groundArena', context.player1);
+
+                context.player2.clickCard(context.changeOfHeart);
+                context.player2.clickCard(context.hondoOhnaka);
+                expect(context.hondoOhnaka).toBeInZone('groundArena', context.player2);
+                context.player1.passAction();
+
+                // the limit belongs to the copy of the card, not to the player
+                expect(context.player2).not.toBeAbleToSelect(context.hondoOhnaka);
             });
         });
     });

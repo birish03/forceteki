@@ -767,22 +767,45 @@ describe('Grand Admiral Thrawn, How Unfortunate', function() {
             // Ruling 2025-09-29: choosing to resolve an ability counts as "using" it, so Thrawn's
             // doubling triggers even if Thrawn himself is defeated as part of that ability (e.g. he is
             // the friendly unit chosen by Arihnda Pryce's When Defeated).
-            xit('still triggers Thrawn\'s doubling when Thrawn is the unit defeated by the When Defeated ability he is doubling', function () {
-                pending('Not yet implemented');
-                // Deployed Thrawn is in play alongside Arihnda Pryce. Pryce is defeated; her When
-                // Defeated ("defeat another friendly unit. If you do, deal 4 damage to each enemy base")
-                // is used and chooses Thrawn as the friendly unit to defeat. Thrawn's "use that ability
-                // again" still triggers because using the ability already occurred, even though Thrawn
-                // left play. (The "If you do" conditional matters for how the doubled resolution plays out.)
+            it('still triggers Thrawn\'s doubling when Thrawn is the unit defeated by the When Defeated ability he is doubling', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { leader: { card: 'grand-admiral-thrawn#how-unfortunate', deployed: true }, groundArena: ['arihnda-pryce#on-the-road-to-power', 'battlefield-marine'] },
+                    player2: { hand: ['takedown'], hasInitiative: true },
+                });
+
+                const { context } = contextRef;
+
+                context.player2.clickCard(context.takedown);
+                context.player2.clickCard(context.arihndaPryce);
+                expect(context.player1).toBeAbleToSelectExactly([context.grandAdmiralThrawn, context.battlefieldMarine]);
+                context.player1.clickCard(context.grandAdmiralThrawn);
+                expect(context.grandAdmiralThrawn).toBeInZone('base');
+                expect(context.p2Base.damage).toBe(4);
+
+                context.player1.clickPrompt('Use Arihnda Pryce\'s "When Defeated" ability again');
+                context.player1.clickCard(context.battlefieldMarine);
+                expect(context.battlefieldMarine).toBeInZone('discard');
+                expect(context.p2Base.damage).toBe(8);
+                expect(context.player1).toBeActivePlayer();
             });
 
             // Ruling 2025: Thrawn only doubles abilities that explicitly say "When Defeated". A
             // defeat-triggered ability worded differently (e.g. Gideon Hask's ability) is not doubled.
-            xit('does not double a defeat-triggered ability that is not worded "When Defeated" (Gideon Hask)', function () {
-                pending('Not yet implemented');
-                // Deployed Thrawn is in play alongside Gideon Hask. Hask's defeat-triggered ability
-                // resolves, but since it is not literally a "When Defeated" ability, Thrawn does not
-                // offer to use it again.
+            it('does not double a defeat-triggered ability that is not worded "When Defeated" (Gideon Hask)', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { leader: { card: 'grand-admiral-thrawn#how-unfortunate', deployed: true }, groundArena: ['gideon-hask#ruthless-loyalist'], hand: ['takedown'] },
+                    player2: { groundArena: ['battlefield-marine'] },
+                });
+
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.takedown);
+                context.player1.clickCard(context.battlefieldMarine);
+                context.player1.clickCard(context.gideonHask);
+                expect(context.gideonHask).toHaveExactUpgradeNames(['experience']);
+                expect(context.player2).toBeActivePlayer();
             });
         });
     });

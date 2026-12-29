@@ -201,6 +201,17 @@ export enum StandardTriggeredAbilityType {
     WhenPlayedUsingSmuggle = 'whenPlayedUsingSmuggle',
 }
 
+/**
+ * Where a card that isn't an Upgrade card by itself may be moved to while it's an upgrade. The ability that made it one sets this
+ * (CR 3.6.3.B), and "friendly" and "enemy" are seen from the player who controls it, or who takes control of it as it's moved.
+ */
+export enum AttachmentRestriction {
+    CurrentUnitOnly = 'currentUnitOnly',
+    EnemyVehicleWithoutPilot = 'enemyVehicleWithoutPilot',
+    FighterOrTransportWithoutPilot = 'fighterOrTransportWithoutPilot',
+    FriendlyVehicleWithoutPilot = 'friendlyVehicleWithoutPilot',
+}
+
 export enum TargetMode {
     AutoSingle = 'autoSingle',
     // TODO: add 'Between'

@@ -29,10 +29,7 @@ export default class GrandMoffTarkinTakingKrennicsAchievement extends NonLeaderU
                             onCardLeavesPlay: (event) => event.card === context.source
                         },
                         effectDescription: 'apply an effect that will give control to its owner when this unit leaves play',
-                        immediateEffect: abilityHelper.immediateEffects.takeControlOfUnit({
-                            newController: context.target.owner,
-                            excludeLeaderUnit: false,
-                        }),
+                        immediateEffect: abilityHelper.immediateEffects.ownerTakesControl(),
                     }))
                 ])
             }

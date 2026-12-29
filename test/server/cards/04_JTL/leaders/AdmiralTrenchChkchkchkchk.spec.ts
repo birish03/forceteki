@@ -379,10 +379,20 @@ describe('Admiral Trench, Chk-chk-chk-chk', function() {
 
         // Ruling 2025: deploying Admiral Trench with an empty deck does not deal damage to your own
         // base (the "draw a card / empty-deck damage" portion is skipped when there is nothing to draw).
-        xit('does not deal damage to your own base when deployed with an empty deck', function () {
-            pending('Not yet implemented');
-            // Deploy Admiral Trench while your deck is empty. The deploy ability resolves without
-            // dealing the empty-deck draw damage to your own base.
+        it('does not deal damage to your own base when deployed with an empty deck', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { leader: 'admiral-trench#chkchkchkchk', deck: [], resources: 6 },
+                player2: {},
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.admiralTrench);
+            context.player1.clickPrompt('Deploy Admiral Trench');
+            expect(context.admiralTrench).toBeInZone('groundArena');
+            expect(context.p1Base.damage).toBe(0);
+            expect(context.player2).toBeActivePlayer();
         });
     });
 });
