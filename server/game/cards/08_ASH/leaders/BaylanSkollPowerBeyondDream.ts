@@ -23,7 +23,7 @@ export default class BaylanSkollPowerBeyondDream extends LeaderUnitCard {
                 controller: RelativePlayer.Self,
                 cardTypeFilter: WildcardCardType.Unit,
                 immediateEffect: abilityHelper.immediateEffects.conditional({
-                    condition: (context) => !context.player.hasSomeArenaUnit({
+                    condition: (context) => context.target.controller === context.player && !context.player.hasSomeArenaUnit({
                         arena: context.target.zoneName,
                         otherThan: context.target,
                     }),
@@ -43,7 +43,7 @@ export default class BaylanSkollPowerBeyondDream extends LeaderUnitCard {
                 controller: RelativePlayer.Self,
                 cardTypeFilter: WildcardCardType.NonLeaderUnit,
                 immediateEffect: abilityHelper.immediateEffects.conditional({
-                    condition: (context) => !context.player.hasSomeArenaUnit({
+                    condition: (context) => context.target.controller === context.player && !context.player.hasSomeArenaUnit({
                         arena: context.target.zoneName,
                         otherThan: context.target,
                         condition: (card) => card.isNonLeaderUnit()

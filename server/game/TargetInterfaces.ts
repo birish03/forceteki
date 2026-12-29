@@ -103,6 +103,8 @@ export interface ITargetResolverBase<TContext extends AbilityContext> {
 // TODO: add functionality to PlayerTargetResolver to autodetect any invalid target players.
 export interface IPlayerTargetResolver<TContext extends AbilityContext> extends ITargetResolverBase<TContext> {
     mode: TargetMode.Player | TargetMode.MultiplePlayers;
+
+    /** The button for the choosing player (`Self`) and for any other (`Opponent`). With several others their name is added, and for a teammate "opponent" is reworded. */
     effectChoices?: (relativePlayer: RelativePlayer, context: TContext) => string;
 
     /**

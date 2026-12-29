@@ -1,4 +1,3 @@
-import { EnumHelpers } from '../core/utils/EnumHelpers.js';
 import type { AbilityContext } from '../core/ability/AbilityContext.js';
 import { EffectName, EventName } from '../core/Constants.js';
 import type { GameEvent } from '../core/event/GameEvent.js';
@@ -29,11 +28,8 @@ export class IndirectDamageToPlayerSystem<TContext extends AbilityContext = Abil
         const properties = this.generatePropertiesFromContext(context, additionalProperties);
         const indirectDamageAmount = this.calculateIndirectDamageAmount(properties.amount, context, properties.target[0]);
 
-        const choosingPlayer = EnumHelpers.asRelativePlayer(properties.target[0], context.player);
-
         new DistributeIndirectDamageToCardsSystem({
             amountToDistribute: indirectDamageAmount,
-            player: choosingPlayer,
             targetPlayer: properties.target[0],
         }).queueGenerateEventGameSteps(events, context);
     }
@@ -42,7 +38,7 @@ export class IndirectDamageToPlayerSystem<TContext extends AbilityContext = Abil
         return context.player
             .getOngoingEffectValues<IndirectDamageModifier>(EffectName.ModifyIndirectDamage)
             .reduce((totalIndirectDamage, value) =>
-                totalIndirectDamage + (value.opponentsOnly && context.player === targetPlayer ? 0 : value.amount),
+                totalIndirectDamage + (value.opponentsOnly && !context.player.isOpponentOf(targetPlayer) ? 0 : value.amount),
             baseAmount + context.pendingAbilityDamageIncrease);
     }
 

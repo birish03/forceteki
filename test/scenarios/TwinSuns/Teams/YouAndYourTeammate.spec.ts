@@ -149,6 +149,46 @@ describe('2v2 Twin Suns: what is yours alone, and what is every player\'s', func
             });
         });
 
+        it('gives its bonus only to a unit you control, when it must be "the only unit you control in its arena" (Baylan Skoll, Power Beyond Dream)', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                teams: true,
+                player1: { leader: 'baylan-skoll#power-beyond-dream', groundArena: ['wampa'], hasInitiative: true },
+                player3: { spaceArena: ['alliance-xwing'], groundArena: ['battlefield-marine'] },
+            });
+            const { context } = contextRef;
+
+            // player1 has no unit in space, but the teammate's unit there isn't one player1 controls
+            context.player1.clickCard(context.baylanSkoll);
+            context.player1.clickPrompt('Give a friendly unit +2/+2 for this phase');
+            expect(context.player1).toBeAbleToSelectExactly([context.wampa]);
+            context.player1.clickCard(context.wampa);
+            expect(context.wampa.getPower()).toBe(6);
+        });
+
+        it('attacks only with a unit you control, though the teammate\'s count as friendly units that entered play (Padmé Amidala, Follow My Lead)', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                teams: true,
+                player1: { leader: 'padme-amidala#follow-my-lead', hand: ['wampa'], hasInitiative: true },
+                player2: { groundArena: ['atst'] },
+                player3: { hand: ['battlefield-marine'] },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.wampa);
+            context.player2.claimInitiative();
+            context.player3.clickCard(context.battlefieldMarine);
+            context.player4.clickPrompt('Claim Blast');
+
+            context.player1.clickCard(context.padmeAmidala);
+            context.player1.clickPrompt('Attack with a friendly unit that entered play this phase even if it\'s exhausted. It can\'t attack bases for this attack');
+            expect(context.player1).toBeAbleToSelectExactly([context.wampa]);
+            context.player1.clickCard(context.wampa);
+            context.player1.clickCard(context.atst);
+            expect(context.atst.damage).toBe(4);
+        });
+
         it('makes each enemy\'s controller choose among their own units only (The Eye of Aldhani)', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',
@@ -202,6 +242,130 @@ describe('2v2 Twin Suns: what is yours alone, and what is every player\'s', func
         });
 
         describe('the teammate is included in', function () {
+            it('"choose a player" (Mission Briefing)', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    teams: true,
+                    player1: { hand: ['mission-briefing'], hasInitiative: true },
+                    player3: { hand: [], deck: ['wampa', 'atst', 'battlefield-marine'] },
+                });
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.missionBriefing);
+                expect(context.player1).toHaveEnabledPromptButtons(['You', 'Opponent: player2', 'Teammate: player3', 'Opponent: player4']);
+                context.player1.clickPrompt('Teammate: player3');
+
+                expect(context.player3.handSize).toBe(2);
+                expect(context.player2).toBeActivePlayer();
+            });
+
+            it('"deal indirect damage to a player" (Torpedo Barrage)', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    teams: true,
+                    player1: { hand: ['torpedo-barrage'], hasInitiative: true },
+                });
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.torpedoBarrage);
+                expect(context.player1).toHaveEnabledPromptButtons([
+                    'Deal indirect damage to yourself',
+                    'Deal indirect damage to opponent: player2',
+                    'Deal indirect damage to teammate: player3',
+                    'Deal indirect damage to opponent: player4',
+                ]);
+                context.player1.clickPrompt('Deal indirect damage to teammate: player3');
+                expect(context.p3Base.damage).toBe(5);
+            });
+
+            it('"a player", but not "opponents", for a teammate dealt indirect damage (Devastator, Hunting the Rebellion; Hunting Aggressor)', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    teams: true,
+                    player1: { hand: ['torpedo-barrage'], spaceArena: ['devastator#hunting-the-rebellion', 'hunting-aggressor'], hasInitiative: true },
+                    player3: { groundArena: ['wampa'] },
+                });
+                const { context } = contextRef;
+
+                // the teammate assigns it, and it is not increased
+                context.player1.clickCard(context.torpedoBarrage);
+                context.player1.clickPrompt('Deal indirect damage to teammate: player3');
+                expect(context.player3).toBeAbleToSelectExactly([context.wampa, context.p3Base]);
+                context.player3.setDistributeIndirectDamagePromptState(new Map([
+                    [context.wampa, 2],
+                    [context.p3Base, 3],
+                ]));
+                expect(context.wampa.damage).toBe(2);
+                expect(context.p3Base.damage).toBe(3);
+            });
+
+            it('"any number of players" (Yoda, Old Master)', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    teams: true,
+                    player1: { hand: ['vanquish'], groundArena: ['yoda#old-master'], deck: ['wampa'], hasInitiative: true },
+                    player3: { hand: [], deck: ['atst'] },
+                });
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.vanquish);
+                context.player1.clickCard(context.yoda);
+                expect(context.player1).toHaveEnabledPromptButtons(['You', 'Opponent: player2', 'Teammate: player3', 'Opponent: player4']);
+                context.player1.clickPrompt('You');
+                context.player1.clickPrompt('Teammate: player3');
+                context.player1.clickDone();
+
+                expect(context.wampa).toBeInZone('hand', context.player1);
+                expect(context.atst).toBeInZone('hand', context.player3);
+                expect(context.player2.handSize).toBe(0);
+                expect(context.player4.handSize).toBe(0);
+            });
+
+            it('"ready a resource", any player\'s (Emperor\'s Messenger)', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    teams: true,
+                    player1: { groundArena: ['emperors-messenger'], hasInitiative: true },
+                    player3: { resources: { readyCount: 1, exhaustedCount: 3 } },
+                });
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.emperorsMessenger);
+                context.player1.clickCard(context.p2Base);
+                context.player1.clickPrompt('Teammate: player3');
+                expect(context.player3.readyResourceCount).toBe(2);
+            });
+
+            it('"a ready non-leader unit controlled by each player" (Impropriety Among Thieves)', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    teams: true,
+                    player1: { hand: ['impropriety-among-thieves'], groundArena: ['battlefield-marine'], hasInitiative: true },
+                    player2: { groundArena: ['wampa'] },
+                    player3: { groundArena: ['atst', 'pyke-sentinel'] },
+                    player4: { groundArena: ['frontier-atrt'] },
+                });
+                const { context } = contextRef;
+
+                // your own first, not the teammate's
+                context.player1.clickCard(context.improprietyAmongThieves);
+                expect(context.player1).toBeAbleToSelectExactly([context.battlefieldMarine]);
+                context.player1.clickCard(context.battlefieldMarine);
+
+                expect(context.player1).toBeAbleToSelectExactly([context.wampa, context.atst, context.pykeSentinel, context.frontierAtrt]);
+                context.player1.clickCard(context.wampa);
+                context.player1.clickCard(context.atst);
+                context.player1.clickCard(context.frontierAtrt);
+                context.player1.clickDone();
+
+                // each player takes the chosen unit of the player to their right (the previous player in turn order)
+                expect(context.battlefieldMarine.controller).toBe(context.player2Object);
+                expect(context.wampa.controller).toBe(context.player3Object);
+                expect(context.atst.controller).toBe(context.player4Object);
+                expect(context.frontierAtrt.controller).toBe(context.player1Object);
+                expect(context.pykeSentinel.controller).toBe(context.player3Object);
+            });
+
             it('"another player" (Blade Squadron B-Wing)', async function () {
                 await contextRef.setupTestAsync({
                     phase: 'action',

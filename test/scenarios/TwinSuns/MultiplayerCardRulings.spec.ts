@@ -103,7 +103,7 @@ describe('Twin Suns card rulings', function () {
                 context.player1.clickCard(context.improprietyAmongThieves);
                 context.player1.clickCard(context.battlefieldMarine);
 
-                expect(context.player1).toHavePrompt('Choose an enemy ready non-leader unit controlled by each opponent');
+                expect(context.player1).toHavePrompt('Choose a ready non-leader unit controlled by each other player');
                 context.player1.clickCard(context.wampa);
                 context.player1.clickCard(context.atst);
                 context.player1.clickCard(context.frontierAtrt);

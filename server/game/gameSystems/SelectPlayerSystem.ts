@@ -47,7 +47,7 @@ export class SelectPlayerSystem<TContext extends AbilityContext = AbilityContext
     }
 
     private selectablePlayers(context: TContext): Player[] {
-        return context.player ? [context.player, ...context.player.opponents] : [];
+        return context.player?.playersInTurnOrder ?? [];
     }
 
     public override queueGenerateEventGameSteps(events: GameEvent[], context: TContext, additionalProperties: Partial<ISelectPlayerProperties<TContext>> = {}): void {

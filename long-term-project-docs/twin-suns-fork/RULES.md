@@ -92,7 +92,9 @@ Not part of the CR, and not Always Two (Doubles), the official 2v2 format, which
 | T11 | **Teammates see each other's hands.** The enemies still see neither hand. The table marks the teammate and opens their hand from their seat; a spectator sees each player's team and no hand. | done (`TeamEnd.spec`, capture `twinSunsTeams`; client `TwinSunsTeams.*.test.tsx`) |
 | T12 | **Team chat:** the two teammates have a chat only they see, beside the table chat (a Table/Team switch in the chat drawer). | done (`TeamLobbies.spec`; client `TwinSunsTeams.player3.test.tsx`) |
 
-**Card sweep (2026-12-06), what stays the player's own on purpose:** a "choose a player" prompt offers you and your opponents, not your teammate; Impropriety Among Thieves swaps units among you and your opponents only. Cards whose effect then needs your own discard pile or your own attack keep "friendly" to your own units: Bothan-5, Asajj Ventress (Death From Above), Shadow Caster, Babu Frik. "Friendly Credit tokens" and the resources Synara San readies are your own.
+**"A player", "each player" and "another player" include the teammate** (2026-12-29, by the printed text): "choose a player" (`PlayerTargetResolver`, buttons "You", "Opponent: name", "Teammate: name"), "deal indirect damage to a player" (the teammate assigns it, even against a card that lets you assign damage you deal to opponents), "a deck", "ready a resource", and Impropriety Among Thieves, which needs a unit of all four players.
+
+**Card sweep (2026-12-06), what stays the player's own on purpose:** cards whose effect then needs your own discard pile or your own attack keep "friendly" to your own units: Bothan-5, Asajj Ventress (Death From Above), Shadow Caster, Babu Frik. "Friendly Credit tokens" and the resources Synara San readies are your own.
 
 ## Questions answered by CR v8.0
 These were open in our plan; the official text settles them.
