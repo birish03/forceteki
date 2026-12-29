@@ -686,5 +686,27 @@ describe('2v2 Twin Suns: what is yours alone, and what is every player\'s', func
             expect(context.vanguardInfantry.getPower()).toBe(1);
             expect(context.vanguardInfantry.getHp()).toBe(2);
         });
+
+        it('offers only the player\'s own copies for the uniqueness rule, while the teammate has one too', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                teams: true,
+                player1: { hand: ['synara-san#loyal-to-kragan'], groundArena: ['synara-san#loyal-to-kragan'], hasInitiative: true },
+                player3: { groundArena: ['synara-san#loyal-to-kragan'] },
+            });
+            const { context } = contextRef;
+            const inPlay = context.player1.findCardByName('synara-san#loyal-to-kragan', 'groundArena');
+            const played = context.player1.findCardByName('synara-san#loyal-to-kragan', 'hand');
+            const teammates = context.player3.findCardByName('synara-san#loyal-to-kragan', 'groundArena');
+
+            context.player1.clickCard(played);
+            expect(context.player1).toHavePrompt('Choose which copy of Synara San, Loyal to Kragan to defeat');
+            expect(context.player1).toBeAbleToSelectExactly([inPlay, played]);
+            context.player1.clickCard(played);
+            expect(played).toBeInZone('discard');
+            expect(inPlay).toBeInZone('groundArena');
+            expect(teammates).toBeInZone('groundArena');
+            expect(context.player2).toBeActivePlayer();
+        });
     });
 });
