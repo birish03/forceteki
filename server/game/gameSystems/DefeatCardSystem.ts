@@ -155,9 +155,15 @@ export class DefeatCardSystem<TContext extends AbilityContext = AbilityContext, 
                 };
             }
 
+            // the controller of the unit that dealt the damage is responsible, also when another player used its ability
+            // (CR 1.18.1.a; C-3PO, Die Jedi Dogs)
+            const damagingCard = ('card' in defeatSource && defeatSource.card) || context.source;
+            const player = damagingCard.isUnit() && damagingCard.isInPlay() ? damagingCard.controller : defeatSource.player;
+
             return {
-                card: context.source,
                 ...defeatSource,
+                card: damagingCard,
+                player,
                 event,
                 type: DefeatSourceType.NonCombatDamage,
             };

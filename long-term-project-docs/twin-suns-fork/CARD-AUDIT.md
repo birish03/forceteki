@@ -1,42 +1,77 @@
 # Card audit: every card, checked for three and four players
 
 The user's request (2026-12-29): go through every card, note the ones that might be a problem, test how they work, and fix
-them. A card is judged by its printed text.
+them. A card is judged by its printed text. The work is on the branch `card-audit`; each fix has a spec, and the git log
+says what each commit changed.
 
 ## Why another pass
 The earlier sweeps followed Karabast's checklist (`../twin-suns/test-research/card-notes.json`). It lists Time of Crisis,
-Rhydonium Detonation, Governor's Shuttle and Wrecker as needing no test, and all four were wrong. So this pass starts from
-the printed text of every card; the checklist is a second opinion.
+Rhydonium Detonation, Governor's Shuttle and Wrecker as needing no test, and all four were wrong. So this pass started from
+the printed text of every card, and the checklist was a second opinion.
 
-## The size (2,153 cards with code, counted by a rough text match)
-| Group | Cards | Named in a 3–4 player or 2v2 spec |
+## The size
+| Group (`tools/card-audit-list.js`) | Cards | How far it was checked |
 |---|---|---|
-| **A.** Text names other players, bases, decks, hands or a card's controller | 411 (63 without checklist notes) | 95 |
-| **B.** Text says only "enemy", "friendly" or "you control" | 762 | 70 |
-| **C.** Neither | 980 | not counted |
+| **A.** Text names other players, bases, decks, hands or a card's controller | 423 | every card's text read beside its code |
+| **B.** Text says only "enemy", "friendly" or "you control" | 760 | by wording: triggers, conditions, targets and "you control" read; the rest by the word checks |
+| **C.** Neither | 970 | played by the tool below; read only where a word check or an engine fix pointed at one |
 
-## How
-1. **List.** A script sorts every card by the wording of its text ("each player", "an opponent chooses", "its controller",
-   "each enemy unit", "defending player", ...) and flags code that doesn't fit the wording.
-2. **Play.** A script plays each flagged card in a 3-player game and in 2v2, and records who is asked, whose cards they are
-   offered, and what changed. A first try on about twenty cards found the "they control" bug below.
-3. **Read.** The record is compared with the printed text, and with the rules where the text isn't enough. Each card gets
-   a verdict: right, wrong, or unsure. The unsure ones go to the user.
-4. **Fix by family.** One fix in the engine or a shared helper where cards share a wording, and a spec for each fix.
-5. **Keep the list.** A file with each card's verdict, so nothing is checked twice and a new set only adds its own cards.
+## How it was done
+1. **Read by wording.** `tools/card-audit-list.js` puts the printed text beside the code, for one wording at a time.
+   `tools/card-audit-checks.js` lists the cards where the two use different words or numbers.
+2. **Play every card.** `tools/play-every-card/run.js` plays each card with random answers in three-player and 2v2 games,
+   and lists what stops a game. Its variants set up what random play seldom reaches: Clones, stolen units, a second copy
+   of a unique unit, defeats that are replaced, players eliminated in the middle of an ability, a card that left play before
+   its own ability resolves, and an attack on two units. It finds crashes, not wrong rules.
+3. **Fix by family,** in the engine or a shared helper where cards share a wording.
 
-Group A first, by wording; then B, where a script can check most cards; then a sample of C.
+## What was wrong, by family
+- **Who chooses, and among whose cards.** "Each player chooses" asked one opponent; "an opponent chooses a unit they
+  control" offered a third player's units; "unless its controller" asked an opponent first.
+- **"An opponent" in a condition** looked at one opponent, or at all of them added together. "That opponent" in the same
+  ability could be another one.
+- **2v2: whose cards.** "Friendly" left out the teammate's resources, Credit tokens and units (also those that pay a cost);
+  "you control" took them in; "a player" left the teammate out.
+- **An attack on units of two opponents:** many cards used the first defender or the first defending player only.
+- **An attack nested in an attack:** the outer attack lost "while attacking" abilities, Raid and "for this attack" effects.
+- **A card that left play before its ability resolves:** about 60 cards stopped the game or used the wrong unit.
+- **Stolen, copied and replaced:** once-per-round limits after a change of control; Pilots that change sides; a Clone's
+  name, cost and traits after it is defeated; a replaced defeat (L3-37, Luke Skywalker as a Pilot) counted as a defeat.
+- **"This phase":** the first card you play, what was defeated as a unit or as an upgrade, and players eliminated since.
 
-## Fixed so far (branch `card-audit`)
-- **"Each player chooses a unit"** (`eachPlayerSelectsAUnit`): Time of Crisis, Rhydonium Detonation, Governor's Shuttle,
-  Wrecker, and Merciless Contest before them. Each asked for one opponent.
-- **"An opponent chooses a unit they control"** (`CardTargetResolver`): the chosen opponent could choose a third player's
-  unit. Every card that uses the wording's usual form, such as Power of the Dark Side, Avenger, Grand Admiral Thrawn,
-  Jabba's Rancor and Separatist Harbinger.
-- **"Unless its controller ..."**: I Am Your Father, A Precarious Predicament and Dedra Meero asked for an opponent first,
-  who then answered for a unit that could be someone else's.
+Many of these change two-player games as well. The rulings behind them are in `RULES.md`.
 
-## Known, still to do
-- Each opponent makes their own choice, but one is asked: K-2SO (Cassian's Counterpart), Giant Gorax, Emissary's
-  Sheathipede, Wartime Profiteer, Lom Pyke, Wartime Refugee, Ziton Moj, Mother Talzin (noted on 2026-12-03; recheck).
-- The TSTODOs in `PROGRESS.md`: The Wrong Ride, Scanning Officer, Breach, Impropriety Among Thieves, Vermillion.
+## For whoever writes or changes a card
+| Instead of | Use | Because |
+|---|---|---|
+| `context.source` as "this unit" in a triggered ability | `context.thisUnit` | the card may have left play, or be a Clone that reverted |
+| `context.source.parentCard` as "attached unit" | `context.source.attachedUnit`, and check that there is one | an upgrade that is no longer attached has no attached unit (official, 2025-09-29) |
+| `game.currentAttack` in an On Attack ability | `context.event.attack` | another attack may be nested in this one |
+| `isAttacking()` alone for the attack a unit is in | `attackAsAttacker` / `attackAsDefender` | a unit can be in an outer and a nested attack at once |
+| `attack.getSingleTarget()`, one defending player | `attack.getAllTargets()`, `attack.getDefendingPlayers()` | one attack can have two defenders, of two opponents |
+| `RelativePlayer.Self` in a selector for "you control" | `controller: (context) => context.player` | `Self` means friendly, which takes in the teammate |
+| `getArenaUnits()` for "friendly units" | `getFriendlyArenaUnits()` | the first is only the player's own |
+| `context.player.opponent` | `chooseOpponent`, or a check of each opponent | there may be three |
+| the live card after it was defeated | `cardStates.getLastKnownProperties(card)`, with `usesLkiRegistry` on the class | a defeated Clone is a Clone again |
+| `DamageType.Combat` alone for "deals combat damage" | also `DamageType.Overwhelm`, with `collectiveTrigger` | if the defender is gone, all the damage is Overwhelm damage |
+
+Two options for constant abilities: `conditionReadsStats` when the condition reads power or HP that other abilities change,
+and `canBeMetByEachOther` when two abilities could each meet the other's condition (CR 7.3.3.a says they don't).
+
+## Known gaps
+- **A Pilot guarding captured cards who becomes an upgrade** should keep guarding them. The client can't show captured
+  cards on an upgrade yet, so the specs are disabled (Corvus, L3-37).
+- **2v2 Bounties** (T8 in `RULES.md`): who collects when a teammate defeats the unit.
+- **A defender that changes control during the attack** (CR 11.4.5) was not checked.
+- **Evidence of the Crime** can't choose an upgrade on a base (also open at Karabast).
+- **"That card's cost"** for a Clone that was played and has already left play (Krayt Dragon, Quinlan Vos, Tactical Droid
+  Commander, Tobias Beckett) is Clone's own cost.
+- **Needless questions:** some cards ask which opponent when the answer changes nothing (Poe Dameron (Quick to Improvise),
+  Mon Cal Cruiser, Old Access Codes, It's a Trap, Cham Syndulla, Ima-Gun Di, Surveillance Cruiser, Talzin's Shuttle, Helix
+  Starfighter, Elzar Mann, Vanguard Droid Bomber, General Veers).
+- 18 cards of the unreleased set SKY have text but no code yet; Karabast is still adding them.
+
+## After each merge from Karabast
+1. `node long-term-project-docs/twin-suns-fork/tools/play-every-card/run.js --all` (about 15 minutes), after a build.
+2. `node long-term-project-docs/twin-suns-fork/tools/card-audit-checks.js`, and read the new cards it lists.
+3. Read each new card of group A beside its text (`card-audit-list.js --group A --names ...`).

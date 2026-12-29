@@ -8,6 +8,8 @@ import type { Game } from '../../core/Game';
 import type { Player } from '../../core/Player';
 import { Contract } from '../../core/utils/Contract';
 import { TextHelper } from '../../core/utils/TextHelper';
+import type { IDefeatSource } from '../../IDamageOrDefeatSource';
+import { DefeatSourceType } from '../../IDamageOrDefeatSource';
 import type { ITriggeredAbilityBaseProps } from '../../Interfaces';
 import type { IResolvingPlayerChoice } from '../../core/ability/PlayerOrCardAbility';
 
@@ -61,8 +63,8 @@ export class BountyAbility extends TriggeredAbilityBase {
     /**
      * Only one opponent collects a Bounty. With more than two players it is the opponent who defeated or captured the
      * unit (CR 7.5.13g). If its controller defeated or captured it (or nobody was responsible), the controller chooses an
-     * opponent to collect it (7.5.13f): until they choose, the trigger is theirs (see getResolvingPlayerChoice). With
-     * one opponent that is simply the opponent.
+     * opponent to collect it (7.5.13f), and if their teammate did, the teammate chooses (2v2): until they choose, the
+     * trigger is theirs (see getResolvingPlayerChoice). With one opponent that is simply the opponent.
      */
     protected override controllerMeetsRequirements(context): boolean {
         const collector = this.getBountyCollector(context);
@@ -70,10 +72,9 @@ export class BountyAbility extends TriggeredAbilityBase {
             return super.controllerMeetsRequirements(context) && context.player === collector;
         }
 
-        const unitController = this.getUnitController(context);
         return context.resolvingPlayerChosen
-            ? unitController.opponents.includes(context.player)
-            : context.player === unitController;
+            ? this.getPossibleCollectors(context).includes(context.player)
+            : context.player === this.getCollectorChooser(context);
     }
 
     public override getResolvingPlayerChoice(context: AbilityContext): IResolvingPlayerChoice | null {
@@ -81,10 +82,9 @@ export class BountyAbility extends TriggeredAbilityBase {
             return null;
         }
 
-        const unitController = this.getUnitController(context);
         return {
-            chooser: unitController,
-            choices: unitController.opponents,
+            chooser: this.getCollectorChooser(context),
+            choices: this.getPossibleCollectors(context),
             promptTitle: `Choose an opponent to collect the ${this.bountyProperties.title} bounty on ${this.card.title}`,
         };
     }
@@ -93,24 +93,44 @@ export class BountyAbility extends TriggeredAbilityBase {
         return context.event?.lastKnownInformation?.controller ?? this.card.controller;
     }
 
-    /** The opponent who collects the Bounty, or undefined when its controller chooses one of several opponents */
-    private getBountyCollector(context): Player | undefined {
+    /** The players who defeated or captured the unit: two if it attacked units of two players, and those defeated it */
+    private getResponsiblePlayers(context): Player[] {
         const event = context.event;
+
+        if (event?.name === EventName.OnCardCaptured) {
+            return [event.context?.player];
+        }
+        if (event?.name !== EventName.OnCardDefeated) {
+            return [];
+        }
+
+        const defeatSource: IDefeatSource | undefined = event.defeatSource;
+        if (defeatSource?.type === DefeatSourceType.Attack && defeatSource.damageDealtBy.length > 1) {
+            return defeatSource.damageDealtBy.map((unit) => defeatSource.attack.getDefendingPlayerOf(unit));
+        }
+        return defeatSource?.player ? [defeatSource.player] : [];
+    }
+
+    /** The opponents who may collect the Bounty: those who defeated or captured the unit, or else any of them */
+    private getPossibleCollectors(context): Player[] {
+        const opponents = this.getUnitController(context).opponents;
+        const responsiblePlayers = this.getResponsiblePlayers(context);
+        const responsibleOpponents = opponents.filter((opponent) => responsiblePlayers.includes(opponent));
+
+        return responsibleOpponents.length > 0 ? responsibleOpponents : opponents;
+    }
+
+    /** Who chooses between several possible collectors: the unit's controller, or the teammate who defeated or captured it */
+    private getCollectorChooser(context): Player {
         const unitController = this.getUnitController(context);
 
-        let responsiblePlayer: Player | undefined;
-        if (event?.name === EventName.OnCardDefeated) {
-            responsiblePlayer = typeof event.defeatSource === 'object' ? event.defeatSource?.player : undefined;
-        } else if (event?.name === EventName.OnCardCaptured) {
-            responsiblePlayer = event.context?.player;
-        }
+        return this.getResponsiblePlayers(context).find((player) => unitController.isFriendlyTo(player)) ?? unitController;
+    }
 
-        const opponents = unitController.opponents;
-        if (responsiblePlayer && opponents.includes(responsiblePlayer)) {
-            return responsiblePlayer;
-        }
-
-        return opponents.length === 1 ? opponents[0] : undefined;
+    /** The opponent who collects the Bounty, or undefined when one of several is to be chosen */
+    private getBountyCollector(context): Player | undefined {
+        const possibleCollectors = this.getPossibleCollectors(context);
+        return possibleCollectors.length === 1 ? possibleCollectors[0] : undefined;
     }
 
     // Bounty abilities always have some game effect because we always do "collecting the bounty" / emitting the onBountyCollected event

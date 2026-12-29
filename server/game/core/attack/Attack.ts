@@ -27,8 +27,8 @@ export class Attack {
     private unitControllersChanged = new Set<IAttackableCard>();
     private targets: IAttackableCard[];
 
-    /** The player who controlled each target when the attack was declared */
-    private readonly targetControllers: ReadonlyMap<IAttackableCard, Player>;
+    /** The defending player for each target: its controller when the attack was declared, or a later one (CR 11.4.5) */
+    private readonly targetControllers: Map<IAttackableCard, Player>;
 
     /** The attack this one is nested in, if any (e.g. a unit with Ambush that enters play during an attack) */
     public previousAttack: Attack | null = null;
@@ -113,12 +113,21 @@ export class Attack {
         return attackDamage;
     }
 
+    /**
+     * A unit whose control changes is no longer part of the attack (CR 8.27.3), except for a defender that goes to another
+     * enemy of the attacking player: the attack continues, with that player as the defending player (CR 11.4.5).
+     */
     public unitChangedController(unit: IAttackableCard): void {
         Contract.assertTrue(
             unit === this.attacker || this.targets.includes(unit),
             `Attempting to register attack controller change for unit ${unit.internalName} that is not part of the attack`
         );
-        this.unitControllersChanged.add(unit);
+
+        if (unit !== this.attacker && !this.unitControllersChanged.has(unit) && unit.controller.isOpponentOf(this.attackingPlayer)) {
+            this.targetControllers.set(unit, unit.controller);
+        } else {
+            this.unitControllersChanged.add(unit);
+        }
     }
 
     /**
@@ -137,7 +146,7 @@ export class Attack {
         return [...new Set(this.targetControllers.values())];
     }
 
-    /** The player who controlled `target` when it was attacked, even if it has left play since */
+    /** The defending player for `target`: its controller, or the last one it had in this attack if it has left play since */
     public getDefendingPlayerOf(target: IAttackableCard): Player {
         Contract.assertTrue(this.targetControllers.has(target), `${target.internalName} is not a target of this attack`);
         return this.targetControllers.get(target);

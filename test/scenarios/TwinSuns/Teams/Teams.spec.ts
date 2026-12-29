@@ -127,5 +127,68 @@ describe('2v2 Twin Suns teams', function () {
             expect(context.player1Object.isFriendlyTo(context.player3Object)).toBeFalse();
             expect(context.game.getState(context.player1Object.id).teams).toBeUndefined();
         });
+
+        describe('a Bounty on a unit', function () {
+            it('that the teammate defeats is collected by the enemy the teammate chooses', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    teams: true,
+                    player1: { hand: ['vanquish'], hasInitiative: true },
+                    player3: { groundArena: ['guavian-antagonizer'] },
+                });
+                const { context } = contextRef;
+                const cardsInHand = context.player4.handSize;
+
+                context.player1.clickCard(context.vanquish);
+                context.player1.clickCard(context.guavianAntagonizer);
+                expect(context.player1).toHaveExactPromptButtons(['player2', 'player4']);
+                context.player1.clickPrompt('player4');
+
+                expect(context.player4).toHavePassAbilityPrompt('Collect Bounty: Draw a card');
+                context.player4.clickPrompt('Trigger');
+                expect(context.player4.handSize).toBe(cardsInHand + 1);
+                expect(context.player2).toBeActivePlayer();
+            });
+
+            it('that the teammate captures is collected by the enemy the teammate chooses', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    teams: true,
+                    player1: { hand: ['escape-pod'], hasInitiative: true },
+                    player3: { groundArena: ['guavian-antagonizer'] },
+                });
+                const { context } = contextRef;
+                const cardsInHand = context.player2.handSize;
+
+                context.player1.clickCard(context.escapePod);
+                context.player1.clickCard(context.guavianAntagonizer);
+                expect(context.guavianAntagonizer).toBeCapturedBy(context.escapePod);
+                expect(context.player1).toHaveExactPromptButtons(['player2', 'player4']);
+                context.player1.clickPrompt('player2');
+
+                expect(context.player2).toHavePassAbilityPrompt('Collect Bounty: Draw a card');
+                context.player2.clickPrompt('Trigger');
+                expect(context.player2.handSize).toBe(cardsInHand + 1);
+                expect(context.player2).toBeActivePlayer();
+            });
+
+            it('that its controller defeats is collected by the enemy its controller chooses', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    teams: true,
+                    player1: { hand: ['vanquish'], groundArena: ['guavian-antagonizer'], hasInitiative: true },
+                });
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.vanquish);
+                context.player1.clickCard(context.guavianAntagonizer);
+                expect(context.player1).toHaveExactPromptButtons(['player2', 'player4']);
+                context.player1.clickPrompt('player2');
+
+                expect(context.player2).toHavePassAbilityPrompt('Collect Bounty: Draw a card');
+                context.player2.clickPrompt('Pass');
+                expect(context.player2).toBeActivePlayer();
+            });
+        });
     });
 });

@@ -22,7 +22,7 @@ export default class CaughtInTheCrossfire extends EventCard {
                 cardTypeFilter: WildcardCardType.Unit,
                 zoneFilter: WildcardZoneName.AnyArena,
                 controller: RelativePlayer.Opponent,
-                cardCondition: (card) => EnumHelpers.isArena(card.zoneName) && card.controller.getArenaUnits({ arena: card.zoneName }).length > 1,
+                cardCondition: (card, context) => EnumHelpers.isArena(card.zoneName) && context.player.getEnemyArenaUnits({ arena: card.zoneName }).length > 1,
                 multiSelectCardCondition: (card, selectCards) => selectCards.length === 0 || card.zone === selectCards[0].zone,
                 immediateEffect: AbilityHelper.immediateEffects.simultaneous([
                     AbilityHelper.immediateEffects.damage((context) => ({
