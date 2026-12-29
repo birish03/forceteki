@@ -228,8 +228,8 @@
           "controllerId": "111",
           "ownerId": "111",
           "aspects": [
-            "villainy",
-            "command"
+            "command",
+            "villainy"
           ],
           "zone": "base",
           "name": "Grand Moff Tarkin",
@@ -293,8 +293,8 @@
       "aspects": [
         "aggression",
         "villainy",
-        "villainy",
         "command",
+        "villainy",
         "aggression"
       ],
       "forceToken": {
@@ -406,8 +406,8 @@
           "controllerId": "222",
           "ownerId": "222",
           "aspects": [
-            "vigilance",
-            "heroism"
+            "heroism",
+            "vigilance"
           ],
           "zone": "base",
           "name": "Luke Skywalker",
@@ -463,8 +463,8 @@
       "promptState": {},
       "isActionPhaseActivePlayer": true,
       "aspects": [
-        "vigilance",
         "heroism",
+        "vigilance",
         "cunning"
       ],
       "forceToken": {
@@ -507,8 +507,8 @@
             "controllerId": "333",
             "ownerId": "333",
             "aspects": [
-              "villainy",
-              "vigilance"
+              "vigilance",
+              "villainy"
             ],
             "zone": "hand",
             "name": "Pyke Sentinel",

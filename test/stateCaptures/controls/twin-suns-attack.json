@@ -222,8 +222,8 @@
                   "controllerId": "222",
                   "ownerId": "222",
                   "aspects": [
-                    "vigilance",
-                    "heroism"
+                    "heroism",
+                    "vigilance"
                   ],
                   "zone": "groundArena",
                   "name": "Consular Security Force",
@@ -261,8 +261,8 @@
                 "controllerId": "222",
                 "ownerId": "222",
                 "aspects": [
-                  "vigilance",
-                  "heroism"
+                  "heroism",
+                  "vigilance"
                 ],
                 "zone": "base",
                 "name": "Luke Skywalker",
@@ -317,8 +317,8 @@
             "promptState": {},
             "isActionPhaseActivePlayer": false,
             "aspects": [
-              "vigilance",
               "heroism",
+              "vigilance",
               "cunning"
             ],
             "forceToken": {
@@ -504,8 +504,8 @@
                   "controllerId": "444",
                   "ownerId": "444",
                   "aspects": [
-                    "villainy",
-                    "aggression"
+                    "aggression",
+                    "villainy"
                   ],
                   "zone": "groundArena",
                   "name": "Death Star Stormtrooper",
@@ -841,8 +841,8 @@
                   "controllerId": "222",
                   "ownerId": "222",
                   "aspects": [
-                    "vigilance",
-                    "heroism"
+                    "heroism",
+                    "vigilance"
                   ],
                   "zone": "groundArena",
                   "name": "Consular Security Force",
@@ -882,8 +882,8 @@
                 "controllerId": "222",
                 "ownerId": "222",
                 "aspects": [
-                  "vigilance",
-                  "heroism"
+                  "heroism",
+                  "vigilance"
                 ],
                 "zone": "base",
                 "name": "Luke Skywalker",
@@ -940,8 +940,8 @@
             "promptState": {},
             "isActionPhaseActivePlayer": false,
             "aspects": [
-              "vigilance",
               "heroism",
+              "vigilance",
               "cunning"
             ],
             "forceToken": {
@@ -1131,8 +1131,8 @@
                   "controllerId": "444",
                   "ownerId": "444",
                   "aspects": [
-                    "villainy",
-                    "aggression"
+                    "aggression",
+                    "villainy"
                   ],
                   "zone": "groundArena",
                   "name": "Death Star Stormtrooper",
@@ -1460,8 +1460,8 @@
                   "controllerId": "222",
                   "ownerId": "222",
                   "aspects": [
-                    "vigilance",
-                    "heroism"
+                    "heroism",
+                    "vigilance"
                   ],
                   "zone": "groundArena",
                   "name": "Consular Security Force",
@@ -1499,8 +1499,8 @@
                 "controllerId": "222",
                 "ownerId": "222",
                 "aspects": [
-                  "vigilance",
-                  "heroism"
+                  "heroism",
+                  "vigilance"
                 ],
                 "zone": "base",
                 "name": "Luke Skywalker",
@@ -1555,8 +1555,8 @@
             "promptState": {},
             "isActionPhaseActivePlayer": true,
             "aspects": [
-              "vigilance",
               "heroism",
+              "vigilance",
               "cunning"
             ],
             "forceToken": {
@@ -1736,8 +1736,8 @@
                   "controllerId": "444",
                   "ownerId": "444",
                   "aspects": [
-                    "villainy",
-                    "aggression"
+                    "aggression",
+                    "villainy"
                   ],
                   "zone": "groundArena",
                   "name": "Death Star Stormtrooper",

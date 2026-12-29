@@ -42,3 +42,6 @@ card-images/
 
 # The LLM bots' model bake-off: prompts and results scripts/llm-bot-prompts.js writes
 llm-bakeoff/
+
+# The last response `npm run fetch-cards` downloaded (`--from` reads it again)
+.cache/
