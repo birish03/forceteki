@@ -3316,9 +3316,9 @@ export class Lobby {
             : CosmeticsService.resolveDefaultCosmetics(selection);
     }
 
-    /** Track B: whether bots may sit in this lobby: a private Twin Suns lobby, on a server with bots enabled */
+    /** Track B: whether bots may sit in this lobby: a private Twin Suns or Limited lobby, on a server with bots enabled */
     private get botsAllowed(): boolean {
-        return this.config.botsEnabled && this.isPrivate && formatUsesElimination(this.gameFormat) && this.gamesToWinMode === GamesToWinMode.BestOfOne;
+        return this.config.botsEnabled && this.isPrivate && (formatUsesElimination(this.gameFormat) || this.gameFormat === SwuGameFormat.Limited) && this.gamesToWinMode === GamesToWinMode.BestOfOne;
     }
 
     /** Track L: whether one of the bots in this lobby is a Diplomat */
@@ -3371,9 +3371,12 @@ export class Lobby {
         }
     }
 
-    /** Track L: whether a Diplomat may take a seat here: the server's model answers, and no table has a Diplomat yet */
+    /**
+     * Track L: whether a Diplomat may take a seat here: there are others to make deals with, the server's model answers,
+     * and no table has a Diplomat yet
+     */
     private get diplomatAllowed(): boolean {
-        return this.botsAllowed && this.server.isLlmClientFree;
+        return this.botsAllowed && formatUsesElimination(this.gameFormat) && this.server.isLlmClientFree;
     }
 
     /**
@@ -3396,7 +3399,7 @@ export class Lobby {
         rejectCommandUnless(!isDiplomat || this.server.llmClient != null, CommandRejectionReason.NotAllowed, 'this server has no language model for a Diplomat bot');
         const owner = this.getUser(socket.user.getId());
         rejectCommandUnless(owner.id === this.lobbyOwnerId, CommandRejectionReason.NotAllowed, 'only the lobby\'s owner may add a bot');
-        rejectCommandUnless(this.botsAllowed, CommandRejectionReason.NotAllowed, 'bots are only for a private Twin Suns lobby');
+        rejectCommandUnless(this.botsAllowed, CommandRejectionReason.NotAllowed, 'bots are only for a private Twin Suns or Limited lobby');
         rejectCommandUnless(!this.game, CommandRejectionReason.NotAllowed, 'bots are added between games');
         rejectCommandUnless(!this.isFilled(), CommandRejectionReason.NotAllowed, 'the lobby has no empty seat');
 
@@ -3409,6 +3412,13 @@ export class Lobby {
         logger.info(`Lobby: added bot ${bot.username} (${strategy}), id: ${bot.id} (${this.users.length} user(s))`, { lobbyId: this.id, userId: owner.id });
     }
 
+    /** Seats a bot from a Sealed event or a draft, with its name there and the deck it built (`LimitedEvents`) */
+    public addLimitedBot(strategy: BotStrategyName, opponent: { name: string; decklist: ISwuDbFormatDecklist }): void {
+        Contract.assertTrue(this.botsAllowed && !this.isFilled(), `Lobby ${this.id} has no seat for a bot`);
+        const bot = this.seatBot(strategy, opponent.name, opponent.decklist);
+        logger.info(`Lobby: added Limited bot ${bot.username} (${strategy}), id: ${bot.id}`, { lobbyId: this.id });
+    }
+
     /**
      * Seats a bot playing the strategy named, with a deck from {@link chooseBotDecklist}: always ready, and named after a
      * droid with "(bot)" after it, or after its `persona`. It gets none of the `namesToKeep`.
@@ -3418,12 +3428,18 @@ export class Lobby {
         const personaName = persona && personaBotName(persona);
         const username = personaName && !taken.includes(personaName) ? personaName : nextBotName([...taken, ...namesToKeep]);
         const validation: IDeckValidationProperties = { format: this.gameFormat, cardPool: this.cardPool };
-        const deck = new Deck(chooseBotDecklist(this.deckValidator, {
+        const decklist = chooseBotDecklist(this.deckValidator, {
             ...validation,
             name: `${username}'s deck`,
             randomness: new Randomness(uuid()),
             decksInUse: this.users.filter((user) => user.bot).map((user) => user.deck?.name),
-        }), this.cardDataGetter);
+        });
+        return this.seatBot(strategy, username, decklist, persona);
+    }
+
+    private seatBot(strategy: BotStrategyName, username: string, decklist: ISwuDbFormatDecklist, persona?: BotPersonaName): LobbyUserWrapper {
+        const validation: IDeckValidationProperties = { format: this.gameFormat, cardPool: this.cardPool };
+        const deck = new Deck(decklist, this.cardDataGetter);
         const bot: LobbyUserWrapper = {
             id: `bot-${uuid()}`,
             username,

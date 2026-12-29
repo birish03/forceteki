@@ -106,6 +106,9 @@ import type { IHttpClient } from '../utils/IHttpClient';
 import type { ILlmClient } from '../utils/llm/LlmClient';
 import { LLM_HEALTH_CHECK_INTERVAL_MS, LlmClient } from '../utils/llm/LlmClient';
 import { MoveNotes } from '../game/bots/MoveNotes';
+import { BotStrategyName } from '../game/bots/strategies/BotStrategyName';
+import { isLimitedSet, LimitedCardCatalogue, limitedSets } from '../limited/LimitedCards';
+import { isLimitedDeckChoice, LimitedEvents, LimitedKind } from '../limited/LimitedEvents';
 import { RealHttpClient } from '../utils/RealHttpClient';
 import { buildGameNodeConfigFromEnvironment } from './GameNodeConfig';
 
@@ -444,6 +447,9 @@ export class GameServer {
 
     /** Track B, B6: where the players' notes on moves go, on a server that keeps them ({@link IGameNodeConfig.moveNotesFolder}) */
     public readonly moveNotes: MoveNotes | null;
+
+    /** Everyone's Sealed pools and drafts, on a server with bots */
+    private readonly limitedEvents: LimitedEvents;
     private readonly queue: QueueHandler;
     private lastCpuUsage: NodeJS.CpuUsage;
     private lastCpuUsageTime: bigint;
@@ -547,6 +553,7 @@ export class GameServer {
         this.cardDataGetter = cardDataGetter;
         this.testGameBuilder = testGameBuilder;
         this.deckValidator = deckValidator;
+        this.limitedEvents = new LimitedEvents(new LimitedCardCatalogue(cardDataGetter, deckValidator), this.scheduler);
         this.swuDbDeckFetcher = new SwuDbDeckFetcher();
         this.meleeDeckFetcher = new MeleeDeckFetcher(cardDataGetter);
         this.serverRoleUsersCache = serverRoleUsersCache;
@@ -1808,6 +1815,8 @@ export class GameServer {
             }
         });
 
+        this.setupLimitedRoutes(app);
+
         app.get('/api/ongoing-games', (_, res, next) => {
             try {
                 return res.json(this.getOngoingGamesData());
@@ -2770,6 +2779,94 @@ export class GameServer {
         };
     }
 
+    /**
+     * Sealed and Draft against bots (`server/limited/`). Each player has one event at a time, found by who they are, so
+     * these are all POST: an anonymous player's identity is in the body. Only on a server with bots.
+     */
+    private setupLimitedRoutes(app: express.Application) {
+        type LimitedHandler = (userId: string, req: express.Request, res: express.Response) => Promise<unknown> | unknown;
+        const route = (path: string, handler: LimitedHandler) => app.post(path, this.buildAuthMiddleware(), async (req, res, next) => {
+            try {
+                if (!req.user.hasClientProvidedId() || this.isAnonymousUserClaimingAuthenticatedId(req.user)) {
+                    return res.status(400).json({ success: false, message: 'Sealed and Draft need to know who you are' });
+                }
+                if (!this.config.botsEnabled) {
+                    return res.status(403).json({ success: false, message: 'Sealed and Draft are not available on this server' });
+                }
+                return await handler(req.user.getId(), req, res);
+            } catch (err) {
+                logger.error(`GameServer (${path}) Server error:`, err);
+                next(err);
+            }
+        });
+        const noEvent = (res: express.Response) => res.status(404).json({ success: false, message: 'That event is over. Start a new one.' });
+
+        // the player's event, if they have one, and the sets there are
+        route('/api/limited/state', (userId, _req, res) => res.json({ success: true, sets: limitedSets, event: this.limitedEvents.getState(userId) }));
+
+        route('/api/limited/start', async (userId, req, res) => {
+            const { kind, set } = req.body;
+            if (!EnumHelpers.isEnumValue(kind, LimitedKind) || !isLimitedSet(set)) {
+                return res.status(400).json({ success: false, message: 'Not a kind of event and a set sold in boosters' });
+            }
+            return res.json({ success: true, event: await this.limitedEvents.startAsync(userId, kind, set) });
+        });
+
+        route('/api/limited/pick', (userId, req, res) => {
+            const { eventId, pickNumber, cardId } = req.body;
+            if (typeof eventId !== 'string' || typeof pickNumber !== 'number' || typeof cardId !== 'string') {
+                return res.status(400).json({ success: false, message: 'Not a pick' });
+            }
+            const event = this.limitedEvents.pick(userId, eventId, pickNumber, cardId);
+            return event ? res.json({ success: true, event }) : noEvent(res);
+        });
+
+        route('/api/limited/suggest-deck', (userId, req, res) => {
+            const deck = typeof req.body.eventId === 'string' ? this.limitedEvents.suggestDeck(userId, req.body.eventId) : null;
+            return deck ? res.json({ success: true, deck }) : noEvent(res);
+        });
+
+        // opens a private Limited lobby with the player's deck, and the bot in `opponentSeat` if they chose one: without
+        // one, they invite a friend with the lobby's link
+        route('/api/limited/play', async (userId, req, res) => {
+            const { eventId, deck, opponentSeat, strategy } = req.body;
+            if (!this.areGamesEnabled()) {
+                return this.sendGamesDisabledResponse(res);
+            }
+            if (typeof eventId !== 'string' || !isLimitedDeckChoice(deck) || (opponentSeat != null && typeof opponentSeat !== 'number')) {
+                return res.status(400).json({ success: false, message: 'Not a Sealed or Draft deck' });
+            }
+            if (opponentSeat != null && strategy !== BotStrategyName.RulesOfThumb && strategy !== BotStrategyName.Hard) {
+                return res.status(400).json({ success: false, message: 'Not a kind of bot to play' });
+            }
+            if (!this.limitedEvents.getState(userId)) {
+                return noEvent(res);
+            }
+
+            const decklist = this.limitedEvents.buildDecklist(userId, eventId, deck);
+            const opponent = opponentSeat != null ? this.limitedEvents.getOpponent(userId, eventId, opponentSeat) : null;
+            if (!decklist || (opponentSeat != null && !opponent)) {
+                return res.status(400).json({ success: false, message: 'That deck is not made from the cards you opened' });
+            }
+            if (!this.canUserJoinNewLobby(req.user)) {
+                return res.status(403).json({ success: false, message: 'User is already in a lobby' });
+            }
+
+            // every set is legal in the Unlimited pool, so older sets play too
+            const cardPool = CardPool.Unlimited;
+            // the deck was built here, so it has to be complete, unlike one a player means to finish in the lobby
+            return await this.processDeckValidation(decklist, false, { format: SwuGameFormat.Limited, cardPool }, res, () => {
+                this.dailyActiveUserIds.add(userId);
+                const lobby = this.createLobby(decklist.metadata.name, req.user, decklist as any, SwuGameFormat.Limited, GamesToWinMode.BestOfOne, true, cardPool);
+                if (opponent) {
+                    lobby.addLimitedBot(strategy, opponent);
+                    this.limitedEvents.markPlayed(userId, eventId, opponentSeat);
+                }
+                res.json({ success: true, decklist });
+            });
+        });
+    }
+
     // dev only endpoints
     private setupDevAppRoutes(app: express.Application) {
         app.get('/api/test-game-setups', (_, res, next) => {
@@ -3273,7 +3370,7 @@ export class GameServer {
         gamesToWinMode: GamesToWinMode,
         isPrivate: boolean,
         cardPool: CardPool = CardPool.Current
-    ) {
+    ): Lobby {
         if (!user) {
             throw new Error('User must be provided to create a lobby');
         }
@@ -3297,6 +3394,7 @@ export class GameServer {
         lobby.setLobbyOwner(user.getId());
         this.setUserLobbyMapping(user, lobby.id, UserRole.Player);
         lobby.startOwnerConnectWindow();
+        return lobby;
     }
 
     /**
