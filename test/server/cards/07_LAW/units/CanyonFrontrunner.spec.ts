@@ -34,6 +34,23 @@ describe('Canyon Frontrunner', function() {
                 expect(context.wampa.getHp()).toBe(5);
             });
 
+            it('should give -2/-0 to a unit when it attacks again and is still the only unit that has attacked this phase', function () {
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.canyonFrontrunner);
+                context.player1.clickCard(context.p2Base);
+                context.player1.clickPrompt('Choose nothing');
+
+                context.readyCard(context.canyonFrontrunner);
+                context.player2.passAction();
+
+                context.player1.clickCard(context.canyonFrontrunner);
+                context.player1.clickCard(context.p2Base);
+                expect(context.player1).toBeAbleToSelectExactly([context.wampa, context.canyonFrontrunner, context.awing]);
+                context.player1.clickCard(context.awing);
+                expect(context.awing.getPower()).toBe(0);
+            });
+
             it('should give -2/-0 to a unit if no other units have attacked (even if another unit have attacked another phase)', function () {
                 const { context } = contextRef;
 

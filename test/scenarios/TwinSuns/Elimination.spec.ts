@@ -140,6 +140,110 @@ describe('Twin Suns elimination', function () {
             });
         });
 
+        // they can't be affected any more (CR 11.3.2), but that changes nothing about what happened earlier in the phase
+        describe('what happened to an eliminated player\'s units, or what they did, still counts for the rest of the phase:', function () {
+            it('"if an enemy unit was defeated this phase" (Iden Versio, Inferno Squad Commander)', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        leader: 'iden-versio#inferno-squad-commander',
+                        groundArena: ['consular-security-force', 'atst'],
+                        base: { card: 'kestro-city', damage: 20 },
+                        hasInitiative: true,
+                    },
+                    player2: { groundArena: ['death-star-stormtrooper'], base: { card: 'kestro-city', damage: 27 } },
+                    player3: {},
+                });
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.consularSecurityForce);
+                context.player1.clickCard(context.deathStarStormtrooper);
+                context.player2.claimInitiative();
+                context.player3.clickPrompt('Claim Blast');
+                context.player1.clickCard(context.atst);
+                context.player1.clickCard(context.p2Base);
+                expect(context.player2.player.isEliminated).toBeTrue();
+
+                const damageBefore = context.p1Base.damage;
+                context.player1.clickCard(context.idenVersio);
+                context.player1.clickPrompt('Heal 1 from base if an opponent\'s unit was defeated this phase');
+                expect(context.p1Base.damage).toBe(damageBefore - 1);
+            });
+
+            it('"if an enemy unit left play this phase" (Boba Fett, Collecting the Bounty)', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        leader: { card: 'boba-fett#collecting-the-bounty', deployed: true },
+                        groundArena: ['consular-security-force'],
+                        resources: { readyCount: 0, exhaustedCount: 3 },
+                        hasInitiative: true,
+                    },
+                    player2: { groundArena: ['death-star-stormtrooper'], base: { card: 'kestro-city', damage: 27 } },
+                    player3: {},
+                });
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.consularSecurityForce);
+                context.player1.clickCard(context.deathStarStormtrooper);
+                context.player2.claimInitiative();
+                context.player3.clickPrompt('Claim Blast');
+
+                // the attack that eliminates player2 is the one that ends here
+                context.player1.clickCard(context.bobaFett);
+                context.player1.clickCard(context.p2Base);
+                expect(context.player2.player.isEliminated).toBeTrue();
+                context.player1.clickPrompt('You');
+                context.player1.chooseListOption('2');
+                expect(context.player1.readyResourceCount).toBe(2);
+            });
+
+            it('"if your base was attacked this phase" (Greef Karga, Introductions Are in Order)', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { groundArena: ['greef-karga#introductions-are-in-order', 'wampa'] },
+                    player2: { groundArena: ['battlefield-marine'], base: { card: 'kestro-city', damage: 27 }, hasInitiative: true },
+                    player3: {},
+                });
+                const { context } = contextRef;
+
+                context.player2.clickCard(context.battlefieldMarine);
+                context.player2.clickCard(context.p1Base);
+                context.player3.claimInitiative();
+                context.player1.clickCard(context.wampa);
+                context.player1.clickCard(context.p2Base);
+                expect(context.player2.player.isEliminated).toBeTrue();
+
+                context.player1.clickCard(context.greefKarga);
+                context.player1.clickPrompt('Create a Mandalorian token');
+                expect(context.player1.findCardsByName('mandalorian').length).toBe(1);
+            });
+
+            it('"if an opponent attacked your base during their previous action this phase" (Fully Armed and Operational)', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { hand: ['fully-armed-and-operational', 'swoop-racer'], groundArena: ['wampa'] },
+                    player2: { groundArena: ['battlefield-marine'], base: { card: 'kestro-city', damage: 27 }, hasInitiative: true },
+                    player3: { groundArena: ['pyke-sentinel'] },
+                });
+                const { context } = contextRef;
+
+                context.player2.clickCard(context.battlefieldMarine);
+                context.player2.clickCard(context.p1Base);
+                context.player3.claimInitiative();
+                context.player1.clickCard(context.wampa);
+                context.player1.clickCard(context.p2Base);
+                expect(context.player2.player.isEliminated).toBeTrue();
+
+                context.player1.clickCard(context.fullyArmedAndOperational);
+                expect(context.player1).toBeAbleToSelectExactly([context.swoopRacer]);
+                context.player1.clickCard(context.swoopRacer);
+                expect(context.player1).toHavePassAbilityPrompt('Ambush');
+                context.player1.clickPrompt('Pass');
+                expect(context.swoopRacer).toBeInZone('groundArena', context.player1);
+            });
+        });
+
         describe('when players are tied for the most base HP at the end of the game', function () {
             beforeEach(function () {
                 return contextRef.setupTestAsync({

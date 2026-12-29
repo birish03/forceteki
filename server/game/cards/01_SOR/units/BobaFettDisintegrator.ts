@@ -39,8 +39,8 @@ export default class BobaFettDisintegrator extends NonLeaderUnitCard {
         if (!defender.exhausted) {
             return false;
         }
-        if (this.cardsEnteredPlayThisPhaseWatcher.getCardsEnteredPlay((playedCardEntry) =>
-            playedCardEntry.playedBy === defender.owner && defender === playedCardEntry.card).length > 0) {
+        // whoever put it into play: that needn't be its owner
+        if (this.cardsEnteredPlayThisPhaseWatcher.someCardEnteredPlay((entry) => entry.card === defender)) {
             return false;
         }
         return true;

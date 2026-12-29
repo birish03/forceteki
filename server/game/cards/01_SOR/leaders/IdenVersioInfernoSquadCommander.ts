@@ -24,7 +24,7 @@ export default class IdenVersioInfernoSquadCommander extends LeaderUnitCard {
             title: 'Heal 1 from base if an opponent\'s unit was defeated this phase',
             cost: AbilityHelper.costs.exhaustSelf(),
             immediateEffect: AbilityHelper.immediateEffects.conditional({
-                condition: (context) => context.player.opponents.some((opponent) => this.cardsDefeatedThisPhaseWatcher.someDefeatedUnitControlledByPlayer(opponent)),
+                condition: (context) => this.cardsDefeatedThisPhaseWatcher.someDefeatedEnemyUnit(context.player),
                 onTrue: AbilityHelper.immediateEffects.heal((context) => {
                     return { amount: 1, target: context.player.base };
                 }),

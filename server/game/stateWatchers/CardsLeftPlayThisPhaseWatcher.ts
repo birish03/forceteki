@@ -93,6 +93,11 @@ export class CardsLeftPlayThisPhaseWatcher extends StateWatcher<CardLeftPlayEntr
         return player.team.some((teamPlayer) => this.someUnitLeftPlay({ controller: teamPlayer }));
     }
 
+    /** "If an enemy unit left play this phase": counts for the rest of the phase, even if its controller has been eliminated since */
+    public someEnemyUnitLeftPlay(player: Player): boolean {
+        return this.someUnitLeftPlay({ filter: (entry) => player.isOpponentOf(entry.controlledBy) });
+    }
+
     /** "If a friendly leader unit left play this phase": see {@link someFriendlyUnitLeftPlay} */
     public someFriendlyLeaderUnitLeftPlay(player: Player): boolean {
         return player.team.some((teamPlayer) => this.someLeaderUnitLeftPlay({ controller: teamPlayer }));

@@ -55,20 +55,22 @@ export class CardsDefeatedThisPhaseWatcher extends StateWatcher<DefeatedCardEntr
         }));
     }
 
-    /** Get the list of the units that were defeated this phase */
+    /** Check if some unit matching the filter was defeated this phase */
     public someUnitDefeatedThisPhase(filter: (entry: UnwrapRef<DefeatedCardEntry>) => boolean): boolean {
+        return this.getDefeatedUnits(filter).length > 0;
+    }
+
+    /** Get the list of all units that were defeated this phase, whoever controlled them (upgrades are left out) */
+    public getDefeatedUnits(filter: (entry: UnwrapRef<DefeatedCardEntry>) => boolean = () => true): InPlayUnit[] {
         return this.getCurrentValue()
             .filter((entry) => EnumHelpers.isUnit(entry.lastKnownInformation.type))
             .filter(filter)
-            .length > 0;
+            .map((entry) => ({ unit: entry.card as IUnitCard, inPlayId: entry.inPlayId }));
     }
 
     /** Get the list of the specified player's units that were defeated */
     public getDefeatedUnitsControlledByPlayer(controller: Player): InPlayUnit[] {
-        return this.getCurrentValue()
-            .filter((entry) => EnumHelpers.isUnit(entry.lastKnownInformation.type))
-            .filter((entry) => entry.controlledBy === controller)
-            .map((entry) => ({ unit: entry.card as IUnitCard, inPlayId: entry.inPlayId }));
+        return this.getDefeatedUnits((entry) => entry.controlledBy === controller);
     }
 
     /** Check if a specific copy of a unit was defeated this phase */
@@ -82,11 +84,7 @@ export class CardsDefeatedThisPhaseWatcher extends StateWatcher<DefeatedCardEntr
 
     /** Check if there is some units controlled by player that was defeated this phase */
     public someDefeatedUnitControlledByPlayer(controller: Player): boolean {
-        return this.getCurrentValue()
-            .filter((entry) =>
-                EnumHelpers.isUnit(entry.lastKnownInformation.type) &&
-                entry.controlledBy === controller
-            ).length > 0;
+        return this.getDefeatedUnitsControlledByPlayer(controller).length > 0;
     }
 
     /** Check if there is some units controlled by player that was defeated this phase */
@@ -115,6 +113,16 @@ export class CardsDefeatedThisPhaseWatcher extends StateWatcher<DefeatedCardEntr
     /** The friendly units defeated this phase: see {@link someDefeatedFriendlyUnit} */
     public getDefeatedFriendlyUnits(player: Player): InPlayUnit[] {
         return player.team.flatMap((teamPlayer) => this.getDefeatedUnitsControlledByPlayer(teamPlayer));
+    }
+
+    /** "If an enemy unit was defeated this phase": counts for the rest of the phase, even if its controller has been eliminated since */
+    public someDefeatedEnemyUnit(player: Player): boolean {
+        return this.getDefeatedEnemyUnits(player).length > 0;
+    }
+
+    /** The enemy units defeated this phase: see {@link someDefeatedEnemyUnit} */
+    public getDefeatedEnemyUnits(player: Player): InPlayUnit[] {
+        return this.getDefeatedUnits((entry) => player.isOpponentOf(entry.controlledBy));
     }
 
     /** "If a friendly unit was defeated while attacking this phase": see {@link someDefeatedFriendlyUnit} */

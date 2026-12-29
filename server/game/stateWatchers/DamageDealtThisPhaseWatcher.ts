@@ -65,12 +65,6 @@ export class DamageDealtThisPhaseWatcher extends StateWatcher<DamageDealtEntry> 
         return this.getDamageDealtByPlayer(player, filter).length > 0;
     }
 
-    public wasUnitDamagedThisPhase(card: IUnitCard): boolean {
-        return this.getCurrentValue().some(
-            (entry) => entry.targets.some((target) => target === card)
-        );
-    }
-
     public unitHasDealtDamage(card: Card, filter: (entry: UnwrapRef<DamageDealtEntry>) => boolean = () => true): boolean {
         return this.getCurrentValue()
             .filter((entry) =>

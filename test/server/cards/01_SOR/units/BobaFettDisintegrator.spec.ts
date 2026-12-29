@@ -115,6 +115,37 @@ describe('Boba Fett, Disintegrator', function() {
             });
         });
 
+        describe('Boba Fett, Disintegrator\'s ability, when attacking a unit that someone other than its owner put into play this round', function () {
+            it('should not deal 3 damage to it', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        groundArena: ['boba-fett#disintegrator'],
+                    },
+                    player2: {
+                        hand: ['dryden-vos#offering-no-escape'],
+                        groundArena: [{ card: 'wampa', capturedUnits: ['consular-security-force'] }],
+                        hasInitiative: true,
+                    }
+                });
+
+                const { context } = contextRef;
+
+                // player2 plays player1's captured unit under their own control
+                context.player2.clickCard(context.drydenVos);
+                context.player2.clickPrompt('Shielded');
+                context.player2.clickCard(context.consularSecurityForce);
+                expect(context.consularSecurityForce).toBeInZone('groundArena', context.player2);
+                expect(context.consularSecurityForce.exhausted).toBeTrue();
+
+                context.player1.clickCard(context.bobaFett);
+                context.player1.clickCard(context.consularSecurityForce);
+
+                expect(context.consularSecurityForce.damage).toBe(3);
+                expect(context.player2).toBeActivePlayer();
+            });
+        });
+
         describe('Boba Fett, Disintegrator\'s ability, when attacking a unit rescued from being captured', function () {
             it('should not deal 3 damage to an exhausted unit that was captured in a previous round and rescued this round', async function () {
                 await contextRef.setupTestAsync({

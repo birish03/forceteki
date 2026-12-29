@@ -6,6 +6,7 @@ import type { Card } from '../core/card/Card';
 import type { IUnitCard } from '../core/card/propertyMixins/UnitProperties';
 import type { IAttackableCard } from '../core/card/CardInterfaces';
 import type { Game } from '../core/Game';
+import type { Attack } from '../core/attack/Attack';
 import type { UnwrapRef } from '../core/GameObjectBase';
 import type { ICardAttributes } from '../Interfaces';
 
@@ -70,6 +71,24 @@ export class AttacksThisPhaseWatcher extends StateWatcher<AttackEntry> {
             .filter((entry) => entry.attacker.isInPlay() && entry.attacker.inPlayId === entry.attackerInPlayId)
             .filter(filter)
             .map((entry) => entry.attacker);
+    }
+
+    /**
+     * "If no other units have attacked this phase": whether the attacker in the given attack is the only unit that did.
+     * Its own earlier attacks this phase don't count, but those of an earlier copy of the card (it left play since) do.
+     */
+    public noOtherUnitAttacked(attack: Attack): boolean {
+        return this.getAttackers((entry) =>
+            entry.attacker !== attack.attacker ||
+            entry.attackerInPlayId !== attack.attackerInPlayId
+        ).length === 0;
+    }
+
+    /** "If an enemy unit attacked your base this phase": also one whose controller has been eliminated since */
+    public someEnemyUnitAttackedBaseOf(player: Player): boolean {
+        return this.getAttackers((entry) =>
+            player.isOpponentOf(entry.attackingPlayer) && entry.targets.includes(player.base)
+        ).length > 0;
     }
 
     public someUnitAttackedControlledByPlayer({ controller, filter }: {

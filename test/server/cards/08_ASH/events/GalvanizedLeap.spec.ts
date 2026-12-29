@@ -224,6 +224,39 @@ describe('Glavanized Leap', function() {
             expect(context.player2).toBeActivePlayer();
         });
 
+        it('Galvanized Leap\'s ability should not ready a unit whose earlier copy was the one damaged this phase', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['unnatural-life', 'galvanized-leap'],
+                    groundArena: ['battlefield-marine'],
+                },
+                player2: {
+                    groundArena: [{ card: 'wampa', exhausted: true }],
+                }
+            });
+
+            const { context } = contextRef;
+
+            // the marine is damaged and defeated, and then played again
+            context.player1.clickCard(context.battlefieldMarine);
+            context.player1.clickCard(context.wampa);
+            expect(context.battlefieldMarine).toBeInZone('discard', context.player1);
+            context.player2.passAction();
+            context.player1.clickCard(context.unnaturalLife);
+            context.player1.clickCard(context.battlefieldMarine);
+            context.player2.passAction();
+            context.player1.clickCard(context.battlefieldMarine);
+            context.player1.clickCard(context.p2Base);
+            context.player2.passAction();
+
+            context.player1.clickCard(context.galvanizedLeap);
+            expect(context.player1).toBeAbleToSelectExactly([context.wampa]);
+            context.player1.clickCard(context.wampa);
+            expect(context.wampa.exhausted).toBeFalse();
+            expect(context.battlefieldMarine.exhausted).toBeTrue();
+        });
+
         it('Galvanized Leap\'s ability should ready an attacker that took combat damage from two defenders simultaneously', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',

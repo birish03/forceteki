@@ -46,7 +46,7 @@ export default class BobaFettCollectingTheBounty extends LeaderUnitCard {
             title: 'Ready up to 2 resources',
             attackerMustSurvive: true,
             immediateEffect: AbilityHelper.immediateEffects.conditional({
-                condition: (context) => context.player.opponents.some((opponent) => this.cardsLeftPlayThisPhaseWatcher.someUnitLeftPlay({ controller: opponent })),
+                condition: (context) => this.cardsLeftPlayThisPhaseWatcher.someEnemyUnitLeftPlay(context.player),
                 onTrue: AbilityHelper.immediateEffects.selectPlayer({
                     activePromptTitle: 'Choose a player to ready resources',
                     immediateEffect: AbilityHelper.immediateEffects.chooseNumber({

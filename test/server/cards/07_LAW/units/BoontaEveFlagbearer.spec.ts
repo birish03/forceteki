@@ -63,6 +63,27 @@ describe('Boonta Eve Flagbearer', function() {
                 expect(context.player2).toBeActivePlayer();
                 expect(context.p1Base.damage).toBe(7);
             });
+
+            it('should heal 2 damage each time while the only unit that has attacked this phase attacks again', function () {
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.wampa);
+                context.player1.clickCard(context.p2Base);
+                expect(context.p1Base.damage).toBe(3);
+
+                context.readyCard(context.wampa);
+                context.player2.passAction();
+
+                context.player1.clickCard(context.wampa);
+                context.player1.clickCard(context.p2Base);
+                expect(context.p1Base.damage).toBe(1);
+                context.player2.passAction();
+
+                // Wampa is another unit that has attacked
+                context.player1.clickCard(context.boontaEveFlagbearer);
+                context.player1.clickCard(context.p2Base);
+                expect(context.p1Base.damage).toBe(1);
+            });
         });
     });
 });

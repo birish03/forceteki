@@ -34,7 +34,7 @@ export default class AnakinSkywalkerPrescientPodracer extends NonLeaderUnitCard 
             immediateEffect: AbilityHelper.immediateEffects.conditional({
                 condition: (context) =>
                     AttackHelpers.attackerSurvived(context.event.attack, this.cardsDefeatedThisPhaseWatcher) &&
-                    this.noOtherUnitsHaveAttackedThisPhase(context.event),
+                    this.attacksThisPhaseWatcher.noOtherUnitAttacked(context.event.attack),
                 onTrue: AbilityHelper.immediateEffects.returnToHand((context) => ({
                     target: context.event.attack.attacker
                 })),
@@ -47,13 +47,6 @@ export default class AnakinSkywalkerPrescientPodracer extends NonLeaderUnitCard 
                 })
             })
         });
-    }
-
-    private noOtherUnitsHaveAttackedThisPhase(event): boolean {
-        return this.attacksThisPhaseWatcher.getAttackers((attackEvent) =>
-            attackEvent.attacker !== event.attack.attacker ||
-            attackEvent.attackerInPlayId !== event.attack.attackerInPlayId
-        ).length === 0;
     }
 
     private buildContextTitle(context): string {

@@ -22,10 +22,6 @@ export default class AFineAddition extends EventCard {
         this.cardsDefeatedWatcher = AbilityHelper.stateWatchers.cardsDefeatedThisPhase();
     }
 
-    protected wasEnemyUnitDefeatedThisPhaseForPlayer(player: Player): boolean {
-        return this.cardsDefeatedWatcher.someDefeatedUnitControlledByPlayer(player);
-    }
-
     protected checkZoneAndOwnershipOfCard(card: Card, controllingPlayer: Player): boolean {
         // Any discard pile is valid, but only the players own hand is valid
         return card.zoneName === ZoneName.Discard || (card.zoneName === ZoneName.Hand && card.controller === controllingPlayer);
@@ -36,7 +32,7 @@ export default class AFineAddition extends EventCard {
             title: 'If an enemy unit was defeated this phase, play an upgrade from your hand or from any player\'s discard pile, ignoring its aspect penalty.',
             targetResolver: {
                 zoneFilter: [ZoneName.Discard, ZoneName.Hand],
-                cardCondition: (card, context) => context.player.opponents.some((opponent) => this.wasEnemyUnitDefeatedThisPhaseForPlayer(opponent)) && this.checkZoneAndOwnershipOfCard(card, context.player),
+                cardCondition: (card, context) => this.cardsDefeatedWatcher.someDefeatedEnemyUnit(context.player) && this.checkZoneAndOwnershipOfCard(card, context.player),
                 immediateEffect: AbilityHelper.immediateEffects.conditional({
                     condition: (context) => context.target.zoneName === ZoneName.Discard,
                     onTrue: AbilityHelper.immediateEffects.playCardFromOutOfPlay({

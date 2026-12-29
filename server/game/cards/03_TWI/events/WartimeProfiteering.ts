@@ -22,7 +22,7 @@ export default class WartimeProfiteering extends EventCard {
         registrar.setEventAbility({
             title: 'Look at cards from the top of your deck equal to the number of units that were defeated this phase. Draw 1 and put the others on the bottom of your deck in a random order',
             immediateEffect: AbilityHelper.immediateEffects.deckSearch({
-                searchCount: () => this.cardsDefeatedThisPhaseWatcher.getCurrentValue().length,
+                searchCount: () => this.cardsDefeatedThisPhaseWatcher.getDefeatedUnits().length,
                 selectedCardsImmediateEffect: AbilityHelper.immediateEffects.drawSpecificCard()
             })
         });

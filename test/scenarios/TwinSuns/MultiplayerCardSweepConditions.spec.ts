@@ -218,6 +218,39 @@ describe('Twin Suns card sweep: conditions and each opponent', function () {
             expect(context.player1.handSize).toBe(1);
         });
 
+        it('Cassian Andor (Dedicated to the Rebellion) needs 3 damage to one enemy base, not 3 across enemy bases', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { leader: 'cassian-andor#dedicated-to-the-rebellion', hand: ['daring-raid', 'daring-raid', 'daring-raid'], hasInitiative: true },
+                player2: {},
+                player3: {},
+            });
+            const { context } = contextRef;
+            const [firstRaid, secondRaid, thirdRaid] = context.player1.findCardsByName('daring-raid');
+
+            context.player1.clickCard(firstRaid);
+            context.player1.clickCard(context.p2Base);
+            context.player2.claimInitiative();
+            context.player3.clickPrompt('Claim Blast');
+            context.player1.clickCard(secondRaid);
+            context.player1.clickCard(context.p3Base);
+
+            // 2 damage to each of two enemy bases
+            context.player1.clickCard(context.cassianAndor);
+            context.player1.clickPrompt('(No effect) If you\'ve dealt 3 or more damage to an enemy base this phase, draw a card.');
+            context.player1.clickPrompt('Use it anyway');
+            expect(context.player1.handSize).toBe(1);
+
+            // 4 damage to player2's base
+            context.readyCard(context.cassianAndor);
+            context.player1.clickCard(thirdRaid);
+            context.player1.clickCard(context.p2Base);
+            expect(context.player1.handSize).toBe(0);
+            context.player1.clickCard(context.cassianAndor);
+            context.player1.clickPrompt('If you\'ve dealt 3 or more damage to an enemy base this phase, draw a card.');
+            expect(context.player1.handSize).toBe(1);
+        });
+
         it('Elzar Mann shows the event an opponent found to everyone else', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',
