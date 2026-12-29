@@ -18,21 +18,32 @@ export default class Condemn extends UpgradeCard {
     ) {
         const aspects = [Aspect.Vigilance, Aspect.Villainy];
 
-        registrar.addGainOnAttackAbilityTargetingAttached({
-            title: `The defending player discloses ${TextHelper.aspectList(aspects)} to give this unit -6/-0 for this attack`,
-            gainCondition: (context) => context.source.parentUnit?.isAttacking(),
-            immediateEffect: AbilityHelper.immediateEffects.disclose((context) => ({
-                activePromptTitle: `Disclose ${TextHelper.aspectList(aspects)} to give ${context.source.title} -6/-0 for this attack`,
-                aspects: aspects,
-                target: context.event.attack.getDefendingPlayer()
-            })),
-            ifYouDo: {
-                title: 'This unit gets -6/-0 for this attack',
-                immediateEffect: AbilityHelper.immediateEffects.forThisAttackCardEffect({
-                    effect: AbilityHelper.ongoingEffects.modifyStats({ power: -6, hp: 0 })
-                })
-            }
-        });
+        // an attack on units of two different opponents has two defending players, who may each disclose, in the order that
+        // the attacking player chooses (rulings R60 and R64)
+        for (const [defenderIndex, discloser] of ['The defending player', 'The other defending player'].entries()) {
+            const buildTitle = (name: string) => `${name} discloses ${TextHelper.aspectList(aspects)} to give this unit -6/-0 for this attack`;
+
+            registrar.addGainOnAttackAbilityTargetingAttached({
+                title: buildTitle(discloser),
+                contextTitle: (context) => {
+                    const defendingPlayers = context.event.attack.getDefendingPlayers();
+                    return buildTitle(defendingPlayers.length > 1 ? defendingPlayers[defenderIndex].name : discloser);
+                },
+                gainCondition: (context) => context.source.parentUnit?.isAttacking() &&
+                  context.source.parentUnit.activeAttack.getDefendingPlayers().length > defenderIndex,
+                immediateEffect: AbilityHelper.immediateEffects.disclose((context) => ({
+                    activePromptTitle: `Disclose ${TextHelper.aspectList(aspects)} to give ${context.source.title} -6/-0 for this attack`,
+                    aspects: aspects,
+                    target: context.event.attack.getDefendingPlayers()[defenderIndex]
+                })),
+                ifYouDo: {
+                    title: 'This unit gets -6/-0 for this attack',
+                    immediateEffect: AbilityHelper.immediateEffects.forThisAttackCardEffect({
+                        effect: AbilityHelper.ongoingEffects.modifyStats({ power: -6, hp: 0 })
+                    })
+                }
+            });
+        }
 
         registrar.addConstantAbilityTargetingAttached({
             title: 'While this unit is attacking, it loses all other abilities',

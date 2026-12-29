@@ -129,5 +129,29 @@ describe('Wipe Them Out', function() {
                 expect(context.player2).toBeActivePlayer();
             });
         });
+
+        it('Wipe Them Out\'s triggered ability will not trigger if the unit is defeated by an on-attack ability, even with another enemy unit in the arena', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['wipe-them-out'],
+                    groundArena: [{ card: 'frontier-atrt', upgrades: ['hardpoint-heavy-blaster'] }]
+                },
+                player2: {
+                    groundArena: ['jawa-scavenger', 'wampa']
+                },
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.wipeThemOut);
+            context.player1.clickCard(context.frontierAtrt);
+            context.player1.clickCard(context.jawaScavenger);
+            context.player1.clickCard(context.jawaScavenger);
+
+            expect(context.jawaScavenger).toBeInZone('discard');
+            expect(context.wampa.damage).toBe(0);
+            expect(context.player2).toBeActivePlayer();
+        });
     });
 });

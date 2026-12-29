@@ -31,7 +31,8 @@ export default class MaulMasterOfTheShadowCollective extends NonLeaderUnitCard {
                     cardTypeFilter: WildcardCardType.NonLeaderUnit,
                     controller: RelativePlayer.Opponent,
                     // "that player": the one whose base was damaged
-                    cardCondition: (card, context) => card.controller === context.event.attack.getDefendingPlayer(),
+                    cardCondition: (card, context) =>
+                        this.damageDealtThisPhaseWatcher.getPlayersDealtCombatDamageToBaseThisAttack(context.source, context).includes(card.controller),
                     optional: true,
                     immediateEffect: AbilityHelper.immediateEffects.sequential([
                         AbilityHelper.immediateEffects.takeControlOfUnit((context) => ({

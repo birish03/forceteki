@@ -756,5 +756,129 @@ describe('Darth Maul, Revenge At Last', function() {
             expect(context.wampa).toBeInZone('discard');
             expect(context.p2Base.damage).toBe(0);
         });
+
+        it('should give both defenders -2/-2 with a Jedi Lightsaber', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    groundArena: [{ card: 'darth-maul#revenge-at-last', upgrades: ['jedi-lightsaber'] }],
+                },
+                player2: {
+                    groundArena: ['consular-security-force', 'wampa']
+                }
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.darthMaul);
+            context.player1.clickCard(context.consularSecurityForce);
+            context.player1.clickCard(context.wampa);
+            context.player1.clickDone();
+
+            // 3 - 2 power and 4 - 2 power
+            expect(context.darthMaul.damage).toBe(3);
+            expect(context.consularSecurityForce).toBeInZone('discard');
+            expect(context.wampa).toBeInZone('discard');
+            expect(context.player2).toBeActivePlayer();
+        });
+
+        describe('with another unit\'s abilities for the attack (Improvised Identity)', function () {
+            const attackWithAbilitiesOf = async (unit, defenders) => {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        groundArena: [{ card: 'darth-maul#revenge-at-last', upgrades: ['improvised-identity'] }],
+                        deck: [unit, 'repair', 'repair', 'repair'],
+                        discard: ['confiscate', 'wampa'],
+                    },
+                    player2: {
+                        groundArena: defenders
+                    }
+                });
+
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.darthMaul);
+                context.player1.clickPrompt('Search the top 3 cards of your deck for a ground unit and discard it. Then, you may attack with this unit. For this attack, this unit gains the discarded unit\'s abilities.');
+                context.player1.clickCardInDisplayCardPrompt(context.player1.deck[0]);
+                context.player1.clickCard(context.nalaSe);
+                context.player1.clickCard(context.consularSecurityForce);
+                context.player1.clickDone();
+
+                return context;
+            };
+
+            it('should exhaust and damage both defenders (Bossk)', async function () {
+                const context = await attackWithAbilitiesOf('bossk#hunt-by-instinct', ['nala-se#silent-survivor', 'consular-security-force']);
+
+                expect(context.nalaSe.exhausted).toBeTrue();
+                expect(context.nalaSe.damage).toBe(6);
+                expect(context.consularSecurityForce.exhausted).toBeTrue();
+                expect(context.consularSecurityForce.damage).toBe(6);
+                expect(context.darthMaul.damage).toBe(4);
+                expect(context.player2).toBeActivePlayer();
+            });
+
+            it('should damage both defenders for each different cost in the discard pile (Fennec Shand)', async function () {
+                const context = await attackWithAbilitiesOf('fennec-shand#loyal-sharpshooter', ['nala-se#silent-survivor', 'consular-security-force']);
+
+                // Confiscate, Wampa and Fennec Shand have 3 different costs
+                expect(context.nalaSe).toBeInZone('discard');
+                expect(context.consularSecurityForce).toBeInZone('discard');
+                expect(context.player2).toBeActivePlayer();
+            });
+
+            it('should defeat each of the defenders it damages (Rukh)', async function () {
+                const context = await attackWithAbilitiesOf('rukh#thrawns-assassin', ['nala-se#silent-survivor', { card: 'consular-security-force', upgrades: ['shield'] }]);
+
+                expect(context.nalaSe).toBeInZone('discard');
+                expect(context.consularSecurityForce).toBeInZone('groundArena');
+                expect(context.player2).toBeActivePlayer();
+            });
+
+            it('should deal the 3 damage only to the defender that is exhausted (Boba Fett)', async function () {
+                const context = await attackWithAbilitiesOf('boba-fett#disintegrator', [{ card: 'nala-se#silent-survivor', exhausted: true }, 'consular-security-force']);
+
+                expect(context.nalaSe).toBeInZone('discard');
+                expect(context.consularSecurityForce.damage).toBe(5);
+                expect(context.player2).toBeActivePlayer();
+            });
+
+            it('should give -4/-0 only to the defender that has a Bounty (Chain Code Collector)', async function () {
+                const context = await attackWithAbilitiesOf('chain-code-collector', ['nala-se#silent-survivor', { card: 'consular-security-force', upgrades: ['guild-target'] }]);
+
+                expect(context.darthMaul.damage).toBe(1);
+                expect(context.player2).toBeActivePlayer();
+            });
+
+            it('should let both defenders deal their damage first (The Stranger)', async function () {
+                const context = await attackWithAbilitiesOf('the-stranger#no-survivors', ['nala-se#silent-survivor', { card: 'consular-security-force', upgrades: ['academy-training', 'academy-training', 'experience'] }]);
+                context.player1.clickPrompt('Defender deals damage first');
+
+                // 1 + 8 damage defeats Darth Maul (9 HP) before he deals any
+                expect(context.darthMaul).toBeInZone('discard');
+                expect(context.nalaSe.damage).toBe(0);
+                expect(context.consularSecurityForce.damage).toBe(0);
+                expect(context.player2).toBeActivePlayer();
+            });
+
+            it('should be stronger if one of the defenders is damaged (First Legion Snowtrooper)', async function () {
+                const context = await attackWithAbilitiesOf('first-legion-snowtrooper', [{ card: 'nala-se#silent-survivor', damage: 1 }, 'consular-security-force']);
+
+                // 7 power and Overwhelm
+                expect(context.nalaSe).toBeInZone('discard');
+                expect(context.consularSecurityForce).toBeInZone('discard');
+                expect(context.p2Base.damage).toBe(1);
+                expect(context.player2).toBeActivePlayer();
+            });
+
+            it('should not make the opponent\'s units cost more if no base was damaged (Moff Gideon)', async function () {
+                const context = await attackWithAbilitiesOf('moff-gideon#i-know-everything', ['nala-se#silent-survivor', 'consular-security-force']);
+
+                expect(context.nalaSe.damage).toBe(5);
+                expect(context.consularSecurityForce.damage).toBe(5);
+                expect(context.player2).toBeActivePlayer();
+            });
+        });
     });
 });

@@ -66,6 +66,10 @@ export class DamageDealtThisPhaseWatcher extends StateWatcher<DamageDealtEntry> 
     }
 
     public unitHasDealtDamage(card: Card, filter: (entry: UnwrapRef<DamageDealtEntry>) => boolean = () => true): boolean {
+        return this.getDamageDealtByUnit(card, filter).length > 0;
+    }
+
+    private getDamageDealtByUnit(card: Card, filter: (entry: UnwrapRef<DamageDealtEntry>) => boolean): UnwrapRef<IDamageDealtThisPhase> {
         return this.getCurrentValue()
             .filter((entry) =>
                 card.canBeInPlay() &&
@@ -75,31 +79,34 @@ export class DamageDealtThisPhaseWatcher extends StateWatcher<DamageDealtEntry> 
                     entry.damageSourceInPlayIds[i] === this.getCardId(card)
                 ) &&
                 filter(entry)
-            ).length > 0;
+            );
     }
 
     public unitHasDealtCombatDamageToBaseThisAttack(card: Card, context: TriggeredAbilityContext): boolean {
-        return this.unitHasDealtDamage(
+        return this.getCombatDamageToBasesThisAttack(card, context).length > 0;
+    }
+
+    /** The players whose base the unit dealt combat damage to in this attack: more than one only if it attacked units of different opponents */
+    public getPlayersDealtCombatDamageToBaseThisAttack(card: Card, context: TriggeredAbilityContext): Player[] {
+        return [...new Set(this.getCombatDamageToBasesThisAttack(card, context).map((entry) => entry.targetController))];
+    }
+
+    /** The combat damage the unit dealt to a base in this attack; if it damaged two bases, to the one it dealt the most to */
+    public getDamageDealtToBaseByUnitThisAttack(card: Card, context: TriggeredAbilityContext): number {
+        const damage = this.getCombatDamageToBasesThisAttack(card, context);
+        const amounts = this.getPlayersDealtCombatDamageToBaseThisAttack(card, context).map((player) =>
+            damage.filter((entry) => entry.targetController === player).reduce((total, entry) => total + entry.amount, 0)
+        );
+        return Math.max(0, ...amounts);
+    }
+
+    private getCombatDamageToBasesThisAttack(card: Card, context: TriggeredAbilityContext): UnwrapRef<IDamageDealtThisPhase> {
+        return this.getDamageDealtByUnit(
             card,
             (entry) =>
                 entry.activeAttackId === context.event.attack.id &&
                 ((entry.damageType === DamageType.Combat && entry.targets.some((target) => target.isBase())) || entry.damageType === DamageType.Overwhelm)
         );
-    }
-
-    public getDamageDealtToBaseByUnitThisAttack(card: Card, context: TriggeredAbilityContext): number {
-        return this.getCurrentValue()
-            .filter((entry) =>
-                card.canBeInPlay() &&
-                entry.damageSourceCards.some((sourceCard, i) =>
-                    EnumHelpers.isUnit(entry.damageSourceCardTypes[i]) &&
-                    (sourceCard as unknown as Card) === card &&
-                    entry.damageSourceInPlayIds[i] === this.getCardId(card)
-                ) &&
-                entry.activeAttackId === context.event.attack.id &&
-                ((entry.damageType === DamageType.Combat && entry.targets.some((target) => target.isBase())) || entry.damageType === DamageType.Overwhelm)
-            )
-            .reduce((total, entry) => total + entry.amount, 0);
     }
 
     public getNonLeaderUnitsDealtCombatDamageByUnitThisAttack(card: IUnitCard, context: TriggeredAbilityContext): Card[] {

@@ -19,7 +19,7 @@ export default class Masterstroke extends EventCard {
                     attackerLastingEffects: (context, attack) => {
                         const arena = attack.attacker.zoneName;
                         const total = EnumHelpers.isArena(arena)
-                            ? attack.getDefendingPlayer().getArenaUnits({ arena }).length
+                            ? attack.getDefendingPlayers().reduce((sum, player) => sum + player.getArenaUnits({ arena }).length, 0)
                             : 0;
 
                         return {

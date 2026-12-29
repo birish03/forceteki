@@ -5,6 +5,7 @@ import type { TriggeredAbilityContext } from '../../../core/ability/TriggeredAbi
 import { Contract } from '../../../core/utils/Contract';
 import { AbilityType, DamageType, RelativePlayer, WildcardCardType, WildcardZoneName } from '../../../core/Constants';
 import { DefeatCardSystem } from '../../../gameSystems/DefeatCardSystem';
+import { DefeatSourceType } from '../../../IDamageOrDefeatSource';
 
 export default class WipeThemOut extends EventCard {
     protected override getImplementationId() {
@@ -26,7 +27,8 @@ export default class WipeThemOut extends EventCard {
                         optional: true,
                         when: {
                             onCardDefeated: (event, context) =>
-                                event.isDefeatedByAttacker && DefeatCardSystem.defeatSourceCard(event) === context.source
+                                event.isDefeatedByAttacker && DefeatCardSystem.defeatSourceCard(event) === context.source &&
+                                event.defeatSource.type === DefeatSourceType.Attack // a unit defeated by the attacker's ability leaves no excess combat damage
                         },
                         targetResolver: {
                             cardTypeFilter: WildcardCardType.Unit,

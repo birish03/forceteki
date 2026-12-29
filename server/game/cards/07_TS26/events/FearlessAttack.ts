@@ -16,7 +16,7 @@ export default class FearlessAttack extends EventCard {
             initiateAttack: {
                 attackerLastingEffects: (context, attack) => ({
                     effect: abilityHelper.ongoingEffects.modifyStats({
-                        power: attack.getDefendingPlayer().getArenaUnits().length,
+                        power: attack.getDefendingPlayers().reduce((total, player) => total + player.getArenaUnits().length, 0),
                         hp: 0,
                     })
                 })

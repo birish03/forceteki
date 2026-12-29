@@ -3,6 +3,7 @@ import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityR
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
 import { DamageType, ZoneName, RelativePlayer, WildcardCardType } from '../../../core/Constants';
 import { DefeatCardSystem } from '../../../gameSystems/DefeatCardSystem';
+import { DefeatSourceType } from '../../../IDamageOrDefeatSource';
 
 export default class BlizzardAssaultAtat extends NonLeaderUnitCard {
     protected override getImplementationId() {
@@ -18,7 +19,8 @@ export default class BlizzardAssaultAtat extends NonLeaderUnitCard {
             optional: true,
             when: {
                 onCardDefeated: (event, context) =>
-                    event.isDefeatedByAttacker && DefeatCardSystem.defeatSourceCard(event) === context.source
+                    event.isDefeatedByAttacker && DefeatCardSystem.defeatSourceCard(event) === context.source &&
+                    event.defeatSource.type === DefeatSourceType.Attack // a unit defeated by the attacker's ability leaves no excess combat damage
             },
             targetResolver: {
                 cardTypeFilter: WildcardCardType.Unit,

@@ -1,5 +1,7 @@
 import type { IAbilityHelper } from '../../../AbilityHelper';
+import type { AbilityContext } from '../../../core/ability/AbilityContext';
 import type { IUpgradeAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
+import type { IUnitCard } from '../../../core/card/propertyMixins/UnitProperties';
 import { UpgradeCard } from '../../../core/card/UpgradeCard';
 import { TargetMode } from '../../../core/Constants';
 
@@ -17,21 +19,26 @@ export default class StolenStarpathUnit extends UpgradeCard {
             targetResolver: {
                 mode: TargetMode.DropdownList,
                 options: this.game.playableCardTitles,
-                condition: (context) => context.source.activeAttack.getDefendingPlayer().hand.length > 0   // skip ability if opponent has no cards in hand
+                condition: (context) => this.defendingPlayersHands(context).length > 0   // skip ability if opponent has no cards in hand
             },
             then: (thenContext) => ({
                 title: 'An opponent reveals their hand. Create a Spy token for each card in their hand with that name',
-                thenCondition: (context) => context.source.activeAttack.getDefendingPlayer().hand.length > 0,   // skip ability if opponent has no cards in hand
+                thenCondition: (context) => this.defendingPlayersHands(context).length > 0,   // skip ability if opponent has no cards in hand
                 immediateEffect: abilityHelper.immediateEffects.sequential([
                     abilityHelper.immediateEffects.reveal((context) => ({
-                        target: context.source.activeAttack.getDefendingPlayer().hand,
+                        target: this.defendingPlayersHands(context),
                         useDisplayPrompt: true
                     })),
                     abilityHelper.immediateEffects.createSpy((context) => ({
-                        amount: context.source.activeAttack.getDefendingPlayer().hand.filter((x) => x.title === thenContext.select).length,
+                        amount: this.defendingPlayersHands(context).filter((x) => x.title === thenContext.select).length,
                     }))
                 ])
             })
         });
+    }
+
+    /** The cards in the defending player's hand, or in both if two opponents' units are attacked (ruling R60) */
+    private defendingPlayersHands(context: AbilityContext<IUnitCard>) {
+        return context.source.activeAttack.getDefendingPlayers().flatMap((player) => player.hand);
     }
 }

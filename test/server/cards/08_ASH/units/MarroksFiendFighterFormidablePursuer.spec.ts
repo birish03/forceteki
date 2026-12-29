@@ -112,5 +112,32 @@ describe('Marrok\'s Fiend Fighter, Formidable Pursuer', function() {
                 expect(context.player2).toBeActivePlayer();
             });
         });
+
+        it('Marrok\'s Fiend Fighter\'s Support should give +2/+0 to a unit that attacks two units if one of them is damaged', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['marroks-fiend-fighter#formidable-pursuer'],
+                    groundArena: ['darth-maul#revenge-at-last'],
+                },
+                player2: {
+                    groundArena: ['consular-security-force', { card: 'wampa', damage: 1 }],
+                },
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.marroksFiendFighter);
+            context.player1.clickCard(context.darthMaul);
+            context.player1.clickCard(context.consularSecurityForce);
+            context.player1.clickCard(context.wampa);
+            context.player1.clickDone();
+
+            // 7 power with Overwhelm, against 7 and 4 remaining HP
+            expect(context.consularSecurityForce).toBeInZone('discard', context.player2);
+            expect(context.wampa).toBeInZone('discard', context.player2);
+            expect(context.p2Base.damage).toBe(3);
+            expect(context.player2).toBeActivePlayer();
+        });
     });
 });

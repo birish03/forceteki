@@ -22,7 +22,7 @@ export default class Ruthlessness extends UpgradeCard {
                 amount: 2,
                 // a unit defeated by combat damage records the attack, which outlasts an attacker defeated with it;
                 // one defeated by the attacker's ability is defeated while the attack is still going
-                target: (context.event.defeatSource.attack ?? context.source.activeAttack).getDefendingPlayer().base
+                target: (context.event.defeatSource.attack ?? context.source.activeAttack).getDefendingPlayers().map((player) => player.base)
             }))
         });
     }

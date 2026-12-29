@@ -19,9 +19,9 @@ export default class RukhThrawnsAssassin extends NonLeaderUnitCard {
                     event.type === DamageType.Combat &&
                     event.damageSource.attack.attacker === context.source &&
                     event.damageSource.damageDealtBy.includes(context.source) &&
-                    event.damageSource.attack.getSingleTarget().isNonLeaderUnit()
+                    event.card.isNonLeaderUnit()
             },
-            immediateEffect: AbilityHelper.immediateEffects.defeat((context) => ({ target: context.event.damageSource.attack.getSingleTarget() })),
+            immediateEffect: AbilityHelper.immediateEffects.defeat((context) => ({ target: context.event.card })),
         });
     }
 }

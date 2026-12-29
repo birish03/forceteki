@@ -116,7 +116,8 @@ export class AttackFlow extends BaseStepWithPipeline {
         addAttackLastKnownInformationToEvent(attackCompleteEvent, this.attack);
 
         const inPlayTargets = [];
-        let directOverwhelmDamage = 0;
+        // what Overwhelm deals for each target that left play, to the base of the player who controlled it
+        const directOverwhelmDamage = new Map<Player, number>();
 
         // Handle any targets that left play
         for (const target of legalTargets) {
@@ -125,31 +126,29 @@ export class AttackFlow extends BaseStepWithPipeline {
                 inPlayTargets.push(target);
             } else if (this.attack.hasOverwhelm()) {
                 // This target is no longer in play
-                directOverwhelmDamage += this.attack.getAttackerCombatDamage(this.context);
+                const defendingPlayer = this.attack.getDefendingPlayerOf(target);
+                directOverwhelmDamage.set(defendingPlayer, (directOverwhelmDamage.get(defendingPlayer) ?? 0) + this.attack.getAttackerCombatDamage(this.context));
             }
         }
 
-        // TSTODO: This will need to be updated to account for attacking units owned by different opponents
-        const targetControllerBase = this.attack.getDefendingPlayer().base;
-
-        const directOverwhelmDamageEvent = directOverwhelmDamage > 0
-            ? new DamageSystem({
+        const directOverwhelmDamageEvents = [...directOverwhelmDamage]
+            .filter(([_, amount]) => amount > 0)
+            .map(([defendingPlayer, amount]) => new DamageSystem({
                 type: DamageType.Overwhelm,
-                amount: directOverwhelmDamage,
+                amount,
                 sourceAttack: this.attack,
-                target: targetControllerBase
-            }).generateEvent(this.context)
-            : null;
+                target: defendingPlayer.base
+            }).generateEvent(this.context));
 
         if (inPlayTargets.length > 0) {
             const relativeDamageTimings = this.resolveRelativeDamageTimings(inPlayTargets);
 
             this.context.game.queueSimpleStep(() => {
                 this.logCombatDamageOrder(inPlayTargets, relativeDamageTimings);
-                this.queueCombatDamageWindows(inPlayTargets, relativeDamageTimings, directOverwhelmDamageEvent, attackCompleteEvent);
+                this.queueCombatDamageWindows(inPlayTargets, relativeDamageTimings, directOverwhelmDamageEvents, attackCompleteEvent);
             }, 'queue combat damage windows');
-        } else if (directOverwhelmDamageEvent !== null) {
-            this.context.game.openEventWindow([directOverwhelmDamageEvent, attackCompleteEvent]);
+        } else if (directOverwhelmDamageEvents.length > 0) {
+            this.context.game.openEventWindow([...directOverwhelmDamageEvents, attackCompleteEvent]);
         } else {
             // Every legal target has left play (e.g. defeated by a debuff from "While this unit
             // is attacking..." abilities) and the attacker has no Overwhelm to redirect damage
@@ -237,7 +236,7 @@ export class AttackFlow extends BaseStepWithPipeline {
     private queueCombatDamageWindows(
         inPlayTargets: IAttackableCard[],
         relativeDamageTimings: Map<IAttackableCard, IResolvedRelativeDamageTiming>,
-        directOverwhelmDamageEvent: GameEvent | null,
+        directOverwhelmDamageEvents: GameEvent[],
         attackCompleteEvent: GameEvent
     ): void {
         const defendersWithTiming = (timing: RelativeDamageTiming) =>
@@ -261,7 +260,7 @@ export class AttackFlow extends BaseStepWithPipeline {
         damageWindows.push(() => {
             const events = this.attack.isAttackerLegal()
                 ? [
-                    ...(directOverwhelmDamageEvent === null ? [] : [directOverwhelmDamageEvent]),
+                    ...directOverwhelmDamageEvents,
                     ...inPlayTargets
                         .filter((target) => this.attack.isTargetStillInPlay(target))
                         .map((target) => this.createAttackerDamageEvent(target))

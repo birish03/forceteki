@@ -106,6 +106,15 @@ Not part of the CR, and not Always Two (Doubles), the official 2v2 format, which
 - "The most units" (Crix Madine) compares with every other player, the teammate too.
 - A card "was defeated this phase" only as the type of card it was defeated as (official ruling, 2025-02-18): a Pilot defeated as an upgrade is not "a unit that was defeated this phase" (Spark of Hope, The Emperor's Legion). This changes two-player games too.
 
+**One attack on units of two different opponents** (2026-12-29; Darth Maul, Revenge At Last, and any ground unit that borrows his ability with Improvised Identity; rulings R60, R63, R64):
+- Each defender's controller is a defending player, and "the defending player" in an ability means each of them: their bases, units, hands, decks and resources (`Attack.getDefendingPlayers()`). Overwhelm sends each defender's excess damage to the base of that defender's own controller, also when the defender has already left play.
+- A condition on the defending player or the defending unit ("if the defending player controls …", "while attacking a damaged unit") is met if one of them meets it (IG-88, Grand Admiral Thrawn (Victory Is Mine), First Legion Snowtrooper, Marrok's Fiend Fighter).
+- An effect on "the defending unit" applies to each defender it can apply to (Jedi Lightsaber, Bossk and Rukh to both; Boba Fett (Disintegrator) only to one that is exhausted).
+- "If this unit dealt combat damage to an opponent's base, that opponent …" is one opponent, whom the player chooses if both bases were damaged (R18): Whistling Birds, Rash Action. "3 damage to a base" in such a condition is damage to one base (Shin Hati).
+- Condemn is one trigger for each defending player, resolved in the order the attacking player chooses.
+- Sentinel is checked for each defending player on their own.
+- Two-player games gain from this too: several cards stopped the game when one unit attacked two units of the same opponent.
+
 ## Questions answered by CR v8.0
 These were open in our plan; the official text settles them.
 - **Passing:** see 12.5.3 and 12.6.1a–c.
@@ -118,4 +127,4 @@ These were open in our plan; the official text settles them.
 - The seven ruling gaps in `long-term-project-docs/twin-suns/open-questions.md` (upstream). Six concern 2v2 (Always Two). The Twin Suns one is #6: a partial effect without "then" after an elimination (Urgent Mission).
 - 11.3.1 wording: "cards they own are removed from play". Do *upgrades* the eliminated player owns that are attached to other players' units also leave? Our reading is yes; confirm with a ruling.
 - Twin Suns ban list: none found in the CR. Check FFG's current Twin Suns announcements before Phase 4.
-- Interpretation rulings R1–R57 are in `long-term-project-docs/twin-suns/rulings.md` (upstream research).
+- Interpretation rulings R1–R64 are in `long-term-project-docs/twin-suns/test-research/rulings.md` (upstream research; the shorter `twin-suns/rulings.md` stops at R57).

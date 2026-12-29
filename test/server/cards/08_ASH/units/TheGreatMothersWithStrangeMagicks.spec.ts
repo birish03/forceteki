@@ -138,6 +138,32 @@ describe('The Great Mothers, With Strange Magicks', function() {
             expect(context.getChatLogs(1)).toContain('player1 uses Darth Maul\'s gained ability from The Great Mothers to defeat AT-ST and Consular Security Force');
         });
 
+        it('should defeat the surviving defender if the damage already defeated the other one', async function() {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['the-great-mothers#with-strange-magicks'],
+                    groundArena: ['darth-maul#revenge-at-last'],
+                    resources: 10
+                },
+                player2: {
+                    groundArena: ['battlefield-marine', 'consular-security-force']
+                }
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.theGreatMothers);
+            context.player1.clickCard(context.darthMaul);
+            context.player1.clickCard(context.battlefieldMarine);
+            context.player1.clickCard(context.consularSecurityForce);
+            context.player1.clickDone();
+
+            expect(context.battlefieldMarine).toBeInZone('discard', context.player2);
+            expect(context.consularSecurityForce).toBeInZone('discard', context.player2);
+            expect(context.player2).toBeActivePlayer();
+        });
+
         it('should use the defending unit title in simultaneous trigger prompts', async function() {
             await contextRef.setupTestAsync({
                 phase: 'action',

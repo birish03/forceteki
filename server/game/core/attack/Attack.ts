@@ -26,7 +26,9 @@ export class Attack {
     private attackerCombatDamageOverride?: (attack: Attack, context: AbilityContext) => number;
     private unitControllersChanged = new Set<IAttackableCard>();
     private targets: IAttackableCard[];
-    private defendingPlayer: Player;
+
+    /** The player who controlled each target when the attack was declared */
+    private readonly targetControllers: ReadonlyMap<IAttackableCard, Player>;
 
     public previousAttack: Attack;
 
@@ -48,7 +50,7 @@ export class Attack {
         this._attacker = attacker;
         this.attackingPlayer = attacker.controller;
         this.targets = targets;
-        this.defendingPlayer = targets[0].controller;
+        this.targetControllers = new Map(targets.map((target) => [target, target.controller]));
         this.targetInPlayMap = new Map(targets.filter((target) => target.isUnit()).map((target) => [target, target.inPlayId]));
         this.attackerCombatDamageOverride = attackerCombatDamageOverride;
 
@@ -118,40 +120,36 @@ export class Attack {
         this.unitControllersChanged.add(unit);
     }
 
+    /**
+     * The defending player of an attack on one unit or base. An attack on two units can have a second one, so an ability on
+     * "the defending player" that can apply to such an attack uses {@link getDefendingPlayers}.
+     */
     public getDefendingPlayer(): Player {
-        return this.defendingPlayer;
+        return this.getDefendingPlayers()[0];
     }
 
-    public getSingleTarget(): IAttackableCard {
-        Contract.assertTrue(this.targets.length === 1, `Expected one target but there are multiple (${this.targets.length})`);
-        return this.targets[0];
+    /**
+     * Every defending player: the controller of each unit or base attacked (CR 6.3.1.a). An effect on "the defending player"
+     * applies to each of them (Darth Maul, Revenge At Last, attacking units of different opponents; ruling R60).
+     */
+    public getDefendingPlayers(): Player[] {
+        return [...new Set(this.targetControllers.values())];
+    }
+
+    /** The player who controlled `target` when it was attacked, even if it has left play since */
+    public getDefendingPlayerOf(target: IAttackableCard): Player {
+        Contract.assertTrue(this.targetControllers.has(target), `${target.internalName} is not a target of this attack`);
+        return this.targetControllers.get(target);
     }
 
     public getAllTargets(): IAttackableCard[] {
         return this.targets;
     }
 
-    public targetIsUnit(condition: (card: IUnitCard) => boolean = () => true, allowMultipleMatches: boolean = false): boolean {
-        const matchingUnits = [];
-
-        for (const target of this.targets) {
-            if (!target.isUnit()) {
-                continue;
-            }
-            if (!target.isInPlay()) {
-                continue;
-            }
-            if (condition(target)) {
-                matchingUnits.push(target);
-            }
-        }
-
-        if (!allowMultipleMatches) {
-            Contract.assertFalse(this.targets.length > 1, 'Expected at most one target');
-        }
-        return matchingUnits.length > 0;
+    /** Whether a defending unit, or one of two (Darth Maul, Revenge At Last), is still in play and meets the condition */
+    public targetIsUnit(condition: (card: IUnitCard) => boolean = () => true): boolean {
+        return this.targets.some((target) => target.isUnit() && target.isInPlay() && condition(target));
     }
-
 
     /**
      * Get the total combat damage dealt to the attacker by the given targets (all targets by default).

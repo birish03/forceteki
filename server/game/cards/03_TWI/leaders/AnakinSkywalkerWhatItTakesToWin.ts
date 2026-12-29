@@ -20,7 +20,7 @@ export default class AnakinSkywalkerWhatItTakesToWin extends LeaderUnitCard {
                 cardTypeFilter: WildcardCardType.Unit,
                 immediateEffect: AbilityHelper.immediateEffects.attack({
                     attackerLastingEffects: {
-                        condition: (attack) => attack.targetIsUnit(() => true, true),
+                        condition: (attack) => attack.targetIsUnit(),
                         effect: AbilityHelper.ongoingEffects.modifyStats({ power: 2, hp: 0 })
                     }
                 })
