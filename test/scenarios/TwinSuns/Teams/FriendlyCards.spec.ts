@@ -349,11 +349,13 @@ describe('2v2 Twin Suns cards that say friendly, you control or enemy', function
             context.player1.clickCard(context.fireAcrossTheGalaxy);
             expect(context.player1).toBeAbleToSelectExactly([context.ezraBridger, context.chopper]);
             context.player1.clickCard(context.ezraBridger);
-            context.player1.clickDone();
 
             expect(context.player1).toHavePrompt('Heal 4 damage from a unit');
             context.player1.clickCard(context.ezraBridger);
             expect(context.ezraBridger.damage).toBe(0);
+
+            expect(context.player1).toBeAbleToSelectExactly([context.chopper]);
+            context.player1.clickPrompt('Choose nothing');
             expect(context.player2).toBeActivePlayer();
         });
 

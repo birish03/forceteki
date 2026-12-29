@@ -124,6 +124,9 @@ export interface IOngoingEffectProps<TTarget> {
     /** See {@link IConstantAbilityProps.conditionReadsStats} */
     conditionReadsStats?: boolean;
 
+    /** See {@link IConstantAbilityProps.canBeMetByEachOther} */
+    canBeMetByEachOther?: boolean;
+
     /** Whether an effect "for this attack" is for an attack that is still being declared, not for the one in progress (if any) */
     forUpcomingAttack?: boolean;
 }
@@ -307,6 +310,12 @@ export interface IConstantAbilityProps<TSource extends Card = Card> {
      * checked once every other effect is up to date: it must never see the power with some of them still missing.
      */
     conditionReadsStats?: boolean;
+
+    /**
+     * Set when copies of this ability on different units could meet each other's condition, such as "while another friendly
+     * unit has Sentinel, this unit gains Sentinel". If nothing else meets them, they aren't considered met (CR 7.3.3.a).
+     */
+    canBeMetByEachOther?: boolean;
     targetZoneFilter?: ZoneFilter;
     targetCardTypeFilter?: CardTypeFilter | CardTypeFilter[];
     cardName?: string;

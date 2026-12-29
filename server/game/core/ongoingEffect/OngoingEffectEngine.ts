@@ -1,6 +1,7 @@
 import { AbilityType, Duration, EffectName, EventName, RelativePlayer, ZoneName } from '../Constants';
 import type { GameEvent } from '../event/GameEvent';
 import type { EventWindow } from '../event/EventWindow';
+import type { OngoingCardEffect } from './OngoingCardEffect';
 import type { OngoingEffect } from './OngoingEffect';
 import type { OngoingEffectSourceBase } from './OngoingEffectSource';
 import { EventRegistrar } from '../event/EventRegistrar';
@@ -473,6 +474,9 @@ export class OngoingEffectEngine extends GameObjectBase {
         if (!stateChanged) {
             stateChanged = this.resolveTargetsOfEffects({ conditionReadsStats: true });
         }
+        if (!stateChanged) {
+            stateChanged = this.cancelEffectsOnlyMetByEachOther();
+        }
 
         if (loops === 10) {
             throw new Error('OngoingEffectEngine.resolveEffects looped 10 times');
@@ -486,6 +490,33 @@ export class OngoingEffectEngine extends GameObjectBase {
         return this.effects
             .filter((effect) => !!effect.ongoingEffect.conditionReadsStats === conditionReadsStats)
             .reduce((stateChanged, effect) => effect.resolveEffectTargets() || stateChanged, false);
+    }
+
+    /**
+     * Cancels the effects whose conditions are only met by each other (e.g. two copies of Oppo Rancisis that each have Restore
+     * because the other one does). See {@link IConstantAbilityProps.canBeMetByEachOther}.
+     */
+    private cancelEffectsOnlyMetByEachOther(): boolean {
+        let effects = this.effects.filter((effect): effect is OngoingCardEffect =>
+            effect.ongoingEffect.canBeMetByEachOther && effect.targets.length > 0
+        );
+        if (new Set(effects.map((effect) => effect.source)).size < 2) {
+            return false;
+        }
+
+        // take all of them away from their targets, then give back those whose condition is met until no other one's is
+        effects.forEach((effect) => effect.targets.forEach((target) => target.removeOngoingEffect(effect)));
+
+        let effectsMet: OngoingCardEffect[];
+        do {
+            effectsMet = effects.filter((effect) => effect.condition(effect.context));
+            effectsMet.forEach((effect) => effect.targets.forEach((target) => target.addOngoingEffect(effect)));
+            effects = effects.filter((effect) => !effectsMet.includes(effect));
+        } while (effectsMet.length > 0);
+
+        effects.forEach((effect) => effect.cancel());
+
+        return effects.length > 0;
     }
 
     private checkWhileSourceInPlayEffectExpirations() {

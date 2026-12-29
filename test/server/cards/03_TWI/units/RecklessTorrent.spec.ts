@@ -66,7 +66,7 @@ describe('Reckless Torrent', function() {
             expect(context.player2).toBeActivePlayer();
         });
 
-        xit('should allow damaging an enemy unit even if there are no friendly units in the arena', async function () {
+        it('should allow damaging an enemy unit even if there are no friendly units in the arena', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',
                 player1: {
@@ -75,15 +75,21 @@ describe('Reckless Torrent', function() {
                 },
                 player2: {
                     groundArena: ['battlefield-marine'],
+                    spaceArena: ['wing-leader']
                 }
             });
 
             const { context } = contextRef;
 
             context.player1.clickCard(context.recklessTorrent);
+
+            // there are friendly units in the space arena, so the enemy unit there can't be chosen on its own
+            expect(context.player1).toBeAbleToSelectExactly([context.recklessTorrent, context.corvus, context.cartelSpacer, context.battlefieldMarine]);
             context.player1.clickCard(context.battlefieldMarine);
 
             expect(context.battlefieldMarine.damage).toBe(2);
+            expect(context.wingLeader.damage).toBe(0);
+            expect(context.player2).toBeActivePlayer();
         });
     });
 });
