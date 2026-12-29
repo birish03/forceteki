@@ -1,7 +1,7 @@
 import { InitiateAttackAction } from '../../../actions/InitiateAttackAction';
 import type { Attack } from '../../attack/Attack';
 import type { Arena, MoveZoneDestination } from '../../Constants';
-import { AbilityRestriction, AbilityType, CardType, EffectName, EventName, KeywordName, PlayType, RelativePlayer, StandardTriggeredAbilityType, StatType, Trait, WildcardRelativePlayer, ZoneName } from '../../Constants';
+import { AbilityRestriction, AbilityType, CardType, EffectName, EventName, KeywordName, PlayType, StandardTriggeredAbilityType, StatType, Trait, WildcardRelativePlayer, ZoneName } from '../../Constants';
 import StatsModifierWrapper from '../../ongoingEffect/effectImpl/StatsModifierWrapper';
 import { Contract } from '../../utils/Contract';
 import type { IInPlayCard, InPlayCardConstructor } from '../baseClasses/InPlayCard';
@@ -1183,11 +1183,8 @@ export function WithUnitProperties<TBaseClass extends InPlayCardConstructor>(Bas
             this.assertPropertyEnabledForZone(this._upgrades, 'upgrades');
             this._upgrades = this._upgrades.filter((card) => card.uuid !== upgrade.uuid);
             if (upgrade.getPrintedHp() !== 0) {
-                // an ability an opponent resolves (a Bounty) is credited to that opponent, who with several is only known from the context
-                const ability = event?.context?.ability;
-                this._lastPlayerToModifyHp = ability
-                    ? (ability.canBeTriggeredBy === RelativePlayer.Opponent ? event.context.player : ability.controller)
-                    : upgrade.owner;
+                // the player resolving the ability, who need not be its card's controller (a Bounty, or "any player may use this ability")
+                this._lastPlayerToModifyHp = event?.context?.ability ? event.context.player : upgrade.owner;
             }
         }
 

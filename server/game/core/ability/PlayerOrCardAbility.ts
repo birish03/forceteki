@@ -77,11 +77,6 @@ export abstract class PlayerOrCardAbility extends GameObjectBase {
     public readonly nonDependentTargets: TargetResolver<any>[];
     public readonly customConfirmation?: (context: AbilityContext) => string | null;
 
-    /** Return the controller of ability, can be different from card's controller (with bounty for example) */
-    public get controller(): Player {
-        return this.canBeTriggeredBy === RelativePlayer.Self ? this.card.controller : this.card.controller.opponent;
-    }
-
     /**
      * Whether resolving this ability needs a single opponent chosen: it is declared with `chooseOpponent`, an opponent
      * makes its optional choice, or an opponent chooses one of its targets.

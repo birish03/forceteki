@@ -244,5 +244,40 @@ describe('Twin Suns choosing an opponent', function () {
                 expect(context.player2).toBeActivePlayer();
             });
         });
+
+        it('C-3PO (Die Jedi Dogs) goes to the chosen opponent, and then every opponent of that player may use it, but not that player', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['c3po#die-jedi-dogs'], groundArena: ['wampa'], hasInitiative: true },
+                player2: { groundArena: ['atst'] },
+                player3: { groundArena: ['battlefield-marine'] },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.c3po);
+            context.player1.clickPrompt('player3');
+            expect(context.c3po).toBeInZone('groundArena', context.player3);
+            context.readyCard(context.c3po);
+
+            // player2, a third player to both its owner and its controller
+            expect(context.player2).toBeAbleToSelect(context.c3po);
+            context.player2.clickCard(context.c3po);
+            expect(context.player2).toBeAbleToSelectExactly([context.wampa, context.atst, context.battlefieldMarine]);
+            context.player2.clickCard(context.wampa);
+            expect(context.wampa.damage).toBe(context.c3po.getPower());
+            expect(context.c3po.exhausted).toBeTrue();
+            context.readyCard(context.c3po);
+
+            // its controller can only attack with it
+            context.player3.clickCard(context.c3po);
+            expect(context.player3).toBeAbleToSelectExactly([context.wampa, context.atst, context.p1Base, context.p2Base]);
+            context.player3.clickCard(context.p2Base);
+            context.readyCard(context.c3po);
+
+            context.player1.clickCard(context.c3po);
+            context.player1.clickCard(context.atst);
+            expect(context.atst.damage).toBe(context.c3po.getPower());
+            expect(context.player2).toBeActivePlayer();
+        });
     });
 });
