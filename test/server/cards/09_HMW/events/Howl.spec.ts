@@ -23,8 +23,7 @@ describe('Howl', function() {
 
             expect(context.player1).toHavePrompt('Return a non-leader unit to its owner\'s hand');
             expect(context.player1).toBeAbleToSelectExactly([context.atst, p1Beast, context.lurkingSnubFighter, context.battlefieldMarine, context.awing]);
-            expect(context.player1).not.toHaveChooseNothingButton();
-            expect(context.player1).not.toHavePassAbilityButton();
+            expect(context.player1).toHaveChooseNothingButton();
             context.player1.clickCard(context.awing);
 
             expect(context.player2).toBeActivePlayer();
@@ -58,8 +57,7 @@ describe('Howl', function() {
 
             expect(context.player1).toHavePrompt('Return a non-leader unit to its owner\'s hand');
             expect(context.player1).toBeAbleToSelectExactly([context.atst, p1Beast, context.lurkingSnubFighter, context.battlefieldMarine, context.awing]);
-            expect(context.player1).not.toHaveChooseNothingButton();
-            expect(context.player1).not.toHavePassAbilityButton();
+            expect(context.player1).toHaveChooseNothingButton();
             context.player1.clickCard(context.atst);
 
             expect(context.player2).toBeActivePlayer();
@@ -92,8 +90,7 @@ describe('Howl', function() {
 
             expect(context.player1).toHavePrompt('Return a non-leader unit to its owner\'s hand');
             expect(context.player1).toBeAbleToSelectExactly([context.atst, p1Beast, context.lurkingSnubFighter, context.battlefieldMarine, context.awing]);
-            expect(context.player1).not.toHaveChooseNothingButton();
-            expect(context.player1).not.toHavePassAbilityButton();
+            expect(context.player1).toHaveChooseNothingButton();
             context.player1.clickCard(p1Beast);
 
             expect(context.player2).toBeActivePlayer();

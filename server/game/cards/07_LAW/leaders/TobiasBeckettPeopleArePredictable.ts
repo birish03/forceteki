@@ -4,7 +4,7 @@ import type {
     ILeaderUnitLeaderSideAbilityRegistrar
 } from '../../../core/card/AbilityRegistrationInterfaces';
 import { LeaderUnitCard } from '../../../core/card/LeaderUnitCard';
-import { EventName, RelativePlayer, TargetMode, WildcardCardType } from '../../../core/Constants';
+import { EventName, RelativePlayer, TargetMode, WildcardCardType, WildcardRelativePlayer } from '../../../core/Constants';
 import { EventResolutionStatus } from '../../../core/event/GameEvent';
 
 export default class TobiasBeckettPeopleArePredictable extends LeaderUnitCard {
@@ -46,8 +46,8 @@ export default class TobiasBeckettPeopleArePredictable extends LeaderUnitCard {
                 mode: TargetMode.Unlimited,
                 canChooseNoCards: true,
                 cardTypeFilter: WildcardCardType.Unit,
-                controller: RelativePlayer.Opponent,
-                cardCondition: (card, context) => card.isUnit() && card.owner === context.player,
+                controller: WildcardRelativePlayer.Any,
+                cardCondition: (card, context) => card.isUnit() && card.owner === context.player && card.controller !== context.player,
                 immediateEffect: abilityHelper.immediateEffects.defeat()
             },
             ifYouDo: (ifYouDoContext) => {

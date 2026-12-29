@@ -24,7 +24,6 @@ import {
 
 import { EnumHelpers } from './utils/EnumHelpers';
 import { Helpers } from './utils/Helpers';
-import type { AbilityContext } from './ability/AbilityContext';
 import { HandZone } from './zone/HandZone';
 import { DeckZone } from './zone/DeckZone';
 import { ResourceZone } from './zone/ResourceZone';
@@ -1221,15 +1220,6 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
             resource.exhaust();
             exhaustedResource.ready();
         }
-    }
-
-    /**
-     * @param {AbilityContext} context
-     * @param {number} amount
-     */
-    public getRandomResources(context: AbilityContext, amount: number) {
-        this.resourceZone.rearrangeResourceExhaustState(context);
-        return this.resourceZone.getCards().splice(0, amount);
     }
 
     public get selectableCards() {

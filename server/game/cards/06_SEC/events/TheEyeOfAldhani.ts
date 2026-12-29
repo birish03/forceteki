@@ -26,7 +26,7 @@ export default class TheEyeOfAldhani extends EventCard {
                     mode: TargetMode.UpToVariable,
                     cardTypeFilter: WildcardCardType.Unit,
                     choosingPlayer: RelativePlayer.Self,
-                    controller: RelativePlayer.Self,
+                    controller: (context) => context.player,
                     activePromptTitle: (context) => {
                         const upUnits = Math.min(context.player.readyResourceCount, context.player.getArenaUnits().length);
                         return `Select up to ${upUnits} units and pay ${TextHelper.resource(1)} for each of them to keep them ready`;

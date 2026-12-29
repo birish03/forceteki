@@ -3,7 +3,8 @@ import type { AbilityContext } from './core/ability/AbilityContext';
 import type { TriggeredAbilityContext } from './core/ability/TriggeredAbilityContext';
 import type { GameSystem } from './core/gameSystem/GameSystem';
 import type { Card } from './core/card/Card';
-import type { CardTypeFilter, GameStateChangeRequired, NamedAction, RelativePlayer, RelativePlayerFilter, TargetMode, ZoneFilter } from './core/Constants';
+import type { CardTypeFilter, GameStateChangeRequired, NamedAction, RelativePlayer, TargetMode, ZoneFilter } from './core/Constants';
+import type { ControllerFilter } from './core/cardSelector/BaseCardSelector';
 import type { PlayerTargetSystem } from './core/gameSystem/PlayerTargetSystem';
 import type { AggregateSystem } from './core/gameSystem/AggregateSystem';
 
@@ -131,8 +132,8 @@ interface ICardTargetResolverBase<TContext extends AbilityContext> extends ITarg
     /** If zoneFilter includes ZoneName.Capture, use this to filter down to only the capture zones of specific units. Otherwise, all captured units in the arena will be targeted. */
     capturedByFilter?: Card | Card[] | ((context: TContext) => (Card | Card[]));
 
-    /** Filter cards by their controller */
-    controller?: ((context: TContext) => RelativePlayerFilter) | RelativePlayerFilter;
+    /** Filter cards by their controller. `RelativePlayer.Self` is "friendly": for "you control", give `context.player` */
+    controller?: ((context: TContext) => ControllerFilter) | ControllerFilter;
 
     onSelectionSetChanged?: (selectedCards: Card[], context: TContext) => void;
 }
@@ -178,5 +179,8 @@ interface ISelectTargetResolverBase<TContext extends AbilityContext> extends ITa
     condition?: (context: TContext) => boolean;
     checkTarget?: boolean;
     showUnresolvable?: boolean;
+
+    /** Adds the Cancel button that card and player choices show as long as the ability can still be cancelled */
+    showCancel?: boolean;
     highlightCards?: Card | Card[] | ((context: TContext) => (Card | Card[]));
 }

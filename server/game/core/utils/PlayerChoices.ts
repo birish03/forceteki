@@ -48,6 +48,55 @@ function remainingPlayersFrom(context: AbilityContext): Player[] {
     return context.game.getPlayersInTurnOrder(context.player).filter((player) => !player.isEliminated);
 }
 
+/** How many cards are taken from one player */
+export interface IPlayerShare {
+    player: Player;
+    amount: number;
+}
+
+/** Every way to take `amount` resources from `players`, none giving more than they have */
+function waysToShareResources(amount: number, players: Player[]): IPlayerShare[][] {
+    if (players.length === 0) {
+        return amount === 0 ? [[]] : [];
+    }
+
+    const [player, ...others] = players;
+    const ways: IPlayerShare[][] = [];
+    for (let taken = Math.min(amount, player.resources.length); taken >= 0; taken--) {
+        const share = taken > 0 ? [{ player, amount: taken }] : [];
+        ways.push(...waysToShareResources(amount - taken, others).map((rest) => [...share, ...rest]));
+    }
+    return ways;
+}
+
+/**
+ * Select-prompt choices for "N enemy resources". With several opponents they may come from any of them (ruling R29), so
+ * there is one option for each way to share them out, such as "Exhaust 1 of Leia's and 1 of Han's resources". With one
+ * opponent, or no more than N enemy resources in all, there is a single option, which is chosen without a prompt.
+ */
+export function choicesOfEnemyResources<TContext extends AbilityContext>(
+    context: TContext,
+    amount: number,
+    verb: string,
+    effectFor: (shares: IPlayerShare[]) => GameSystem<TContext>
+): IChoicesInterface<TContext> {
+    const opponents = context.player.opponents;
+    const total = Math.min(amount, opponents.reduce((sum, opponent) => sum + opponent.resources.length, 0));
+    if (total === 0) {
+        return {};
+    }
+
+    const labelFor = (shares: IPlayerShare[]) => {
+        const parts = shares.map((share) => `${share.amount} of ${share.player.name}'s`);
+        const last = parts.pop();
+        return `${verb} ${parts.length > 0 ? `${parts.join(', ')} and ` : ''}${last} resources`;
+    };
+
+    // all from one opponent first, then those that mix two, and so on
+    const ways = waysToShareResources(total, opponents).sort((a, b) => a.length - b.length);
+    return Object.fromEntries(ways.map((shares) => [labelFor(shares), effectFor(shares)]));
+}
+
 /**
  * Has the ability's player choose which of `opponents` it affects (CR 11.4.2), kept as the context's `chosenOpponent`. A
  * single one is taken without asking. `title` says what they are chosen for.
@@ -115,8 +164,7 @@ export function eachPlayerSelectsAUnit<TContext extends AbilityContext>(
             choosingPlayer: player,
             cardTypeFilter,
             zoneFilter: WildcardZoneName.AnyArena,
-            controller: WildcardRelativePlayer.Any,
-            cardCondition: (card) => anyPlayersUnits || card.controller === player,
+            controller: anyPlayersUnits ? WildcardRelativePlayer.Any : player,
             optional,
             immediateEffect
         });
@@ -151,8 +199,7 @@ export function selectAUnitOfEachPlayer<TContext extends AbilityContext>(
         name: eachPlayerTargetName(player),
         activePromptTitle: activePromptTitle(player),
         cardTypeFilter: WildcardCardType.Unit,
-        controller: WildcardRelativePlayer.Any,
-        cardCondition: (card) => card.controller === player,
+        controller: player,
         optional,
         immediateEffect: effect()
     }));

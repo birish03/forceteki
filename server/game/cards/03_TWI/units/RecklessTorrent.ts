@@ -15,6 +15,7 @@ export default class RecklessTorrent extends NonLeaderUnitCard {
         registrar.addCoordinateAbility({
             type: AbilityType.Triggered,
             title: 'Deal 2 damage to a friendly unit and 2 damage to an enemy unit in the same arena',
+            optional: true,
             when: {
                 whenPlayed: true,
             },

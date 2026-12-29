@@ -15,15 +15,17 @@ export default class StolenLandspeeder extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addTriggeredAbility({
             title: 'An opponent takes control of it',
-            chooseOpponent: true,
             when: {
                 whenPlayed: true,
             },
             immediateEffect: AbilityHelper.immediateEffects.conditional({
                 condition: (context) => context.event.playType === PlayType.PlayFromHand,
-                onTrue: AbilityHelper.immediateEffects.takeControlOfUnit((context) => ({
-                    newController: context.getOpponent()
-                })),
+                onTrue: AbilityHelper.immediateEffects.selectOpponent({
+                    title: 'An opponent takes control of it',
+                    immediateEffect: AbilityHelper.immediateEffects.takeControlOfUnit((context) => ({
+                        newController: context.getOpponent()
+                    }))
+                }),
             })
         });
 

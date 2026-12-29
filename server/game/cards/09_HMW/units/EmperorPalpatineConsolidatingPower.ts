@@ -14,6 +14,7 @@ export default class EmperorPalpatineConsolidatingPower extends NonLeaderUnitCar
     public override setupCardAbilities (registrar: INonLeaderUnitAbilityRegistrar, abilityHelper: IAbilityHelper) {
         registrar.addWhenPlayedAbility({
             title: 'Take control of an enemy non-leader unit that costs 3 or less',
+            optional: true,
             targetResolver: {
                 controller: RelativePlayer.Opponent,
                 cardTypeFilter: WildcardCardType.NonLeaderUnit,

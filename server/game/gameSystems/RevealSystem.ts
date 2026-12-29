@@ -58,10 +58,13 @@ export class RevealSystem<TContext extends AbilityContext = AbilityContext> exte
         }
     }
 
-    /** A card revealed to "the opponent" is shown to every opponent, one after another (with one opponent, to them) */
+    /**
+     * A card revealed to "the opponent" is shown to every opponent of the player who reveals it (by default the ability's
+     * player), one after another. With one opponent, to them.
+     */
     protected override getViewOnlyPromptedPlayers(properties: IRevealProperties, context: TContext): Player[] {
         return properties.promptedPlayer === RelativePlayer.Opponent
-            ? context.player.opponents
+            ? (properties.player ?? context.player).opponents
             : super.getViewOnlyPromptedPlayers(properties, context);
     }
 

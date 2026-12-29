@@ -3,7 +3,7 @@ import type { AbilityContext } from '../../../core/ability/AbilityContext';
 import type { TriggeredAbilityContext } from '../../../core/ability/TriggeredAbilityContext';
 import type { ILeaderUnitAbilityRegistrar, ILeaderUnitLeaderSideAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { LeaderUnitCard } from '../../../core/card/LeaderUnitCard';
-import { GameStateChangeRequired, KeywordName, PlayType, RelativePlayer, WildcardCardType, ZoneName } from '../../../core/Constants';
+import { GameStateChangeRequired, KeywordName, PlayType, WildcardCardType, ZoneName } from '../../../core/Constants';
 import { CostAdjustType } from '../../../core/cost/CostAdjuster';
 import { TextHelper } from '../../../core/utils/TextHelper';
 import type { IThenAbilityPropsWithSystems } from '../../../Interfaces';
@@ -19,7 +19,7 @@ export default class LandoCalrissianWithImpeccableTaste extends LeaderUnitCard {
 
     private buildSmuggleCardAbility(AbilityHelper: IAbilityHelper): ICardTargetResolver<TriggeredAbilityContext<this>> {
         return {
-            controller: RelativePlayer.Self,
+            controller: (context) => context.player,
             zoneFilter: ZoneName.Resource,
             cardCondition: (card) => card.hasSomeKeyword(KeywordName.Smuggle), // This helps prevent a prompt error
             immediateEffect: AbilityHelper.immediateEffects.playCard({
@@ -34,7 +34,7 @@ export default class LandoCalrissianWithImpeccableTaste extends LeaderUnitCard {
         return {
             title: 'Defeat a resource you own and control',
             targetResolver: {
-                controller: RelativePlayer.Self,
+                controller: (context) => context.player,
                 zoneFilter: ZoneName.Resource,
                 cardCondition: (card, context) => card.owner === context.source.controller,
                 mustChangeGameState: GameStateChangeRequired.MustFullyResolve,

@@ -124,6 +124,13 @@ export class SelectTargetResolver extends TargetResolver<ISelectTargetResolver<A
             passPrompt.hasBeenShown = true;
         }
 
+        if (this.properties.showCancel && targetResults.canCancel) {
+            legalChoices.push('Cancel');
+            handlers.push(() => {
+                targetResults.cancelled = true;
+            });
+        }
+
         // TODO: figure out if we need these buttons
         /* if (player !== context.getOpponent() && context.stage === Stage.PreTarget) {
             if (!targetResults.noCostsFirstButton) {

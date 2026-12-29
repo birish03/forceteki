@@ -1,7 +1,7 @@
 import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
-import { CardType, RelativePlayer, Trait, WildcardCardType, ZoneName } from '../../../core/Constants';
+import { CardType, Trait, WildcardCardType, ZoneName } from '../../../core/Constants';
 import type { Player } from '../../../core/Player';
 import type { AbilityContext } from '../../../core/ability/AbilityContext';
 
@@ -43,8 +43,7 @@ export default class GiantGorax extends NonLeaderUnitCard {
                             ? `Deal 3 damage to a unit or base ${opponent.name} controls`
                             : 'Deal 3 damage to an enemy unit or base',
                         cardTypeFilter: [WildcardCardType.Unit, CardType.Base],
-                        controller: RelativePlayer.Opponent,
-                        cardCondition: (card) => card.controller === opponent,
+                        controller: opponent,
                         immediateEffect: abilityHelper.immediateEffects.damage({ amount: 3 })
                     }),
                 ['Discard a card from your hand and defeat a resource you control']:
@@ -57,8 +56,7 @@ export default class GiantGorax extends NonLeaderUnitCard {
                             activePromptTitle: 'Defeat a resource you control',
                             choosingPlayer: opponent,
                             zoneFilter: ZoneName.Resource,
-                            controller: RelativePlayer.Opponent,
-                            cardCondition: (card) => card.controller === opponent,
+                            controller: opponent,
                             immediateEffect: abilityHelper.immediateEffects.defeat(),
                         }),
                     ])

@@ -8,6 +8,12 @@ import { Contract } from '../utils/Contract';
 import { EnumHelpers } from '../utils/EnumHelpers';
 import { Helpers } from '../utils/Helpers';
 
+/**
+ * Whose cards may be chosen: "friendly" (`RelativePlayer.Self`, which in 2v2 Twin Suns takes in the teammate's), "enemy"
+ * (`RelativePlayer.Opponent`) or any. A given player means theirs alone: "a resource you control", "a unit they control".
+ */
+export type ControllerFilter = RelativePlayerFilter | Player;
+
 export interface IBaseCardSelectorProperties<TContext> {
     mode: Extract<TargetMode, TargetMode.AutoSingle | TargetMode.BetweenVariable | TargetMode.Exactly | TargetMode.ExactlyVariable | TargetMode.MaxStat | TargetMode.Single | TargetMode.Unlimited | TargetMode.UpTo | TargetMode.UpToVariable>;
     cardCondition?: (card: Card, context: TContext) => boolean;
@@ -16,7 +22,7 @@ export interface IBaseCardSelectorProperties<TContext> {
     optional?: boolean;
     zoneFilter?: ZoneFilter | ZoneFilter[];
     capturedByFilter?: Card | Card[] | ((context: TContext) => Card | Card[]);
-    controller?: ((context: TContext) => RelativePlayerFilter) | RelativePlayerFilter;
+    controller?: ((context: TContext) => ControllerFilter) | ControllerFilter;
     checkTarget?: boolean;
     appendToDefaultTitle?: string;
 }
@@ -28,7 +34,7 @@ export abstract class BaseCardSelector<TContext extends AbilityContext> {
     public optional: boolean;
     public zoneFilter: ZoneFilter[];
     public capturedByFilter?: Card | Card[] | ((context: TContext) => Card | Card[]);
-    public controller: ((context: TContext) => RelativePlayerFilter) | RelativePlayerFilter;
+    public controller: ((context: TContext) => ControllerFilter) | ControllerFilter;
     public checkTarget: boolean;
     public appendToDefaultTitle?: string;
 
@@ -133,27 +139,24 @@ export abstract class BaseCardSelector<TContext extends AbilityContext> {
     }
 
     public findPossibleCards(context: TContext) {
-        const controller = Helpers.derive(this.controller, context);
+        const controller = this.getControllerFilter(context);
 
         if (this.zoneFilter.includes(WildcardZoneName.Any)) {
-            if (controller === RelativePlayer.Self) {
-                // "friendly" cards: the player's own, and in 2v2 Twin Suns their teammate's in play (RULES.md T4)
-                return context.game.allCards.filter((card) => context.player.isFriendlyCard(card));
-            } else if (controller === RelativePlayer.Opponent) {
-                // "enemy" cards: those controlled by any opponent (CR 11.4.2)
-                return context.game.allCards.filter((card) => context.player.isOpponentOf(card.controller));
-            }
-            return context.game.allCards;
+            return context.game.allCards.filter((card) => this.controllerMatches(card, context));
         }
 
         // the players whose zones hold the cards: the player and their teammates for friendly cards (the teammates' only
-        // in play, RULES.md T4), their opponents for enemy cards, and everyone for any card
+        // in play, RULES.md T4), their opponents for enemy cards, everyone for any card, or the one player given
         const players: Player[] = [];
-        if (controller !== RelativePlayer.Opponent) {
-            players.push(context.player, ...context.player.teammates.filter((teammate) => !teammate.isEliminated));
-        }
-        if (controller !== RelativePlayer.Self) {
-            players.push(...context.player.opponents);
+        if (typeof controller === 'object') {
+            players.push(controller);
+        } else {
+            if (controller !== RelativePlayer.Opponent) {
+                players.push(context.player, ...context.player.teammates.filter((teammate) => !teammate.isEliminated));
+            }
+            if (controller !== RelativePlayer.Self) {
+                players.push(...context.player.opponents);
+            }
         }
 
         let possibleCards: Card[] = [];
@@ -170,6 +173,26 @@ export abstract class BaseCardSelector<TContext extends AbilityContext> {
         possibleCards = this.filterCaptureZones(possibleCards, context);
 
         return possibleCards;
+    }
+
+    private getControllerFilter(context: TContext): ControllerFilter {
+        return typeof this.controller === 'function' ? this.controller(context) : this.controller;
+    }
+
+    private controllerMatches(card: Card, context: TContext): boolean {
+        const controller = this.getControllerFilter(context);
+        switch (controller) {
+            case WildcardRelativePlayer.Any:
+                return true;
+            case RelativePlayer.Self:
+                // "friendly" cards: the player's own, and in 2v2 Twin Suns their teammate's in play (RULES.md T4)
+                return context.player.isFriendlyCard(card);
+            case RelativePlayer.Opponent:
+                // "enemy" cards: those controlled by any opponent (CR 11.4.2)
+                return context.player.isOpponentOf(card.controller);
+            default:
+                return card.controller === controller;
+        }
     }
 
     protected filterCaptureZones(possibleCards: Card[], context: TContext) {
@@ -227,11 +250,6 @@ export abstract class BaseCardSelector<TContext extends AbilityContext> {
     }
 
     public canTarget(card: Card, context: TContext, selectedCards: Card[] = []) {
-        let controllerProp = this.controller;
-        if (typeof controllerProp === 'function') {
-            controllerProp = controllerProp(context);
-        }
-
         if (!card) {
             return false;
         }
@@ -239,10 +257,7 @@ export abstract class BaseCardSelector<TContext extends AbilityContext> {
         if (this.checkTarget && !card.canBeTargeted(context, selectedCards)) {
             return false;
         }
-        if (controllerProp === RelativePlayer.Self && !context.player.isFriendlyCard(card)) {
-            return false;
-        }
-        if (controllerProp === RelativePlayer.Opponent && !context.player.isOpponentOf(card.controller)) {
+        if (!this.controllerMatches(card, context)) {
             return false;
         }
         if (!EnumHelpers.cardZoneMatches(card.zoneName, this.zoneFilter)) {

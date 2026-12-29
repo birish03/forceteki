@@ -1,7 +1,7 @@
 import type { IAbilityHelper } from '../../../AbilityHelper';
 import { EventCard } from '../../../core/card/EventCard';
 import type { IEventAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
-import { KeywordName, RelativePlayer, WildcardCardType, ZoneName } from '../../../core/Constants';
+import { KeywordName, WildcardCardType, ZoneName } from '../../../core/Constants';
 import { TextHelper } from '../../../core/utils/TextHelper';
 
 export default class WhenHasBecomeNow extends EventCard {
@@ -18,7 +18,7 @@ export default class WhenHasBecomeNow extends EventCard {
             targetResolver: {
                 activePromptTitle: `Choose a card with ${TextHelper.Plot}`,
                 zoneFilter: ZoneName.Resource,
-                controller: RelativePlayer.Self,
+                controller: (context) => context.player,
                 cardTypeFilter: WildcardCardType.Playable,
                 cardCondition: (card) => card.hasSomeKeyword(KeywordName.Plot),
                 immediateEffect: abilityHelper.immediateEffects.playCardFromOutOfPlay({

@@ -100,7 +100,7 @@ describe('Scanning Officer', function () {
             });
 
             const { context } = contextRef;
-            context.game.setRandomSeed('abcdefgh');
+            context.game.setRandomSeed('abcdefgh375');
 
             context.player1.clickCard(context.scanningOfficer);
 

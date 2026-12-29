@@ -209,5 +209,40 @@ describe('Twin Suns choosing an opponent', function () {
                 expect(context.player1.resources.length).toBe(10);
             });
         });
+
+        describe('Stolen Landspeeder in a three-player game', function () {
+            it('asks which opponent takes control of it when it is played from hand', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { hand: ['stolen-landspeeder'], hasInitiative: true },
+                    player2: {},
+                    player3: {},
+                });
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.stolenLandspeeder);
+                expect(context.player1).toHaveExactPromptButtons(['player2', 'player3']);
+                context.player1.clickPrompt('player3');
+                expect(context.stolenLandspeeder).toBeInZone('groundArena', context.player3);
+            });
+
+            it('asks nothing when its Bounty plays it from the discard pile, since nobody takes control of it', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { groundArena: ['wampa'], hasInitiative: true },
+                    player2: { groundArena: [{ card: 'stolen-landspeeder', owner: 'player1' }] },
+                    player3: {},
+                });
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.wampa);
+                context.player1.clickCard(context.stolenLandspeeder);
+                context.player1.clickPrompt('Trigger');
+
+                expect(context.stolenLandspeeder).toBeInZone('groundArena', context.player1);
+                expect(context.stolenLandspeeder).toHaveExactUpgradeNames(['experience']);
+                expect(context.player2).toBeActivePlayer();
+            });
+        });
     });
 });

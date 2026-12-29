@@ -18,7 +18,7 @@ export default class BoKatanKryzeFightingForMandalore extends NonLeaderUnitCard 
             title: 'For each player with 15 or more damage on their base, draw a card.',
             // simultaneous condition check of base damage
             immediateEffect: AbilityHelper.immediateEffects.draw((context) => ({
-                amount: context.game.getPlayers()
+                amount: context.game.getRemainingPlayers()
                     .filter((p) => p.base.damage >= 15)
                     .length
             }))

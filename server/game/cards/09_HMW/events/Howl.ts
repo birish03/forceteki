@@ -19,6 +19,7 @@ export default class Howl extends EventCard {
                 AbilityHelper.immediateEffects.selectCard({
                     activePromptTitle: 'Return a non-leader unit to its owner\'s hand',
                     cardTypeFilter: WildcardCardType.NonLeaderUnit,
+                    optional: true,
                     immediateEffect: AbilityHelper.immediateEffects.returnToHand()
                 }),
             ])

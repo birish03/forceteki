@@ -76,10 +76,10 @@ export default class GrandAdmiralThrawnPatientAndInsightful extends LeaderUnitCa
                 const displayTextByCardUuid = new Map<string, string>();
 
                 this.checkAddTopCard(context.player.getTopCardOfDeck(), 'Yourself', target, displayTextByCardUuid);
-                // every opponent's, each named when there are several
-                const opponents = context.player.opponents;
-                for (const opponent of opponents) {
-                    this.checkAddTopCard(opponent.getTopCardOfDeck(), opponents.length === 1 ? 'Opponent' : opponent.name, target, displayTextByCardUuid);
+                // then every other player's, each named when there are several
+                const otherPlayers = context.player.playersInTurnOrder.filter((player) => player !== context.player);
+                for (const player of otherPlayers) {
+                    this.checkAddTopCard(player.getTopCardOfDeck(), otherPlayers.length === 1 ? 'Opponent' : player.name, target, displayTextByCardUuid);
                 }
 
                 return { target, displayTextByCardUuid, useDisplayPrompt: true };

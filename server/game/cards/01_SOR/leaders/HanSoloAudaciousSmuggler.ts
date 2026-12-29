@@ -54,7 +54,7 @@ export default class HanSoloAudaciousSmuggler extends LeaderUnitCard {
             },
             effectDescription: 'defeat a resource at the start of the next action phase',
             immediateEffect: AbilityHelper.immediateEffects.selectCard({
-                controller: RelativePlayer.Self,
+                controller: (context) => context.player,
                 zoneFilter: ZoneName.Resource,
                 mustChangeGameState: GameStateChangeRequired.MustFullyResolve,
                 activePromptTitle: (context) => (context.source.controller.exhaustedResourceCount === 0 ? defaultActivePromptTitle : `${defaultActivePromptTitle}. The resource you choose will automatically be switched to exhausted before it is defeated (you will not lose any ready resources).`),

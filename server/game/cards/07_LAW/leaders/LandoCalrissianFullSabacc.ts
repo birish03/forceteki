@@ -3,6 +3,7 @@ import type { AbilityContext } from '../../../core/ability/AbilityContext';
 import type { ILeaderUnitAbilityRegistrar, ILeaderUnitLeaderSideAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { LeaderUnitCard } from '../../../core/card/LeaderUnitCard';
 import { Aspect, EventName, TargetMode } from '../../../core/Constants';
+import { choicesForEachPlayer, DeckChoiceLabels } from '../../../core/utils/PlayerChoices';
 import { TextHelper } from '../../../core/utils/TextHelper';
 
 export default class LandoCalrissianFullSabacc extends LeaderUnitCard {
@@ -35,10 +36,14 @@ export default class LandoCalrissianFullSabacc extends LeaderUnitCard {
                 },
                 deck: {
                     activePromptTitle: 'Choose a deck to discard from',
-                    mode: TargetMode.Player,
-                    immediateEffect: AbilityHelper.immediateEffects.discardFromDeck({
-                        amount: 1
-                    })
+                    mode: TargetMode.Select,
+                    // every deck is offered, even an empty one
+                    showUnresolvable: true,
+                    showCancel: true,
+                    choices: (context) => choicesForEachPlayer(context, DeckChoiceLabels, (player) => AbilityHelper.immediateEffects.discardFromDeck({
+                        amount: 1,
+                        target: player
+                    }))
                 }
             },
             then: (thenContext) => ({
