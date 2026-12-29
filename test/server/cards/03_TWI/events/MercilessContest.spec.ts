@@ -61,5 +61,119 @@ describe('Merciless Contest', function() {
                 reset();
             });
         });
+
+        describe('Merciless Contest\'s event ability in a Twin Suns game', function() {
+            it('has each player choose a non-leader unit they control, round the table ending with its player, and defeats them together', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        hand: ['merciless-contest'],
+                        groundArena: ['atst', 'pyke-sentinel'],
+                        hasInitiative: true,
+                    },
+                    player2: {
+                        groundArena: ['wampa'],
+                        spaceArena: ['cartel-spacer'],
+                        leader: { card: 'boba-fett#daimyo', deployed: true }
+                    },
+                    player3: {
+                        groundArena: ['battlefield-marine', 'consular-security-force'],
+                    },
+                });
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.mercilessContest);
+
+                // no opponent is chosen: each player chooses, starting with the player after Merciless Contest's player
+                expect(context.player1).not.toHavePrompt('Choose an opponent');
+                expect(context.player2).toHavePrompt('Choose a non-leader unit you control to defeat');
+                expect(context.player2).toBeAbleToSelectExactly([context.wampa, context.cartelSpacer]);
+                expect(context.player2).not.toHavePassAbilityButton();
+                context.player2.clickCard(context.cartelSpacer);
+
+                expect(context.player3).toHavePrompt('Choose a non-leader unit you control to defeat');
+                expect(context.player3).toBeAbleToSelectExactly([context.battlefieldMarine, context.consularSecurityForce]);
+                context.player3.clickCard(context.battlefieldMarine);
+
+                // nothing is defeated until every player has chosen
+                expect(context.cartelSpacer).toBeInZone('spaceArena');
+                expect(context.battlefieldMarine).toBeInZone('groundArena');
+
+                expect(context.player1).toHavePrompt('Choose a non-leader unit you control to defeat');
+                expect(context.player1).toBeAbleToSelectExactly([context.atst, context.pykeSentinel]);
+                context.player1.clickCard(context.pykeSentinel);
+
+                expect(context.cartelSpacer).toBeInZone('discard', context.player2);
+                expect(context.battlefieldMarine).toBeInZone('discard', context.player3);
+                expect(context.pykeSentinel).toBeInZone('discard', context.player1);
+                expect(context.wampa).toBeInZone('groundArena');
+                expect(context.consularSecurityForce).toBeInZone('groundArena');
+                expect(context.atst).toBeInZone('groundArena');
+                expect(context.bobaFett).toBeInZone('groundArena');
+                expect(context.player2).toBeActivePlayer();
+            });
+
+            it('skips a player who controls no non-leader unit', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        hand: ['merciless-contest'],
+                        groundArena: ['atst'],
+                        hasInitiative: true,
+                    },
+                    player2: {
+                        leader: { card: 'boba-fett#daimyo', deployed: true }
+                    },
+                    player3: {
+                        groundArena: ['battlefield-marine'],
+                    },
+                });
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.mercilessContest);
+
+                expect(context.player3).toBeAbleToSelectExactly([context.battlefieldMarine]);
+                context.player3.clickCard(context.battlefieldMarine);
+                expect(context.player1).toBeAbleToSelectExactly([context.atst]);
+                context.player1.clickCard(context.atst);
+
+                expect(context.battlefieldMarine).toBeInZone('discard', context.player3);
+                expect(context.atst).toBeInZone('discard', context.player1);
+                expect(context.bobaFett).toBeInZone('groundArena');
+                expect(context.player2).toBeActivePlayer();
+            });
+
+            it('has a teammate choose one of their own units too in 2v2', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    teams: true,
+                    player1: {
+                        hand: ['merciless-contest'],
+                        groundArena: ['atst'],
+                        hasInitiative: true,
+                    },
+                    player2: { groundArena: ['wampa'] },
+                    player3: { groundArena: ['battlefield-marine'] },
+                    player4: { spaceArena: ['cartel-spacer'] },
+                });
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.mercilessContest);
+
+                expect(context.player2).toBeAbleToSelectExactly([context.wampa]);
+                context.player2.clickCard(context.wampa);
+                expect(context.player3).toBeAbleToSelectExactly([context.battlefieldMarine]);
+                context.player3.clickCard(context.battlefieldMarine);
+                expect(context.player4).toBeAbleToSelectExactly([context.cartelSpacer]);
+                context.player4.clickCard(context.cartelSpacer);
+                expect(context.player1).toBeAbleToSelectExactly([context.atst]);
+                context.player1.clickCard(context.atst);
+
+                expect(context.wampa).toBeInZone('discard', context.player2);
+                expect(context.battlefieldMarine).toBeInZone('discard', context.player3);
+                expect(context.cartelSpacer).toBeInZone('discard', context.player4);
+                expect(context.atst).toBeInZone('discard', context.player1);
+            });
+        });
     });
 });
