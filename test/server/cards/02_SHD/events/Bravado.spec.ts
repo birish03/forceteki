@@ -33,11 +33,36 @@ describe('Bravado', function () {
 
         // Ruling 2025-04-30 (CR 7.7.5D): if an effect replaces a unit's defeat, the unit is not
         // considered defeated. So a replaced defeat does not count toward Bravado's cost reduction.
-        xit('does not get its cost reduction when the only enemy "defeat" this phase was replaced (e.g. L3-37 attaches instead)', function () {
-            pending('Not yet implemented');
-            // The opponent's L3-37 (Get Out Of My Seat) "would be defeated" but uses her replacement to
-            // attach as a pilot upgrade instead of being defeated. Since no unit was actually defeated,
-            // Bravado does not receive its cost reduction.
+        it('does not get its cost reduction when the only enemy "defeat" this phase was replaced (e.g. L3-37 attaches instead)', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    groundArena: [{ card: 'battlefield-marine', exhausted: true }],
+                    hand: ['takedown', 'bravado']
+                },
+                player2: {
+                    groundArena: ['l337#get-out-of-my-seat', 'atst']
+                }
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.takedown);
+            context.player1.clickCard(context.l337);
+
+            // she attaches to the AT-ST instead, so no unit was defeated
+            context.player2.clickPrompt('Trigger');
+            context.player2.clickCard(context.atst);
+            expect(context.atst).toHaveExactUpgradeNames(['l337#get-out-of-my-seat']);
+
+            context.player2.passAction();
+            context.player1.readyResources(20);
+
+            context.player1.clickCard(context.bravado);
+            context.player1.clickCard(context.battlefieldMarine);
+
+            // full cost of 5, no reduction
+            expect(context.player1.exhaustedResourceCount).toBe(5);
         });
 
         it('Bravado does not get the cost reduction when only an enemy upgrade was defeated', async function () {

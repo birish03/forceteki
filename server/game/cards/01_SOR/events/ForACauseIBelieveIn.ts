@@ -2,7 +2,7 @@ import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { Card } from '../../../core/card/Card';
 import { EventCard } from '../../../core/card/EventCard';
 import type { IEventAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
-import { Aspect } from '../../../core/Constants';
+import { Aspect, CardType, RelativePlayer } from '../../../core/Constants';
 
 export default class ForACauseIBelieveIn extends EventCard {
     protected override getImplementationId() {
@@ -15,14 +15,13 @@ export default class ForACauseIBelieveIn extends EventCard {
     public override setupCardAbilities(registrar: IEventAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.setEventAbility({
             title: 'Reveal the top 4 cards of your deck',
-            chooseOpponent: true,
             immediateEffect: AbilityHelper.immediateEffects.simultaneous((context) => {
                 const topCardsOfDeck = context.player.getTopCardsOfDeck(4);
                 const heroicCount = this.getHeroicCountFromCards(topCardsOfDeck);
-                const opponentBaseRemainingHp = context.getOpponent().base.remainingHp;
+                const enemyBases = context.player.getEnemyBases();
 
-                // Do a simple chat reveal if this will deal lethal damage
-                const revealEffect = (heroicCount >= opponentBaseRemainingHp)
+                // Do a simple chat reveal if this will end the game
+                const revealEffect = (enemyBases.length === 1 && heroicCount >= enemyBases[0].remainingHp)
                     ? AbilityHelper.immediateEffects.reveal({
                         target: topCardsOfDeck,
                     })
@@ -44,10 +43,18 @@ export default class ForACauseIBelieveIn extends EventCard {
 
                 return [
                     revealEffect,
-                    AbilityHelper.immediateEffects.damage({
-                        target: context.getOpponent().base,
-                        amount: heroicCount
-                    })
+                    // "an enemy base" for each of the cards: with several, the damage can be split among them
+                    enemyBases.length > 1
+                        ? AbilityHelper.immediateEffects.distributeDamageAmong({
+                            amountToDistribute: heroicCount,
+                            canChooseNoTargets: false,
+                            controller: RelativePlayer.Opponent,
+                            cardTypeFilter: CardType.Base
+                        })
+                        : AbilityHelper.immediateEffects.damage({
+                            target: enemyBases,
+                            amount: heroicCount
+                        })
                 ];
             }),
         });

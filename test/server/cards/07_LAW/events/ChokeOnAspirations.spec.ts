@@ -207,6 +207,32 @@ describe('Choke On Aspirations', function () {
                 expect(context.darthVader.damage).toBe(0);
                 expect(context.p1Base.damage).toBe(6); // Base starts with 6 damage and should not heal because no damage was dealt to the unit
             });
+
+            it('should heal the damage that was dealt after Vigil prevented some of it, and only then check if the unit survives', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        hand: ['choke-on-aspirations'],
+                        groundArena: ['pyke-sentinel'],
+                        spaceArena: ['vigil#securing-the-future'],
+                        base: { card: 'chopper-base', damage: 6 }
+                    },
+                    player2: {}
+                });
+
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.chokeOnAspirations);
+                context.player1.setDistributeDamagePromptState(new Map([
+                    [context.pykeSentinel, 3],
+                ]));
+
+                // 3 damage would defeat it, but 1 is prevented
+                expect(context.pykeSentinel).toBeInZone('groundArena');
+                expect(context.pykeSentinel.damage).toBe(2);
+                expect(context.p1Base.damage).toBe(4);
+                expect(context.player2).toBeActivePlayer();
+            });
         });
     });
 });

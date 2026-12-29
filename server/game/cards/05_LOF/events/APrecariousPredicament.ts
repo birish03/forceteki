@@ -1,4 +1,5 @@
 import type { IAbilityHelper } from '../../../AbilityHelper';
+import type { AbilityContext } from '../../../core/ability/AbilityContext';
 import { EventCard } from '../../../core/card/EventCard';
 import type { IEventAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NamedAction, PlayType, RelativePlayer, TargetMode, WildcardCardType, ZoneName } from '../../../core/Constants';
@@ -25,7 +26,7 @@ export default class APrecariousPredicament extends EventCard {
                     dependsOn: 'targetUnit',
                     choosingPlayer: (context) => context.targets.targetUnit.controller,
                     showUnresolvable: true,
-                    activePromptTitle: (context) => `[Return] ${context.targets.targetUnit.title} to ${context.targets.targetUnit.owner === context.player ? 'opponent\'s' : 'your'} hand or Opponent can [Play] It\'s Worse from their hand or resources for free`,
+                    activePromptTitle: (context) => this.buildChoiceTitle(context),
                     choices: (context) => ({
                         [NamedAction.Return]: AbilityHelper.immediateEffects.returnToHand({
                             target: context.targets.targetUnit,
@@ -45,5 +46,15 @@ export default class APrecariousPredicament extends EventCard {
                 }
             }
         });
+    }
+
+    /** For the player who controls the unit. With more than two players, "opponent" wouldn't say which one */
+    private buildChoiceTitle(context: AbilityContext): string {
+        const { targetUnit } = context.targets;
+        const nameOpponents = context.game.getPlayers().length > 2;
+        const opponentsHand = nameOpponents ? `${targetUnit.owner.name}'s` : 'opponent\'s';
+        const eventPlayer = nameOpponents ? context.player.name : 'Opponent';
+
+        return `[Return] ${targetUnit.title} to ${targetUnit.owner === targetUnit.controller ? 'your' : opponentsHand} hand or ${eventPlayer} can [Play] It's Worse from their hand or resources for free`;
     }
 }

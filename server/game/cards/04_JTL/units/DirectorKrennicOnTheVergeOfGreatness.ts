@@ -1,7 +1,9 @@
 import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
+import type { Card } from '../../../core/card/Card';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
 import { CardType, RelativePlayer, WildcardCardType, WildcardZoneName } from '../../../core/Constants';
+import type { Player } from '../../../core/Player';
 import type { StateWatcherRegistrar } from '../../../core/stateWatcher/StateWatcherRegistrar';
 import { TextHelper } from '../../../core/utils/TextHelper';
 import type { CardsPlayedThisPhaseWatcher } from '../../../stateWatchers/CardsPlayedThisPhaseWatcher';
@@ -29,17 +31,16 @@ export default class DirectorKrennicOnTheVergeOfGreatness extends NonLeaderUnitC
             ongoingEffect: AbilityHelper.ongoingEffects.decreaseCost({
                 amount: 1,
                 cardTypeFilter: WildcardCardType.NonLeaderUnit,
-                match: (card) => this.isFirstUnitWithWhenDefeatedPlayedThisPhase(card)
+                match: (card, adjusterSource) => this.isFirstUnitWithWhenDefeatedPlayedThisPhase(card, adjusterSource.controller)
             }),
         });
     }
 
-    private isFirstUnitWithWhenDefeatedPlayedThisPhase(card) {
+    private isFirstUnitWithWhenDefeatedPlayedThisPhase(card: Card, player: Player) {
         return card.isUnit() &&
           card.getTriggeredAbilities().some((ability) => ability.isWhenDefeated) &&
-          !this.cardsPlayedThisPhaseWatcher.someCardPlayed((playedCardEntry) =>
+          this.cardsPlayedThisPhaseWatcher.hasYetToPlay(player, (playedCardEntry) =>
               playedCardEntry.playedAsType === CardType.BasicUnit &&
-              playedCardEntry.playedBy === card.controller &&
               playedCardEntry.hasWhenDefeatedAbilities
           );
     }

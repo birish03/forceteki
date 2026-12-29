@@ -19,7 +19,7 @@ export default class KachirhoMilitia extends NonLeaderUnitCard {
                 onAttackDeclared: (event, context) =>
                     context.player.isOpponentOf(event.attackerLastKnownInformation.controller) &&
                     event.attackerLastKnownInformation.arena === ZoneName.GroundArena &&
-                    event.attack.getAllTargets().some((target) => target.isBase()),
+                    event.attack.getAllTargets().includes(context.player.base),
             },
             immediateEffect: AbilityHelper.immediateEffects.ready(),
         });

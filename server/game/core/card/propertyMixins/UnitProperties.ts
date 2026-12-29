@@ -1055,6 +1055,11 @@ export function WithUnitProperties<TBaseClass extends InPlayCardConstructor>(Bas
                     this.game.getFrameworkContext(typeof source === 'object' ? source.player : null)
                 );
 
+                // so that an ability can tell whether its damage defeated the unit (see DamageSystem.defeatedUnit)
+                if (typeof source === 'object') {
+                    source.event.defeatEvent = defeatEvent;
+                }
+
                 // add defeat event to window
                 this.game.addSubwindowEvents(defeatEvent);
 

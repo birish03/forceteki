@@ -654,5 +654,37 @@ describe('2v2 Twin Suns: what is yours alone, and what is every player\'s', func
                 expect(context.player1.credits).toBe(2);
             });
         });
+
+        it('"your base" is never the teammate\'s (Enoch, Solemn Servant)', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                teams: true,
+                player1: { groundArena: ['enoch#solemn-servant'] },
+                player2: { hand: ['vanquish'], hasInitiative: true },
+                player3: {},
+            });
+            const { context } = contextRef;
+
+            context.player2.clickCard(context.vanquish);
+            context.player2.clickCard(context.enoch);
+            expect(context.player1).toBeAbleToSelectExactly([context.p1Base]);
+            context.player1.setDistributeDamagePromptState(new Map([[context.p1Base, 2]]));
+            expect(context.p1Base.damage).toBe(2);
+        });
+
+        it('"units you control" are counted and changed without the teammate\'s (Obi-Wan Kenobi, Protector of Felucia)', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                teams: true,
+                player1: { groundArena: ['obiwan-kenobi#protector-of-felucia', 'battlefield-marine', 'wampa', 'porg', 'atst', 'pyke-sentinel', 'death-trooper'], hasInitiative: true },
+                player3: { groundArena: ['vanguard-infantry'] },
+            });
+            const { context } = contextRef;
+
+            expect(context.battlefieldMarine.getPower()).toBe(7);
+            expect(context.battlefieldMarine.getHp()).toBe(7);
+            expect(context.vanguardInfantry.getPower()).toBe(1);
+            expect(context.vanguardInfantry.getHp()).toBe(2);
+        });
     });
 });

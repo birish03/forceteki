@@ -2,6 +2,7 @@ import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
 import { AbilityType, WildcardCardType } from '../../../core/Constants';
+import { DamageSystem } from '../../../gameSystems/DamageSystem';
 
 export default class DarthVaderScourgeOfSquadrons extends NonLeaderUnitCard {
     protected override getImplementationId () {
@@ -26,7 +27,7 @@ export default class DarthVaderScourgeOfSquadrons extends NonLeaderUnitCard {
             ifYouDo: {
                 title: 'Deal 1 damage to a unit or base',
                 optional: true,
-                ifYouDoCondition: (ifYouDoContext) => ifYouDoContext.resolvedEvents[0]?.willDefeat,
+                ifYouDoCondition: (ifYouDoContext) => DamageSystem.defeatedUnit(ifYouDoContext.resolvedEvents[0]),
                 immediateEffect: AbilityHelper.immediateEffects.selectCard({
                     activePromptTitle: 'Deal 1 damage to a unit or base',
                     immediateEffect: AbilityHelper.immediateEffects.damage({ amount: 1 })

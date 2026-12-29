@@ -94,6 +94,7 @@ describe('Twin Suns "an opponent chooses a unit they control"', function () {
 
             context.player1.clickCard(context.aPrecariousPredicament);
             context.player1.clickCard(context.wampa);
+            expect(context.player3).toHavePrompt('[Return] Wampa to your hand or player1 can [Play] It\'s Worse from their hand or resources for free');
             expect(context.player3).toHaveExactPromptButtons(['Return', 'Play']);
             context.player3.clickPrompt('Return');
             expect(context.wampa).toBeInZone('hand', context.player3);

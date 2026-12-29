@@ -131,11 +131,38 @@ describe('L3-37, Get Out of my seat', function() {
 
                 const { context } = contextRef;
 
+                // the only Vehicle is defeated together with her, so there is nothing to attach her to
                 context.player2.clickCard(context.superlaserBlast);
 
-                context.player1.clickPrompt('Trigger');
-                context.player1.clickCard(context.greenSquadronAwing);
+                expect(context.player1).toBeActivePlayer();
+                expect(context.greenSquadronAwing).toBeInZone('discard');
+                expect(context.l337).toBeInZone('discard');
+            });
 
+            it('can only attach to a vehicle that is not being defeated with her', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        groundArena: ['l337#get-out-of-my-seat', { card: 'atst', upgrades: ['experience'] }],
+                        spaceArena: ['green-squadron-awing']
+                    },
+                    player2: {
+                        hand: ['nebula-ignition'],
+                        hasInitiative: true,
+                    }
+                });
+
+                const { context } = contextRef;
+
+                // defeats each unit that isn't upgraded: her and the A-Wing
+                context.player2.clickCard(context.nebulaIgnition);
+
+                context.player1.clickPrompt('Trigger');
+                expect(context.player1).toBeAbleToSelectExactly([context.atst]);
+                context.player1.clickCard(context.atst);
+
+                expect(context.greenSquadronAwing).toBeInZone('discard');
+                expect(context.atst).toHaveExactUpgradeNames(['experience', 'l337#get-out-of-my-seat']);
                 expect(context.player1).toBeActivePlayer();
             });
 
@@ -143,13 +170,32 @@ describe('L3-37, Get Out of my seat', function() {
             // after she changes from a unit into an upgrade via her replacement effect — she is the same
             // game object and is still in play as an upgrade. (Same principle as Iden + Corvus + Sneak
             // Attack.)
-            xit('is still defeated by Heroic Sacrifice\'s "Defeat it" after becoming a pilot upgrade', function () {
-                pending('Not yet implemented');
-                // L3-37 is in play as a unit with a friendly Vehicle (no Pilot) available. Play Heroic
-                // Sacrifice to attack with L3-37 (gains "When this unit deals combat damage: Defeat it").
-                // She would be defeated in combat, so her replacement attaches her as a pilot upgrade to
-                // the Vehicle. When Heroic Sacrifice's "Defeat it" resolves, the L3-37 upgrade is still
-                // defeated, since it is the same game object still in play.
+            it('is still defeated by Heroic Sacrifice\'s "Defeat it" after becoming a pilot upgrade', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        hand: ['heroic-sacrifice'],
+                        groundArena: ['l337#get-out-of-my-seat', 'atst'],
+                        deck: ['wampa']
+                    },
+                    player2: {
+                        groundArena: ['consular-security-force']
+                    }
+                });
+
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.heroicSacrifice);
+                context.player1.clickCard(context.l337);
+                context.player1.clickCard(context.consularSecurityForce);
+
+                // she would be defeated in combat, and becomes an upgrade instead
+                context.player1.clickPrompt('Trigger');
+                context.player1.clickCard(context.atst);
+
+                expect(context.atst).toHaveExactUpgradeNames([]);
+                expect(context.l337).toBeInZone('discard');
+                expect(context.player2).toBeActivePlayer();
             });
         });
     });

@@ -17,9 +17,9 @@ export default class PopulistAdvisor extends NonLeaderUnitCard {
             title: `This unit gains ${TextHelper.Sentinel} for this phase`,
             when: {
                 onDamageDealt: (event, context) =>
-                    context.player.isOpponentOf(event.damageSource?.attack?.attacker?.controller) &&
-                    ((event.type === DamageType.Combat && event.damageSource.attack.getAllTargets().some((target) => target === context.player.base)) ||
-                      event.type === DamageType.Overwhelm)
+                    event.card === context.player.base &&
+                    (event.type === DamageType.Combat || event.type === DamageType.Overwhelm) &&
+                    context.player.isOpponentOf(event.damageSource.attack.attacker.controller)
             },
             immediateEffect: AbilityHelper.immediateEffects.forThisPhaseCardEffect({
                 effect: AbilityHelper.ongoingEffects.gainKeyword(KeywordName.Sentinel)

@@ -14,7 +14,7 @@ export default class ObiWanKenobiProtectorOfFelucia extends NonLeaderUnitCard {
         registrar.addConstantAbility({
             title: 'While you control 7 or more units, their printed power is considered to be 7 and printed HP is considered to be 7.',
             condition: (context) => context.player.getArenaUnits().length >= 7,
-            matchTarget: (card, context) => card !== context.source,
+            matchTarget: (card, context) => card.controller === context.player && card !== context.source,
             ongoingEffect: AbilityHelper.ongoingEffects.overridePrintedAttributes({
                 printedPower: 7,
                 printedHp: 7

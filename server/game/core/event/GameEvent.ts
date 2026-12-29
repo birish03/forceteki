@@ -74,6 +74,7 @@ export class GameEvent {
     private handler?: (event: GameEvent) => void;
     private replacementEventsGenerator?: () => any[] = null;
     private _preResolutionEffect = null;
+    private _lastKnownInformationCapture?: () => void = null;
     private replacementEvents: any[] = [];
     private resolutionStatus: EventResolutionStatus = EventResolutionStatus.CREATED;
     private _window: EventWindow = null;
@@ -127,7 +128,9 @@ export class GameEvent {
             return true;
         }
 
-        return this.replacementEvents.every((event) => event.isResolvedOrReplacementResolved);
+        // CR 8.9: replacing the event counts as resolving it, also when a part of the replacement has nothing left to do
+        // (e.g. exhausting Luke Skywalker, You Still With Me?, who enters the ground arena exhausted already)
+        return this.replacementEvents.some((event) => event.isResolvedOrReplacementResolved);
     }
 
     public get replacesEvent(): GameEvent | undefined {
@@ -315,9 +318,28 @@ export class GameEvent {
     }
 
     public preResolutionEffect() {
+        this.captureLastKnownInformation();
+
         if (this._preResolutionEffect) {
             this._preResolutionEffect(this);
         }
+    }
+
+    /** Sets how {@link captureLastKnownInformation} records this event's card */
+    public setLastKnownInformationCapture(capture: () => void) {
+        Contract.assertIsNullLike(this._lastKnownInformationCapture, 'Attempting to set the last known information capture but it already has a value');
+
+        this._lastKnownInformationCapture = capture;
+    }
+
+    /**
+     * Records this event's card as it is now, if the event is one that carries last known information. This happens just before
+     * the event resolves or, if it's replaced or prevented, just before that: an ability still does what comes after "If you do"
+     * when a replacement effect replaced the first part (CR 8.9), and that can refer to the card as it was, which the
+     * replacement is about to change (e.g. "Defeat an upgrade on a unit. If you do, give a Shield token to that unit").
+     */
+    public captureLastKnownInformation() {
+        this._lastKnownInformationCapture?.();
     }
 
     public addCleanupHandler(handler) {

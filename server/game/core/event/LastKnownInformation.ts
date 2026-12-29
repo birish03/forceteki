@@ -1,5 +1,4 @@
-import type { CardType, Trait } from '../Constants';
-import { ZoneName } from '../Constants';
+import type { CardType, Trait, ZoneName } from '../Constants';
 import type { Card } from '../card/Card';
 import type { ICardWithUpgrades, IUpgradeCard } from '../card/CardInterfaces';
 import type { Player } from '../Player';
@@ -35,7 +34,8 @@ export interface ILastKnownInformation {
  * hook, just before the card's state is about to change).
  */
 export function buildLastKnownInformation(card: Card): ILastKnownInformation {
-    if (card.zoneName !== ZoneName.GroundArena && card.zoneName !== ZoneName.SpaceArena) {
+    // an upgrade on a base is in play in the base's zone, not in an arena
+    if (!card.canBeInPlay() || !card.isInPlay()) {
         return {
             card,
             title: card.title,
@@ -45,7 +45,6 @@ export function buildLastKnownInformation(card: Card): ILastKnownInformation {
             traits: card.traits
         };
     }
-    Contract.assertTrue(card.canBeInPlay());
 
     if (card.isUnit() && !card.isAttached()) {
         return {
@@ -90,6 +89,7 @@ export function buildLastKnownInformation(card: Card): ILastKnownInformation {
  * onto `event.lastKnownInformation`. The snapshot is taken right before the event's
  * EventWindow resolves its events, so the captured state reflects the card immediately
  * before any in-window changes (e.g. defeat from damage events sharing the same window).
+ * If the event is replaced, it's taken right before that (see {@link GameEvent.captureLastKnownInformation}).
  *
  * Use this for events the card may well **survive**, such as damage. It writes no registry record,
  * because a record means "this identity is gone" — see {@link addDepartureRecordToEvent}.
@@ -100,9 +100,7 @@ export function buildLastKnownInformation(card: Card): ILastKnownInformation {
  * call sites. See long-term-project-docs/lki-migration-register.md §D.1.
  */
 export function addLastKnownInformationToEvent(event: GameEvent, card: Card): void {
-    event.setPreResolutionEffect((event) => {
-        event.setLastKnownInformation(buildLastKnownInformation(card), getIdentity(event, card));
-    });
+    event.setLastKnownInformationCapture(() => addLastKnownInformationNow(event, card));
 }
 
 /**
@@ -112,11 +110,8 @@ export function addLastKnownInformationToEvent(event: GameEvent, card: Card): vo
  * survives would freeze a live unit at its pre-event values for the rest of the action.
  */
 export function addDepartureRecordToEvent(event: GameEvent, card: Card): void {
-    event.setPreResolutionEffect((event) => {
-        const info = buildLastKnownInformation(card);
-        event.context.game.lkiRegistry.recordPending(event.eventId, card);
-        event.setLastKnownInformation(info, getIdentity(event, card));
-    });
+    addLastKnownInformationToEvent(event, card);
+    event.setPreResolutionEffect((event) => event.context.game.lkiRegistry.recordPending(event.eventId, card));
 }
 
 /**

@@ -427,5 +427,32 @@ describe('Baylan Skoll, Fallen Jedi', function() {
                 });
             });
         });
+
+        it('counts an upgrade on the friendly base that was defeated', async function() {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['baylan-skoll#fallen-jedi'],
+                    base: { card: 'echo-base', upgrades: ['trap-field'] }
+                },
+                player2: {
+                    hand: ['confiscate'],
+                    groundArena: ['atst'],
+                    hasInitiative: true
+                }
+            });
+
+            const { context } = contextRef;
+
+            context.player2.clickCard(context.confiscate);
+            context.player2.clickCard(context.trapField);
+            context.player1.clickCard(context.baylanSkoll);
+
+            // no enemy base was damaged, so there's no Advantage token to give
+            expect(context.player1).toHavePrompt(exhaustPromptTitle);
+            context.player1.clickCard(context.atst);
+            expect(context.atst.exhausted).toBeTrue();
+            expect(context.player2).toBeActivePlayer();
+        });
     });
 });

@@ -2,7 +2,7 @@ import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityR
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
 import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { Aspect } from '../../../core/Constants';
-import { AbilityRestriction, RelativePlayer, WildcardCardType, ZoneName } from '../../../core/Constants';
+import { AbilityRestriction, WildcardCardType, ZoneName } from '../../../core/Constants';
 
 export default class SabineWrenYouCanCountOnMe extends NonLeaderUnitCard {
     protected override getImplementationId() {
@@ -34,7 +34,6 @@ export default class SabineWrenYouCanCountOnMe extends NonLeaderUnitCard {
                 },
                 targetResolver: {
                     cardTypeFilter: WildcardCardType.Unit,
-                    controller: RelativePlayer.Opponent,
                     zoneFilter: ZoneName.GroundArena,
                     immediateEffect: AbilityHelper.immediateEffects.damage({ amount: 2 })
                 }

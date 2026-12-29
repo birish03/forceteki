@@ -3,6 +3,7 @@ import type { IEventAbilityRegistrar } from '../../../core/card/AbilityRegistrat
 import { EventCard } from '../../../core/card/EventCard';
 import { EventName, MetaEventName, RelativePlayer, WildcardCardType } from '../../../core/Constants';
 import { Trait } from '../../../core/Constants';
+import { DamageSystem } from '../../../gameSystems/DamageSystem';
 
 export default class ChokeOnAspirations extends EventCard {
     protected override getImplementationId() {
@@ -25,12 +26,13 @@ export default class ChokeOnAspirations extends EventCard {
                 maxTargets: 1,
             }),
             ifYouDo: (ifYouDoContext) => {
-                // Choosing no unit makes no damage event, so the events are found by what they are, not by their index
+                // Choosing no unit makes no damage event, so the events are found by what they are, not by their index.
+                // The damage that was really dealt may be another event, e.g. if Vigil reduced it, or none at all if a Shield prevented it.
                 const distributeEvent = ifYouDoContext.events.find((event) => event.name === MetaEventName.DistributeDamage);
-                const damageEvent = ifYouDoContext.events.find((event) => event.name === EventName.OnDamageDealt);
+                const damageEvent = ifYouDoContext.resolvedEvents.find((event) => event.name === EventName.OnDamageDealt);
                 return {
                     title: 'If it survives, heal damage from your base equal to the damage dealt this way',
-                    ifYouDoCondition: () => damageEvent != null && !damageEvent.willDefeat,
+                    ifYouDoCondition: () => damageEvent != null && !DamageSystem.defeatedUnit(damageEvent),
                     immediateEffect: AbilityHelper.immediateEffects.heal({ amount: distributeEvent?.totalDistributed ?? 0, target: ifYouDoContext.player.base })
                 };
             }

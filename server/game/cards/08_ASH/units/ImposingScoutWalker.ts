@@ -2,6 +2,7 @@ import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
 import { WildcardCardType, ZoneName } from '../../../core/Constants';
+import { DamageSystem } from '../../../gameSystems/DamageSystem';
 
 export default class ImposingScoutWalker extends NonLeaderUnitCard {
     protected override getImplementationId() {
@@ -22,7 +23,7 @@ export default class ImposingScoutWalker extends NonLeaderUnitCard {
             },
             ifYouDo: {
                 title: 'Give 3 Advantage tokens to this unit',
-                ifYouDoCondition: (ifYouDoContext) => ifYouDoContext.resolvedEvents[0]?.willDefeat,
+                ifYouDoCondition: (ifYouDoContext) => DamageSystem.defeatedUnit(ifYouDoContext.resolvedEvents[0]),
                 immediateEffect: AbilityHelper.immediateEffects.giveAdvantage({ amount: 3 })
             }
         });

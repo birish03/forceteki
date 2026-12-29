@@ -403,5 +403,45 @@ describe('2v2 Twin Suns cards that say friendly, you control or enemy', function
             expect(context.player1.exhaustedResourceCount).toBe(5);
             expect(context.player4).toBeActivePlayer();
         });
+
+        it('counts damage to the teammate\'s unit as damage to a friendly unit (AAT Incinerator)', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                teams: true,
+                player1: { hand: ['aat-incinerator'], hasInitiative: true },
+                player2: { groundArena: ['wampa'] },
+                player3: { groundArena: ['atst'] },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.aatIncinerator);
+            context.player1.clickCard(context.atst);
+            context.player1.clickCard(context.wampa);
+            context.player1.clickDone();
+            expect(context.atst.damage).toBe(1);
+            expect(context.wampa.damage).toBe(1);
+            expect(context.p1Base.damage).toBe(0);
+            expect(context.player2).toBeActivePlayer();
+        });
+
+        it('offers the teammate\'s base, "a friendly base" (Pelta Relief Frigate)', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                teams: true,
+                player1: { hand: ['pelta-relief-frigate'], base: { card: 'echo-base', damage: 5 }, hasInitiative: true },
+                player3: { groundArena: [{ card: 'atst', damage: 3 }], base: { card: 'kestro-city', damage: 5 } },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.peltaReliefFrigate);
+            expect(context.player1).toBeAbleToSelectExactly([context.peltaReliefFrigate, context.atst]);
+            context.player1.clickCard(context.atst);
+            expect(context.player1).toBeAbleToSelectExactly([context.p1Base, context.player3.base]);
+            context.player1.clickCard(context.player3.base);
+            expect(context.atst.damage).toBe(1);
+            expect(context.player3.base.damage).toBe(3);
+            expect(context.p1Base.damage).toBe(5);
+            expect(context.player2).toBeActivePlayer();
+        });
     });
 });

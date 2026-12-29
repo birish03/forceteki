@@ -1,7 +1,9 @@
 import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
+import type { Card } from '../../../core/card/Card';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
 import { CardType, RelativePlayer, Trait, WildcardCardType, WildcardZoneName } from '../../../core/Constants';
+import type { Player } from '../../../core/Player';
 import { TextHelper } from '../../../core/utils/TextHelper';
 import type { StateWatcherRegistrar } from '../../../core/stateWatcher/StateWatcherRegistrar';
 import type { CardsPlayedThisPhaseWatcher } from '../../../stateWatchers/CardsPlayedThisPhaseWatcher';
@@ -28,8 +30,7 @@ export default class OmegaPartOfTheSquad extends NonLeaderUnitCard {
             targetZoneFilter: WildcardZoneName.AnyArena,
             ongoingEffect: AbilityHelper.ongoingEffects.ignoreAllAspectPenalties({
                 cardTypeFilter: WildcardCardType.NonLeaderUnit,
-                match: (card) => this.isFirstClonePlayedByControllerThisPhase(card),
-                limit: AbilityHelper.limit.perRound(1)
+                match: (card, adjusterSource) => this.isFirstCloneUnitPlayedThisPhase(card, adjusterSource.controller)
             }),
         });
 
@@ -46,11 +47,10 @@ export default class OmegaPartOfTheSquad extends NonLeaderUnitCard {
         });
     }
 
-    private isFirstClonePlayedByControllerThisPhase(card) {
-        return card.hasSomeTrait(Trait.Clone) && !this.cardsPlayedThisPhaseWatcher.someCardPlayed((playedCardEntry) =>
-            playedCardEntry.playedBy === card.controller &&
-            playedCardEntry.card.hasSomeTrait(Trait.Clone) &&
-            playedCardEntry.card !== card
+    private isFirstCloneUnitPlayedThisPhase(card: Card, player: Player) {
+        return card.hasSomeTrait(Trait.Clone) && this.cardsPlayedThisPhaseWatcher.hasYetToPlay(player, (playedCardEntry) =>
+            playedCardEntry.playedAsType === CardType.BasicUnit &&
+            playedCardEntry.card.hasSomeTrait(Trait.Clone)
         );
     }
 }

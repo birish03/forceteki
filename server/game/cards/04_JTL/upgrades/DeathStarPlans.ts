@@ -45,16 +45,9 @@ export default class DeathStarPlans extends UpgradeCard {
             ongoingEffect: AbilityHelper.ongoingEffects.decreaseCost({
                 amount: 2,
                 cardTypeFilter: WildcardCardType.NonLeaderUnit,
-                match: (card) => this.isFirstUnitPlayedThisPhase(card)
+                match: (_card, adjusterSource) =>
+                    this.cardsPlayedThisPhaseWatcher.hasYetToPlay(adjusterSource.controller, (playedCardEntry) => playedCardEntry.playedAsType === CardType.BasicUnit)
             }),
         });
-    }
-
-    private isFirstUnitPlayedThisPhase(card) {
-        return card.isUnit() &&
-          !this.cardsPlayedThisPhaseWatcher.someCardPlayed((playedCardEntry) =>
-              playedCardEntry.playedAsType === CardType.BasicUnit &&
-              playedCardEntry.playedBy === card.controller
-          );
     }
 }

@@ -153,5 +153,22 @@ describe('Wipe Them Out', function() {
             expect(context.wampa.damage).toBe(0);
             expect(context.player2).toBeActivePlayer();
         });
+
+        it('Wipe Them Out\'s ability may deal the excess damage to another friendly unit', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['wipe-them-out'], groundArena: ['battlefield-marine', 'consular-security-force'] },
+                player2: { groundArena: ['porg', 'atst'] },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.wipeThemOut);
+            context.player1.clickCard(context.battlefieldMarine);
+            context.player1.clickCard(context.porg);
+            expect(context.player1).toBeAbleToSelectExactly([context.consularSecurityForce, context.atst]);
+            context.player1.clickCard(context.consularSecurityForce);
+            expect(context.consularSecurityForce.damage).toBe(2);
+            expect(context.player2).toBeActivePlayer();
+        });
     });
 });

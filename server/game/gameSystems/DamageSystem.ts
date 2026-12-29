@@ -160,6 +160,14 @@ export class DamageSystem<TContext extends AbilityContext = AbilityContext, TPro
         event.availableExcessDamage = eventDamageAmount - event.damageDealt;
     }
 
+    /**
+     * "If that unit is defeated this way": whether the damage this event dealt defeated its unit, for an ability's later steps.
+     * A unit whose defeat was replaced isn't defeated (CR 7.7.5.D), e.g. L3-37 attaching to a Vehicle instead.
+     */
+    public static defeatedUnit(damageEvent: any): boolean {
+        return damageEvent?.defeatEvent != null && !damageEvent.defeatEvent.isCancelledOrReplaced;
+    }
+
     /** The amount of damage a damage event deals. Excess and Overwhelm damage events may read it from the event they came from. */
     public static getDamageAmountFromEvent(event: any): number {
         if (event.amount != null) {

@@ -29,7 +29,7 @@ export default class PitDroidTeam extends NonLeaderUnitCard {
             ongoingEffect: AbilityHelper.ongoingEffects.decreaseCost({
                 cardTypeFilter: WildcardCardType.Upgrade,
                 amount: 1,
-                match: (card, adjusterSource) => this.isFirstUpgradePlayedOnAnotherFriendlyUnitThisPhase(card, adjusterSource),
+                match: (_card, adjusterSource) => this.isFirstUpgradePlayedOnAnotherFriendlyUnitThisPhase(adjusterSource),
                 attachTargetCondition: (attachTarget, context, adjusterSource) =>
                     attachTarget.isUnit() &&
                     context.player.isFriendlyCard(attachTarget) &&
@@ -38,14 +38,11 @@ export default class PitDroidTeam extends NonLeaderUnitCard {
         });
     }
 
-    private isFirstUpgradePlayedOnAnotherFriendlyUnitThisPhase(card: Card, adjusterSource: Card) {
-        return !this.cardsPlayedThisPhaseWatcher.someCardPlayed((playedCardEntry) =>
-            playedCardEntry.playedBy === card.controller &&
-            playedCardEntry.card.isUpgrade() &&
+    private isFirstUpgradePlayedOnAnotherFriendlyUnitThisPhase(adjusterSource: Card) {
+        return this.cardsPlayedThisPhaseWatcher.hasYetToPlay(adjusterSource.controller, (playedCardEntry) =>
             playedCardEntry.parentCard?.isUnit() &&
-            card.controller.isFriendlyCard(playedCardEntry.parentCard) &&
-            playedCardEntry.parentCard !== adjusterSource &&
-            playedCardEntry.card !== card
+            adjusterSource.controller.isFriendlyTo(playedCardEntry.parentCardController) &&
+            playedCardEntry.parentCard !== adjusterSource
         );
     }
 }

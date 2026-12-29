@@ -181,5 +181,30 @@ describe('Supreme Leader Snoke, Darkness Rising', function () {
             expect(context.player1.hand.length).toBe(0);
             expect(context.player2).toBeActivePlayer();
         });
+
+        it('Snoke\'s when played ability counts the units that were friendly when they were defeated, whoever owns them', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['supreme-leader-snoke#darkness-rising'],
+                    groundArena: [{ card: 'battlefield-marine', owner: 'player2' }],
+                    deck: ['wampa', 'wampa', 'wampa']
+                },
+                player2: {
+                    groundArena: [{ card: 'death-trooper', owner: 'player1' }, { card: 'pyke-sentinel', owner: 'player1' }]
+                }
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.supremeLeaderSnoke);
+
+            // only Battlefield Marine was friendly
+            expect(context.battlefieldMarine).toBeInZone('discard', context.player2);
+            expect(context.deathTrooper).toBeInZone('discard', context.player1);
+            expect(context.pykeSentinel).toBeInZone('discard', context.player1);
+            expect(context.player1.handSize).toBe(1);
+            expect(context.player2).toBeActivePlayer();
+        });
     });
 });

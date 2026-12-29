@@ -25,11 +25,10 @@ export default class AATIncinerator extends NonLeaderUnitCard {
             }),
             then: (thenContext) => ({
                 title: 'If no friendly units were damaged, deal 2 damage to your base',
-                // only damage that was dealt counts: a unit whose Shield took the hit wasn't damaged (its damage event was
-                // replaced, and carries no last known information)
-                thenCondition: (context) => !thenContext.resolvedEvents.some((event) =>
+                // only damage that was dealt counts: a unit whose Shield took the hit wasn't damaged
+                thenCondition: () => !thenContext.resolvedEvents.some((event) =>
                     event.name === EventName.OnDamageDealt &&
-                    (event.lastKnownInformation?.controller ?? event.card.controller) === context.source.controller
+                    thenContext.player.isFriendlyTo(event.lastKnownInformation.controller)
                 ),
                 immediateEffect: AbilityHelper.immediateEffects.damage({ amount: 2, target: thenContext.player.base }),
             }),
