@@ -16,8 +16,8 @@ export class OngoingPlayerEffect extends OngoingEffect<Player> {
             {
                 matchTarget: (player) =>
                     (properties.targetController === RelativePlayer.Opponent ? source.controller.isOpponentOf(player)
-                        : properties.targetController === RelativePlayer.Self ? source.controller === player
-                            : properties.targetController === WildcardRelativePlayer.Any ? true
+                        : properties.targetController === WildcardRelativePlayer.Any ? true
+                            : properties.includeTeammate ? source.controller.isFriendlyTo(player)
                                 : source.controller === player),
                 ...properties
             },

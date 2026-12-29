@@ -53,6 +53,7 @@ export default class DJNeedALift extends LeaderUnitCard {
         registrar.addConstantAbility({
             title: 'Friendly units that are rescued enter play ready',
             targetController: RelativePlayer.Self,
+            includeTeammate: true,
             ongoingEffect: OngoingEffectBuilder.player.static(EffectName.RescuedUnitsEnterPlayReady)
         });
     }

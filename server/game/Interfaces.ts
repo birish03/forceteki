@@ -120,6 +120,7 @@ export type IOngoingCardOrPlayerEffectProps<TTarget extends Card | Player> = TTa
 
 export interface IOngoingPlayerEffectProps extends IOngoingEffectProps<Player> {
     targetController?: RelativePlayerFilter;
+    includeTeammate?: boolean;
 }
 
 export interface IOngoingCardEffectProps extends IOngoingEffectProps<Card> {
@@ -281,6 +282,12 @@ export interface IConstantAbilityProps<TSource extends Card = Card> {
     /** A handler to determine if a specific card is impacted by the ability effect */
     matchTarget?: (card: Card, context?: AbilityContext<TSource>) => boolean;
     targetController?: RelativePlayerFilter;
+
+    /**
+     * For an effect on a player (such as `unitsEnterPlayReady`) whose text says "friendly" and not "you": it reaches this
+     * card's controller's teammate as well (2v2 Twin Suns). An effect on cards does so anyway. Default false.
+     */
+    includeTeammate?: boolean;
     targetZoneFilter?: ZoneFilter;
     targetCardTypeFilter?: CardTypeFilter | CardTypeFilter[];
     cardName?: string;

@@ -105,6 +105,9 @@ export class ConstantAbility extends GameObjectBase implements IConstantAbility 
         if (props.targetController) {
             result.targetController = props.targetController;
         }
+        if (props.includeTeammate) {
+            result.includeTeammate = props.includeTeammate;
+        }
         if (props.targetZoneFilter) {
             result.targetZoneFilter = props.targetZoneFilter;
         }

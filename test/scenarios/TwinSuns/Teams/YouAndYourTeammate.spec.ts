@@ -241,6 +241,94 @@ describe('2v2 Twin Suns: what is yours alone, and what is every player\'s', func
             context.player1.clickPrompt('Choose nothing');
         });
 
+        describe('"you control" leaves the teammate\'s units out:', function () {
+            it('"each leader unit you control" gets +0/+1 (Pau City)', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    teams: true,
+                    player1: { base: 'pau-city', leader: { card: 'luke-skywalker#faithful-friend', deployed: true }, hasInitiative: true },
+                    player3: { leader: { card: 'chewbacca#walking-carpet', deployed: true } },
+                });
+                const { context } = contextRef;
+
+                expect(context.lukeSkywalker.getHp()).toBe(8);
+                expect(context.chewbacca.getHp()).toBe(9);
+            });
+
+            it('"each leader unit you control" gets +1/+0 (Petranaki Arena)', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    teams: true,
+                    player1: { base: 'petranaki-arena', leader: { card: 'luke-skywalker#faithful-friend', deployed: true }, hasInitiative: true },
+                    player3: { leader: { card: 'chewbacca#walking-carpet', deployed: true } },
+                });
+                const { context } = contextRef;
+
+                expect(context.lukeSkywalker.getPower()).toBe(5);
+                expect(context.chewbacca.getPower()).toBe(2);
+            });
+
+            it('"each arena in which you control the most units" needs more than the teammate has too (Crix Madine)', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    teams: true,
+                    player1: {
+                        leader: 'luke-skywalker#faithful-friend',
+                        base: 'echo-base',
+                        hand: ['crix-madine#strike-team-strategist', 'consular-security-force'],
+                        spaceArena: ['alliance-xwing'],
+                        hasInitiative: true,
+                    },
+                    player3: { groundArena: ['wampa', 'pyke-sentinel'] },
+                });
+                const { context } = contextRef;
+
+                // the most units in the space arena, but not in the ground arena: Crix Madine alone against the teammate's 2
+                context.player1.clickCard(context.crixMadine);
+                expect(context.player1).toHavePrompt('Play a Heroism unit from your hand. It costs 2 resources less.');
+                context.player1.clickCard(context.consularSecurityForce);
+                expect(context.player1.exhaustedResourceCount).toBe(5);
+            });
+        });
+
+        describe('"friendly" takes the teammate\'s units in, also for an effect on how units enter play:', function () {
+            it('"friendly units enter play ready" (Ritual Dragon)', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    teams: true,
+                    player1: { groundArena: ['ritual-dragon'], base: 'dune-sea' },
+                    player2: { hand: ['atst'], hasInitiative: true },
+                    player3: { hand: ['wampa'] },
+                });
+                const { context } = contextRef;
+
+                context.player2.clickCard(context.atst);
+                expect(context.atst.exhausted).toBeTrue();
+                context.player3.clickCard(context.wampa);
+                expect(context.wampa.exhausted).toBeFalse();
+            });
+
+            it('"friendly units that are rescued enter play ready" (DJ, Need a Lift?)', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    teams: true,
+                    player1: { leader: { card: 'dj#need-a-lift', deployed: true } },
+                    player2: { hand: ['discerning-veteran'], hasInitiative: true },
+                    player3: { hand: ['waylay'], groundArena: ['battlefield-marine'] },
+                });
+                const { context } = contextRef;
+
+                context.player2.clickCard(context.discerningVeteran);
+                context.player2.clickCard(context.battlefieldMarine);
+                expect(context.battlefieldMarine).toBeCapturedBy(context.discerningVeteran);
+
+                context.player3.clickCard(context.waylay);
+                context.player3.clickCard(context.discerningVeteran);
+                expect(context.battlefieldMarine).toBeInZone('groundArena', context.player3);
+                expect(context.battlefieldMarine.exhausted).toBeFalse();
+            });
+        });
+
         describe('the teammate is included in', function () {
             it('"choose a player" (Mission Briefing)', async function () {
                 await contextRef.setupTestAsync({
