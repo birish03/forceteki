@@ -5,7 +5,7 @@ import type { IChoicesInterface } from '../../TargetInterfaces';
 import type { IAbilityHelper } from '../../AbilityHelper';
 import type { Card } from '../card/Card';
 import type { CardTypeFilter } from '../Constants';
-import { WildcardRelativePlayer, WildcardZoneName } from '../Constants';
+import { WildcardCardType, WildcardRelativePlayer, WildcardZoneName } from '../Constants';
 import { Helpers } from './Helpers';
 
 /** How a choice per player is labelled: the choosing player's own, the only opponent's (as in 1v1), or a named player's */
@@ -46,6 +46,27 @@ export function choicesForEachPlayer<TContext extends AbilityContext>(
 /** The players still in the game, starting with the choosing player and going round in turn order */
 function remainingPlayersFrom(context: AbilityContext): Player[] {
     return context.game.getPlayersInTurnOrder(context.player).filter((player) => !player.isEliminated);
+}
+
+/**
+ * Has the ability's player choose which of `opponents` it affects (CR 11.4.2), kept as the context's `chosenOpponent`. A
+ * single one is taken without asking. `title` says what they are chosen for.
+ */
+export function promptForOpponent(context: AbilityContext, title: string, opponents: Player[]): void {
+    if (opponents.length <= 1) {
+        context.chosenOpponent = opponents[0] ?? null;
+        return;
+    }
+
+    context.game.promptWithHandlerMenu(context.player, {
+        activePromptTitle: `Choose an opponent for '${title}'`,
+        waitingPromptTitle: 'Waiting for opponent to choose an opponent',
+        source: context.source,
+        choices: opponents.map((opponent) => opponent.name),
+        handlers: opponents.map((opponent) => () => {
+            context.chosenOpponent = opponent;
+        })
+    });
 }
 
 export interface IEachPlayerSelectsProperties<TContext extends AbilityContext> {
@@ -100,6 +121,41 @@ export function eachPlayerSelectsAUnit<TContext extends AbilityContext>(
             immediateEffect
         });
     });
+}
+
+export interface ISelectUnitOfEachPlayerProperties<TContext extends AbilityContext> {
+    AbilityHelper: IAbilityHelper;
+
+    /** The prompt for choosing one of `player`'s units */
+    activePromptTitle: (player: Player) => string;
+
+    /** The ability's player may choose none of a player's units ("for each opponent, you may ..."). Default false. */
+    optional?: boolean;
+
+    /** Makes the effect on one chosen unit */
+    effect: () => GameSystem<TContext>;
+}
+
+/**
+ * For "for each opponent, ... a unit that player controls": the ability's player makes one selection for each of
+ * `players`, to be put in `simultaneous`. They choose one after another, and the chosen units are affected together
+ * (CR 7.1.4a).
+ */
+export function selectAUnitOfEachPlayer<TContext extends AbilityContext>(
+    players: Player[],
+    properties: ISelectUnitOfEachPlayerProperties<TContext>
+): GameSystem<TContext>[] {
+    const { AbilityHelper, activePromptTitle, optional, effect } = properties;
+
+    return players.map((player) => AbilityHelper.immediateEffects.selectCard<TContext>({
+        name: eachPlayerTargetName(player),
+        activePromptTitle: activePromptTitle(player),
+        cardTypeFilter: WildcardCardType.Unit,
+        controller: WildcardRelativePlayer.Any,
+        cardCondition: (card) => card.controller === player,
+        optional,
+        immediateEffect: effect()
+    }));
 }
 
 /** The units chosen in {@link eachPlayerSelectsAUnit}, for a later part of the same ability */

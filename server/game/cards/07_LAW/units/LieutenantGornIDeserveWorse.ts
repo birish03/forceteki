@@ -13,9 +13,12 @@ export default class LieutenantGornIDeserveWorse extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper): void {
         registrar.addOnAttackAbility({
             title: 'Take control of an enemy Credit token',
-            immediateEffect: AbilityHelper.immediateEffects.takeControlOfCreditToken((context) => ({
-                newController: context.player
-            }))
+            immediateEffect: AbilityHelper.immediateEffects.selectOpponent({
+                opponentCondition: (opponent) => opponent.creditTokenCount > 0,
+                immediateEffect: AbilityHelper.immediateEffects.takeControlOfCreditToken((context) => ({
+                    newController: context.player
+                }))
+            })
         });
     }
 }

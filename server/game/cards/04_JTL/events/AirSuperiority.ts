@@ -20,6 +20,7 @@ export default class AirSuperiority extends EventCard {
                 onTrue: AbilityHelper.immediateEffects.selectCard({
                     controller: RelativePlayer.Opponent,
                     zoneFilter: ZoneName.GroundArena,
+                    cardCondition: (card, context) => card.controller === context.getOpponent(),
                     immediateEffect: AbilityHelper.immediateEffects.damage({ amount: 4 })
                 }),
             })

@@ -26,7 +26,7 @@ export default class ProfundityWeFight extends NonLeaderUnitCard {
             then: (thenContext) => ({
                 title: `${thenContext.target} discards a card from their hand`,
                 thenCondition: (context) => thenContext.target.hand.length > context.player.hand.length,
-                immediateEffect: AbilityHelper.immediateEffects.discardCardsFromOwnHand({ amount: 1 }),
+                immediateEffect: AbilityHelper.immediateEffects.discardCardsFromOwnHand({ target: thenContext.target, amount: 1 }),
             }),
         });
     }

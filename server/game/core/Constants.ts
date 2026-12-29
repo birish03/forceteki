@@ -405,6 +405,7 @@ export enum MetaEventName {
     ReplacementEffect = 'replacementEffect',
     RevealAndDrawCard = 'revealAndDrawCard',
     SelectCard = 'selectCard',
+    SelectOpponent = 'selectOpponent',
     SelectPlayer = 'selectPlayer',
     Sequential = 'sequential',
     Simultaneous = 'simultaneous',

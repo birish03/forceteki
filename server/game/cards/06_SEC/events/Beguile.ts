@@ -24,7 +24,7 @@ export default class Beguile extends EventCard {
                 targetResolver: {
                     cardTypeFilter: WildcardCardType.NonLeaderUnit,
                     controller: RelativePlayer.Opponent,
-                    cardCondition: (card) => card.isNonLeaderUnit() && card.cost <= 6,
+                    cardCondition: (card, context) => card.isNonLeaderUnit() && card.cost <= 6 && card.controller === context.getOpponent(),
                     immediateEffect: abilityHelper.immediateEffects.returnToHand()
                 }
             }

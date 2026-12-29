@@ -20,10 +20,11 @@ export default class DuchesssInvestigators extends NonLeaderUnitCard {
             immediateEffect: abilityHelper.immediateEffects.disclose({ aspects }),
             ifYouDo: {
                 title: 'Your opponent discards a random card from their hand',
-                immediateEffect: abilityHelper.immediateEffects.discardCardsFromOpponentsHand({
+                immediateEffect: abilityHelper.immediateEffects.discardCardsFromOpponentsHand((context) => ({
+                    target: context.player.opponents,
                     random: true,
                     amount: 1
-                })
+                }))
             }
         });
     }

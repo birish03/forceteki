@@ -245,5 +245,32 @@ describe('2v2 Twin Suns cards that say friendly, you control or enemy', function
 
             expect(players.map((player) => player.resources.length)).toEqual(resourcesBefore.map((count) => count + 1));
         });
+
+        it('damages a unit of "each player", the teammate\'s too (Ziton Moj)', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                teams: true,
+                player1: { groundArena: ['ziton-moj#sowing-chaos'], hasInitiative: true },
+                player2: { groundArena: ['atst'] },
+                player3: { groundArena: ['consular-security-force', 'wampa'] },
+                player4: { groundArena: ['krayt-dragon'] },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.zitonMoj);
+            context.player1.clickCard(context.player2.base);
+            context.player1.clickCard(context.zitonMoj);
+            context.player1.clickCard(context.atst);
+            expect(context.player1).toHavePrompt('Deal 1 damage to a unit player3 controls');
+            expect(context.player1).toBeAbleToSelectExactly([context.consularSecurityForce, context.wampa]);
+            context.player1.clickCard(context.wampa);
+            context.player1.clickCard(context.kraytDragon);
+
+            expect(context.zitonMoj.damage).toBe(1);
+            expect(context.atst.damage).toBe(1);
+            expect(context.wampa.damage).toBe(1);
+            expect(context.consularSecurityForce.damage).toBe(0);
+            expect(context.kraytDragon.damage).toBe(1);
+        });
     });
 });

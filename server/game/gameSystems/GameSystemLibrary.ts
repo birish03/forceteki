@@ -134,6 +134,8 @@ import type { IDeployAndAttachLeaderPilotProperties as IDeployAndAttachPilotLead
 import { DeployAndAttachPilotLeaderSystem as DeployAndAttachPilotLeaderSystem } from './DeployAndAttachPilotLeaderSystem';
 import type { ISelectPlayerProperties } from './SelectPlayerSystem';
 import { SelectPlayerSystem } from './SelectPlayerSystem';
+import type { ISelectOpponentProperties } from './SelectOpponentSystem';
+import { SelectOpponentSystem } from './SelectOpponentSystem';
 import type { IChooseNumberProperties } from './ChooseNumberSystem';
 import { ChooseNumberSystem } from './ChooseNumberSystem';
 import type { ISelectChoiceProperties } from './SelectChoiceSystem';
@@ -786,6 +788,14 @@ export function selectCard<TContext extends AbilityContext = AbilityContext>(pro
 }
 export function selectPlayer<TContext extends AbilityContext = AbilityContext>(propertyFactory: PropsFactory<ISelectPlayerProperties<TContext>, TContext>) {
     return new SelectPlayerSystem<TContext>(propertyFactory);
+}
+
+/**
+ * "An opponent ..." as one part of an ability, e.g. an option of "choose one": with several opponents, the ability's player
+ * chooses which one when this part resolves. See {@link SelectOpponentSystem} for when to use `chooseOpponent: true` instead.
+ */
+export function selectOpponent<TContext extends AbilityContext = AbilityContext>(propertyFactory: PropsFactory<ISelectOpponentProperties<TContext>, TContext>) {
+    return new SelectOpponentSystem<TContext>(propertyFactory);
 }
 export function chooseNumber<TContext extends AbilityContext = AbilityContext>(propertyFactory: PropsFactory<IChooseNumberProperties<TContext>, TContext>) {
     return new ChooseNumberSystem<TContext>(propertyFactory);

@@ -8,6 +8,7 @@ import type { ITargetResult } from '../ability/abilityTargets/TargetResolver.js'
 import type { ICost, ICostResult } from '../cost/ICost.js';
 import type { Player } from '../Player.js';
 import { Helpers } from '../utils/Helpers.js';
+import { promptForOpponent } from '../utils/PlayerChoices.js';
 import { Contract } from '../utils/Contract.js';
 import { getTriggerSourceCardSummary } from './abilityWindow/TriggerWindowBase.js';
 
@@ -214,21 +215,7 @@ export class AbilityResolver extends BaseStepWithPipeline {
             return;
         }
 
-        const opponents = this.context.player.opponents;
-        if (opponents.length <= 1) {
-            this.context.chosenOpponent = opponents[0] ?? null;
-            return;
-        }
-
-        this.game.promptWithHandlerMenu(this.context.player, {
-            activePromptTitle: `Choose an opponent for '${this.context.ability.getTitle(this.context)}'`,
-            waitingPromptTitle: 'Waiting for opponent to choose an opponent',
-            source: this.context.source,
-            choices: opponents.map((opponent) => opponent.name),
-            handlers: opponents.map((opponent) => () => {
-                this.context.chosenOpponent = opponent;
-            })
-        });
+        promptForOpponent(this.context, this.context.ability.getTitle(this.context), this.context.player.opponents);
     }
 
     private checkForOpponentPass() {

@@ -30,6 +30,8 @@ export default class MaulMasterOfTheShadowCollective extends NonLeaderUnitCard {
                     activePromptTitle: 'Select a unit to take control of until Maul leaves the arena',
                     cardTypeFilter: WildcardCardType.NonLeaderUnit,
                     controller: RelativePlayer.Opponent,
+                    // "that player": the one whose base was damaged
+                    cardCondition: (card, context) => card.controller === context.event.attack.getDefendingPlayer(),
                     optional: true,
                     immediateEffect: AbilityHelper.immediateEffects.sequential([
                         AbilityHelper.immediateEffects.takeControlOfUnit((context) => ({

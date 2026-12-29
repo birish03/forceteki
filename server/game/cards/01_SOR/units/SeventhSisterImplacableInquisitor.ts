@@ -25,6 +25,8 @@ export default class SeventhSisterImplacableInquisitor extends NonLeaderUnitCard
                 controller: RelativePlayer.Opponent,
                 cardTypeFilter: WildcardCardType.Unit,
                 zoneFilter: ZoneName.GroundArena,
+                // "that opponent": the one whose base was damaged
+                cardCondition: (card, context) => card.controller === context.event.card.controller,
                 immediateEffect: AbilityHelper.immediateEffects.damage({ amount: 3 }),
             },
         });

@@ -39,9 +39,11 @@ export default class Cunning extends EventCard {
                         cardTypeFilter: WildcardCardType.Unit,
                         immediateEffect: AbilityHelper.immediateEffects.exhaust()
                     }),
-                    ['An opponent discards a random card from their hand']: AbilityHelper.immediateEffects.discardCardsFromOpponentsHand({
-                        random: true,
-                        amount: 1
+                    ['An opponent discards a random card from their hand']: AbilityHelper.immediateEffects.selectOpponent({
+                        immediateEffect: AbilityHelper.immediateEffects.discardCardsFromOpponentsHand({
+                            random: true,
+                            amount: 1
+                        })
                     })
                 })
             })
