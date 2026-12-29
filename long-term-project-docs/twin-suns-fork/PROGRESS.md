@@ -10,11 +10,52 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 ## Session start checklist
 - Use Node 26 (`.tool-versions`). If the environment setup script didn't install it: download `node-v26.12.1-linux-x64.tar.xz` from nodejs.org into `~/.local` and add it to `PATH`.
 - `npm install`
-- `npm run check-card-data`. If it fails, run `npm run get-cards`; this needs host `admin.starwarsunlimited.com`, which the `swu-twin-suns` cloud environment allows.
+- The card data is in the repo (`card-data/`) since 2026-12-29, and every build generates `test/json/` from it: nothing to download.
 - Merge upstream `main` at the start of each phase (`git fetch upstream main && git merge upstream/main`).
 - **Screenshots:** when a session changes anything visible, save curated JPEGs to `screenshots/<date>-<phase>-<topic>/` and add a captioned section to `GALLERY.md`, newest first. Scratchpad files are lost when the container is reclaimed.
 
 ---
+
+## 2026-12-29 — Session 28: Sealed and Draft against bots
+
+The Diplomats are on hold (the user: setting up Tailscale is the obstacle), and the user asked for Sealed and Draft instead.
+Work is on the branch `sealed-and-draft` in both repos. Not pushed yet.
+
+### Done
+- **Merged Karabast's latest into the engine.** FFG moved its card API, so `get-cards`, and with it a fresh deploy, no longer
+  worked. Karabast now keeps the card data in the repo; `selfhost/deploy.sh` generates it from there. The client took only
+  the two changes the server's new messages need (Plot reveals, the undo menu), not Karabast's sign-in rework.
+- **Sealed:** six packs of any of the nine main sets, a deck builder (or a suggested deck), then a game against any of
+  seven bots, each with a deck from six packs of its own.
+- **Draft:** the user and seven bots. Leaders first, then three packs passed left, right, left. Each bot then plays the
+  deck it drafted.
+- **How a bot drafts (the user's design):** it takes a leader, then about half its cards in that leader's aspects and the
+  rest in one other colour, which its base has. The second colour is random, but likelier to be one it is being passed
+  good cards in, so the bots spread out.
+- **A friend** can play too: "Play a friend" opens a lobby, and they paste the deck they built from their own packs.
+- **Bots may sit in private Limited lobbies** (1v1), not only Twin Suns ones.
+
+### How it is built
+- `server/limited/`: `SetRarities.ts` (each card's rarity, read from swu-db.com; the engine's card data has none),
+  `Boosters.ts`, `CardRating.ts` (stats for cost, the bots' card profiles, rarity), `LimitedDeckBuilder.ts`, `DraftBot.ts`,
+  `LimitedDraft.ts` (any seat may be a person's, for live drafts later) and `LimitedEvents.ts` (one event a player, in
+  memory for a day: a restart of the server ends them).
+- **The odds in a pack are approximate,** and the page says so: 9 commons with every colour, 3 uncommons, a foil, and a
+  rare, or a legendary 1 time in 8. A new set needs its rarities in `SetRarities.ts` and its name in `LimitedCards.ts`.
+- Packs exist for one event only: nothing is collected (`BRAINSTORM.md`, C).
+- `node scripts/bot-selfplay.js --decks draft --set hmw --strategies hard,rules` plays drafted decks, 1v1.
+
+### Checked
+- In self-play with drafted Homeworlds decks, Hard beat Normal in 49 of 80 games (61% ± 11). Normal beat Easy in all 80
+  of its Sealed and Draft games. No crashes in 168 games.
+- Over eight tables a set, a bot's deck of 30 has 14 to 17 cards in its leader's aspects and 1 or 2 outside its own.
+- 10,200 game specs, 9,999 with undo and 2,051 server specs, 0 failures; the client's 218 tests. A Sealed game was started
+  against a Hard bot, and a whole draft made, in the browser.
+
+### Next
+1. **The user:** play a Sealed and a Draft on the play test, and say how the bots pick and play.
+2. Push, merge and deploy, when the user says so.
+3. **Live drafts** with friends in some of the seats.
 
 ## 2026-12-15 — Session 27: the first play test with notes, a fix from it, and the push
 

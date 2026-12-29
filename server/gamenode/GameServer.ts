@@ -2836,7 +2836,7 @@ export class GameServer {
             if (typeof eventId !== 'string' || !isLimitedDeckChoice(deck) || (opponentSeat != null && typeof opponentSeat !== 'number')) {
                 return res.status(400).json({ success: false, message: 'Not a Sealed or Draft deck' });
             }
-            if (opponentSeat != null && strategy !== BotStrategyName.RulesOfThumb && strategy !== BotStrategyName.Hard) {
+            if (opponentSeat != null && ![BotStrategyName.Random, BotStrategyName.RulesOfThumb, BotStrategyName.Hard].includes(strategy)) {
                 return res.status(400).json({ success: false, message: 'Not a kind of bot to play' });
             }
             if (!this.limitedEvents.getState(userId)) {

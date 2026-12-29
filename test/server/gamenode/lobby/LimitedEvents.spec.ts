@@ -85,6 +85,24 @@ describe('Sealed and Draft events', function () {
             expect((await post(player, 'play', { eventId: event.id, deck })).body.success).toBeTrue();
             await player.connectAsync();
             expect(player.lobbyState.users.length).toBe(1);
+
+            // the friend opens packs of their own, and pastes the deck they copied into the lobby
+            const friend = contextRef.harness.createClient();
+            const friendsEvent = await startAsync(friend, 'sealed', 'lof');
+            const friendsDeck = (await post(friend, 'suggest-deck', { eventId: friendsEvent.id })).body.deck;
+            await friend.connectAsync({ lobbyId: player.lobbyId });
+            const changed = await friend.changeDeckAsync(player.lobbyId, {
+                metadata: { name: 'Legends of the Force Sealed', author: 'Limited' },
+                leader: { id: friendsDeck.leader, count: 1 },
+                base: { id: friendsDeck.base, count: 1 },
+                deck: [...new Set<string>(friendsDeck.cards)].map((id) => ({ id, count: friendsDeck.cards.filter((card) => card === id).length })),
+            });
+            expect(changed.body.success).toBeTrue();
+            await player.setReadyStatusAsync(true);
+            await friend.setReadyStatusAsync(true);
+            await player.startGameAsync();
+            expect(player.rejections).toEqual([]);
+            expect(Object.keys(friend.gameState.players).length).toBe(2);
         });
 
         it('take a pick once, however often it is sent', async function () {

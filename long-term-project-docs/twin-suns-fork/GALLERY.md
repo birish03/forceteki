@@ -9,6 +9,23 @@ Phases 1–4 are engine and server work: they have no new visuals, and their pro
 
 ---
 
+## 2026-12-29 — Sealed and Draft against bots
+
+Folder: [`screenshots/2026-12-29-sealed-and-draft/`](screenshots/2026-12-29-sealed-and-draft/)
+
+Reached from **Open packs** on the home page. Taken in the in-app browser at 1024×768, and the last at phone size.
+
+| | |
+|---|---|
+| ![Open a pack](screenshots/2026-12-29-sealed-and-draft/00-open-a-pack.jpg) | **1. Opening a Sealed pack.** The leader and base on top, then the rare first. The outlined card is the foil. |
+| ![Build a deck](screenshots/2026-12-29-sealed-and-draft/01-build-a-deck.jpg) | **2. Building the deck,** here the one suggested. Pointing at a card enlarges it. |
+| ![Draft a card](screenshots/2026-12-29-sealed-and-draft/02-draft-a-card.jpg) | **3. Drafting:** choose a card, take it, and pass the rest on. |
+| ![Play the table](screenshots/2026-12-29-sealed-and-draft/03-play-the-table.jpg) | **4. Playing the table.** Each bot plays the deck it drafted; its three leaders are above its name. A red number is what a card costs extra. |
+| ![The bot plays](screenshots/2026-12-29-sealed-and-draft/04-the-bot-plays.jpg) | **5. The game,** against a Hard bot with its own Sealed deck. |
+| ![On a phone](screenshots/2026-12-29-sealed-and-draft/05-on-a-phone.jpg) | **6. The deck builder on a phone.** The button in a card's corner enlarges it. |
+
+---
+
 ## 2026-12-14 — Move now, while a bot thinks
 
 Folder: [`screenshots/2026-12-14-move-now/`](screenshots/2026-12-14-move-now/)
