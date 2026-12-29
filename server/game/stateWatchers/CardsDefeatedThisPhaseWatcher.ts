@@ -26,10 +26,8 @@ interface InPlayUnit {
 }
 
 /**
- * Tracks both units and upgrades defeated this phase. Helpers ending in `Unit*` filter
- * to unit defeats; helpers ending in `Upgrade*` filter to upgrade defeats; the public
- * {@link getCurrentValue} continues to return only unit defeats so existing callers
- * (which assumed unit-only data) are unaffected.
+ * Tracks both units and upgrades defeated this phase. The helpers about units leave the upgrades out, and the other way
+ * round; {@link getCurrentValue} returns both, so cards should use a helper.
  */
 @registerState()
 export class CardsDefeatedThisPhaseWatcher extends StateWatcher<DefeatedCardEntry> {
@@ -73,13 +71,14 @@ export class CardsDefeatedThisPhaseWatcher extends StateWatcher<DefeatedCardEntr
         return this.getDefeatedUnits((entry) => entry.controlledBy === controller);
     }
 
-    /** Check if a specific copy of a unit was defeated this phase */
+    /**
+     * Check if a specific copy of a unit was defeated this phase, as a unit: a Pilot that was an upgrade when it was defeated
+     * doesn't count (official ruling 2025-02-18, for The Emperor's Legion and Spark of Hope)
+     */
     public wasDefeatedThisPhase(card: IUnitCard, inPlayId?: number): boolean {
         const inPlayIdToCheck = inPlayId ?? (card.isInPlay() ? card.inPlayId : card.mostRecentInPlayId);
 
-        return this.getCurrentValue().some(
-            (entry) => entry.card === card && entry.inPlayId === inPlayIdToCheck
-        );
+        return this.someUnitDefeatedThisPhase((entry) => entry.card === card && entry.inPlayId === inPlayIdToCheck);
     }
 
     /** Check if there is some units controlled by player that was defeated this phase */
@@ -99,7 +98,7 @@ export class CardsDefeatedThisPhaseWatcher extends StateWatcher<DefeatedCardEntr
 
     /** Check if the given player defeated an enemy unit */
     public playerDefeatedEnemyUnit(player: Player): boolean {
-        return this.getCurrentValue().filter((entry) => player.isOpponentOf(entry.controlledBy) && entry.defeatedBy === player).length > 0;
+        return this.someUnitDefeatedThisPhase((entry) => player.isOpponentOf(entry.controlledBy) && entry.defeatedBy === player);
     }
 
     /**

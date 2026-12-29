@@ -139,6 +139,33 @@ describe('The Emprerors Legion', function () {
             expect(context.player2).toBeActivePlayer();
         });
 
+        // Ruling 2025-02-18: an ability that cares whether a card in the discard pile was defeated this phase cares whether it was
+        // defeated as that type of card
+        it('should not return a Pilot that was defeated as an upgrade', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['the-emperors-legion'],
+                    groundArena: ['battlefield-marine'],
+                    spaceArena: [{ card: 'alliance-xwing', upgrades: ['academy-graduate'] }],
+                },
+                player2: {
+                    hand: ['superlaser-blast'],
+                    hasInitiative: true
+                }
+            });
+            const { context } = contextRef;
+
+            context.player2.clickCard(context.superlaserBlast);
+            expect(context.academyGraduate).toBeInZone('discard', context.player1);
+
+            context.player1.clickCard(context.theEmperorsLegion);
+            expect(context.battlefieldMarine).toBeInZone('hand', context.player1);
+            expect(context.allianceXwing).toBeInZone('hand', context.player1);
+            expect(context.academyGraduate).toBeInZone('discard', context.player1);
+            expect(context.player2).toBeActivePlayer();
+        });
+
         it('should not return an enemy unit that was taken and defeated with No Glory, Only Results', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',

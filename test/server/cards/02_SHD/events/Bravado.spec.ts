@@ -40,6 +40,35 @@ describe('Bravado', function () {
             // Bravado does not receive its cost reduction.
         });
 
+        it('Bravado does not get the cost reduction when only an enemy upgrade was defeated', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    groundArena: [{ card: 'battlefield-marine', exhausted: true }],
+                    hand: ['confiscate', 'bravado']
+                },
+                player2: {
+                    groundArena: [{ card: 'wampa', upgrades: ['academy-training'] }]
+                }
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.confiscate);
+            context.player1.clickCard(context.academyTraining);
+            expect(context.academyTraining).toBeInZone('discard', context.player2);
+
+            context.player2.passAction();
+            context.player1.readyResources(20);
+
+            context.player1.clickCard(context.bravado);
+            context.player1.clickCard(context.battlefieldMarine);
+
+            // full cost of 5, no reduction
+            expect(context.player1.exhaustedResourceCount).toBe(5);
+            expect(context.player2).toBeActivePlayer();
+        });
+
         it('Bravado does not get the cost reduction when an enemy unit was taken and defeated with No Glory, Only Results', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',

@@ -56,6 +56,37 @@ describe('Spark of Hope', function () {
             });
         });
 
+        // Ruling 2025-02-18: an ability that cares whether a card in the discard pile was defeated this phase cares whether it was
+        // defeated as that type of card
+        it('Spark of Hope\'s ability can\'t choose a Pilot that was defeated as an upgrade', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['spark-of-hope', 'confiscate'],
+                    groundArena: ['pyke-sentinel'],
+                    spaceArena: [{ card: 'alliance-xwing', upgrades: ['academy-graduate'] }],
+                },
+                player2: {
+                    groundArena: ['wampa'],
+                }
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.confiscate);
+            context.player1.clickCard(context.academyGraduate);
+            expect(context.academyGraduate).toBeInZone('discard', context.player1);
+
+            context.player2.clickCard(context.wampa);
+            context.player2.clickCard(context.pykeSentinel);
+            expect(context.pykeSentinel).toBeInZone('discard', context.player1);
+
+            context.player1.clickCard(context.sparkOfHope);
+            expect(context.player1).toBeAbleToSelectExactly([context.pykeSentinel]);
+            context.player1.clickCard(context.pykeSentinel);
+            expect(context.pykeSentinel).toBeInZone('resource', context.player1);
+        });
+
         it('Spark of Hope\'s ability should only affect units that were defeated as their most recent in-play copy', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',
