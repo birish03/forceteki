@@ -90,7 +90,8 @@ export class DraftBot {
         return couldBeSecondColor ? openColorPenaltyPoints + penaltyPoints * (missing - 1) : penaltyPoints * missing;
     }
 
-    private noteColors(pack: readonly ILimitedCard[]): void {
+    /** Notes how good the cards are in each colour, for its choice of a second one */
+    public noteColors(pack: readonly ILimitedCard[]): void {
         for (const card of pack) {
             for (const color of colorAspects.filter((aspect) => card.aspects.includes(aspect))) {
                 this.seen.set(color, this.seen.get(color) + Math.max(0, rateCard(card)));

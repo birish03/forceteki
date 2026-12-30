@@ -43,6 +43,7 @@ import { hasAnyHouseRule, isValidExtraBaseHp, MaxExtraBaseHp, NoHouseRules } fro
 // Track B (bots)
 import { LobbyBotDriver, nextBotName, personaBotName } from '../game/bots/LobbyBots';
 import type { ILobbyBotSeat } from '../game/bots/LobbyBots';
+import type { ILimitedGameState } from '../limited/LimitedTable';
 import { isBotStrategyName } from '../game/bots/strategies/BotStrategies';
 import type { LobbyTeam } from './LobbyTeams';
 import { LobbyTeams, seatTeams, teamsAreFull, teamsByUser } from './LobbyTeams';
@@ -213,6 +214,13 @@ export interface LobbyUserWrapper extends LobbySpectatorWrapper {
     bot?: { strategy: BotStrategyName; persona?: BotPersonaName };
 }
 
+/** A game between two at the table of a Sealed event or a draft (`LimitedTable`): see {@link Lobby.setLimitedMatch} */
+export interface ILimitedMatch {
+
+    /** Told who won each game, by their ids in the lobby (both for a draw), or null when a game's end is undone */
+    recordResult: (gameId: string, winnerIds: string[] | null) => void;
+}
+
 export enum MatchmakingType {
     PublicLobby = 'publicLobby',
     PrivateLobby = 'privateLobby',
@@ -349,8 +357,9 @@ export class Lobby {
     /** Development: whether the watcher has arrived: the bots wait for them before their first move */
     private botWatcherArrived = false;
 
-    /** The owner the lobby is waiting on to connect, and when it stops waiting ({@link startOwnerConnectWindow}). */
-    private ownerConnectWindow?: { userId: string; task: IScheduledTask };
+    /** When the lobby stops waiting for each user who was seated before connecting ({@link startConnectWindow}). */
+    private readonly connectWindows = new Map<string, IScheduledTask>();
+    private limitedMatch: ILimitedMatch | null = null;
 
     /** Each participant's requests for game log entries again, by user id ({@link GameMessageResendLimit}). */
     private readonly gameMessageResends: SlidingWindowRateLimiter;
@@ -591,6 +600,7 @@ export class Lobby {
                 ? this.bo3NextGameConfirmedBy?.has(user.id) ?? false
                 : undefined,
             sideboardTimeoutStatus: this.bo3LobbyReadyTimer?.timeRemainingStatus,
+            isLimitedMatch: this.limitedMatch != null,
             botsAllowed: this.botsAllowed,
             diplomatAllowed: this.diplomatAllowed,
             moveNotesAllowed: this.server.moveNotes != null,
@@ -794,33 +804,32 @@ export class Lobby {
         this.recordUserActivity(user.getId());
     }
 
-    /**
-     * Gives the lobby's owner, seated by `create-lobby` before their client connects, {@link OwnerConnectWindowMs} to
-     * connect. An owner who has not connected by then is let go as one whose connection dropped would be, and the lobby
-     * with them if nobody else is in it.
-     */
+    /** {@link startConnectWindow} for the lobby's owner, seated by `create-lobby` before their client connects */
     public startOwnerConnectWindow(): void {
-        const ownerId = this.lobbyOwnerId;
-        Contract.assertTrue(this.hasPlayer(ownerId), `Lobby ${this.id} has no owner to wait for`);
-
-        this.cancelOwnerConnectWindow();
-        this.ownerConnectWindow = {
-            userId: ownerId,
-            task: this.buildSafeTimeout(() => {
-                this.ownerConnectWindow = undefined;
-                if (this.users.some((u) => u.id === ownerId && !u.socket)) {
-                    logger.info(`Lobby: owner ${ownerId} did not connect within ${Lobby.OwnerConnectWindowMs / 1000}s, removing them`, { lobbyId: this.id, userId: ownerId });
-                    this.server.removeUserWhoNeverConnected(this, ownerId);
-                }
-            }, Lobby.OwnerConnectWindowMs, 'Lobby: error removing an owner who never connected'),
-        };
+        this.startConnectWindow(this.lobbyOwnerId);
     }
 
-    private cancelOwnerConnectWindow(userId?: string): void {
-        if (this.ownerConnectWindow && (userId == null || this.ownerConnectWindow.userId === userId)) {
-            this.ownerConnectWindow.task.cancel();
-            this.ownerConnectWindow = undefined;
-        }
+    /**
+     * Gives a user who was seated before their client connects {@link OwnerConnectWindowMs} to connect.
+     * One who has not connected by then is let go as one whose connection dropped would be, and the lobby with them if
+     * nobody else is in it.
+     */
+    public startConnectWindow(userId: string): void {
+        Contract.assertTrue(this.hasPlayer(userId), `Lobby ${this.id} has no user ${userId} to wait for`);
+
+        this.cancelConnectWindow(userId);
+        this.connectWindows.set(userId, this.buildSafeTimeout(() => {
+            this.connectWindows.delete(userId);
+            if (this.users.some((u) => u.id === userId && !u.socket)) {
+                logger.info(`Lobby: user ${userId} did not connect within ${Lobby.OwnerConnectWindowMs / 1000}s, removing them`, { lobbyId: this.id, userId });
+                this.server.removeUserWhoNeverConnected(this, userId);
+            }
+        }, Lobby.OwnerConnectWindowMs, 'Lobby: error removing a user who never connected'));
+    }
+
+    private cancelConnectWindow(userId: string): void {
+        this.connectWindows.get(userId)?.cancel();
+        this.connectWindows.delete(userId);
     }
 
     public addSpectator(user: User, socket: Socket): void {
@@ -922,7 +931,7 @@ export class Lobby {
         socket.registerEvent('game', (socket, command, ...args) => this.onGameMessage(socket, command, ...args));
         socket.registerEvent('lobby', (socket, command, ...args) => this.onLobbyMessage(socket, command, ...args));
 
-        this.cancelOwnerConnectWindow(user.getId());
+        this.cancelConnectWindow(user.getId());
 
         if (existingUser) {
             existingUser.state = 'connected';
@@ -986,6 +995,10 @@ export class Lobby {
             logger.warn(`Lobby: owner ${this.lobbyOwnerId} is not in the lobby, setting new lobby owner to ${user.getId()}`, { lobbyId: this.id, userName: user.getUsername(), userId: user.getId() });
             this.removeUser(this.lobbyOwnerId);
             this.lobbyOwnerId = user.getId();
+        }
+
+        if (this.limitedMatch && this.isFilled() && this.users.every((u) => u.state === 'connected')) {
+            return this.startNewGameAsync();
         }
 
         this.sendLobbyState();
@@ -1108,7 +1121,7 @@ export class Lobby {
         this.sendLobbyState();
     }
 
-    private requestRematch(socket: Socket, ...args: any[]): void {
+    private async requestRematch(socket: Socket, ...args: any[]): Promise<void> {
         rejectCommandUnless(args.length === 1 && EnumHelpers.isEnumValue(args[0], RematchMode), CommandRejectionReason.InvalidArguments, 'not a rematch mode');
         const mode: RematchMode = args[0];
         rejectCommandUnless(!this.isGameBeingPlayed, CommandRejectionReason.NotAllowed, 'a game is in progress');
@@ -1120,6 +1133,11 @@ export class Lobby {
                     mode === RematchMode.Regular || mode === RematchMode.Reset || mode === RematchMode.Bo1ConvertToBo3,
                     CommandRejectionReason.NotAllowed,
                     'that kind of rematch is not offered after a best-of-one game'
+                );
+                rejectCommandUnless(
+                    !this.limitedMatch || mode === RematchMode.Reset,
+                    CommandRejectionReason.NotAllowed,
+                    'players at a Sealed or Draft table change their decks there, not in the lobby'
                 );
                 // Twin Suns (3-4 players) is played as single games only
                 rejectCommandUnless(
@@ -1172,7 +1190,12 @@ export class Lobby {
 
             // Track B: bots accept a rematch at once, so a player alone with bots isn't left waiting for an answer
             if (this.humanUsers.length === 1) {
-                this.startRematch();
+                if (this.limitedMatch) {
+                    rejectCommandUnless(this.isFilled(), CommandRejectionReason.NotAllowed, 'the other player has left');
+                    await this.startNewGameAsync();
+                } else {
+                    this.startRematch();
+                }
                 return;
             }
         }
@@ -1604,7 +1627,7 @@ export class Lobby {
         // Record matchmaking entry for quick match to prevent immediate rematches (before removing user)
         this.tryRecordExpiringMatchmakingEntry(id);
 
-        this.cancelOwnerConnectWindow(id);
+        this.cancelConnectWindow(id);
 
         if (this.lobbyOwnerId === id) {
             const newOwner = this.users.find((u) => u.id !== id && !u.bot);
@@ -1718,7 +1741,7 @@ export class Lobby {
         this.spectatorSummaryCooldownTask = undefined;
         this.spectatorSummaryPushPending = false;
 
-        this.cancelOwnerConnectWindow();
+        [...this.connectWindows.keys()].forEach((userId) => this.cancelConnectWindow(userId));
 
         this.replaceGame(null);
         this.users = [];
@@ -2819,6 +2842,8 @@ export class Lobby {
 
         // Record winner based on game mode
         this.recordGameResult(this.gamesToWinMode);
+        this.limitedMatch?.recordResult(game.id, game.getPlayers().filter(({ name }) => game.winnerNames.includes(name))
+            .map(({ id }) => id));
 
         // Handle stats and other end-game logic based on game mode
         switch (this.gamesToWinMode) {
@@ -2849,6 +2874,9 @@ export class Lobby {
      * Note: Stats updates are not affected - this scenario is already handled by the stats logic.
      */
     public handleUndoGameEnd(): void {
+        if (this.game) {
+            this.limitedMatch?.recordResult(this.game.id, null);
+        }
         switch (this.winHistory.gamesToWinMode) {
             case GamesToWinMode.BestOfOne:
                 // Clear the recorded winner
@@ -3412,11 +3440,32 @@ export class Lobby {
         logger.info(`Lobby: added bot ${bot.username} (${strategy}), id: ${bot.id} (${this.users.length} user(s))`, { lobbyId: this.id, userId: owner.id });
     }
 
-    /** Seats a bot from a Sealed event or a draft, with its name there and the deck it built (`LimitedEvents`) */
-    public addLimitedBot(strategy: BotStrategyName, opponent: { name: string; decklist: ISwuDbFormatDecklist }): void {
+    /**
+     * Makes this the lobby of a game between two at a Sealed or Draft table. Nobody waits in it: the game starts once both
+     * are here, a rematch is with the same decks and starts at once, and to change their deck the players go back to
+     * their table.
+     */
+    public setLimitedMatch(match: ILimitedMatch): void {
+        this.limitedMatch = match;
+    }
+
+    /** What the lobby is to `userId`, for the others at their Sealed or Draft table: null once their match in it is over */
+    public limitedGameOf(userId: string): ILimitedGameState | null {
+        if (this.isMatchComplete || !this.hasPlayer(userId)) {
+            return null;
+        }
+        return {
+            opponent: this.users.find((user) => user.id !== userId)?.username ?? null,
+            isNew: this.getUser(userId).state == null,
+        };
+    }
+
+    /** Seats a bot from a Sealed event or a draft, with its name there and the deck it built (`LimitedTable`); returns its id */
+    public addLimitedBot(strategy: BotStrategyName, opponent: { name: string; decklist: ISwuDbFormatDecklist }): string {
         Contract.assertTrue(this.botsAllowed && !this.isFilled(), `Lobby ${this.id} has no seat for a bot`);
         const bot = this.seatBot(strategy, opponent.name, opponent.decklist);
         logger.info(`Lobby: added Limited bot ${bot.username} (${strategy}), id: ${bot.id}`, { lobbyId: this.id });
+        return bot.id;
     }
 
     /**

@@ -25,8 +25,9 @@ export interface IDraftSeat {
 
 interface ISeat extends IDraftSeat {
 
-    /** Null for a person */
-    bot: DraftBot | null;
+    /** Picks for the seat unless a person does */
+    bot: DraftBot;
+    isPerson: boolean;
     boosters: IBooster[];
 
     /** What is in front of them: they pick one and pass the rest */
@@ -39,7 +40,8 @@ interface ISeat extends IDraftSeat {
  * open, one pick at a time until each player has three. Then each booster in turn goes round, to the left, the right and
  * the left again, each player taking a card and passing the rest. Common bases are set aside, as anyone may use one.
  *
- * Everyone picks at once, so a pick is kept until the last person has made theirs. Bots pick when the packs are passed.
+ * Everyone picks at once, so a pick is kept until the last person has made theirs. Bots pick when the packs are passed. A
+ * bot can take over a person's seat, and hand it back, at any time ({@link setPerson}).
  */
 export class LimitedDraft {
     private readonly seats: ISeat[];
@@ -59,7 +61,8 @@ export class LimitedDraft {
         this.seats = boosters.map((seatBoosters, seat) => {
             Contract.assertTrue(seatBoosters.length === boostersPerDrafter, `Seat ${seat} has ${seatBoosters.length} boosters, not ${boostersPerDrafter}`);
             return {
-                bot: people.includes(seat) ? null : new DraftBot(randomness),
+                bot: new DraftBot(randomness),
+                isPerson: people.includes(seat),
                 boosters: seatBoosters,
                 leaders: [],
                 cards: [],
@@ -95,10 +98,28 @@ export class LimitedDraft {
         return this.seats[seat];
     }
 
-    /** The cards a person may pick from now: none once they have picked */
+    /** Whether the table is waiting for the person in this seat to pick */
+    public isWaitingFor(seat: number): boolean {
+        const { isPerson, pack, pick } = this.seats[seat];
+        return isPerson && pick == null && pack.length > 0;
+    }
+
+    /** Has a person pick for this seat from now on, or a bot, which goes on from the cards the person has taken */
+    public setPerson(seat: number, isPerson: boolean): void {
+        const { bot, cards, isPerson: wasPerson } = this.seats[seat];
+        if (isPerson === wasPerson) {
+            return;
+        }
+        this.seats[seat].isPerson = isPerson;
+        if (!isPerson) {
+            bot.noteColors(cards);
+            this.passWhenReady();
+        }
+    }
+
+    /** The cards a person may pick from now: none once they have picked, or while a bot does */
     public packFor(seat: number): readonly ILimitedCard[] {
-        const { pack, pick } = this.seats[seat];
-        return pick ? [] : pack;
+        return this.isWaitingFor(seat) ? this.seats[seat].pack : [];
     }
 
     /** A person takes a card from the pack in front of them; false if it is not there, or they have picked already */
@@ -114,7 +135,7 @@ export class LimitedDraft {
 
     /** Passes the packs on for as long as no person has a pick to make: all have picked, or have no cards left */
     private passWhenReady(): void {
-        while (this._stage !== DraftStage.Done && this.seats.every(({ bot, pack, pick }) => bot != null || pick != null || pack.length === 0)) {
+        while (this._stage !== DraftStage.Done && !this.seats.some((_, seat) => this.isWaitingFor(seat))) {
             this.takePicks();
             if (this.seats.every(({ pack }) => pack.length === 0)) {
                 this.openNextBoosters();

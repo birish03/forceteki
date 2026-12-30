@@ -6,7 +6,7 @@ import type { ILimitedCard, LimitedCardCatalogue } from './LimitedCards';
 import { LimitedCardType } from './LimitedCards';
 import { buildLimitedDeck, toDecklist } from './LimitedDeckBuilder';
 import { boostersPerDrafter, LimitedDraft } from './LimitedDraft';
-import { boostersPerSealedPool, LimitedKind, seatCount } from './LimitedEvents';
+import { boostersPerSealedPool, LimitedKind, seatCount } from './LimitedTable';
 
 /** The decks a table of bots builds from Sealed pools or a draft, for self-play (`scripts/bot-selfplay.js --decks sealed`) */
 export async function buildLimitedBotDecksAsync(catalogue: LimitedCardCatalogue, kind: LimitedKind, set: SwuSetId, seed: string): Promise<ISwuDbFormatDecklist[]> {

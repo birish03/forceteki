@@ -6,8 +6,9 @@ import type { ILimitedCard } from '../../../../server/limited/LimitedCards';
 import { LimitedCardCatalogue, LimitedCardType, limitedSets } from '../../../../server/limited/LimitedCards';
 import { limitedDeckSize, missingAspects } from '../../../../server/limited/LimitedDeckBuilder';
 import { DraftStage, LimitedDraft } from '../../../../server/limited/LimitedDraft';
-import { LimitedEvents, LimitedKind } from '../../../../server/limited/LimitedEvents';
+import { LimitedEvents } from '../../../../server/limited/LimitedEvents';
 import { buildLimitedBotDecksAsync } from '../../../../server/limited/LimitedSelfPlay';
+import { LimitedKind } from '../../../../server/limited/LimitedTable';
 import { Rarity } from '../../../../server/limited/SetRarities';
 import { UnitTestCardDataGetter } from '../../../../server/utils/cardData/UnitTestCardDataGetter';
 import { DeckValidator } from '../../../../server/utils/deck/DeckValidator';
@@ -154,8 +155,8 @@ describe('Sealed and Draft', function () {
     it('are let go of a day after their player last used them', async function () {
         const hourMs = 60 * 60 * 1000;
         let now = 0;
-        const events = new LimitedEvents(catalogue, { now: () => now });
-        await events.startAsync('player', LimitedKind.Sealed, SwuSetId.HMW);
+        const events = new LimitedEvents(catalogue, { now: () => now }, { gameOf: () => null });
+        await events.openTableAsync({ id: 'player', name: 'Player' }, LimitedKind.Sealed, SwuSetId.HMW);
         now += 23 * hourMs;
         expect(events.getState('player')).not.toBeNull();
         now += 23 * hourMs;

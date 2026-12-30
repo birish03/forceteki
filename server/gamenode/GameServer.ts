@@ -108,7 +108,9 @@ import { LLM_HEALTH_CHECK_INTERVAL_MS, LlmClient } from '../utils/llm/LlmClient'
 import { MoveNotes } from '../game/bots/MoveNotes';
 import { BotStrategyName } from '../game/bots/strategies/BotStrategyName';
 import { isLimitedSet, LimitedCardCatalogue, limitedSets } from '../limited/LimitedCards';
-import { isLimitedDeckChoice, LimitedEvents, LimitedKind } from '../limited/LimitedEvents';
+import { LimitedEvents } from '../limited/LimitedEvents';
+import type { ILimitedGameState, ILimitedPlayer, LimitedTable } from '../limited/LimitedTable';
+import { isLimitedDeckChoice, LimitedKind, LimitedRefusal } from '../limited/LimitedTable';
 import { RealHttpClient } from '../utils/RealHttpClient';
 import { buildGameNodeConfigFromEnvironment } from './GameNodeConfig';
 
@@ -553,7 +555,9 @@ export class GameServer {
         this.cardDataGetter = cardDataGetter;
         this.testGameBuilder = testGameBuilder;
         this.deckValidator = deckValidator;
-        this.limitedEvents = new LimitedEvents(new LimitedCardCatalogue(cardDataGetter, deckValidator), this.scheduler);
+        this.limitedEvents = new LimitedEvents(new LimitedCardCatalogue(cardDataGetter, deckValidator), this.scheduler, {
+            gameOf: (userId) => this.limitedGameOf(userId),
+        });
         this.swuDbDeckFetcher = new SwuDbDeckFetcher();
         this.meleeDeckFetcher = new MeleeDeckFetcher(cardDataGetter);
         this.serverRoleUsersCache = serverRoleUsersCache;
@@ -2780,90 +2784,175 @@ export class GameServer {
     }
 
     /**
-     * Sealed and Draft against bots (`server/limited/`). Each player has one event at a time, found by who they are, so
-     * these are all POST: an anonymous player's identity is in the body. Only on a server with bots.
+     * Sealed and Draft (`server/limited/`): tables of up to eight people, with bots in the other seats. Each person sits at
+     * one table at a time, found by who they are, so these are all POST: an anonymous player's identity is in the body.
+     * Every route answers with the table as that person sees it. Only on a server with bots.
      */
     private setupLimitedRoutes(app: express.Application) {
-        type LimitedHandler = (userId: string, req: express.Request, res: express.Response) => Promise<unknown> | unknown;
-        const route = (path: string, handler: LimitedHandler) => app.post(path, this.buildAuthMiddleware(), async (req, res, next) => {
-            try {
-                if (!req.user.hasClientProvidedId() || this.isAnonymousUserClaimingAuthenticatedId(req.user)) {
-                    return res.status(400).json({ success: false, message: 'Sealed and Draft need to know who you are' });
+        type LimitedHandler = (req: express.Request, res: express.Response, table: LimitedTable) => Promise<unknown> | unknown;
+        const sendEvent = (req: express.Request, res: express.Response) => res.json({ success: true, event: this.limitedEvents.getState(req.user.getId()) });
+        const anyRoute = (path: string, handler: (req: express.Request, res: express.Response) => Promise<unknown> | unknown) =>
+            app.post(`/api/limited/${path}`, this.buildAuthMiddleware(), async (req, res, next) => {
+                try {
+                    if (!req.user.hasClientProvidedId() || this.isAnonymousUserClaimingAuthenticatedId(req.user)) {
+                        throw new LimitedRefusal('Sealed and Draft need to know who you are');
+                    }
+                    if (!this.config.botsEnabled) {
+                        throw new LimitedRefusal('Sealed and Draft are not available on this server', 403);
+                    }
+                    return await handler(req, res);
+                } catch (err) {
+                    if (err instanceof LimitedRefusal) {
+                        return res.status(err.status).json({ success: false, message: err.message });
+                    }
+                    logger.error(`GameServer (/api/limited/${path}) Server error:`, err);
+                    next(err);
                 }
-                if (!this.config.botsEnabled) {
-                    return res.status(403).json({ success: false, message: 'Sealed and Draft are not available on this server' });
-                }
-                return await handler(req.user.getId(), req, res);
-            } catch (err) {
-                logger.error(`GameServer (${path}) Server error:`, err);
-                next(err);
-            }
+            });
+        // for the table the person is at, which has to be the one their client shows
+        const route = (path: string, handler: LimitedHandler) =>
+            anyRoute(path, (req, res) => handler(req, res, this.limitedEvents.get(req.user.getId(), req.body.eventId)));
+        // the same for one that only changes the table
+        const change = (path: string, handler: (table: LimitedTable, userId: string, body: any) => void) => route(path, (req, res, table) => {
+            handler(table, req.user.getId(), req.body);
+            return sendEvent(req, res);
         });
-        const noEvent = (res: express.Response) => res.status(404).json({ success: false, message: 'That event is over. Start a new one.' });
+        const personOf = (req: express.Request) => ({ id: req.user.getId(), name: req.user.getUsername() });
 
-        // the player's event, if they have one, and the sets there are
-        route('/api/limited/state', (userId, _req, res) => res.json({ success: true, sets: limitedSets, event: this.limitedEvents.getState(userId) }));
+        // the person's table, if they are at one, and the sets there are. Clients ask again every second or two, with the
+        // version they have
+        anyRoute('state', (req, res) => {
+            const event = this.limitedEvents.getState(req.user.getId());
+            return event && event.version === req.body.version
+                ? res.json({ success: true, isUnchanged: true })
+                : res.json({ success: true, sets: limitedSets, event });
+        });
 
-        route('/api/limited/start', async (userId, req, res) => {
-            const { kind, set } = req.body;
+        // a table with bots in every other seat, or `withFriends`, one that waits for `begin`
+        anyRoute('start', async (req, res) => {
+            const { kind, set, withFriends } = req.body;
             if (!EnumHelpers.isEnumValue(kind, LimitedKind) || !isLimitedSet(set)) {
-                return res.status(400).json({ success: false, message: 'Not a kind of event and a set sold in boosters' });
+                throw new LimitedRefusal('Not a kind of event and a set sold in boosters');
             }
-            return res.json({ success: true, event: await this.limitedEvents.startAsync(userId, kind, set) });
-        });
-
-        route('/api/limited/pick', (userId, req, res) => {
-            const { eventId, pickNumber, cardId } = req.body;
-            if (typeof eventId !== 'string' || typeof pickNumber !== 'number' || typeof cardId !== 'string') {
-                return res.status(400).json({ success: false, message: 'Not a pick' });
+            const table = await this.limitedEvents.openTableAsync(personOf(req), kind, set);
+            if (withFriends !== true) {
+                table.start(req.user.getId());
             }
-            const event = this.limitedEvents.pick(userId, eventId, pickNumber, cardId);
-            return event ? res.json({ success: true, event }) : noEvent(res);
+            return sendEvent(req, res);
         });
 
-        route('/api/limited/suggest-deck', (userId, req, res) => {
-            const deck = typeof req.body.eventId === 'string' ? this.limitedEvents.suggestDeck(userId, req.body.eventId) : null;
-            return deck ? res.json({ success: true, deck }) : noEvent(res);
+        anyRoute('join', (req, res) => {
+            this.limitedEvents.join(personOf(req), req.body.tableId);
+            return sendEvent(req, res);
         });
 
-        // opens a private Limited lobby with the player's deck, and the bot in `opponentSeat` if they chose one: without
-        // one, they invite a friend with the lobby's link
-        route('/api/limited/play', async (userId, req, res) => {
-            const { eventId, deck, opponentSeat, strategy } = req.body;
+        route('leave', (req, res) => {
+            this.limitedEvents.leave(req.user.getId());
+            return sendEvent(req, res);
+        });
+
+        change('begin', (table, userId) => table.start(userId));
+
+        change('pick', (table, userId, { pickNumber, cardId }) => {
+            if (typeof pickNumber !== 'number' || typeof cardId !== 'string') {
+                throw new LimitedRefusal('Not a pick');
+            }
+            table.pick(userId, pickNumber, cardId);
+        });
+
+        change('let-bot-pick', (table, userId, { seat, on }) => table.letBotPick(userId, seat, on === true));
+
+        route('suggest-deck', (req, res, table) => res.json({ success: true, deck: table.suggestDeck(req.user.getId()) }));
+
+        // the player's deck, once it is legal and their own. A refusal by the deck validator is answered here
+        const withDeck = (handler: (req: express.Request, res: express.Response, table: LimitedTable, player: ILimitedPlayer) => unknown): LimitedHandler => async (req, res, table) => {
             if (!this.areGamesEnabled()) {
                 return this.sendGamesDisabledResponse(res);
             }
-            if (typeof eventId !== 'string' || !isLimitedDeckChoice(deck) || (opponentSeat != null && typeof opponentSeat !== 'number')) {
-                return res.status(400).json({ success: false, message: 'Not a Sealed or Draft deck' });
+            if (!isLimitedDeckChoice(req.body.deck)) {
+                throw new LimitedRefusal('Not a Sealed or Draft deck');
             }
-            if (opponentSeat != null && ![BotStrategyName.Random, BotStrategyName.RulesOfThumb, BotStrategyName.Hard].includes(strategy)) {
-                return res.status(400).json({ success: false, message: 'Not a kind of bot to play' });
-            }
-            if (!this.limitedEvents.getState(userId)) {
-                return noEvent(res);
-            }
-
-            const decklist = this.limitedEvents.buildDecklist(userId, eventId, deck);
-            const opponent = opponentSeat != null ? this.limitedEvents.getOpponent(userId, eventId, opponentSeat) : null;
-            if (!decklist || (opponentSeat != null && !opponent)) {
-                return res.status(400).json({ success: false, message: 'That deck is not made from the cards you opened' });
-            }
-            if (!this.canUserJoinNewLobby(req.user)) {
-                return res.status(403).json({ success: false, message: 'User is already in a lobby' });
-            }
-
-            // every set is legal in the Unlimited pool, so older sets play too
-            const cardPool = CardPool.Unlimited;
+            const decklist = table.buildDecklist(req.user.getId(), req.body.deck);
             // the deck was built here, so it has to be complete, unlike one a player means to finish in the lobby
-            return await this.processDeckValidation(decklist, false, { format: SwuGameFormat.Limited, cardPool }, res, () => {
-                this.dailyActiveUserIds.add(userId);
-                const lobby = this.createLobby(decklist.metadata.name, req.user, decklist as any, SwuGameFormat.Limited, GamesToWinMode.BestOfOne, true, cardPool);
-                if (opponent) {
-                    lobby.addLimitedBot(strategy, opponent);
-                    this.limitedEvents.markPlayed(userId, eventId, opponentSeat);
-                }
-                res.json({ success: true, decklist });
+            return await this.processDeckValidation(decklist, false, { format: SwuGameFormat.Limited, cardPool: GameServer.LimitedCardPool }, res, async () => {
+                await handler(req, res, table, { user: req.user, decklist });
             });
+        };
+
+        // a game with the bot in `opponentSeat`; without one, a lobby for a friend from another table to join by its link
+        route('play', withDeck((req, res, table, player) => {
+            const { opponentSeat, strategy } = req.body;
+            const userId = req.user.getId();
+            const bot = opponentSeat != null ? table.getBot(userId, opponentSeat) : null;
+            if (bot && ![BotStrategyName.Random, BotStrategyName.RulesOfThumb, BotStrategyName.Hard].includes(strategy)) {
+                throw new LimitedRefusal('Not a kind of bot to play');
+            }
+            this.requireNoOtherGame(player);
+
+            const lobby = this.createLimitedLobby(player);
+            if (bot) {
+                const lobbyBotId = lobby.addLimitedBot(strategy, bot);
+                this.setLimitedMatch(lobby, table, new Map([[userId, userId], [lobbyBotId, bot.id]]));
+            }
+            table.endChallengeFrom(userId);
+            return sendEvent(req, res);
+        }));
+
+        // asks the person in `seat` for a game, or accepts theirs, which makes the game. `isUpdate` only gives a challenge
+        // that still stands the deck as it is now
+        route('challenge', withDeck((req, res, table, player) => {
+            const userId = req.user.getId();
+            if (req.body.isUpdate === true) {
+                table.updateChallenge(userId, player);
+                return sendEvent(req, res);
+            }
+            const challenger = table.challenge(userId, req.body.seat, player);
+            if (challenger) {
+                const challengerId = challenger.user.getId();
+                // checked before anyone is taken out of a lobby
+                if (this.limitedGameOf(challengerId)) {
+                    throw new LimitedRefusal(`${challenger.user.getUsername()} is in another game just now.`, 409);
+                }
+                this.requireNoOtherGame(player);
+                this.requireNoOtherGame(challenger);
+
+                const lobby = this.createLimitedLobby(player);
+                lobby.createLobbyUser(challenger.user, challenger.decklist);
+                this.setUserLobbyMapping(challenger.user, lobby.id, UserRole.Player);
+                lobby.startConnectWindow(challengerId);
+                this.setLimitedMatch(lobby, table, new Map([userId, challengerId].map((id) => [id, id])));
+                table.endChallengeFrom(userId);
+                table.endChallengeFrom(challengerId);
+            }
+            return sendEvent(req, res);
+        }));
+
+        change('end-challenge', (table, userId, { seat }) => table.endChallenge(userId, seat));
+    }
+
+    /** Every set is legal in the Unlimited pool, so older sets play too */
+    private static readonly LimitedCardPool = CardPool.Unlimited;
+
+    /** The game a person at a Sealed or Draft table is in, or null */
+    private limitedGameOf(userId: string): ILimitedGameState | null {
+        return this.lobbies.get(this.userLobbyMap.get(userId)?.lobbyId)?.limitedGameOf(userId) ?? null;
+    }
+
+    private requireNoOtherGame({ user }: ILimitedPlayer): void {
+        if (!this.canUserJoinNewLobby(user)) {
+            throw new LimitedRefusal('User is already in a lobby', 403);
+        }
+    }
+
+    private createLimitedLobby({ user, decklist }: ILimitedPlayer): Lobby {
+        this.dailyActiveUserIds.add(user.getId());
+        return this.createLobby(decklist.metadata.name, user, decklist as any, SwuGameFormat.Limited, GamesToWinMode.BestOfOne, true, GameServer.LimitedCardPool);
+    }
+
+    /** Has the lobby's game start by itself, and its results noted at the table. @param seatIds by the players' ids in the lobby */
+    private setLimitedMatch(lobby: Lobby, table: LimitedTable, seatIds: ReadonlyMap<string, string>): void {
+        lobby.setLimitedMatch({
+            recordResult: (gameId, winnerIds) => table.recordResult(gameId, [...seatIds.values()], winnerIds?.map((id) => seatIds.get(id)) ?? null),
         });
     }
 
@@ -3398,7 +3487,7 @@ export class GameServer {
     }
 
     /**
-     * Lets go of `userId`, who was given a seat in `lobby` but never connected to it ({@link Lobby.startOwnerConnectWindow}),
+     * Lets go of `userId`, who was given a seat in `lobby` but never connected to it ({@link Lobby.startConnectWindow}),
      * and of the lobby if nobody else is in it.
      */
     public removeUserWhoNeverConnected(lobby: Lobby, userId: string): void {
