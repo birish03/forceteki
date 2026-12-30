@@ -473,7 +473,7 @@ and with people only (bots don't negotiate with each other).
 The user's next ideas are being talked through in `BRAINSTORM.md`, with reality checks and open questions. Nothing there is decided. An idea moves here as a phase or track once the user decides it. The ideas are:
 - **A.** Bots in the 1v1 formats (Premier, Eternal).
 - **B.** Deck Lab: simulate a deck against a gauntlet of decks, with a plan telling the bot how to play it.
-- **C.** Limited: sealed and draft, with packs to open and bots in the empty draft seats. **Built 2026-12-29:** Sealed, and Draft with seven bots (`PROGRESS.md`, session 28). Live drafts with friends are still to come.
+- **C.** Limited: sealed and draft, with packs to open and bots in the empty draft seats. **Built 2026-12-29:** Sealed, and Draft with seven bots (`PROGRESS.md`, session 28). **With friends since 2026-12-30:** up to eight people at a table, bots in the other seats (session 29).
 - **D.** Going public: our own name, accounts, image storage, legal pages, donations (no paid gameplay), and community.
 
 The suggested order is in `BRAINSTORM.md`.

@@ -9,6 +9,24 @@ Phases 1–4 are engine and server work: they have no new visuals, and their pro
 
 ---
 
+## 2026-12-30 — Sealed and Draft with friends, and packs that tear open
+
+Folder: [`screenshots/2026-12-30-sealed-and-draft-with-friends/`](screenshots/2026-12-30-sealed-and-draft-with-friends/)
+
+On the branch `draft-with-friends` in both repos. Source: `tools/limited-friends.js`, run with `sealed` and with `draft`.
+
+| | |
+|---|---|
+| ![Waiting for friends](screenshots/2026-12-30-sealed-and-draft-with-friends/00-waiting.jpg) | **1. A table before it starts.** Friends come by the invite link, and bots take the seats that are left. |
+| ![A pack](screenshots/2026-12-30-sealed-and-draft-with-friends/01-pack.jpg) | **2. A pack to tear open.** Each set's packs have a colour of their own. |
+| ![Cards being dealt](screenshots/2026-12-30-sealed-and-draft-with-friends/02-dealing.jpg) | **3. The cards are dealt face down** and turned over, the rare last. |
+| ![An open pack](screenshots/2026-12-30-sealed-and-draft-with-friends/03-opened.jpg) | **4. The pack.** The rare glows, and the foil shines and says so. |
+| ![A friend asks for a game](screenshots/2026-12-30-sealed-and-draft-with-friends/04-asked.jpg) | **5. A friend asks for a game,** while the deck can still be changed. |
+| ![After the game](screenshots/2026-12-30-sealed-and-draft-with-friends/05-back.jpg) | **6. Back at the deck after the game,** with the record so far. |
+| ![A friend is away](screenshots/2026-12-30-sealed-and-draft-with-friends/06-draft-away.jpg) | **7. A draft that waits for someone who has gone:** a bot can pick for them until they are back. |
+
+---
+
 ## 2026-12-29 — Sealed and Draft against bots
 
 Folder: [`screenshots/2026-12-29-sealed-and-draft/`](screenshots/2026-12-29-sealed-and-draft/)

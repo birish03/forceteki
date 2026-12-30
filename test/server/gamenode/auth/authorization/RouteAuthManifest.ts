@@ -120,9 +120,15 @@ export const routeAuthManifest: readonly IRouteAuthRow[] = [
     // Sealed and Draft: an event is found by its player's id, which a throwaway identity does not keep
     { method: 'post', path: '/api/limited/state', access: 'anonymous-ok', unauthenticated: served(400) },
     { method: 'post', path: '/api/limited/start', access: 'anonymous-ok', unauthenticated: served(400) },
+    { method: 'post', path: '/api/limited/join', access: 'anonymous-ok', unauthenticated: served(400) },
+    { method: 'post', path: '/api/limited/begin', access: 'anonymous-ok', unauthenticated: served(400) },
+    { method: 'post', path: '/api/limited/leave', access: 'anonymous-ok', unauthenticated: served(400) },
     { method: 'post', path: '/api/limited/pick', access: 'anonymous-ok', unauthenticated: served(400) },
+    { method: 'post', path: '/api/limited/let-bot-pick', access: 'anonymous-ok', unauthenticated: served(400) },
     { method: 'post', path: '/api/limited/suggest-deck', access: 'anonymous-ok', unauthenticated: served(400) },
     { method: 'post', path: '/api/limited/play', access: 'anonymous-ok', unauthenticated: served(400) },
+    { method: 'post', path: '/api/limited/challenge', access: 'anonymous-ok', unauthenticated: served(400) },
+    { method: 'post', path: '/api/limited/end-challenge', access: 'anonymous-ok', unauthenticated: served(400) },
 
     { method: 'get', path: '/api/ongoing-games', access: 'public', unauthenticated: served(200) },
 

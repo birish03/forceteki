@@ -16,6 +16,51 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-30 — Session 29: Sealed and Draft with friends, and packs that tear open
+
+The user played Sealed and Draft on the droplet ("it all works pretty well so far") and asked for four things: go back to
+the deck after a game, some simple pack opening animations, full multiplayer, and whether the outlined card was the foil
+(it was). The work is on the branch `draft-with-friends` in both repos, on top of `sealed-and-draft`. Not pushed yet.
+
+### Done
+- **Everything happens at the table.** A game starts straight from the deck, without the lobby page. After it, **Back to my
+  deck** goes back to the same cards and deck, to change it and play again. So do leaving and conceding. A rematch with the
+  same decks is one button. The page shows the player's wins and losses, in all and against each opponent.
+- **Up to eight people at a table, and bots in the other seats.** The host picks **With friends** and sends the invite
+  link. In a draft, everyone picks at the same time and the pack waits for the slowest. Sealed can also be joined later, in
+  a bot's place; a draft cannot once it has started.
+- **Friends play each other by asking.** The other accepts, and the game starts for both.
+- **Nobody can hold up the table.** Whoever's browser has been gone for 20 seconds shows as away, and anyone can let a bot
+  pick for them until they are back. Whoever leaves for good is replaced by a bot with their cards. If the host is away,
+  the first person who is there becomes the host.
+- **Packs tear open.** The cards are dealt face down and turned over, the rare last and with a glow. In a draft, a round's
+  first pack tears open, and later ones slide in from the side they are passed from. A device set to reduce motion shows
+  the cards at once.
+- **The foil** has a moving shine and says "Foil", instead of an outline.
+
+### How it is built
+- `server/limited/LimitedTable.ts` is one table, and `LimitedEvents.ts` keeps them all, in memory as before: a restart of
+  the server ends them. The table's id is also its invite code.
+- The page asks for the table again every 1 to 10 seconds, depending on what others could change, and says which version it
+  shows, so that most answers are empty.
+- A game from a table is an ordinary private lobby marked `isLimitedMatch`: it starts by itself once both have come, and
+  tells the table who won.
+- `tools/limited-friends.js sealed|draft` plays both with two or three browsers.
+
+### Left out for now
+Best of three and games of 3 or 4 with these decks, chat at the table, and a timer on picks.
+
+### Checked
+- 10,208 game specs, 10,007 with undo and 2,066 server specs. Three failed in the full run and pass since: two wanted the new
+  addresses in the list of routes, and one Diplomat spec, which passes on its own, ran while the PC was also building the client.
+- The client's 229 tests, and its production build.
+- In the browser, against that build: two people through a whole Sealed, each other's game and one with a bot; three through
+  the start of a draft with one going away and one leaving; and the pages at phone size.
+
+### Next
+1. **The user:** try it with a friend, then say when to push and deploy.
+2. The card audit's fixes (branch `card-audit`), as a deploy of their own.
+
 ## 2026-12-29 — Session 28: Sealed and Draft against bots
 
 The Diplomats are on hold (the user: setting up Tailscale is the obstacle), and the user asked for Sealed and Draft instead.

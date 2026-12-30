@@ -1,5 +1,6 @@
 import { RematchMode, SwuGameFormat } from '../../../../server/game/core/Constants';
 import { Lobby } from '../../../../server/gamenode/Lobby';
+import { CommandRejectionReason } from '../../../../server/gamenode/SocketCommands';
 import { awayAfterMs } from '../../../../server/limited/LimitedTable';
 import { serverIntegration } from '../../../helpers/server/ServerIntegrationHelper';
 import type { TestClient } from '../../../helpers/server/TestClient';
@@ -123,7 +124,7 @@ describe('Sealed and Draft events', function () {
                 expect(player.lobbyState.gameOngoing).toBeTrue();
                 await player.concedeAsync();
                 await player.sendLobbyMessageAsync('requestRematch', RematchMode.Regular);
-                expect(player.rejections).toEqual([{ command: 'requestRematch', reason: 'notAllowed' }]);
+                expect(player.rejections).toEqual([{ command: 'requestRematch', reason: CommandRejectionReason.NotAllowed }]);
                 await player.manualDisconnectAsync();
                 expect((await stateAsync(player)).losses).toBe(2);
 

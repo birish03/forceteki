@@ -187,6 +187,14 @@ stays in the stack even without accounts. Each player's chosen card back and bac
 
 The friend flow, the nickname and the home page were checked end to end with four browsers against the production build (`tools/twin-suns-selfhost.js`; screenshots in `GALLERY.md`).
 
+**Sealed and Draft** (`tools/limited-friends.js`):
+1. The host clicks **Open packs** on the home page, picks a set, and then **With friends** under Sealed or Draft.
+2. The host sends the invite link, and starts once everyone is there. Bots take the other seats, up to eight.
+3. Everyone builds a deck, and plays the others at the table: **Play it**, then a friend (who has to accept) or a bot.
+4. After a game, **Back to my deck** goes back to the same cards.
+
+A deploy restarts the server, and that ends every table. Don't deploy in the middle of a draft.
+
 **What was easy to miss:**
 - Nothing needs installing on the friends' side; it is all in the browser.
 - The test-deck buttons only exist in development builds, so everyone needs a real deck link before game night.
