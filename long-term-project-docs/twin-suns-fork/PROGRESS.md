@@ -16,6 +16,51 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-30 — Session 30: Table size, Swiss and bracket, and special pulls
+
+The user asked for three more things for Sealed and Draft: to choose the number of players and play without bots, Swiss or
+bracket pairings, and the card art setting there too, with Showcase and Prestige cards turning up far more often by default.
+On `draft-with-friends` in both repos. Not pushed yet.
+
+### Done
+- **The host chooses the table:** 2 to 8 players, whether bots take the empty seats, and how the players are matched up.
+  Everyone sees the choices while they wait, and the host can change them until the start.
+- **Free play, Swiss or bracket,** in Sealed and in Draft:
+  - Free play is as before: anyone plays anyone.
+  - Swiss is always three rounds of one game, 3 points for a win and 1 for a draw. Level on points, whoever met the
+    stronger opponents is ahead. With an odd number, one player a round has no opponent, which counts as a win once the
+    round is over.
+  - A bracket is one game a match. The bots are the best seeds, so they get the byes and friends meet as late as possible.
+- **The Play tab shows the player's match first,** then the rounds with the standings or the bracket. Other games are still
+  there, for fun, and don't count.
+- **Nobody can hold up a tournament.** After three minutes away, a player's match can be decided without them. Bots' matches
+  against each other are decided by a coin, once the people have played.
+- **Special pulls:** one leader in four is a Showcase, and one pack in three has a Prestige card where the foil would be.
+  They are marked, light up when opened, and look the same in the deck and in the game.
+- **The card art setting counts here too.** Its new **Default** shows cards as they were pulled. **Best available** and
+  **Random** choose the art of every card, and **Standard** keeps only the pulls special.
+
+### How it is built
+- `server/limited/LimitedTournament.ts` knows rounds, pairings and results, and nothing about cards. `LimitedTable` tells it
+  which games start and end.
+- `Boosters.ts` rolls the pulls. `Deck.copyArts` carries each copy's art into the game, and only the server sets it.
+- A server without the art catalogue (`CARD_ART_CATALOGUE`) has no special pulls. That includes this PC, so
+  `tools/limited-friends.js` shows stand-ins for the pictures. It also plays `swiss` and `bracket` now.
+
+### Left out for now
+Best of three, a choice of how many Swiss rounds, and a match for third place.
+
+### Checked
+- 10,208 game specs, 10,007 with undo and 2,116 server specs, with no failures; the captures, types and lint.
+- The client's 237 tests, and its production build.
+- In the browser, against that build: three friends without bots through the first Swiss round; two friends through a whole
+  draft (45 picks each) and the final of a bracket; session 29's two runs again; and the new pages at phone size.
+- Not checked: the real alternate arts on these pages, which only the droplet has.
+
+### Next
+1. **The user:** try it with a friend, then say when to push and deploy.
+2. The card audit's fixes (branch `card-audit`), as a deploy of their own.
+
 ## 2026-12-30 — Session 29: Sealed and Draft with friends, and packs that tear open
 
 The user played Sealed and Draft on the droplet ("it all works pretty well so far") and asked for four things: go back to

@@ -132,6 +132,19 @@ describe('A Sealed or Draft tournament', function () {
         }
     });
 
+    it('counts a bye once its round is over, not before the others have played', function () {
+        const tournament = create(MatchUps.Swiss, 3);
+        const [match] = latestRound(tournament).filter(({ isDecided }) => !isDecided);
+        const pointsOf = () => new Map(tournament.standings.map(({ player, points }) => [player, points]));
+        const resting = [0, 1, 2].find((player) => !match.players.includes(player));
+        expect(tournament.standings.map(({ place }) => place)).toEqual([1, 1, 1]);
+
+        // the next round has begun, and its bye waits in turn
+        play(tournament, match, 0);
+        expect(tournament.rounds.length).toBe(2);
+        expect(pointsOf()).toEqual(new Map([[match.players[0], 3], [resting, 3], [match.players[1], 0]]));
+    });
+
     it('decides matches between bots once the people have played theirs, up to the end if they are all out', function () {
         const tournament = create(MatchUps.Bracket, 8, (player) => player === 0);
         expect(tournament.rounds[0].filter(({ isDecided }) => isDecided)).toEqual([]);

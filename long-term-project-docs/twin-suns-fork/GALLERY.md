@@ -9,6 +9,23 @@ Phases 1–4 are engine and server work: they have no new visuals, and their pro
 
 ---
 
+## 2026-12-30 — Table size, Swiss and bracket, and special pulls
+
+Folder: [`screenshots/2026-12-30-tournaments-and-pulls/`](screenshots/2026-12-30-tournaments-and-pulls/)
+
+On the branch `draft-with-friends` in both repos. Source: `tools/limited-friends.js`, run with `swiss`, `bracket` and
+`sealed`. The gold and purple cards are stand-ins: the real alternate arts are only on the deployed server.
+
+| | |
+|---|---|
+| ![The start page](screenshots/2026-12-30-tournaments-and-pulls/00-start.jpg) | **1. Before anything:** the set, how many play, and how they are matched up. |
+| ![A table](screenshots/2026-12-30-tournaments-and-pulls/01-table.jpg) | **2. Three friends without bots.** The host can change the table until the start. |
+| ![A Showcase leader](screenshots/2026-12-30-tournaments-and-pulls/02-pull.jpg) | **3. A pack with a Showcase leader.** |
+| ![Swiss](screenshots/2026-12-30-tournaments-and-pulls/03-swiss.jpg) | **4. Swiss, round 2:** the match to play, the rounds and the standings. |
+| ![Bracket](screenshots/2026-12-30-tournaments-and-pulls/04-bracket.jpg) | **5. The bracket is won.** |
+
+---
+
 ## 2026-12-30 — Sealed and Draft with friends, and packs that tear open
 
 Folder: [`screenshots/2026-12-30-sealed-and-draft-with-friends/`](screenshots/2026-12-30-sealed-and-draft-with-friends/)

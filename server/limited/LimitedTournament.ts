@@ -127,7 +127,11 @@ export class LimitedTournament {
 
     /** Everyone, best first */
     public get standings(): IStanding[] {
-        const matches = this._rounds.flat().filter(({ isDecided }) => isDecided);
+        // a bye counts once its round is over: whoever has it would be ahead of those who are still playing
+        const matches = this._rounds.flatMap((round) => {
+            const isRoundOver = round.every(({ isDecided }) => isDecided);
+            return round.filter(({ isDecided, players }) => isDecided && (isRoundOver || players[1] != null));
+        });
         const records = Array.from({ length: this.playerCount }, (_, player) => {
             const own = matches.filter(({ players }) => players.includes(player));
             const wins = own.filter(({ winner }) => winner === player).length;
