@@ -20,7 +20,7 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 The user asked for three more things for Sealed and Draft: to choose the number of players and play without bots, Swiss or
 bracket pairings, and the card art setting there too, with Showcase and Prestige cards turning up far more often by default.
-On `draft-with-friends` in both repos. Not pushed yet.
+The user then asked for the name filter to stop refusing ordinary names, and for all of it to go to `sealed-and-draft`.
 
 ### Done
 - **The host chooses the table:** 2 to 8 players, whether bots take the empty seats, and how the players are matched up.
@@ -40,6 +40,11 @@ On `draft-with-friends` in both repos. Not pushed yet.
 - **The card art setting counts here too.** Its new **Default** shows cards as they were pulled. **Best available** and
   **Random** choose the art of every card, and **Standard** keeps only the pulls special.
 
+- **The name filter no longer refuses ordinary names** (Anna, Hannah, Diana, Anakin; JACK and GRACE in capitals) or words
+  (banana, Canada). Karabast's list wrote "an i or an l" as `[i][l]`, which in the `obscenity` library means that both may
+  be missing, so every entry with an l also matched without it. Now i and l are read as one letter. It refuses what it did
+  before, but for four odd spellings out of 2,548 tried, and 47 more. Worth sending to Karabast too.
+
 ### How it is built
 - `server/limited/LimitedTournament.ts` knows rounds, pairings and results, and nothing about cards. `LimitedTable` tells it
   which games start and end.
@@ -51,14 +56,14 @@ On `draft-with-friends` in both repos. Not pushed yet.
 Best of three, a choice of how many Swiss rounds, and a match for third place.
 
 ### Checked
-- 10,208 game specs, 10,007 with undo and 2,116 server specs, with no failures; the captures, types and lint.
+- 10,208 game specs, 10,007 with undo and 2,120 server specs, with no failures; the captures, types and lint.
 - The client's 237 tests, and its production build.
 - In the browser, against that build: three friends without bots through the first Swiss round; two friends through a whole
   draft (45 picks each) and the final of a bracket; session 29's two runs again; and the new pages at phone size.
 - Not checked: the real alternate arts on these pages, which only the droplet has.
 
 ### Next
-1. **The user:** try it with a friend, then say when to push and deploy.
+1. **The user:** deploy `sealed-and-draft`, and try it with a friend. Look at the real Showcase and Prestige arts.
 2. The card audit's fixes (branch `card-audit`), as a deploy of their own.
 
 ## 2026-12-30 — Session 29: Sealed and Draft with friends, and packs that tear open
