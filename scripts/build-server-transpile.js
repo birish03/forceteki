@@ -6,7 +6,9 @@
 const fs = require('fs');
 const path = require('path');
 const ts = require('typescript');
-const { computeCardDataHash } = require('./cardDataHash');
+const { generateCardsIfStale } = require('./generateCardsIfStale');
+
+const cardDataHash = generateCardsIfStale();
 
 const root = path.resolve(__dirname, '..');
 const configPath = path.join(root, 'tsconfig.json');
@@ -53,5 +55,5 @@ for (const file of parsed.fileNames) {
     count++;
 }
 
-fs.writeFileSync(path.join(outDir, 'card-data-hash.txt'), computeCardDataHash());
+fs.writeFileSync(path.join(outDir, 'card-data-hash.txt'), cardDataHash);
 console.log(`Transpiled ${count} files into ${path.relative(root, outDir)} (no type check)`);
