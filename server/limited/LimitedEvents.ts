@@ -1,6 +1,7 @@
 import { v4 as uuid } from 'uuid';
 import { Randomness } from '../game/core/Randomness';
 import type { IScheduler } from '../utils/IScheduler';
+import type { CardArtCatalogue, CardArtChoice } from '../utils/cardArt/CardArtCatalogue';
 import type { SwuSetId } from '../utils/deck/SwuSetData';
 import type { LimitedCardCatalogue } from './LimitedCards';
 import type { ILimitedEventState, ILimitedGames, ILimitedPerson, LimitedKind } from './LimitedTable';
@@ -31,6 +32,7 @@ export class LimitedEvents {
     /** @param games the games people are in, for the others at their table to see */
     public constructor(
         private readonly catalogue: LimitedCardCatalogue,
+        private readonly arts: CardArtCatalogue,
         private readonly scheduler: Pick<IScheduler, 'now'>,
         private readonly games: ILimitedGames
     ) {}
@@ -38,7 +40,15 @@ export class LimitedEvents {
     /** Opens a table with this person at it, for others to join, in place of the one they were at */
     public async openTableAsync(person: ILimitedPerson, kind: LimitedKind, set: SwuSetId, seed: string = uuid()): Promise<LimitedTable> {
         const setCards = await this.catalogue.getSetAsync(set);
-        const table = new LimitedTable(kind, set, setCards, new Randomness(seed), () => this.scheduler.now(), person);
+        const table = new LimitedTable({
+            kind,
+            set,
+            setCards,
+            arts: this.arts,
+            randomness: new Randomness(seed),
+            now: () => this.scheduler.now(),
+            games: this.games,
+        }, person);
         this.leave(person.id);
         this.dropOldTables();
         this.tables.set(table.id, { table, lastUsed: this.scheduler.now() });
@@ -82,7 +92,12 @@ export class LimitedEvents {
 
     /** The person's table as they are sent it, or null if they are at none */
     public getState(userId: string): ILimitedEventState | null {
-        return this.find(userId)?.stateFor(userId, this.games) ?? null;
+        return this.find(userId)?.stateFor(userId) ?? null;
+    }
+
+    /** Notes which art the person has their cards in, for the table they are at */
+    public setCardArt(userId: string, cardArt: CardArtChoice | undefined): void {
+        this.tables.get(this.tableIds.get(userId))?.table.setCardArt(userId, cardArt);
     }
 
     /** The person's table, if it is not too old; finding it keeps it, and shows the others that they are here */

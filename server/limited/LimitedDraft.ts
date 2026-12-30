@@ -2,7 +2,7 @@ import type { IRandomness } from '../game/core/Randomness';
 import { Contract } from '../game/core/utils/Contract';
 import type { IBooster } from './Boosters';
 import { DraftBot } from './DraftBot';
-import type { ILimitedCard } from './LimitedCards';
+import type { IOpenedCard } from './LimitedCards';
 import { Rarity } from './SetRarities';
 
 /** Boosters each player opens in a draft */
@@ -19,8 +19,8 @@ export enum DraftStage {
 }
 
 export interface IDraftSeat {
-    leaders: ILimitedCard[];
-    cards: ILimitedCard[];
+    leaders: IOpenedCard[];
+    cards: IOpenedCard[];
 }
 
 interface ISeat extends IDraftSeat {
@@ -31,8 +31,8 @@ interface ISeat extends IDraftSeat {
     boosters: IBooster[];
 
     /** What is in front of them: they pick one and pass the rest */
-    pack: ILimitedCard[];
-    pick: ILimitedCard | null;
+    pack: IOpenedCard[];
+    pick: IOpenedCard | null;
 }
 
 /**
@@ -118,17 +118,18 @@ export class LimitedDraft {
     }
 
     /** The cards a person may pick from now: none once they have picked, or while a bot does */
-    public packFor(seat: number): readonly ILimitedCard[] {
+    public packFor(seat: number): readonly IOpenedCard[] {
         return this.isWaitingFor(seat) ? this.seats[seat].pack : [];
     }
 
     /** A person takes a card from the pack in front of them; false if it is not there, or they have picked already */
     public pick(seat: number, cardId: string): boolean {
-        const card = this.packFor(seat).find(({ id }) => id === cardId);
-        if (!card) {
+        const copies = this.packFor(seat).filter(({ id }) => id === cardId);
+        if (copies.length === 0) {
             return false;
         }
-        this.seats[seat].pick = card;
+        // with two of a card, nobody would leave the special one
+        this.seats[seat].pick = copies.find(({ pull }) => pull) ?? copies[0];
         this.passWhenReady();
         return true;
     }

@@ -1,5 +1,6 @@
 import type { Aspect } from '../game/core/Constants';
 import { Contract } from '../game/core/utils/Contract';
+import type { CardArtFamily, ICardArt } from '../utils/cardArt/CardArtCatalogue';
 import type { CardDataGetter } from '../utils/cardData/CardDataGetter';
 import { SwuSetId } from '../utils/deck/SwuSetData';
 import type { DeckValidator } from '../utils/deck/DeckValidator';
@@ -19,6 +20,9 @@ export interface ILimitedCard {
 
     /** Its set code in the set it was opened in, e.g. `HMW_012`: what a decklist calls it */
     id: string;
+
+    /** The engine's id for it, whatever set it is opened in */
+    cardId: string;
     set: string;
     number: number;
     internalName: string;
@@ -37,6 +41,19 @@ export interface ILimitedCard {
 
     /** Whether the engine plays its abilities */
     implemented: boolean;
+}
+
+/** The special printings a pack may hold: a leader's Showcase, or another card's Prestige */
+export type PulledFamily = CardArtFamily.Showcase | CardArtFamily.Prestige;
+
+/** A copy of a card that came out of a booster */
+export interface IOpenedCard extends ILimitedCard {
+
+    /** The special printing this copy is, if it is one */
+    pull: { family: PulledFamily; art: ICardArt } | null;
+
+    /** In [0, 1): which of the card's arts this copy has for a player who wants them at random */
+    roll: number;
 }
 
 /** The sets sold in boosters, newest first, with the names they go by */
@@ -92,6 +109,7 @@ export class LimitedCardCatalogue {
         const data = await this.cardDataGetter.getCardBySetCodeAsync(id);
         return {
             id,
+            cardId: data.id,
             set: set.toUpperCase(),
             number,
             internalName: data.internalName,

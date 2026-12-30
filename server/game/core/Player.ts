@@ -917,8 +917,16 @@ export class Player extends GameObject implements IGameStatisticsTrackable {
 
         this.deckZone.initializeDeck(preparedDecklist.deckCards.map((x) => this.game.getFromId(x)));
 
+        const copiesSeen = new Map<string, number>();
         for (const cardId of preparedDecklist.allCards) {
-            this.game.chooseCardArt(this.game.getFromId(cardId), this);
+            const card = this.game.getFromId(cardId);
+            if (this.decklistNames.copyArts) {
+                const copy = copiesSeen.get(card.id) ?? 0;
+                copiesSeen.set(card.id, copy + 1);
+                card.art = this.decklistNames.copyArts.get(card.id)?.[copy] ?? undefined;
+            } else {
+                this.game.chooseCardArt(card, this);
+            }
         }
 
         // set up playable zones now that all relevant zones are created

@@ -3,13 +3,15 @@ import { Aspect } from '../game/core/Constants';
 import { Helpers } from '../game/core/utils/Helpers';
 import type { SwuSetId } from '../utils/deck/SwuSetData';
 import { SwuSetId as SetId } from '../utils/deck/SwuSetData';
-import type { ILimitedCard } from './LimitedCards';
+import { CardArtCatalogue, CardArtFamily } from '../utils/cardArt/CardArtCatalogue';
+import type { ILimitedCard, IOpenedCard, PulledFamily } from './LimitedCards';
 import { LimitedCardType } from './LimitedCards';
 import { Rarity } from './SetRarities';
 
 // What is in a booster. FFG says how many cards of each kind a booster holds, but not the exact odds within them, so the
-// odds here are approximate, from the numbers it has given and what players have opened. Hyperspace and the other
-// treatments only change a card's look, so they are left out, except that the last card is a foil of any rarity.
+// odds here are approximate, from the numbers it has given and what players have opened. Of the treatments, there is the
+// foil, of any rarity, and on a server with the alternate arts the two that are the most fun to open, far more often than
+// in a real pack: a leader's Showcase, and a Prestige card in the foil's place.
 
 const commonsPerBooster = 9;
 const uncommonsPerBooster = 3;
@@ -22,6 +24,12 @@ const rareLeaderOdds = 1 / 6;
 
 /** One base in about 6 is a Rare one, in the sets that open them in the base's place */
 const rareBaseOdds = 1 / 6;
+
+/** One leader in 4 is a Showcase, if it has one */
+const showcaseOdds = 1 / 4;
+
+/** One booster in 3 has a Prestige card for its foil, in the sets that have them */
+const prestigeOdds = 1 / 3;
 
 /** The foil's rarity, by how often it is each */
 const foilOdds: readonly [Rarity, number][] = [
@@ -39,12 +47,12 @@ const setsWithBasesAmongRares: ReadonlySet<SwuSetId> = new Set([SetId.SOR, SetId
 export const colorAspects = [Aspect.Vigilance, Aspect.Command, Aspect.Aggression, Aspect.Cunning] as const;
 export type ColorAspect = typeof colorAspects[number];
 
-export interface IBooster {
-    leader: ILimitedCard;
-    base: ILimitedCard;
+export interface IBooster<TCard = IOpenedCard> {
+    leader: TCard;
+    base: TCard;
 
     /** The rest, in the order a player opens them: commons, uncommons, the foil, then the Rare or Legendary */
-    cards: ILimitedCard[];
+    cards: TCard[];
 
     /** Where the foil is among {@link cards} */
     foilIndex: number;
@@ -72,19 +80,30 @@ function pickCommons(commons: readonly ILimitedCard[], randomness: IRandomness):
     return Helpers.shuffle([...picked, ...pickSome(rest, commonsPerBooster - picked.size, randomness)], randomness);
 }
 
-function pickFoilRarity(randomness: IRandomness): Rarity {
-    let roll = randomness.next();
-    for (const [rarity, odds] of foilOdds) {
-        if (roll < odds) {
-            return rarity;
-        }
+/** One of these cards, by the foil's odds for their rarities */
+function pickFoil(cards: readonly ILimitedCard[], randomness: IRandomness): ILimitedCard {
+    const byRarity = foilOdds
+        .map(([rarity, odds]) => ({ odds, ofRarity: cards.filter((card) => card.rarity === rarity) }))
+        .filter(({ ofRarity }) => ofRarity.length > 0);
+    let roll = randomness.next() * byRarity.reduce((sum, { odds }) => sum + odds, 0);
+    const drawn = byRarity.find(({ odds }) => {
         roll -= odds;
-    }
-    return Rarity.Common;
+        return roll < 0;
+    });
+    return pickOne((drawn ?? byRarity[0]).ofRarity, randomness);
 }
 
-/** Opens one booster of the set whose cards are given */
-export function openBooster(set: SwuSetId, cards: readonly ILimitedCard[], randomness: IRandomness): IBooster {
+/** A copy of the card, in its special printing if there is a `family` to have it in */
+export function openCard(card: ILimitedCard, arts: CardArtCatalogue, randomness: IRandomness, family: PulledFamily | null = null): IOpenedCard {
+    const art = family && arts.artOf(card.cardId, family);
+    return { ...card, pull: art ? { family, art } : null, roll: arts.cardCount > 0 ? randomness.next() : 0 };
+}
+
+/**
+ * Opens one booster of the set whose cards are given.
+ * @param arts the server's alternate arts: without any, no card is a special printing
+ */
+export function openBooster(set: SwuSetId, cards: readonly ILimitedCard[], randomness: IRandomness, arts = CardArtCatalogue.Empty): IBooster {
     const ofRarity = (rarity: Rarity, ...types: LimitedCardType[]) => cards.filter((card) => card.rarity === rarity && types.includes(card.type));
     const deckTypes = [LimitedCardType.Unit, LimitedCardType.Event, LimitedCardType.Upgrade];
 
@@ -106,12 +125,23 @@ export function openBooster(set: SwuSetId, cards: readonly ILimitedCard[], rando
 
     const commons = pickCommons(ofRarity(Rarity.Common, ...deckTypes), randomness);
     const uncommons = pickSome(ofRarity(Rarity.Uncommon, ...deckTypes), uncommonsPerBooster, randomness);
-    const foil = pickOne(ofRarity(pickFoilRarity(randomness), ...deckTypes), randomness);
 
+    const showsArts = arts.cardCount > 0;
+    const isShowcase = showsArts && randomness.next() < showcaseOdds;
+    const deckCards = cards.filter(({ type }) => deckTypes.includes(type));
+    const prestigeCards = showsArts ? deckCards.filter(({ cardId }) => arts.artOf(cardId, CardArtFamily.Prestige)) : [];
+    const isPrestige = prestigeCards.length > 0 && randomness.next() < prestigeOdds;
+    const foil = pickFoil(isPrestige ? prestigeCards : deckCards, randomness);
+
+    const open = (card: ILimitedCard, family?: PulledFamily) => openCard(card, arts, randomness, family);
     return {
-        leader,
-        base,
-        cards: [...commons, ...uncommons, foil, rare],
+        leader: open(leader, isShowcase ? CardArtFamily.Showcase : null),
+        base: open(base),
+        cards: [
+            ...[...commons, ...uncommons].map((card) => open(card)),
+            open(foil, isPrestige ? CardArtFamily.Prestige : null),
+            open(rare),
+        ],
         foilIndex: commonsPerBooster + uncommonsPerBooster,
     };
 }

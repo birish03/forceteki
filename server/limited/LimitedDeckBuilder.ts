@@ -30,12 +30,12 @@ export interface ILimitedDeck {
     cards: ILimitedCard[];
 }
 
-export interface ILimitedPool {
-    leaders: readonly ILimitedCard[];
+export interface ILimitedPool<TCard = ILimitedCard> {
+    leaders: readonly TCard[];
 
     /** The bases to choose from: every common base of the set, and any Rare one in the pool */
-    bases: readonly ILimitedCard[];
-    cards: readonly ILimitedCard[];
+    bases: readonly TCard[];
+    cards: readonly TCard[];
 }
 
 /** How many of the card's aspects the deck's leader and base do not have */

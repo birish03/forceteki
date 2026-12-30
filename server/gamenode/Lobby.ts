@@ -26,6 +26,7 @@ import type { User } from '../utils/user/User';
 import type { IUser } from '../Settings';
 import { getUserWithDefaultsSet } from '../Settings';
 import type { CardDataGetter } from '../utils/cardData/CardDataGetter';
+import type { CopyArts } from '../utils/deck/Deck';
 import { Deck } from '../utils/deck/Deck';
 import { DeckValidator } from '../utils/deck/DeckValidator';
 import type { IDeckValidationFailures, IDeckValidationProperties, ISwuDbFormatDecklist } from '../utils/deck/DeckInterfaces';
@@ -216,6 +217,9 @@ export interface LobbyUserWrapper extends LobbySpectatorWrapper {
 
 /** A game between two at the table of a Sealed event or a draft (`LimitedTable`): see {@link Lobby.setLimitedMatch} */
 export interface ILimitedMatch {
+
+    /** Told of each game as it starts */
+    startGame: (gameId: string) => void;
 
     /** Told who won each game, by their ids in the lobby (both for a draw), or null when a game's end is undone */
     recordResult: (gameId: string, winnerIds: string[] | null) => void;
@@ -1865,6 +1869,7 @@ export class Lobby {
 
             const game = new Game(this.buildGameSettings(), { router: this });
             this.replaceGame(game);
+            this.limitedMatch?.startGame(game.id);
 
             logger.info(`Lobby: starting game id: ${game.id}`, { lobbyId: this.id });
 
@@ -3449,6 +3454,11 @@ export class Lobby {
         this.limitedMatch = match;
     }
 
+    /** Has the player's cards show the arts they came out of their boosters in, for as long as they play this deck */
+    public setCopyArts(userId: string, copyArts: CopyArts): void {
+        this.getUser(userId).deck.copyArts = copyArts;
+    }
+
     /** What the lobby is to `userId`, for the others at their Sealed or Draft table: null once their match in it is over */
     public limitedGameOf(userId: string): ILimitedGameState | null {
         if (this.isMatchComplete || !this.hasPlayer(userId)) {
@@ -3461,9 +3471,10 @@ export class Lobby {
     }
 
     /** Seats a bot from a Sealed event or a draft, with its name there and the deck it built (`LimitedTable`); returns its id */
-    public addLimitedBot(strategy: BotStrategyName, opponent: { name: string; decklist: ISwuDbFormatDecklist }): string {
+    public addLimitedBot(strategy: BotStrategyName, opponent: { name: string; decklist: ISwuDbFormatDecklist; copyArts: CopyArts }): string {
         Contract.assertTrue(this.botsAllowed && !this.isFilled(), `Lobby ${this.id} has no seat for a bot`);
         const bot = this.seatBot(strategy, opponent.name, opponent.decklist);
+        this.setCopyArts(bot.id, opponent.copyArts);
         logger.info(`Lobby: added Limited bot ${bot.username} (${strategy}), id: ${bot.id}`, { lobbyId: this.id });
         return bot.id;
     }

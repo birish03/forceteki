@@ -10,6 +10,7 @@ import { LimitedEvents } from '../../../../server/limited/LimitedEvents';
 import { buildLimitedBotDecksAsync } from '../../../../server/limited/LimitedSelfPlay';
 import { LimitedKind } from '../../../../server/limited/LimitedTable';
 import { Rarity } from '../../../../server/limited/SetRarities';
+import { CardArtCatalogue, CardArtChoice } from '../../../../server/utils/cardArt/CardArtCatalogue';
 import { UnitTestCardDataGetter } from '../../../../server/utils/cardData/UnitTestCardDataGetter';
 import { DeckValidator } from '../../../../server/utils/deck/DeckValidator';
 import { SwuSetId } from '../../../../server/utils/deck/SwuSetData';
@@ -69,6 +70,92 @@ describe('Sealed and Draft', function () {
         });
     }
 
+    /** A catalogue with a Hyperspace art for every card, a Showcase for each leader, and a Prestige for every other unit */
+    function artsFor(cards: readonly ILimitedCard[]): CardArtCatalogue {
+        const specialOf = ({ type }: ILimitedCard) => ({ [LimitedCardType.Leader]: 'showcase', [LimitedCardType.Unit]: 'prestige' })[type];
+        return CardArtCatalogue.fromJson({
+            imageRoot: '/card-art',
+            cards: Object.fromEntries(cards.map((card) => [card.cardId, ['hyperspace', specialOf(card)].filter((family) => family)
+                .map((family) => ({ id: `${family}-${card.cardId}`, family, variantType: family }))])),
+        });
+    }
+
+    it('have a Showcase leader in one booster in 4, and a Prestige foil in one in 3, where there are such arts', async function () {
+        const cards = await catalogue.getSetAsync(SwuSetId.HMW);
+        const arts = artsFor(cards);
+        const randomness = new Randomness('pulls');
+        const boosters = Array.from({ length: 1200 }, () => openBooster(SwuSetId.HMW, cards, randomness, arts));
+
+        const showcases = boosters.filter(({ leader }) => leader.pull).map(({ leader }) => leader);
+        expect(showcases.length / boosters.length).toBeCloseTo(1 / 4, 1);
+        expect(showcases[0].pull).toEqual({ family: 'showcase', art: { root: '/card-art', id: `showcase-${showcases[0].cardId}` } } as any);
+
+        const foils = boosters.map(({ cards: opened, foilIndex }) => opened[foilIndex]);
+        const prestiges = foils.filter(({ pull }) => pull);
+        expect(prestiges.length / boosters.length).toBeCloseTo(1 / 3, 1);
+        expect(prestiges.every(({ pull, type }) => pull.family === 'prestige' && type === LimitedCardType.Unit)).toBeTrue();
+        expect(prestiges.some(({ rarity }) => rarity === Rarity.Common)).toBeTrue();
+        expect(prestiges.some(({ rarity }) => rarity === Rarity.Legendary)).toBeTrue();
+
+        const others = boosters.flatMap(({ base, cards: opened, foilIndex }) => [base, ...opened.filter((_, index) => index !== foilIndex)]);
+        expect(others.some(({ pull }) => pull)).toBeFalse();
+        expect(openBooster(SwuSetId.HMW, cards, randomness).leader.pull).withContext('without the arts')
+            .toBeNull();
+    });
+
+    it('show a player their cards as they opened them, unless they chose the best art or a random one', async function () {
+        const cards = await catalogue.getSetAsync(SwuSetId.HMW);
+        const events = new LimitedEvents(catalogue, artsFor(cards), { now: () => 0 }, { gameOf: () => null });
+        const table = await events.openTableAsync({ id: 'player', name: 'Player' }, LimitedKind.Sealed, SwuSetId.HMW, 'shown');
+        table.start('player');
+        const shownWith = (cardArt?: CardArtChoice) => {
+            events.setCardArt('player', cardArt);
+            return events.getState('player');
+        };
+        const familyOf = ({ art }: { art?: { id: string } }) => art?.id.split('-')[0];
+
+        const asOpened = shownWith();
+        const specials = asOpened.boosters.flatMap(({ leader, cards: opened }) => [leader, ...opened]).filter(({ pull }) => pull);
+        expect(specials.length).toBeGreaterThan(0);
+        expect(specials.every((card) => familyOf(card) === card.pull)).toBeTrue();
+        expect(asOpened.pool.cards.filter(({ art }) => art).length).toBe(specials.filter(({ type }) => type !== LimitedCardType.Leader).length);
+        expect(asOpened.pool.cards.some((card) => 'roll' in card)).withContext('what the server keeps to itself')
+            .toBeFalse();
+        expect(shownWith(CardArtChoice.Standard)).toEqual(asOpened);
+
+        const best = shownWith(CardArtChoice.BestAvailable);
+        expect(best.version).not.toBe(asOpened.version);
+        expect(best.pool.leaders.every((card) => familyOf(card) === 'showcase')).toBeTrue();
+        expect(best.pool.cards.every((card) => familyOf(card) === (card.type === LimitedCardType.Unit ? 'prestige' : 'hyperspace'))).toBeTrue();
+        const commonCards = best.pool.cards.filter(({ rarity }) => rarity === Rarity.Common);
+        expect(commonCards.every(({ pull }) => !pull || specials.some((special) => special.pull === pull))).toBeTrue();
+
+        const random = shownWith(CardArtChoice.Random);
+        expect(new Set(random.pool.cards.map(familyOf))).toEqual(new Set([undefined, 'hyperspace', 'prestige']));
+        expect(shownWith(CardArtChoice.Random)).withContext('the same ones each time')
+            .toEqual(random);
+    });
+
+    it('put the special copy of a card in a deck first, with the art it was opened in', async function () {
+        const cards = await catalogue.getSetAsync(SwuSetId.HMW);
+        const events = new LimitedEvents(catalogue, artsFor(cards), { now: () => 0 }, { gameOf: () => null });
+        let checked = 0;
+        for (let seed = 0; checked < 3; seed++) {
+            expect(seed).toBeLessThan(50);
+            const table = await events.openTableAsync({ id: 'player', name: 'Player' }, LimitedKind.Sealed, SwuSetId.HMW, `copies ${seed}`);
+            table.start('player');
+            const { pool } = events.getState('player');
+            const double = pool.cards.find(({ id, pull }) => pull && pool.cards.filter((card) => card.id === id).length > 1);
+            if (double) {
+                const { copyArts, decklist } = table.buildDecklist('player', { leader: pool.leaders[0].id, base: pool.bases[0].id, cards: [double.id] });
+                expect(decklist.deck).toEqual([{ id: double.id, count: 1 }]);
+                expect(copyArts.get(double.cardId)[0]).toEqual(double.art);
+                expect(copyArts.get(double.cardId)[1]).toBeNull();
+                checked++;
+            }
+        }
+    });
+
     it('open the same boosters from the same seed', async function () {
         const cards = await catalogue.getSetAsync(SwuSetId.HMW);
         const open = (seed: string) => boostersFor(SwuSetId.HMW, cards, 2, new Randomness(seed));
@@ -126,7 +213,7 @@ describe('Sealed and Draft', function () {
         const cards = await catalogue.getSetAsync(SwuSetId.SOR);
         const randomness = new Randomness('refused');
         const draft = new LimitedDraft(boostersFor(SwuSetId.SOR, cards, 8, randomness), [0], randomness);
-        const absent = cards.find((card) => !draft.packFor(0).includes(card));
+        const absent = cards.find((card) => !draft.packFor(0).some(({ id }) => id === card.id));
         expect(draft.pick(0, absent.id)).toBeFalse();
         expect(draft.pickNumber).toBe(0);
     });
@@ -155,7 +242,7 @@ describe('Sealed and Draft', function () {
     it('are let go of a day after their player last used them', async function () {
         const hourMs = 60 * 60 * 1000;
         let now = 0;
-        const events = new LimitedEvents(catalogue, { now: () => now }, { gameOf: () => null });
+        const events = new LimitedEvents(catalogue, CardArtCatalogue.Empty, { now: () => now }, { gameOf: () => null });
         await events.openTableAsync({ id: 'player', name: 'Player' }, LimitedKind.Sealed, SwuSetId.HMW);
         now += 23 * hourMs;
         expect(events.getState('player')).not.toBeNull();

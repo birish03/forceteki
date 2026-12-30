@@ -42,12 +42,12 @@ export class DraftBot {
         return this.secondColor;
     }
 
-    public pickLeader(pack: readonly ILimitedCard[]): ILimitedCard {
+    public pickLeader<TCard extends ILimitedCard>(pack: readonly TCard[]): TCard {
         return this.best(pack, (leader) => rateCard(leader) + this.randomness.next());
     }
 
     /** The card it takes from `pack`, given the leaders and cards it has: the first leader is the one it drafts for */
-    public pickCard(pack: readonly ILimitedCard[], leaders: readonly ILimitedCard[], cards: readonly ILimitedCard[]): ILimitedCard {
+    public pickCard<TCard extends ILimitedCard>(pack: readonly TCard[], leaders: readonly ILimitedCard[], cards: readonly ILimitedCard[]): TCard {
         const leader = leaders[0];
         this.noteColors(pack);
         if (!this.secondColor && cards.length >= cardsBeforeSecondColor) {
@@ -113,7 +113,7 @@ export class DraftBot {
         return colors[colors.length - 1];
     }
 
-    private best(pack: readonly ILimitedCard[], worthOf: (card: ILimitedCard) => number): ILimitedCard {
+    private best<TCard extends ILimitedCard>(pack: readonly TCard[], worthOf: (card: TCard) => number): TCard {
         let best = pack[0];
         let bestWorth = -Infinity;
         for (const card of pack) {

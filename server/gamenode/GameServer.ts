@@ -110,7 +110,7 @@ import { BotStrategyName } from '../game/bots/strategies/BotStrategyName';
 import { isLimitedSet, LimitedCardCatalogue, limitedSets } from '../limited/LimitedCards';
 import { LimitedEvents } from '../limited/LimitedEvents';
 import type { ILimitedGameState, ILimitedPlayer, LimitedTable } from '../limited/LimitedTable';
-import { isLimitedDeckChoice, LimitedKind, LimitedRefusal } from '../limited/LimitedTable';
+import { isLimitedDeckChoice, isLimitedOptions, LimitedKind, LimitedRefusal } from '../limited/LimitedTable';
 import { RealHttpClient } from '../utils/RealHttpClient';
 import { buildGameNodeConfigFromEnvironment } from './GameNodeConfig';
 
@@ -555,7 +555,8 @@ export class GameServer {
         this.cardDataGetter = cardDataGetter;
         this.testGameBuilder = testGameBuilder;
         this.deckValidator = deckValidator;
-        this.limitedEvents = new LimitedEvents(new LimitedCardCatalogue(cardDataGetter, deckValidator), this.scheduler, {
+        this.cardArtCatalogue = CardArtCatalogue.loadFile(config.cardArtCataloguePath);
+        this.limitedEvents = new LimitedEvents(new LimitedCardCatalogue(cardDataGetter, deckValidator), this.cardArtCatalogue, this.scheduler, {
             gameOf: (userId) => this.limitedGameOf(userId),
         });
         this.swuDbDeckFetcher = new SwuDbDeckFetcher();
@@ -564,7 +565,6 @@ export class GameServer {
         this.serverSettingsCache = serverSettingsCache;
         this.featureFlagsCache = featureFlagsCache;
         this.cosmeticsService = cosmeticsService;
-        this.cardArtCatalogue = CardArtCatalogue.loadFile(config.cardArtCataloguePath);
         this.modActionService = modActionCache;
         this.userFactory = userFactory ?? new UserFactory();
         this.userFactory.allowAnonymousNicknames = config.allowAnonymousNicknames;
@@ -2785,7 +2785,8 @@ export class GameServer {
 
     /**
      * Sealed and Draft (`server/limited/`): tables of up to eight people, with bots in the other seats. Each person sits at
-     * one table at a time, found by who they are, so these are all POST: an anonymous player's identity is in the body.
+     * one table at a time, found by who they are, so these are all POST: an anonymous player's identity is in the body, with
+     * the card art they chose.
      * Every route answers with the table as that person sees it. Only on a server with bots.
      */
     private setupLimitedRoutes(app: express.Application) {
@@ -2800,6 +2801,7 @@ export class GameServer {
                     if (!this.config.botsEnabled) {
                         throw new LimitedRefusal('Sealed and Draft are not available on this server', 403);
                     }
+                    this.limitedEvents.setCardArt(req.user.getId(), req.user.getCosmeticsSelection()?.cardArt);
                     return await handler(req, res);
                 } catch (err) {
                     if (err instanceof LimitedRefusal) {
@@ -2817,7 +2819,13 @@ export class GameServer {
             handler(table, req.user.getId(), req.body);
             return sendEvent(req, res);
         });
-        const personOf = (req: express.Request) => ({ id: req.user.getId(), name: req.user.getUsername() });
+        const personOf = (req: express.Request) => ({ id: req.user.getId(), name: req.user.getUsername(), cardArt: req.user.getCosmeticsSelection()?.cardArt });
+        const requireOptions = (options: unknown) => {
+            if (!isLimitedOptions(options)) {
+                throw new LimitedRefusal('Not a kind of table');
+            }
+            return options;
+        };
 
         // the person's table, if they are at one, and the sets there are. Clients ask again every second or two, with the
         // version they have
@@ -2828,13 +2836,19 @@ export class GameServer {
                 : res.json({ success: true, sets: limitedSets, event });
         });
 
-        // a table with bots in every other seat, or `withFriends`, one that waits for `begin`
+        // a table with bots in every other seat, or `withFriends`, one that waits for `begin`. `options` can be left out
         anyRoute('start', async (req, res) => {
-            const { kind, set, withFriends } = req.body;
+            const { kind, set, withFriends, options } = req.body;
             if (!EnumHelpers.isEnumValue(kind, LimitedKind) || !isLimitedSet(set)) {
                 throw new LimitedRefusal('Not a kind of event and a set sold in boosters');
             }
+            if (options !== undefined) {
+                requireOptions(options);
+            }
             const table = await this.limitedEvents.openTableAsync(personOf(req), kind, set);
+            if (options !== undefined) {
+                table.setOptions(req.user.getId(), options);
+            }
             if (withFriends !== true) {
                 table.start(req.user.getId());
             }
@@ -2850,6 +2864,8 @@ export class GameServer {
             this.limitedEvents.leave(req.user.getId());
             return sendEvent(req, res);
         });
+
+        change('options', (table, userId, { options }) => table.setOptions(userId, requireOptions(options)));
 
         change('begin', (table, userId) => table.start(userId));
 
@@ -2872,10 +2888,10 @@ export class GameServer {
             if (!isLimitedDeckChoice(req.body.deck)) {
                 throw new LimitedRefusal('Not a Sealed or Draft deck');
             }
-            const decklist = table.buildDecklist(req.user.getId(), req.body.deck);
+            const { decklist, copyArts } = table.buildDecklist(req.user.getId(), req.body.deck);
             // the deck was built here, so it has to be complete, unlike one a player means to finish in the lobby
             return await this.processDeckValidation(decklist, false, { format: SwuGameFormat.Limited, cardPool: GameServer.LimitedCardPool }, res, async () => {
-                await handler(req, res, table, { user: req.user, decklist });
+                await handler(req, res, table, { user: req.user, decklist, copyArts });
             });
         };
 
@@ -2918,6 +2934,7 @@ export class GameServer {
 
                 const lobby = this.createLimitedLobby(player);
                 lobby.createLobbyUser(challenger.user, challenger.decklist);
+                lobby.setCopyArts(challengerId, challenger.copyArts);
                 this.setUserLobbyMapping(challenger.user, lobby.id, UserRole.Player);
                 lobby.startConnectWindow(challengerId);
                 this.setLimitedMatch(lobby, table, new Map([userId, challengerId].map((id) => [id, id])));
@@ -2928,6 +2945,8 @@ export class GameServer {
         }));
 
         change('end-challenge', (table, userId, { seat }) => table.endChallenge(userId, seat));
+
+        change('call-match', (table, userId, { seat }) => table.callMatch(userId, seat));
     }
 
     /** Every set is legal in the Unlimited pool, so older sets play too */
@@ -2944,15 +2963,19 @@ export class GameServer {
         }
     }
 
-    private createLimitedLobby({ user, decklist }: ILimitedPlayer): Lobby {
+    private createLimitedLobby({ user, decklist, copyArts }: ILimitedPlayer): Lobby {
         this.dailyActiveUserIds.add(user.getId());
-        return this.createLobby(decklist.metadata.name, user, decklist as any, SwuGameFormat.Limited, GamesToWinMode.BestOfOne, true, GameServer.LimitedCardPool);
+        const lobby = this.createLobby(decklist.metadata.name, user, decklist as any, SwuGameFormat.Limited, GamesToWinMode.BestOfOne, true, GameServer.LimitedCardPool);
+        lobby.setCopyArts(user.getId(), copyArts);
+        return lobby;
     }
 
     /** Has the lobby's game start by itself, and its results noted at the table. @param seatIds by the players' ids in the lobby */
     private setLimitedMatch(lobby: Lobby, table: LimitedTable, seatIds: ReadonlyMap<string, string>): void {
+        const players = [...seatIds.values()];
         lobby.setLimitedMatch({
-            recordResult: (gameId, winnerIds) => table.recordResult(gameId, [...seatIds.values()], winnerIds?.map((id) => seatIds.get(id)) ?? null),
+            startGame: (gameId) => table.startGame(gameId, players),
+            recordResult: (gameId, winnerIds) => table.recordResult(gameId, players, winnerIds?.map((id) => seatIds.get(id)) ?? null),
         });
     }
 

@@ -1,7 +1,7 @@
 import { RematchMode, SwuGameFormat } from '../../../../server/game/core/Constants';
 import { Lobby } from '../../../../server/gamenode/Lobby';
 import { CommandRejectionReason } from '../../../../server/gamenode/SocketCommands';
-import { awayAfterMs } from '../../../../server/limited/LimitedTable';
+import { awayAfterMs, goneAfterMs } from '../../../../server/limited/LimitedTable';
 import { serverIntegration } from '../../../helpers/server/ServerIntegrationHelper';
 import type { TestClient } from '../../../helpers/server/TestClient';
 
@@ -322,6 +322,243 @@ describe('Sealed and Draft events', function () {
                 const after = await stateAsync(alice);
                 expect(seatNamed(after, 'Ben').isBot).toBeFalse();
                 expect(after.boosters).toEqual(event.boosters);
+            });
+        });
+
+        describe('at a table as the host wants it', function () {
+            const options = { players: 8, bots: true, matches: 'free' };
+
+            it('are for the people there alone, without bots', async function () {
+                const [alice, ben] = ['Alice', 'Ben'].map(createClient);
+                const eventId = await openTableAsync('draft', alice);
+                const set = await doAsync(alice, 'options', { eventId, options: { ...options, bots: false } });
+                expect(set.options).toEqual({ ...options, bots: false });
+                await expectRefusalAsync(alice, 'begin', { eventId }, 400, /the only one here/);
+
+                await doAsync(ben, 'join', { tableId: eventId });
+                const started = await doAsync(alice, 'begin', { eventId });
+                expect(started.opponents.map(({ name }) => name)).toEqual(['Ben']);
+                const event = await draftToTheEndAsync(alice, ben);
+                expect(event.pool.leaders.length).toBe(3);
+                expect(event.pool.cards.length).toBeGreaterThanOrEqual(39);
+                expect(event.canBuild).toBeTrue();
+            });
+
+            it('have as many players as the host says, bots among them', async function () {
+                const [alice, ben, cleo] = ['Alice', 'Ben', 'Cleo'].map(createClient);
+                const eventId = await openTableAsync('sealed', alice, ben);
+                await expectRefusalAsync(ben, 'options', { eventId, options }, 400, 'Only Alice can change the table.');
+                await doAsync(alice, 'options', { eventId, options: { ...options, players: 2 } });
+                await expectRefusalAsync(cleo, 'join', { tableId: eventId }, 400, 'This table is full.');
+
+                await doAsync(alice, 'options', { eventId, options: { ...options, players: 4 } });
+                await doAsync(cleo, 'join', { tableId: eventId });
+                await expectRefusalAsync(alice, 'options', { eventId, options: { ...options, players: 2 } }, 400, 'There are 3 of you at the table.');
+                const started = await doAsync(alice, 'begin', { eventId });
+                expect(started.opponents.map(({ isBot }) => isBot).sort()).toEqual([false, false, true]);
+                await expectRefusalAsync(alice, 'options', { eventId, options }, 400, /open already/);
+            });
+
+            it('can be started at once with fewer bots', async function () {
+                const player = createClient('Alice');
+                const event = await doAsync(player, 'start', { kind: 'draft', set: 'hmw', options: { ...options, players: 3 } });
+                expect(event.isStarted).toBeTrue();
+                expect(event.opponents.length).toBe(2);
+            });
+
+            it('are refused for a table there cannot be', async function () {
+                const player = createClient('Alice');
+                for (const changes of [{ players: 1 }, { players: 9 }, { players: 2.5 }, { players: '4' }, { bots: 'yes' }, { matches: 'league' }]) {
+                    await expectRefusalAsync(player, 'start', { kind: 'sealed', set: 'hmw', options: { ...options, ...changes } }, 400, 'Not a kind of table');
+                }
+                await expectRefusalAsync(player, 'start', { kind: 'sealed', set: 'hmw', options: null }, 400, 'Not a kind of table');
+                expect(await stateAsync(player)).toBeNull();
+            });
+
+            it('have a seat for someone who comes late to Sealed without bots, while there is one', async function () {
+                const [alice, ben, cleo, dan] = ['Alice', 'Ben', 'Cleo', 'Dan'].map(createClient);
+                const eventId = await openTableAsync('sealed', alice, ben);
+                await doAsync(alice, 'options', { eventId, options: { ...options, players: 3, bots: false } });
+                await doAsync(alice, 'begin', { eventId });
+                const joined = await doAsync(cleo, 'join', { tableId: eventId });
+                expect(joined.boosters.length).toBe(6);
+                expect(joined.opponents.map(({ name }) => name).sort()).toEqual(['Alice', 'Ben']);
+                await expectRefusalAsync(dan, 'join', { tableId: eventId }, 400, 'This table is full.');
+            });
+        });
+
+        describe('played as a tournament', function () {
+            const matchOf = (event: any) => event.tournament.rounds[event.tournament.rounds.length - 1].find(({ seats }) => seats.includes(0));
+            const opponentIn = (event: any, { seats } = matchOf(event)) => event.opponents[seats.find((seat) => seat !== 0) - 1];
+
+            /** The table with the friends at it, started as a tournament without bots, or with `players` seats and bots */
+            async function startTournamentAsync(matches: string, players: number | null, host: TestClient, ...friends: TestClient[]): Promise<string> {
+                const eventId = await openTableAsync('sealed', host, ...friends);
+                await doAsync(host, 'options', { eventId, options: { players: players ?? 8, bots: players != null, matches } });
+                await doAsync(host, 'begin', { eventId });
+                return eventId;
+            }
+
+            /** Both ask each other for their match, and the first concedes it */
+            async function loseToAsync(loser: TestClient, winner: TestClient, eventId: string): Promise<void> {
+                for (const [client, other] of [[loser, winner], [winner, loser]]) {
+                    const { seat } = seatNamed(await stateAsync(client), other.nickname);
+                    await doAsync(client, 'challenge', { eventId, seat, deck: await suggestAsync(client, eventId) });
+                }
+                await loser.connectAsync();
+                await winner.connectAsync();
+                await loser.concedeAsync();
+            }
+
+            async function backToTheTableAsync(...clients: TestClient[]): Promise<void> {
+                for (const client of clients) {
+                    await client.manualDisconnectAsync();
+                }
+            }
+
+            it('in Swiss rounds, two people play three matches', async function () {
+                const [alice, ben] = ['Alice', 'Ben'].map(createClient);
+                const eventId = await startTournamentAsync('swiss', null, alice, ben);
+                const { tournament } = await stateAsync(alice);
+                expect(tournament.roundCount).toBe(3);
+                expect(tournament.rounds).toEqual([[{ seats: jasmine.arrayWithExactContents([0, 1]), isDecided: false, winner: null, isPlaying: false, canCall: false }]]);
+
+                await loseToAsync(ben, alice, eventId);
+                const after = await stateAsync(alice);
+                expect(after.tournament.rounds.length).toBe(2);
+                expect(after.tournament.rounds[0][0].winner).toBe(0);
+                expect(after.tournament.standings).toEqual([
+                    { seat: 0, place: 1, points: 3, wins: 1, losses: 0, draws: 0 },
+                    { seat: 1, place: 2, points: 0, wins: 0, losses: 1, draws: 0 },
+                ]);
+                expect((await stateAsync(ben)).tournament.standings.map(({ seat }) => seat)).toEqual([1, 0]);
+
+                // a rematch is their next match, as they are paired again
+                await ben.sendLobbyMessageAsync('requestRematch', RematchMode.Reset);
+                await alice.sendLobbyMessageAsync('startGameAsync');
+                expect(matchOf(await stateAsync(alice)).isPlaying).toBeTrue();
+                await alice.concedeAsync();
+                await backToTheTableAsync(alice, ben);
+                await loseToAsync(ben, alice, eventId);
+                const over = await stateAsync(alice);
+                expect(over.tournament.rounds.map(([{ winner }]) => winner)).toEqual([0, 1, 0]);
+                expect(over.tournament.champions).toEqual([0]);
+                expect((await stateAsync(ben)).tournament.champions).toEqual([1]);
+
+                // they can still play for fun
+                await backToTheTableAsync(alice, ben);
+                await loseToAsync(alice, ben, eventId);
+                expect((await stateAsync(alice)).tournament).toEqual(over.tournament);
+                expect((await stateAsync(alice)).losses).toBe(2);
+            });
+
+            it('in a bracket against bots, up to the final if they win', async function () {
+                const alice = createClient('Alice');
+                const started = await doAsync(alice, 'start', { kind: 'sealed', set: 'sor', options: { players: 4, bots: true, matches: 'bracket' } });
+                const { id: eventId } = started;
+                expect(started.tournament.roundCount).toBe(2);
+                expect(started.tournament.rounds[0].length).toBe(2);
+                const deck = await suggestAsync(alice, eventId);
+
+                // a game against another bot is not her match
+                const { seat } = opponentIn(started);
+                const others = started.opponents.filter((opponent) => opponent.seat !== seat);
+                await doAsync(alice, 'play', { eventId, deck, opponentSeat: others[0].seat, strategy: 'random' });
+                await alice.connectAsync();
+                await alice.concedeAsync();
+                await backToTheTableAsync(alice);
+                expect((await stateAsync(alice)).tournament).toEqual(started.tournament);
+
+                await doAsync(alice, 'play', { eventId, deck, opponentSeat: seat, strategy: 'random' });
+                await alice.connectAsync();
+                await alice.concedeAsync();
+                const { tournament } = await stateAsync(alice);
+                expect(matchOf({ tournament: { rounds: [tournament.rounds[0]] } }).winner).toBe(seat);
+                expect(tournament.rounds.length).withContext('the final is between bots')
+                    .toBe(2);
+                expect(tournament.champions.length).toBe(1);
+                expect(tournament.champions).not.toEqual([0]);
+            });
+
+            it('start once the draft is done', async function () {
+                const alice = createClient('Alice');
+                const started = await doAsync(alice, 'start', { kind: 'draft', set: 'hmw', options: { players: 4, bots: true, matches: 'swiss' } });
+                expect(started.tournament).toBeUndefined();
+                expect((await draftToTheEndAsync(alice)).tournament.rounds.length).toBe(1);
+            });
+
+            it('take back a result when the end of its game is undone', async function () {
+                const alice = createClient('Alice');
+                const started = await doAsync(alice, 'start', { kind: 'sealed', set: 'sor', options: { players: 4, bots: true, matches: 'swiss' } });
+                await doAsync(alice, 'play', { eventId: started.id, deck: await suggestAsync(alice, started.id), opponentSeat: opponentIn(started).seat, strategy: 'random' });
+                await alice.connectAsync();
+                await alice.concedeAsync();
+                expect((await stateAsync(alice)).tournament.rounds.length).toBe(2);
+                // as when an undo takes the game back past its end
+                contextRef.harness.server.testLobbyFor(alice.id).handleUndoGameEnd();
+                const undone = await stateAsync(alice);
+                expect(undone.tournament.rounds.length).toBe(1);
+                expect(matchOf(undone).isDecided).toBeFalse();
+                const pointsBySeat = new Map(undone.tournament.standings.map(({ seat, points }) => [seat, points]));
+                expect(matchOf(undone).seats.map((seat) => pointsBySeat.get(seat))).toEqual([0, 0]);
+            });
+
+            it('can be decided without someone who has been gone for long', async function () {
+                const people = ['Alice', 'Ben', 'Cleo', 'Dan'].map(createClient);
+                const eventId = await startTournamentAsync('bracket', null, people[0], ...people.slice(1));
+                const [alice] = people;
+                const started = await stateAsync(alice);
+                const opponent = opponentIn(started);
+                const [others] = started.tournament.rounds[0].filter(({ seats }) => !seats.includes(0));
+                await expectRefusalAsync(alice, 'call-match', { eventId, seat: opponent.seat }, 400, /can still be played/);
+
+                await contextRef.harness.clock.advanceAsync(goneAfterMs + 1);
+                const waiting = await stateAsync(alice);
+                expect(waiting.tournament.rounds[0].map(({ canCall }) => canCall)).toEqual([true, true]);
+                // someone in the other match is back, and can wait for theirs
+                const back = people.find(({ nickname }) => nickname === started.opponents[others.seats[0] - 1].name);
+                await stateAsync(back);
+                await expectRefusalAsync(alice, 'call-match', { eventId, seat: others.seats[1] }, 400, /can still be played/);
+
+                expect(matchOf(await doAsync(alice, 'call-match', { eventId, seat: opponent.seat })).winner).toBe(0);
+                const next = await doAsync(back, 'call-match', { eventId, seat: 0 });
+                expect(opponentIn(next).name).toBe('Alice');
+                await expectRefusalAsync(alice, 'call-match', { eventId, seat: opponent.seat }, 400, 'That match is over.');
+            });
+
+            it('go on with a bot in the place of someone who leaves', async function () {
+                const [alice, ben] = ['Alice', 'Ben'].map(createClient);
+                const eventId = await startTournamentAsync('swiss', null, alice, ben);
+                await loseToAsync(alice, ben, eventId);
+                await backToTheTableAsync(alice, ben);
+                await doAsync(ben, 'leave', { eventId });
+                const event = await stateAsync(alice);
+                expect(event.opponents[0].isBot).toBeTrue();
+                expect(event.tournament.standings[0]).toEqual({ seat: 1, place: 1, points: 3, wins: 1, losses: 0, draws: 0 });
+                await doAsync(alice, 'play', { eventId, deck: await suggestAsync(alice, eventId), opponentSeat: 1, strategy: 'random' });
+                await alice.connectAsync();
+                await alice.concedeAsync();
+                expect((await stateAsync(alice)).tournament.rounds.length).toBe(3);
+            });
+
+            it('are joined late only before a bot\'s first match', async function () {
+                const [alice, ben, cleo] = ['Alice', 'Ben', 'Cleo'].map(createClient);
+                const started = await doAsync(alice, 'start', { kind: 'sealed', set: 'sor', options: { players: 4, bots: true, matches: 'swiss' } });
+                const joined = await doAsync(ben, 'join', { tableId: started.id });
+                expect(matchOf(joined).isDecided).toBeFalse();
+
+                const opponent = opponentIn(await stateAsync(alice));
+                if (opponent.isBot) {
+                    await doAsync(alice, 'play', { eventId: started.id, deck: await suggestAsync(alice, started.id), opponentSeat: opponent.seat, strategy: 'random' });
+                    await alice.connectAsync();
+                    await alice.concedeAsync();
+                    await doAsync(ben, 'play', { eventId: started.id, deck: await suggestAsync(ben, started.id), opponentSeat: opponentIn(joined).seat, strategy: 'random' });
+                    await ben.connectAsync();
+                    await ben.concedeAsync();
+                } else {
+                    await loseToAsync(ben, alice, started.id);
+                }
+                await expectRefusalAsync(cleo, 'join', { tableId: started.id }, 400, /matches have started/);
             });
         });
 
