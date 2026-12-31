@@ -228,12 +228,8 @@ describe('Maul, Master of the Shadow Collective', function() {
             expect(context.asajjVentress).toBeInZone('base');
         });
 
-        // KNOWN BUG: Maul's "return control" effect is a WhileSourceInPlay delayed effect, and
-        // OngoingEffectEngine.removeLastingEffects exempts those from the cleanup that runs when a delayed
-        // effect's target changes zones. So it survives the stolen unit being bounced and replayed, and when
-        // Maul leaves play it acts on the new copy. By SWU 8.5.4 the new copy is a different unit that the
-        // original control effect never applied to, so it should stay with whoever controls it.
-        xit('Maul\'s delayed effect should not act on a new copy of the stolen unit that another effect has taken control of', async function () {
+        // By SWU 8.5.4 a unit that was bounced and played again is a different one, that Maul's effect never applied to
+        it('Maul\'s delayed effect should not act on a new copy of the stolen unit that another effect has taken control of', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',
                 player1: {

@@ -36,7 +36,7 @@ export class UnitsDamagedThisPhaseWatcher extends StateWatcher<DamagedUnitEntry>
         return stateValue.map((x) => ({ inPlayId: x.inPlayId, unit: this.game.getFromId(x.unit), controlledBy: this.game.getFromId(x.controlledBy) }));
     }
 
-    /** Check if a specific copy of a unit was healed this phase */
+    /** Check if a specific copy of a unit was damaged this phase */
     public wasDamagedThisPhase(card: IUnitCard, inPlayId?: number): boolean {
         const inPlayIdToCheck = inPlayId ?? (card.isInPlay() ? card.inPlayId : card.mostRecentInPlayId);
 
@@ -46,7 +46,7 @@ export class UnitsDamagedThisPhaseWatcher extends StateWatcher<DamagedUnitEntry>
     }
 
     protected override setupWatcher() {
-        // on damage healed, add the card to the player's list of cards healed this phase
+        // when a unit is dealt damage, add it to the list of units damaged this phase
         this.addUpdater({
             when: {
                 onDamageDealt: (context) => context.card.isUnit(),

@@ -137,5 +137,31 @@ describe('Cassian Andor, Lay Low', function() {
                 context.player1.clickCard(context.battlefieldMarine);
             });
         });
+
+        it('should not weaken a unit that attacks another unit while Cassian is defending', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    // each other friendly unit gains Ambush, and each friendly token unit gets +1/+0
+                    groundArena: ['darth-vader#useless-to-resist', 'shaak-ti#unity-wins-wars'],
+                },
+                player2: {
+                    groundArena: ['cassian-andor#lay-low', 'wampa']
+                }
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.shaakTi);
+            context.player1.clickCard(context.cassianAndor);
+
+            // the Clone Trooper that the On Attack ability created attacks the Wampa with Ambush, during the attack on Cassian
+            context.player1.clickPrompt('Trigger');
+            context.player1.clickCard(context.wampa);
+            expect(context.wampa.damage).toBe(3);
+
+            // Shaak Ti is weakened
+            expect(context.cassianAndor.damage).toBe(1);
+            expect(context.player2).toBeActivePlayer();
+        });
     });
 });

@@ -67,11 +67,29 @@ describe('Curious Flock', function () {
 
         // Ruling 2026-05-06: defeating a Credit token does not count as "paying resources," so it does
         // not grant an Experience token via Curious Flock's "for each resource paid this way" ability.
-        xit('does not grant Experience for Credit tokens defeated (they are not "paying resources")', function () {
-            pending('Not yet implemented');
-            // With Credit tokens available, play Curious Flock and pay resources for its ability.
-            // Defeating Credit tokens toward the payment does not add Experience tokens — only actual
-            // resources paid count.
+        it('does not grant Experience for Credit tokens defeated (they are not "paying resources")', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['curious-flock'],
+                    resources: 3,
+                    credits: 2
+                }
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.curiousFlock);
+            context.player1.clickPrompt('Use 1 Credit');
+            expect(context.player1.exhaustedResourceCount).toBe(0);
+
+            // the other Credit token can't pay for the ability
+            expect(context.player1).toHaveExactDropdownListOptions(['0', '1', '2', '3']);
+            context.player1.chooseListOption('3');
+            expect(context.curiousFlock).toHaveExactUpgradeNames(['experience', 'experience', 'experience']);
+            expect(context.player1.exhaustedResourceCount).toBe(3);
+            expect(context.player1.credits).toBe(1);
+            expect(context.player2).toBeActivePlayer();
         });
     });
 });

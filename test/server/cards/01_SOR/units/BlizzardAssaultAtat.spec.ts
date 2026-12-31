@@ -146,5 +146,27 @@ describe('Blizzard Assault AT-AT', function() {
                 expect(context.player2).toBeActivePlayer();
             });
         });
+
+        it('Blizzard Assault AT-AT\'s triggered ability will not trigger if the unit is defeated by an on-attack ability, even with another enemy ground unit in play', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    groundArena: [{ card: 'blizzard-assault-atat', upgrades: ['hardpoint-heavy-blaster'] }]
+                },
+                player2: {
+                    groundArena: ['jawa-scavenger', 'wampa']
+                }
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.blizzardAssaultAtat);
+            context.player1.clickCard(context.jawaScavenger);
+            context.player1.clickCard(context.jawaScavenger);
+
+            expect(context.jawaScavenger).toBeInZone('discard');
+            expect(context.wampa.damage).toBe(0);
+            expect(context.player2).toBeActivePlayer();
+        });
     });
 });

@@ -5,13 +5,35 @@ describe('Attack interactions', function() {
         // multi-action ability (7.1.7). So when a unit's completed-attack trigger plays a card that
         // initiates further attacks, those attacks are nested and resolve inside the current attack,
         // before the controlling ability proceeds to its next attack.
-        xit('Ezra\'s completed-attack trigger plays Rebel Assault, whose attacks nest inside Leia\'s first attack before her second', function () {
-            pending('Not yet implemented');
-            // Player 1 activates Leia Organa (Alliance General) to attack with two Rebel units. The first
-            // attack is made with Ezra Bridger (Resourceful Troublemaker). When Ezra completes that
-            // attack, his ability plays Rebel Assault from the top of the deck, which itself initiates
-            // two more Rebel attacks. Those Rebel Assault attacks (and any of their nested triggers)
-            // resolve fully — nested inside Leia's first attack — before Leia's second attack is made.
+        it('Ezra\'s completed-attack trigger plays Rebel Assault, whose attacks nest inside Leia\'s first attack before her second', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { leader: 'leia-organa#alliance-general', groundArena: ['ezra-bridger#resourceful-troublemaker', 'battlefield-marine', 'fleet-lieutenant', 'rebel-pathfinder'], deck: ['rebel-assault'] },
+                player2: {},
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.leiaOrgana);
+            context.player1.clickPrompt('Attack with a Rebel unit');
+            context.player1.clickCard(context.ezraBridger);
+            context.player1.clickCard(context.p2Base);
+            context.player1.clickDisplayCardPromptButton(context.rebelAssault.uuid, 'play');
+
+            // the two attacks of Rebel Assault come first, with +1/+0
+            context.player1.clickCard(context.battlefieldMarine);
+            context.player1.clickCard(context.p2Base);
+            expect(context.p2Base.damage).toBe(3 + 4);
+            context.player1.clickCard(context.fleetLieutenant);
+            context.player1.clickCard(context.p2Base);
+            expect(context.p2Base.damage).toBe(3 + 4 + 4);
+
+            // then Leia Organa's second one
+            expect(context.player1).toBeAbleToSelectExactly([context.rebelPathfinder]);
+            context.player1.clickCard(context.rebelPathfinder);
+            context.player1.clickCard(context.p2Base);
+            expect(context.p2Base.damage).toBe(3 + 4 + 4 + 2);
+            expect(context.player2).toBeActivePlayer();
         });
     });
 });

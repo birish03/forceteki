@@ -15,7 +15,7 @@ export default class RedSquadronYWing extends NonLeaderUnitCard {
             title: 'Deal 3 indirect damage to the defending player',
             immediateEffect: AbilityHelper.immediateEffects.indirectDamageToPlayer((context) => ({
                 amount: 3,
-                target: context.source.activeAttack.getDefendingPlayer(),
+                target: context.event.attack.getDefendingPlayer(),
             })),
         });
     }

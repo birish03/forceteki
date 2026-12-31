@@ -218,12 +218,23 @@ describe('Sneak Attack', function() {
             // is rescued at that moment (because Sneak Attack's delayed effect defeats the guarding
             // unit), it is not in play in time to see the "when the regroup phase starts" trigger window,
             // so its own start-of-regroup ability does not trigger.
-            xit('does not trigger a rescued unit\'s "when the regroup phase starts" ability when it is freed at regroup start', function () {
-                pending('Not yet implemented');
-                // Play Discerning Veteran via Sneak Attack, capturing an enemy Contracted Hunter. At the
-                // start of the regroup phase, Sneak Attack's delayed effect defeats Discerning Veteran,
-                // rescuing Contracted Hunter at that same moment. Contracted Hunter's "When the regroup
-                // phase starts: Defeat this unit" does NOT trigger, since it was not in play to see it.
+            it('does not trigger a rescued unit\'s "when the regroup phase starts" ability when it is freed at regroup start', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { hand: ['sneak-attack', 'discerning-veteran'] },
+                    player2: { groundArena: ['contracted-hunter'] },
+                });
+
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.sneakAttack);
+                context.player1.clickCard(context.discerningVeteran);
+                context.player1.clickCard(context.contractedHunter);
+                expect(context.contractedHunter).toBeCapturedBy(context.discerningVeteran);
+
+                context.moveToRegroupPhase();
+                expect(context.discerningVeteran).toBeInZone('discard');
+                expect(context.contractedHunter).toBeInZone('groundArena', context.player2);
             });
         });
     });

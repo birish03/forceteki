@@ -13,7 +13,7 @@ export default class KintanIntimidator extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addOnAttackAbility({
             title: 'Exhaust the defender when attacking a unit',
-            immediateEffect: AbilityHelper.immediateEffects.exhaust((context) => ({ target: context.source.activeAttack?.getAllTargets() }))
+            immediateEffect: AbilityHelper.immediateEffects.exhaust((context) => ({ target: context.event.attack.getAllTargets() }))
         });
     }
 }

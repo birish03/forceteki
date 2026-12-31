@@ -29,9 +29,7 @@ export default class SlyMooreSecretiveAdvisor extends NonLeaderUnitCard {
                         when: {
                             onPhaseStarted: (context) => context.phase === PhaseName.Regroup
                         },
-                        immediateEffect: AbilityHelper.immediateEffects.takeControlOfUnit({
-                            newController: context.target.owner
-                        })
+                        immediateEffect: AbilityHelper.immediateEffects.ownerTakesControl()
                     }))
                 ])
             }

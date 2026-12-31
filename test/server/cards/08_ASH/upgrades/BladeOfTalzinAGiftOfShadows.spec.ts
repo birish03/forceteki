@@ -57,6 +57,38 @@ describe('Blade of Talzin, A Gift of Shadows', function() {
             expect(context.bladeOfTalzin).toBeInZone('hand', context.player2);
         });
 
+        it('Blade of Talzin\'s ability should return to hand if it was on a Clone of a Night unit that was defeated with it', async function() {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['rivals-fall'],
+                    groundArena: ['merrin#alone-with-the-dead'],
+                    hasInitiative: false
+                },
+                player2: {
+                    hand: ['clone', 'blade-of-talzin#a-gift-of-shadows'],
+                    hasInitiative: true
+                }
+            });
+
+            const { context } = contextRef;
+            context.player2.clickCard(context.clone);
+            context.player2.clickCard(context.merrin);
+            expect(context.clone).toBeCloneOf(context.merrin);
+
+            context.player1.passAction();
+            context.player2.clickCard(context.bladeOfTalzin);
+            context.player2.clickCard(context.clone);
+            expect(context.clone).toHaveExactUpgradeNames(['blade-of-talzin#a-gift-of-shadows']);
+
+            // in the discard pile, Clone is no longer a Night unit
+            context.player1.clickCard(context.rivalsFall);
+            context.player1.clickCard(context.clone);
+            expect(context.clone).toBeInZone('discard');
+            expect(context.player2).toBeActivePlayer();
+            expect(context.bladeOfTalzin).toBeInZone('hand', context.player2);
+        });
+
         it('Blade of Talzin\'s ability should not return to hand if the Night unit it was attached to was taken and defeated by No Glory, Only Results', async function() {
             await contextRef.setupTestAsync({
                 phase: 'action',

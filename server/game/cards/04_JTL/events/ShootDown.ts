@@ -2,6 +2,7 @@ import { EventCard } from '../../../core/card/EventCard';
 import type { IEventAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { CardType, WildcardCardType, ZoneName } from '../../../core/Constants';
 import type { IAbilityHelper } from '../../../AbilityHelper';
+import { DamageSystem } from '../../../gameSystems/DamageSystem';
 
 export default class ShootDown extends EventCard {
     protected override getImplementationId() {
@@ -22,7 +23,7 @@ export default class ShootDown extends EventCard {
             ifYouDo: {
                 title: 'Deal 2 damage to a base',
                 optional: true,
-                ifYouDoCondition: (ifYouDoContext) => ifYouDoContext.resolvedEvents[0]?.willDefeat,
+                ifYouDoCondition: (ifYouDoContext) => DamageSystem.defeatedUnit(ifYouDoContext.resolvedEvents[0]),
                 immediateEffect: AbilityHelper.immediateEffects.selectCard({
                     activePromptTitle: 'Deal 2 damage to a base',
                     cardTypeFilter: CardType.Base,

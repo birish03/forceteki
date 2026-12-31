@@ -281,5 +281,125 @@ describe('Twin Suns enemies and players', function () {
             expect(context.player1).toBeAbleToSelectExactly([context.player2.base, context.player3.base]);
             context.player1.clickCard(context.player2.base);
         });
+
+        it('I\'ll Cover For You deals damage to enemy units of different opponents', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['ill-cover-for-you'], hasInitiative: true },
+                player2: { groundArena: ['wampa'] },
+                player3: { groundArena: ['atst'] },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.illCoverForYou);
+            expect(context.player1).toBeAbleToSelectExactly([context.wampa, context.atst]);
+            context.player1.clickCard(context.wampa);
+            context.player1.clickCard(context.atst);
+            context.player1.clickDone();
+            expect(context.wampa.damage).toBe(1);
+            expect(context.atst.damage).toBe(1);
+        });
+
+        it('No One Ever Knew exhausts enemy units of different opponents', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['no-one-ever-knew'], groundArena: ['congress-of-malastare', 'populist-advisor'], hasInitiative: true },
+                player2: { groundArena: ['wampa'] },
+                player3: { groundArena: ['atst', 'battlefield-marine'] },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.noOneEverKnew);
+            expect(context.player1).toBeAbleToSelectExactly([context.wampa, context.atst, context.battlefieldMarine]);
+            context.player1.clickCard(context.wampa);
+            context.player1.clickCard(context.atst);
+            context.player1.clickDone();
+            expect(context.wampa.exhausted).toBeTrue();
+            expect(context.atst.exhausted).toBeTrue();
+            expect(context.battlefieldMarine.exhausted).toBeFalse();
+        });
+
+        for (const [seed, damagedUnit] of [['one', 'atst'], ['three', 'wampa']]) {
+            it(`Don't Touch Anything picks from the units of every opponent, without asking for an opponent (${damagedUnit})`, async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { hand: ['dont-touch-anything'], groundArena: ['consular-security-force'], hasInitiative: true },
+                    player2: { groundArena: ['atst'] },
+                    player3: { groundArena: ['wampa'] },
+                });
+                const { context } = contextRef;
+
+                context.game.setRandomSeed(seed);
+                context.player1.clickCard(context.dontTouchAnything);
+                expect(context.player2).toBeActivePlayer();
+                expect(context.atst.damage).toBe(damagedUnit === 'atst' ? 3 : 0);
+                expect(context.wampa.damage).toBe(damagedUnit === 'wampa' ? 3 : 0);
+            });
+        }
+
+        it('For a Cause I Believe In deals 1 damage to an enemy base for each card, so it can be split', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['for-a-cause-i-believe-in'], deck: ['battlefield-marine', 'echo-base-defender', 'alliance-xwing', 'wampa'], hasInitiative: true },
+                player2: {},
+                player3: {},
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.forACauseIBelieveIn);
+            expect(context.player1).toBeAbleToSelectExactly([context.player2.base, context.player3.base]);
+            context.player1.setDistributeDamagePromptState(new Map([[context.player2.base, 1], [context.player3.base, 2]]));
+            expect(context.player2.base.damage).toBe(1);
+            expect(context.player3.base.damage).toBe(2);
+            context.ignoreUnresolvedActionPhasePrompts = true;
+        });
+
+        describe('"your base" is the base of the player with the card:', function () {
+            for (const unit of ['aurra-sing#crackshot-sniper', 'kachirho-militia']) {
+                it(`${unit} readies only when that one is attacked`, async function () {
+                    await contextRef.setupTestAsync({
+                        phase: 'action',
+                        player1: { groundArena: [{ card: unit, exhausted: true }] },
+                        player2: { groundArena: ['wampa', 'atst'], hasInitiative: true },
+                        player3: {},
+                    });
+                    const { context } = contextRef;
+                    const readiedUnit = context.player1.findCardByName(unit);
+
+                    context.player2.clickCard(context.wampa);
+                    context.player2.clickCard(context.player3.base);
+                    expect(readiedUnit.exhausted).toBeTrue();
+
+                    context.player3.claimInitiative();
+                    context.player1.clickPrompt('Claim Blast');
+                    context.player2.clickCard(context.atst);
+                    context.player2.clickCard(context.player1.base);
+                    expect(readiedUnit.exhausted).toBeFalse();
+                });
+            }
+
+            it('Populist Advisor gains Sentinel only when that one is damaged', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { groundArena: ['populist-advisor'] },
+                    player2: { groundArena: ['wampa', 'atst', 'battlefield-marine'], hasInitiative: true },
+                    player3: {},
+                });
+                const { context } = contextRef;
+
+                context.player2.clickCard(context.wampa);
+                context.player2.clickCard(context.player3.base);
+                context.player3.claimInitiative();
+                context.player1.clickPrompt('Claim Blast');
+
+                context.player2.clickCard(context.atst);
+                expect(context.player2).toBeAbleToSelectExactly([context.populistAdvisor, context.player1.base, context.player3.base]);
+                context.player2.clickCard(context.player1.base);
+
+                context.player2.clickCard(context.battlefieldMarine);
+                expect(context.player2).toBeAbleToSelectExactly([context.populistAdvisor, context.player3.base]);
+                context.player2.clickCard(context.player3.base);
+            });
+        });
     });
 });

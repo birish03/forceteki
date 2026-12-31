@@ -19,7 +19,7 @@ export default class Bothan5NewRepublicPrisonShip extends NonLeaderUnitCard {
             when: {
                 onCardDefeated: (event, context) =>
                     EnumHelpers.isUnit(event.lastKnownInformation.type) &&
-                    event.lastKnownInformation.controller === context.player &&
+                    context.player.isFriendlyTo(event.lastKnownInformation.controller) &&
                     event.card !== context.source &&
                     !event.lastKnownInformation.traits?.has(Trait.Vehicle),
             },

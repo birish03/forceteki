@@ -31,12 +31,12 @@ export default class CadBaneHostageTaker extends NonLeaderUnitCard {
             title: 'Rescue a card you own captured by Cad Bane and the opponent draws 2 cards',
             optional: true,
             // the defending player decides, so nobody is asked to choose an opponent (Twin Suns)
-            playerChoosingOptional: (context) => context.source.activeAttack.getDefendingPlayer(),
+            playerChoosingOptional: (context) => context.event.attack.getDefendingPlayer(),
             targetResolver: {
-                choosingPlayer: (context) => context.source.activeAttack.getDefendingPlayer(),
+                choosingPlayer: (context) => context.event.attack.getDefendingPlayer(),
                 zoneFilter: ZoneName.Capture,
                 capturedByFilter: (context) => context.source,
-                cardCondition: (card, context) => card.owner === context.source.activeAttack.getDefendingPlayer(),
+                cardCondition: (card, context) => card.owner === context.event.attack.getDefendingPlayer(),
                 immediateEffect: AbilityHelper.immediateEffects.rescue()
             },
             ifYouDo: {

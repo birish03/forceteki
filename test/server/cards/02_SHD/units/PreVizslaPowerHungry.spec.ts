@@ -174,7 +174,7 @@ describe('Pre Vizsla, Power Hungry', function() {
             // NOTE: attempting this scenario currently throws a contract assertion failure deep in the
             // engine (BobaFettsArmor / InPlayCard.parentCard) during the combat damage step — likely a
             // latent bug exposed by stealing an upgrade mid-attack. Left as xit pending investigation.
-            xit('does not stop the attack when stealing Entrenched while attacking a base', async function () {
+            it('does not stop the attack when stealing Entrenched while attacking a base', async function () {
                 await contextRef.setupTestAsync({
                     phase: 'action',
                     player1: {
@@ -197,9 +197,9 @@ describe('Pre Vizsla, Power Hungry', function() {
                 context.player1.clickCard(context.entrenched);
 
                 // Even though Entrenched prevents attacking bases, the already-declared attack still
-                // completes and deals Pre Vizsla's 8 power to the base.
+                // completes and deals Pre Vizsla's 8 power, and the 3 of Entrenched, to the base.
                 expect(context.preVizsla).toHaveExactUpgradeNames(['entrenched']);
-                expect(context.p2Base.damage).toBe(8);
+                expect(context.p2Base.damage).toBe(11);
             });
         });
 

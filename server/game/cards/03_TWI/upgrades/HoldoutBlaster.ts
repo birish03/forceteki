@@ -20,9 +20,10 @@ export default class HoldoutBlaster extends UpgradeCard {
             targetResolver: {
                 zoneFilter: ZoneName.GroundArena,
                 cardTypeFilter: WildcardCardType.Unit,
+                cardCondition: (card, context) => context.source.attachedUnit != null,
                 immediateEffect: AbilityHelper.immediateEffects.damage((context) => ({
                     amount: 1,
-                    source: context.source.parentCard
+                    source: context.source.attachedUnit
                 }))
             }
         });

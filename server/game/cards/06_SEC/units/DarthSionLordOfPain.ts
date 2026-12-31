@@ -21,7 +21,7 @@ export default class DarthSionLordOfPain extends NonLeaderUnitCard {
         registrar.addWhenPlayedAbility({
             title: 'Give an experience token to Darth Sion for each enemy unit defeated this phase',
             immediateEffect: AbilityHelper.immediateEffects.giveExperience((context) => ({
-                amount: context.player.opponents.reduce((total, opponent) => total + this.cardsDefeatedThisPhaseWatcher.getDefeatedUnitsControlledByPlayer(opponent).length, 0),
+                amount: this.cardsDefeatedThisPhaseWatcher.getDefeatedEnemyUnits(context.player).length,
                 target: context.source
             })),
         });

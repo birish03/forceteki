@@ -20,7 +20,8 @@ export default class CloseTheShieldGate extends EventCard {
                     effect: AbilityHelper.ongoingEffects.modifyDamage({
                         title: 'Prevent the next damage dealt to this base',
                         modificationType: DamageModificationType.PreventAll,
-                        limit: AbilityHelper.limit.perPhase(1)
+                        limit: AbilityHelper.limit.perPhase(1),
+                        usedUpByAnyDamage: true
                     })
                 })
             }

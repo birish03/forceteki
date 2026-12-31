@@ -33,6 +33,8 @@ export class ReplacementEffectSystem<TContext extends TriggeredAbilityContext = 
         }
 
         const eventBeingReplaced = event.context.event as GameEvent;
+        eventBeingReplaced.captureLastKnownInformation();
+
         const replacementImmediateEffect = event.replacementImmediateEffect;
         if (replacementImmediateEffect) {
             const eventWindow = eventBeingReplaced.window;

@@ -32,7 +32,7 @@ export class PlayerTargetResolver extends TargetResolver<IPlayerTargetResolver<A
     }
 
     protected override hasTargetsChosenByPlayerInternal(context: AbilityContext, player: Player = context.player) {
-        return [context.player, ...context.player.opponents].some((player) => {
+        return context.player.playersInTurnOrder.some((player) => {
             const contextCopy = this.getContextCopy(player, context);
             if (this.properties.immediateEffect && this.properties.immediateEffect.hasTargetsChosenByPlayer(contextCopy, player)) {
                 return true;
@@ -85,13 +85,15 @@ export class PlayerTargetResolver extends TargetResolver<IPlayerTargetResolver<A
             }
         }
 
-        // the choosing player first, then each opponent in turn order. With one opponent the labels are unchanged
-        // ('You' / 'Opponent'); with several, each opponent's label also names them (e.g. 'Opponent: player3') (CR 11.4.2)
-        const opponents = player.opponents;
-        const players = [player, ...opponents];
-        const choices: string[] = players.map((p) => {
-            const label = effectChoices(EnumHelpers.asRelativePlayer(player, p), context);
-            return p === player || opponents.length === 1 ? label : `${label}: ${p.name}`;
+        // the choosing player first, then every other player in turn order. With two players the labels are 'You' / 'Opponent';
+        // with more, each other player's label also names them: 'Opponent: player2', or in 2v2 'Teammate: player3'
+        const players = player.playersInTurnOrder;
+        const choices: string[] = players.map((choice) => {
+            const label = effectChoices(EnumHelpers.asRelativePlayer(player, choice), context);
+            if (choice === player || players.length === 2) {
+                return label;
+            }
+            return `${choice.isTeammateOf(player) ? this.asTeammateLabel(label) : label}: ${choice.name}`;
         });
 
         if (this.properties.mode === TargetMode.MultiplePlayers) { // Uses a HandlerMenuMultipleSelectionPrompt: handler takes an array of chosen items
@@ -142,6 +144,11 @@ export class PlayerTargetResolver extends TargetResolver<IPlayerTargetResolver<A
             }*/
         }
         context.game.promptWithHandlerMenu(player, promptProperties);
+    }
+
+    /** A label written for an opponent, for a teammate instead: 'Opponent discards' becomes 'Teammate discards' */
+    private asTeammateLabel(opponentLabel: string): string {
+        return opponentLabel.replace(/opponent/i, (word) => (word === 'Opponent' ? 'Teammate' : 'teammate'));
     }
 
     /**

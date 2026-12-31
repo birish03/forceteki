@@ -310,10 +310,24 @@ describe('A Fine Addition', function () {
         // Ruling: A Fine Addition may not be played as a "soft pass" if an eligible target upgrade
         // exists in any player's discard — when an enemy was defeated this phase and a playable upgrade
         // is available, the player must play one and cannot choose nothing / pass.
-        xit('cannot be played as a soft pass when an eligible upgrade exists in a discard pile', function () {
-            pending('Not yet implemented');
-            // An enemy was defeated this phase and an eligible upgrade exists in a discard pile. Playing
-            // A Fine Addition must play an upgrade — there is no "Choose nothing" / pass option.
+        it('cannot be played as a soft pass when an eligible upgrade exists in a discard pile', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['a-fine-addition'], groundArena: ['dinosaur-turtle'], resources: 20 },
+                player2: { groundArena: [{ card: 'battlefield-marine', upgrades: ['academy-training'] }, 'atst'], hasInitiative: true },
+            });
+
+            const { context } = contextRef;
+
+            context.player2.clickCard(context.battlefieldMarine);
+            context.player2.clickCard(context.dinosaurTurtle);
+            context.player1.clickCard(context.aFineAddition);
+            expect(context.player1).toBeAbleToSelectExactly([context.academyTraining]);
+            expect(context.player1).not.toHaveChooseNothingButton();
+            expect(context.player1).not.toHavePassAbilityButton();
+            context.player1.clickCard(context.academyTraining);
+            context.player1.clickCard(context.atst);
+            expect(context.atst).toHaveExactUpgradeNames(['academy-training']);
         });
     });
 });

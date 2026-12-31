@@ -104,11 +104,22 @@ describe('Commandeer', function() {
             // don't take control of it, the "if you do, ready it" clause does not apply (it is not
             // readied). The final sentence is not under "if you do," so it is still returned to its
             // owner's hand at the start of the next regroup phase.
-            xit('does not ready the unit but still returns it to its owner\'s hand at regroup', function () {
-                pending('Not yet implemented');
-                // Player 1 controls an exhausted friendly Vehicle (cost 6 or less, no Pilot) and plays
-                // Commandeer targeting it. It stays exhausted (not readied) but is still returned to
-                // Player 1's hand at the start of the next regroup phase.
+            it('does not ready the unit but still returns it to its owner\'s hand at regroup', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { hand: ['commandeer'], spaceArena: [{ card: 'alliance-xwing', exhausted: true }] },
+                    player2: {},
+                });
+
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.commandeer);
+                context.player1.clickCard(context.allianceXwing);
+                expect(context.allianceXwing.exhausted).toBeTrue();
+                expect(context.player2).toBeActivePlayer();
+
+                context.moveToRegroupPhase();
+                expect(context.allianceXwing).toBeInZone('hand', context.player1);
             });
         });
     });

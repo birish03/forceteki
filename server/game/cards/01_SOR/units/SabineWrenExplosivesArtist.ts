@@ -21,6 +21,7 @@ export default class SabineWrenExplosivesArtist extends NonLeaderUnitCard {
 
         registrar.addOnAttackAbility({
             title: 'Deal 1 damage to the defender or a base',
+            optional: true,
             targetResolver: {
                 cardCondition: (card, context) => card.isBase() || context.event.attack.getAllTargets().includes(card),
                 immediateEffect: AbilityHelper.immediateEffects.damage({ amount: 1 })

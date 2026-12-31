@@ -67,6 +67,28 @@ describe('Mace Windu, Vaapad Form Master', function () {
             });
         });
 
+        it('Mace Windu\'s leader undeployed ability should deal the second damage also when a Shield prevented the first', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    leader: 'mace-windu#vaapad-form-master',
+                    resources: 3,
+                },
+                player2: {
+                    groundArena: [{ card: 'atst', damage: 5, upgrades: ['shield'] }],
+                },
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.maceWindu);
+            context.player1.clickCard(context.atst);
+
+            expect(context.atst.isUpgraded()).toBeFalse();
+            expect(context.atst.damage).toBe(6);
+            expect(context.player2).toBeActivePlayer();
+        });
+
         it('Mace Windu\'s leader undeployed ability should not cause an error if there are no enemy units', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',

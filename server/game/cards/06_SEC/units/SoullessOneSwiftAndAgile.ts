@@ -2,6 +2,7 @@ import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
 import { Aspect } from '../../../core/Constants';
+import { readyFriendlyResources } from '../../../core/utils/PlayerChoices';
 import { TextHelper } from '../../../core/utils/TextHelper';
 
 export default class SoullessOneSwiftAndAgile extends NonLeaderUnitCard {
@@ -19,7 +20,7 @@ export default class SoullessOneSwiftAndAgile extends NonLeaderUnitCard {
             immediateEffect: AbilityHelper.immediateEffects.disclose({ aspects }),
             ifYouDo: {
                 title: 'Ready 2 resources',
-                immediateEffect: AbilityHelper.immediateEffects.readyResources({ amount: 2 })
+                immediateEffect: readyFriendlyResources(AbilityHelper, 2)
             }
         });
     }

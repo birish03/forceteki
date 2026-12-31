@@ -254,10 +254,10 @@ describe('Elzar Mann, Haunted by a Vision', function() {
                     });
                     expect(context.player2).toHaveEnabledPromptButton('Take nothing');
 
-                    // Opponent selects and is shown the revealed card
+                    // Opponent selects, and Elzar Mann's player is shown the revealed card
                     context.player2.clickCardInDisplayCardPrompt(context.takedown);
-                    expect(context.player2).toHaveExactViewableDisplayPromptCards([context.takedown]);
-                    context.player2.clickDone();
+                    expect(context.player1).toHaveExactViewableDisplayPromptCards([context.takedown]);
+                    context.player1.clickDone();
 
                     // Takedown is drawn into p2's hand
                     expect(context.takedown).toBeInZone('hand', context.player2);
@@ -303,10 +303,10 @@ describe('Elzar Mann, Haunted by a Vision', function() {
                         invalid: []
                     });
 
-                    // Opponent selects and is shown the revealed card
+                    // Opponent selects, and Elzar Mann's player is shown the revealed card
                     context.player2.clickCardInDisplayCardPrompt(context.bamboozle);
-                    expect(context.player2).toHaveExactViewableDisplayPromptCards([context.bamboozle]);
-                    context.player2.clickDone();
+                    expect(context.player1).toHaveExactViewableDisplayPromptCards([context.bamboozle]);
+                    context.player1.clickDone();
 
                     expect(context.bamboozle).toBeInZone('hand', context.player2);
                     expect(context.player2).toBeActivePlayer();
@@ -384,10 +384,10 @@ describe('Elzar Mann, Haunted by a Vision', function() {
                     invalid: [context.cellBlockGuard, context.pykeSentinel, context.frontierAtrt]
                 });
 
-                // Opponent selects and is shown the revealed card
+                // Opponent selects, and Elzar Mann's player is shown the revealed card
                 context.player2.clickCardInDisplayCardPrompt(context.vanquish);
-                expect(context.player2).toHaveExactViewableDisplayPromptCards([context.vanquish]);
-                context.player2.clickDone();
+                expect(context.player1).toHaveExactViewableDisplayPromptCards([context.vanquish]);
+                context.player1.clickDone();
 
                 expect(context.vanquish).toBeInZone('hand', context.player2);
                 expect(context.player2).toBeActivePlayer();

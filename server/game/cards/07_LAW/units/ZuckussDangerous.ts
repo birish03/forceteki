@@ -21,7 +21,7 @@ export default class ZuckussDangerous extends NonLeaderUnitCard {
                 immediateEffect: AbilityHelper.immediateEffects.conditional({
                     condition: (context) => context.player.isTraitInPlay(Trait.BountyHunter, context.source),
                     onTrue: AbilityHelper.immediateEffects.damage((context) => ({
-                        amount: context.source.getPower()
+                        amount: context.thisUnit.power
                     }))
                 })
             }

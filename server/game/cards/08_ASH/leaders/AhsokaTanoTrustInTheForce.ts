@@ -32,12 +32,12 @@ export default class AhsokaTanoTrustInTheForce extends LeaderUnitCard {
     protected override setupLeaderUnitSideAbilities(registrar: ILeaderUnitAbilityRegistrar, abilityHelper: IAbilityHelper): void {
         registrar.addOnAttackAbility({
             title: 'Give a unit with less power than this unit +2/+0 for this phase',
-            contextTitle: (context) => `Give a unit with less than ${context.source.getPower()} power +2/+0 for this phase`,
+            contextTitle: (context) => `Give a unit with less than ${context.thisUnit.power} power +2/+0 for this phase`,
             optional: true,
             targetResolver: {
-                activePromptTitle: (context) => `Give a unit with less than ${context.source.getPower()} power +2/+0 for this phase`,
+                activePromptTitle: (context) => `Give a unit with less than ${context.thisUnit.power} power +2/+0 for this phase`,
                 cardTypeFilter: WildcardCardType.Unit,
-                cardCondition: (card, context) => card.isUnit() && card.getPower() < context.source.getPower(),
+                cardCondition: (card, context) => card.isUnit() && card.getPower() < context.thisUnit.power,
                 immediateEffect: abilityHelper.immediateEffects.forThisPhaseCardEffect({
                     effect: abilityHelper.ongoingEffects.modifyStats({ power: 2, hp: 0 })
                 })

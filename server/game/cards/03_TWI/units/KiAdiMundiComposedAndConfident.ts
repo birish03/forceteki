@@ -24,23 +24,22 @@ export default class KiAdiMundiComposedAndConfident extends NonLeaderUnitCard {
             title: 'Draw 2 cards',
             type: AbilityType.Triggered,
             optional: true,
-            collectiveTrigger: true, // TODO: this is a bit of hack until we fix the double-triggering issue when one card plays another card
             immediateEffect: AbilityHelper.immediateEffects.draw({ amount: 2 }),
             when: {
-                onCardPlayed: (event, context) => this.isSecondCardPlayedByOpponentThisPhase(event, context)
-            },
-            limit: AbilityHelper.limit.perPhase(1)
+                onCardPlayed: (event, context) => context.player.isOpponentOf(event.player) && this.isSecondCardPlayedThisPhase(event)
+            }
         });
     }
 
-    private isSecondCardPlayedByOpponentThisPhase(event, context) {
-        if (event.player === context.source.controller) {
-            return false;
-        }
-        const cardsPlayedByOpponent = this.cardsPlayedThisPhaseWatcher.getCardsPlayed((playedCardEntry) =>
-            playedCardEntry.playedBy === event.player && playedCardEntry.playEventId !== event.eventId);
-        const amountCardsPlayedByOpponent = cardsPlayedByOpponent.length + 1;
-        return amountCardsPlayedByOpponent === 2;
+    /**
+     * Whether the player who played this card had played exactly one card before it this phase. A card that this card's
+     * effect plays comes after it, even though it is played before this card finishes resolving.
+     */
+    private isSecondCardPlayedThisPhase(event): boolean {
+        const cardsPlayedBefore = this.cardsPlayedThisPhaseWatcher.getCardsPlayed((entry) =>
+            entry.playedBy === event.player && entry.playEventId < event.eventId);
+
+        return cardsPlayedBefore.length === 1;
     }
 }
 

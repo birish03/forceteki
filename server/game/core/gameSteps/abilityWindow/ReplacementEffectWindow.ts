@@ -22,6 +22,9 @@ export class ReplacementEffectWindow extends TriggerWindowBase {
      */
     private stashedShieldTriggers = new Map<string, TriggeredAbilityContext<Shield>[]>();
 
+    /** Triggers of abilities for "the first time" or "the next time" damage would be dealt, which this window uses up in any case */
+    private triggersToUseUp: TriggeredAbilityContext[] = [];
+
     public constructor(
         game: Game,
         eventWindow?: EventWindow
@@ -39,6 +42,14 @@ export class ReplacementEffectWindow extends TriggerWindowBase {
         const result = super.continue();
 
         this.newReplacementEvents = false;
+
+        if (result) {
+            for (const context of this.triggersToUseUp) {
+                if (!context.isAtLimit()) {
+                    context.incrementLimit();
+                }
+            }
+        }
 
         return result;
     }
@@ -76,6 +87,10 @@ export class ReplacementEffectWindow extends TriggerWindowBase {
 
         if (replacedAbilities.has(context.ability)) {
             return;
+        }
+
+        if (context.ability.isUsedUpWhenTriggered()) {
+            this.triggersToUseUp.push(context);
         }
 
         super.addTriggeredAbilityToWindow(context);

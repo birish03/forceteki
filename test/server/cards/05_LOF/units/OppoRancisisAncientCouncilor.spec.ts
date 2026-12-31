@@ -272,7 +272,7 @@ describe('Oppo Rancisis, Ancient Councilor', function() {
             expect(context.player2).toBeActivePlayer();
         });
 
-        xit('Oppo and Clone should not get Restore off of each other', async function () {
+        it('Oppo and Clone should not get Restore off of each other', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',
                 player1: {
@@ -288,12 +288,74 @@ describe('Oppo Rancisis, Ancient Councilor', function() {
 
             context.player1.clickCard(context.clone);
             context.player1.clickCard(context.oppoRancisis);
+            expect(context.oppoRancisis.getKeywordsWithNumericValues('restore').map((keyword) => keyword.value)).toEqual([2]);
+            expect(context.clone.getKeywordsWithNumericValues('restore').map((keyword) => keyword.value)).toEqual([2]);
 
             context.player2.clickCard(context.takedown);
             context.player2.clickCard(context.admiralAckbar);
 
             expect(context.oppoRancisis.hasSomeKeyword('restore')).toBe(false);
             expect(context.clone.hasSomeKeyword('restore')).toBe(false);
+        });
+
+        it('Oppo gets Restore from Clone if Clone has it because of a Restore keyword of Oppo\'s own', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    base: { card: 'echo-base', damage: 10 },
+                    groundArena: [{ card: 'oppo-rancisis#ancient-councilor', upgrades: ['devotion'] }],
+                    hand: ['clone']
+                },
+            });
+
+            const { context } = contextRef;
+
+            expect(context.oppoRancisis.getKeywordsWithNumericValues('restore').map((keyword) => keyword.value)).toEqual([2]);
+
+            context.player1.clickCard(context.clone);
+            context.player1.clickCard(context.oppoRancisis);
+
+            // Devotion (2) and Oppo's own ability (2)
+            expect(context.oppoRancisis.getKeywordsWithNumericValues('restore').map((keyword) => keyword.value)).toEqual([4]);
+            expect(context.clone.getKeywordsWithNumericValues('restore').map((keyword) => keyword.value)).toEqual([2]);
+        });
+
+        it('Oppo and Clone both have Hidden and Sentinel from other units, and lose only what no other unit has anymore', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    groundArena: ['oppo-rancisis#ancient-councilor', 'witch-of-the-mist', 'pyke-sentinel'],
+                    hand: ['clone']
+                },
+                player2: {
+                    groundArena: ['wampa'],
+                    hand: ['takedown'],
+                    hasInitiative: true
+                }
+            });
+
+            const { context } = contextRef;
+
+            context.player2.passAction();
+            context.player1.clickCard(context.clone);
+            context.player1.clickCard(context.oppoRancisis);
+            for (const unit of [context.oppoRancisis, context.clone]) {
+                expect(unit.hasSomeKeyword('sentinel')).toBe(true);
+                expect(unit.hasSomeKeyword('hidden')).toBe(true);
+            }
+
+            context.player2.clickCard(context.takedown);
+            context.player2.clickCard(context.pykeSentinel);
+            for (const unit of [context.oppoRancisis, context.clone]) {
+                expect(unit.hasSomeKeyword('sentinel')).toBe(false);
+                expect(unit.hasSomeKeyword('hidden')).toBe(true);
+            }
+
+            // Clone was played this phase
+            context.player1.passAction();
+            context.player2.clickCard(context.wampa);
+            expect(context.player2).toBeAbleToSelectExactly([context.oppoRancisis, context.witchOfTheMist, context.p1Base]);
+            context.player2.clickCard(context.p1Base);
         });
     });
 });

@@ -17,7 +17,7 @@ export default class NeverTellMeTheOdds extends EventCard {
             chooseOpponent: true,
             immediateEffect: AbilityHelper.immediateEffects.discardFromDeck((context) => ({
                 amount: 3,
-                target: [context.source.owner, context.getOpponent()]
+                target: [context.player, context.getOpponent()]
             })),
             ifYouDo: (ifYouDoContext) => {
                 const oddCostCount = this.getOddCostCountFromEvents(ifYouDoContext.events);

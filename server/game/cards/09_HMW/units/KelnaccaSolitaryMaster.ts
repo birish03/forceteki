@@ -14,7 +14,7 @@ export default class KelnaccaSolitaryMaster extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addWhenPlayedAbility({
             title: 'Pay any number of resources. For every 3 resources paid this way, deal damage equal to this unit\'s power to an enemy unit',
-            contextTitle: (context) => `Pay any number of resources. For every 3 resources paid this way, deal ${context.source.getPower()} damage to an enemy unit`,
+            contextTitle: (context) => `Pay any number of resources. For every 3 resources paid this way, deal ${context.thisUnit.power} damage to an enemy unit`,
             targetResolver: {
                 mode: TargetMode.ChooseNumber,
                 min: 0,
@@ -26,16 +26,17 @@ export default class KelnaccaSolitaryMaster extends NonLeaderUnitCard {
             },
             then: (thenContext) => {
                 const damageInstances = Math.floor(parseInt(thenContext.select) / 3);
+                const power = thenContext.thisUnit.power;
                 return {
-                    title: `Deal ${thenContext.source.getPower()} damage to an enemy unit`,
+                    title: `Deal ${power} damage to an enemy unit`,
                     immediateEffect: AbilityHelper.immediateEffects.simultaneous(
                         Array.from({ length: damageInstances }, (_, i) =>
                             AbilityHelper.immediateEffects.selectCard({
-                                activePromptTitle: `Deal ${thenContext.source.getPower()} damage to an enemy unit (${i + 1}/${damageInstances})`,
+                                activePromptTitle: `Deal ${power} damage to an enemy unit (${i + 1}/${damageInstances})`,
                                 cardTypeFilter: WildcardCardType.Unit,
                                 controller: RelativePlayer.Opponent,
                                 immediateEffect: AbilityHelper.immediateEffects.damage({
-                                    amount: thenContext.source.getPower(),
+                                    amount: power,
                                 })
                             })
                         )

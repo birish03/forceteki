@@ -15,7 +15,7 @@ export default class OnTopOfThings extends UpgradeCard {
         registrar.addWhenPlayedAbility({
             title: 'Attached unit can not be attacked this phase',
             immediateEffect: AbilityHelper.immediateEffects.forThisPhaseCardEffect((context) => ({
-                target: context.source.parentCard,
+                target: context.source.attachedUnit,
                 effect: AbilityHelper.ongoingEffects.cardCannot(AbilityRestriction.BeAttacked)
             }))
         });

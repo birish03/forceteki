@@ -2043,11 +2043,31 @@ describe('Clone', function() {
             // Ruling 2025-03-25: LKI covers attributes like names, so an ability that defeats a Clone
             // and then discards same-named cards (e.g. JTL Annihilator) searches for the name of the
             // card the Clone was copying while in play, not "Clone".
-            xit('is treated by Annihilator as having the name of the copied card (LKI)', function () {
-                pending('Not yet implemented');
-                // A Clone in play is copying a named unit (e.g. Chewbacca). Annihilator's When Played
-                // defeats the Clone, then discards cards sharing the copied card's name (Chewbacca)
-                // from the opponent's hand/deck — not cards named "Clone".
+            it('is treated by Annihilator as having the name of the copied card (LKI)', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { hand: ['annihilator#tagges-flagship'], resources: 20 },
+                    player2: { hand: ['clone', 'wampa'], groundArena: ['battlefield-marine'], deck: ['battlefield-marine', 'atst'], resources: 20, hasInitiative: true },
+                });
+
+                const { context } = contextRef;
+
+                const marineInPlay = context.player2.findCardByName('battlefield-marine', 'groundArena');
+                const marineInDeck = context.player2.findCardByName('battlefield-marine', 'deck');
+                context.player2.clickCard(context.clone);
+                context.player2.clickCard(marineInPlay);
+
+                context.player1.clickCard(context.annihilator);
+                context.player1.clickCard(context.clone);
+                expect(context.clone).toBeInZone('discard');
+
+                // looks at the hand, then finds the other Battlefield Marine in the deck
+                context.player1.clickDone();
+                context.player1.clickCardInDisplayCardPrompt(marineInDeck);
+                context.player1.clickDone();
+                expect(marineInDeck).toBeInZone('discard');
+                expect(context.wampa).toBeInZone('hand');
+                expect(context.player2).toBeActivePlayer();
             });
         });
 

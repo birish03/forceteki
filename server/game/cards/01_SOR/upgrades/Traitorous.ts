@@ -29,10 +29,8 @@ export default class Traitorous extends UpgradeCard {
             when: {
                 onUpgradeUnattached: (event, context) => event.upgradeCard === context.source,
             },
-            immediateEffect: AbilityHelper.immediateEffects.takeControlOfUnit((context) => ({
-                target: context.event.parentCard,
-                newController: context.event.parentCard.owner,
-                excludeLeaderUnit: false
+            immediateEffect: AbilityHelper.immediateEffects.ownerTakesControl((context) => ({
+                target: context.event.parentCard
             }))
         });
     }

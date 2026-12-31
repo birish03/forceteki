@@ -20,6 +20,7 @@ export default class SuperheavyIonCannon extends UpgradeCard {
             targetResolver: {
                 cardTypeFilter: WildcardCardType.NonLeaderUnit,
                 controller: RelativePlayer.Opponent,
+                cardCondition: (card, context) => context.event.attack.getDefendingPlayers().includes(card.controller),
                 immediateEffect: AbilityHelper.immediateEffects.exhaust()
             },
             ifYouDo: (ifYouDoContext) => ({

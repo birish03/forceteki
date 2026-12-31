@@ -25,7 +25,7 @@ export default class CrosshairFilledWithDoubt extends NonLeaderUnitCard {
                 title: 'Deal 2 damage to the defending player\'s base',
                 immediateEffect: AbilityHelper.immediateEffects.damage((context) => ({
                     amount: 2,
-                    target: context.source.activeAttack.getDefendingPlayer().base
+                    target: context.event.attack.getDefendingPlayers().map((player) => player.base)
                 }))
             }
         });

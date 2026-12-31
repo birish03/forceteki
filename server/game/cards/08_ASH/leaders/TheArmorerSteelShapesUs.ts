@@ -1,7 +1,7 @@
 import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { ILeaderUnitAbilityRegistrar, ILeaderUnitLeaderSideAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { LeaderUnitCard } from '../../../core/card/LeaderUnitCard';
-import { RelativePlayer, WildcardCardType, ZoneName } from '../../../core/Constants';
+import { WildcardCardType, ZoneName } from '../../../core/Constants';
 import type { StateWatcherRegistrar } from '../../../core/stateWatcher/StateWatcherRegistrar';
 import type { CardsEnteredPlayThisPhaseWatcher } from '../../../stateWatchers/CardsEnteredPlayThisPhaseWatcher';
 
@@ -25,7 +25,7 @@ export default class TheArmorerSteelShapesUs extends LeaderUnitCard {
             cost: AbilityHelper.costs.exhaustSelf(),
             targetResolver: {
                 zoneFilter: ZoneName.Resource,
-                controller: RelativePlayer.Self,
+                controller: (context) => context.player,
                 immediateEffect: AbilityHelper.immediateEffects.playCardFromOutOfPlay({
                     playAsType: WildcardCardType.Upgrade,
                     attachTargetCondition: (attachTarget) => this.unitsEnteredPlayThisPhaseWatcher.getCardsEnteredPlay((entry) => entry.card === attachTarget).length > 0
@@ -46,7 +46,7 @@ export default class TheArmorerSteelShapesUs extends LeaderUnitCard {
             optional: true,
             targetResolver: {
                 zoneFilter: ZoneName.Resource,
-                controller: RelativePlayer.Self,
+                controller: (context) => context.player,
                 immediateEffect: AbilityHelper.immediateEffects.playCardFromOutOfPlay({
                     playAsType: WildcardCardType.Upgrade,
                     attachTargetCondition: (attachTarget, context) =>

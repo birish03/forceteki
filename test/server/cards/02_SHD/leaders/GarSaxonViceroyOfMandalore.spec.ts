@@ -141,20 +141,55 @@ describe('Gar Saxon, Viceroy of Mandalore', function() {
         // multi-unit damage (simultaneous, 1.9.8), both units die while still upgraded, so the second
         // unit's granted When Defeated still applies and can return its upgrade.
         describe('Gar Saxon\'s granted When Defeated vs simultaneous/sequential damage', function () {
-            xit('does NOT let the second unit return its upgrade when damage is sequential ("then" — Let\'s Call It War)', function () {
-                pending('Not yet implemented');
-                // Gar (with an upgrade) and an upgraded Supercommando Squad in the same arena, both at
-                // lethal-ish HP. The caster must have the initiative — Let's Call It War's second hit is
-                // "Then, if you have the initiative...". It deals 3 damage to Gar, THEN 2 to the Squad.
-                // Gar is defeated first, his aura ends, so when the Squad is defeated it no longer has the
-                // granted When Defeated and cannot return its upgrade.
+            it('does NOT let the second unit return its upgrade when damage is sequential ("then" — Let\'s Call It War)', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { hand: ['lets-call-it-war'], hasInitiative: true },
+                    player2: {
+                        leader: { card: 'gar-saxon#viceroy-of-mandalore', deployed: true, damage: 6, upgrades: ['academy-training'] },
+                        groundArena: [{ card: 'supercommando-squad', damage: 4, upgrades: ['electrostaff'] }]
+                    },
+                });
+
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.letsCallItWar);
+                context.player1.clickCard(context.garSaxon);
+                context.player1.clickCard(context.supercommandoSquad);
+                expect(context.garSaxon).toBeInZone('base');
+                expect(context.supercommandoSquad).toBeInZone('discard');
+
+                // only Gar Saxon's own ability triggers
+                expect(context.player2).toBeAbleToSelectExactly([context.academyTraining]);
+                context.player2.clickCard(context.academyTraining);
+                expect(context.academyTraining).toBeInZone('hand', context.player2);
+                expect(context.electrostaff).toBeInZone('discard');
+                expect(context.player2).toBeActivePlayer();
             });
 
-            xit('DOES let the second unit return its upgrade when damage is simultaneous (Grenade Strike / Unlimited Power)', function () {
-                pending('Not yet implemented');
-                // Gar (with an upgrade) and an upgraded Supercommando Squad. Grenade Strike (or Unlimited
-                // Power) deals damage to both simultaneously (1.9.8). Both are defeated while still
-                // upgraded, so the Squad's granted When Defeated still applies and returns its upgrade.
+            it('DOES let the second unit return its upgrade when damage is simultaneous (Grenade Strike / Unlimited Power)', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { hand: ['grenade-strike'] },
+                    player2: {
+                        leader: { card: 'gar-saxon#viceroy-of-mandalore', deployed: true, damage: 7, upgrades: ['academy-training'] },
+                        groundArena: [{ card: 'supercommando-squad', damage: 5, upgrades: ['electrostaff'] }]
+                    },
+                });
+
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.grenadeStrike);
+                context.player1.clickCard(context.garSaxon);
+                context.player1.clickCard(context.supercommandoSquad);
+                expect(context.garSaxon).toBeInZone('base');
+                expect(context.supercommandoSquad).toBeInZone('discard');
+
+                context.player2.clickPrompt('Return an upgrade that was attached to this unit to its owner\'s hand');
+                context.player2.clickCard(context.academyTraining);
+                context.player2.clickCard(context.electrostaff);
+                expect(context.academyTraining).toBeInZone('hand', context.player2);
+                expect(context.electrostaff).toBeInZone('hand', context.player2);
             });
         });
     });

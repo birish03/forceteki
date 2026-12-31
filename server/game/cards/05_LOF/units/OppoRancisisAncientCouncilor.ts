@@ -26,12 +26,14 @@ export default class OppoRancisisAncientCouncilor extends NonLeaderUnitCard {
         registrar.addConstantAbility({
             title: `This unit gains ${TextHelper.Raid(2)} while a friendly unit has Raid`,
             condition: (context) => context.player.hasSomeFriendlyArenaUnit({ keyword: KeywordName.Raid, otherThan: context.source }),
+            canBeMetByEachOther: true,
             ongoingEffect: AbilityHelper.ongoingEffects.gainKeyword({ keyword: KeywordName.Raid, amount: 2 })
         });
 
         registrar.addConstantAbility({
             title: `This unit gains ${TextHelper.Restore(2)} while a friendly unit has Restore`,
             condition: (context) => context.player.hasSomeFriendlyArenaUnit({ keyword: KeywordName.Restore, otherThan: context.source }),
+            canBeMetByEachOther: true,
             ongoingEffect: AbilityHelper.ongoingEffects.gainKeyword({ keyword: KeywordName.Restore, amount: 2 })
         });
     }
@@ -40,6 +42,7 @@ export default class OppoRancisisAncientCouncilor extends NonLeaderUnitCard {
         registrar.addConstantAbility({
             title: `This unit gains ${KeywordHelpers.keywordDescription(keyword)} while a friendly unit has ${KeywordHelpers.keywordDescription(keyword)}`,
             condition: (context) => context.player.hasSomeFriendlyArenaUnit({ keyword, otherThan: context.source }),
+            canBeMetByEachOther: true,
             ongoingEffect: AbilityHelper.ongoingEffects.gainKeyword({ keyword: keyword })
         });
     }

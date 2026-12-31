@@ -58,7 +58,7 @@ export default class CaptainPhasmaChromeDome extends LeaderUnitCard {
     private firstOrderCardPlayedThisPhase(context): boolean {
         return this.cardsPlayedThisPhaseWatcher.someCardPlayed((playedCardEntry) =>
             playedCardEntry.playedBy === context.player &&
-            playedCardEntry.card.hasSomeTrait(Trait.FirstOrder)
+            playedCardEntry.traits.has(Trait.FirstOrder)
         );
     }
 }

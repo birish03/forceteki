@@ -2,6 +2,7 @@ import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { Card } from '../../../core/card/Card';
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
+import { WildcardCardType } from '../../../core/Constants';
 import type { StateWatcherRegistrar } from '../../../core/stateWatcher/StateWatcherRegistrar';
 import type { CardsPlayedThisPhaseWatcher } from '../../../stateWatchers/CardsPlayedThisPhaseWatcher';
 import { Contract } from '../../../core/utils/Contract';
@@ -21,11 +22,10 @@ export default class GuardianOfTheWhills extends NonLeaderUnitCard {
         this.cardsPlayedThisPhaseWatcher = AbilityHelper.stateWatchers.cardsPlayedThisPhase();
     }
 
-    private isFirstUpgradePlayedOnThisCopy(card: Card, adjusterSource: Card): boolean {
+    private isFirstUpgradePlayedOnThisCopy(adjusterSource: Card): boolean {
         Contract.assertTrue(adjusterSource.isUnit());
 
-        return !this.cardsPlayedThisPhaseWatcher.someCardPlayed((playedCardEntry) =>
-            playedCardEntry.card.isUpgrade() &&
+        return this.cardsPlayedThisPhaseWatcher.hasYetToPlay(adjusterSource.controller, (playedCardEntry) =>
             playedCardEntry.parentCard === adjusterSource &&
             playedCardEntry.parentCardInPlayId === adjusterSource.inPlayId
         );
@@ -36,9 +36,9 @@ export default class GuardianOfTheWhills extends NonLeaderUnitCard {
             title: `The first upgrade you play on this unit each round costs ${TextHelper.resource(1)} less.`,
             ongoingEffect: AbilityHelper.ongoingEffects.decreaseCost({
                 amount: 1,
-                match: (card, adjusterSource) => card.isUpgrade() && this.isFirstUpgradePlayedOnThisCopy(card, adjusterSource),
+                cardTypeFilter: WildcardCardType.Upgrade,
+                match: (_card, adjusterSource) => this.isFirstUpgradePlayedOnThisCopy(adjusterSource),
                 attachTargetCondition: (attachTarget, _, adjusterSource) => attachTarget === adjusterSource,
-                limit: AbilityHelper.limit.perRound(1),
             }),
         });
     }

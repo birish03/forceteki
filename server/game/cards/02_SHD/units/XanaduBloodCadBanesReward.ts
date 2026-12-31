@@ -31,7 +31,10 @@ export default class XanaduBloodCadBanesReward extends NonLeaderUnitCard {
                 targetResolver: {
                     mode: TargetMode.Select,
                     choices: {
-                        ['Exhaust an enemy resource']: AbilityHelper.immediateEffects.exhaustResources({ amount: 1 }),
+                        ['Exhaust an enemy resource']: AbilityHelper.immediateEffects.selectOpponent({
+                            opponentCondition: (opponent) => opponent.resources.length > 0,
+                            immediateEffect: AbilityHelper.immediateEffects.exhaustResources({ amount: 1 })
+                        }),
                         ['Exhaust an enemy unit']: AbilityHelper.immediateEffects.selectCard({
                             controller: RelativePlayer.Opponent,
                             cardTypeFilter: WildcardCardType.Unit,

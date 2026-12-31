@@ -191,12 +191,25 @@ describe('Director Krennic, On the Verge of Greatness', function() {
 
         // Ruling 2025: Krennic's discount still applies even while Krennic is being sacrificed to an
         // Exploit cost, stacking with the Exploit discount. Cost discounts may be applied in any order.
-        xit('still provides his discount while being sacrificed to an Exploit cost', function () {
-            pending('Not yet implemented');
-            // Play a unit that has BOTH Exploit and a "When Defeated" ability, as the first such unit
-            // this round (so it is eligible for Krennic's discount), and choose Krennic as one of the
-            // units to exploit. Krennic's cost discount still applies to the played unit, stacking with
-            // the Exploit discount.
+        it('still provides his discount while being sacrificed to an Exploit cost', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['battle-droid-legion'], resources: 20, leader: 'count-dooku#face-of-the-confederacy', base: 'kestro-city', groundArena: ['director-krennic#on-the-verge-of-greatness', 'battlefield-marine'] },
+                player2: {},
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.battleDroidLegion);
+            context.player1.clickPrompt('Trigger Exploit');
+            context.player1.clickCard(context.directorKrennic);
+            context.player1.clickCard(context.battlefieldMarine);
+            context.player1.clickDone();
+
+            // 9, less 2 for each exploited unit, less 1 for Krennic
+            expect(context.battleDroidLegion).toBeInZone('groundArena');
+            expect(context.directorKrennic).toBeInZone('discard');
+            expect(context.player1.exhaustedResourceCount).toBe(4);
         });
     });
 });

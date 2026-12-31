@@ -28,7 +28,7 @@ export default class InfusedBrawler extends NonLeaderUnitCard {
             title: 'Defeat an Experience token on Infused Brawler',
             attackerMustSurvive: true,
             immediateEffect: AbilityHelper.immediateEffects.conditional({
-                condition: (context) => context.source.upgrades.some((x) => x.isExperience()),
+                condition: (context) => context.source.isInPlay() && context.source.upgrades.some((x) => x.isExperience()),
                 onTrue: AbilityHelper.immediateEffects.defeat((context) => ({
                     target: context.source.upgrades.find((upgrade) => upgrade.isExperience()),
                 }))

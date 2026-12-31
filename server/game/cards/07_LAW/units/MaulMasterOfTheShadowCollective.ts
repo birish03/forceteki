@@ -26,27 +26,28 @@ export default class MaulMasterOfTheShadowCollective extends NonLeaderUnitCard {
             immediateEffect: AbilityHelper.immediateEffects.conditional({
                 condition: (context) =>
                     this.damageDealtThisPhaseWatcher.unitHasDealtCombatDamageToBaseThisAttack(context.source, context),
-                onTrue: AbilityHelper.immediateEffects.selectCard((selectCardContext) => ({
+                onTrue: AbilityHelper.immediateEffects.selectCard({
                     activePromptTitle: 'Select a unit to take control of until Maul leaves the arena',
                     cardTypeFilter: WildcardCardType.NonLeaderUnit,
                     controller: RelativePlayer.Opponent,
+                    // "that player": the one whose base was damaged
+                    cardCondition: (card, context) =>
+                        this.damageDealtThisPhaseWatcher.getPlayersDealtCombatDamageToBaseThisAttack(context.source, context).includes(card.controller),
                     optional: true,
-                    immediateEffect: AbilityHelper.immediateEffects.sequential([
+                    immediateEffect: AbilityHelper.immediateEffects.simultaneous([
                         AbilityHelper.immediateEffects.takeControlOfUnit((context) => ({
                             newController: context.player,
-                            target: context.target
                         })),
-                        AbilityHelper.immediateEffects.whenSourceLeavesPlayDelayedCardEffect((context) => ({
+                        AbilityHelper.immediateEffects.delayedCardEffect((context) => ({
                             title: 'Return the stolen unit to its owner',
-                            target: context.target,
-                            immediateEffect: AbilityHelper.immediateEffects.takeControlOfUnit({
-                                newController: selectCardContext.target.owner,
-                                excludeLeaderUnit: false,
-                                target: selectCardContext.target,
-                            }),
+                            when: {
+                                onCardLeavesPlay: (event) => event.card === context.source
+                            },
+                            effectDescription: 'apply an effect that will give control to its owner when this unit leaves the arena',
+                            immediateEffect: AbilityHelper.immediateEffects.ownerTakesControl(),
                         }))
                     ])
-                }))
+                })
             })
         });
     }

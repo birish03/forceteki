@@ -1,6 +1,7 @@
 import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
+import { readyFriendlyResources } from '../../../core/utils/PlayerChoices';
 
 export default class DoctorEvazanWantedOnTwelveSystems extends NonLeaderUnitCard {
     protected override getImplementationId () {
@@ -15,7 +16,7 @@ export default class DoctorEvazanWantedOnTwelveSystems extends NonLeaderUnitCard
             title: 'Ready up to 12 resources',
             // force resolution of this just to skip prompting the player. we can safely assume they will always want to ready all resources
             optional: false,
-            immediateEffect: AbilityHelper.immediateEffects.readyResources({ amount: 12 })
+            immediateEffect: readyFriendlyResources(AbilityHelper, 12)
         });
     }
 }

@@ -13,7 +13,7 @@ export default class JarekYeagerCoordinatingWithTheResistance extends NonLeaderU
 
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addPilotingGainKeywordTargetingAttached({
-            gainCondition: (context) => context.player.hasSomeArenaCard({ arena: ZoneName.SpaceArena }) && context.player.getCardsInZone(ZoneName.GroundArena).length > 0,
+            gainCondition: (context) => context.player.hasSomeArenaUnit({ arena: ZoneName.SpaceArena }) && context.player.hasSomeArenaUnit({ arena: ZoneName.GroundArena }),
             keyword: KeywordName.Sentinel
         });
     }

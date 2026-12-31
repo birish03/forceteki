@@ -430,7 +430,7 @@ describe('Twin Suns: what the bots found', function () {
             expect(context.player2).toBeActivePlayer();
         });
 
-        it('Scanning Officer: the chosen opponent\'s Smuggle resources are replaced from that opponent\'s deck', async function () {
+        it('Scanning Officer: Smuggle resources of the opponent whose resources are revealed are replaced from that opponent\'s deck', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',
                 player1: { hand: ['scanning-officer'], hasInitiative: true },
@@ -440,7 +440,7 @@ describe('Twin Suns: what the bots found', function () {
             const { context } = contextRef;
 
             context.player1.clickCard(context.scanningOfficer);
-            context.player1.clickPrompt('player2');
+            context.player1.clickPrompt('Reveal 3 of player2\'s resources');
             context.player1.clickDone();
 
             expect(context.collectionsStarhopper).toBeInZone('discard', context.player2);

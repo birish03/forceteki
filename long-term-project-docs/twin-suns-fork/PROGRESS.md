@@ -16,6 +16,22 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-31 — Session 33: the card fixes join `main`
+
+The user had `deck-builder-fixes` pushed to `main` in both repos, then played a game with Cad Bane (He Who Needs No
+Introduction) and found him "so broken" with units and their controllers. They asked for the card audit's fixes to be deployed.
+
+### Done
+- **Cad Bane, reproduced on `main`:** with three players, the opponent chosen to choose a unit was offered the other
+  opponent's units too. The audit's shared fix (`CardTargetResolver`, CR 11.4.2) covers him and every card worded like him.
+  He has specs of his own now, for both sides, a unit taken from another player, and 2v2 (`OpponentChoosesTheirOwn.spec.ts`).
+- **`card-audit` is merged** with everything since Sealed and Draft: 300 cards and the shared code (`CARD-AUDIT.md`).
+
+### Next
+1. **The user:** deploy `main`, make a profile, and play a three-player game. A card that still looks wrong: note its name,
+   who played it and what was offered.
+2. After that deploy: check that `./profiles.sh list` shows the profile (session 32).
+
 ## 2026-12-31 — Session 32: decks on any device, a drawer, and a new home page
 
 The user built a full deck and sent two bugs (cards drawn over the menus, and a card popup that was cut off). They asked for
@@ -47,8 +63,7 @@ lobby's list, and a simpler, wider home page with news.
 ### Next
 1. **The user:** deploy, make a profile, and open it on the foldable.
 2. After that deploy: check that `selfhost/profiles/` has the profile in it, and that `./profiles.sh list` shows it.
-3. The card audit's fixes (branch `card-audit`), as a deploy of their own.
-4. The arts chosen in the deck builder still show only there.
+3. The arts chosen in the deck builder still show only there.
 
 ## 2026-12-31 — Session 31: the deck builder
 
@@ -175,10 +190,33 @@ Best of three and games of 3 or 4 with these decks, chat at the table, and a tim
 1. **The user:** try it with a friend, then say when to push and deploy.
 2. The card audit's fixes (branch `card-audit`), as a deploy of their own.
 
+## 2026-12-29 — Beside session 29: the card audit
+
+The user: "find a way to go through every card, note ones that might be a problem, test how they work and see if they need
+fixed." The method, the families of mistakes and the known gaps are in `CARD-AUDIT.md`. Work is on the engine's branch
+`card-audit`, which starts from `sealed-and-draft`. Not pushed yet: it is for the deploy after Sealed and Draft.
+
+### Done
+- **Every card's text was read beside its code** (2,153 cards), and every card was played by a new tool with random answers
+  in three-player and 2v2 games.
+- **Fixes in the engine or a shared helper** for: who chooses and among whose cards; the teammate's cards in 2v2; attacks on
+  units of two opponents; an attack nested in an attack; cards that left play before their ability resolves; what a defeated
+  Clone was; once-per-round limits after a change of control; replaced defeats; exchanging control; Bounties with several
+  opponents. Many of them change two-player games too.
+- **Some of Karabast's own tests contradicted official rulings** and were changed with the code: Hondo Ohnaka, Luke Skywalker
+  (You Still With Me), Sebulba's Podracer, Dengar, Umbaran Mobile Cannon (by analogy) and Fire Across the Galaxy. Expect
+  conflicts there when merging from Karabast.
+- **Two small commits wait on the local branch `sealed-and-draft`:** seven cards that stopped a game with three or more
+  players, and the uniqueness rule in 2v2. They can join that pull request when the user says so.
+
+### Next
+1. **The user:** say whether the two commits join the Sealed and Draft pull request, and when `card-audit` may be pushed.
+2. After each merge from Karabast, the three steps at the end of `CARD-AUDIT.md`.
+
 ## 2026-12-29 — Session 28: Sealed and Draft against bots
 
 The Diplomats are on hold (the user: setting up Tailscale is the obstacle), and the user asked for Sealed and Draft instead.
-Work is on the branch `sealed-and-draft` in both repos. Not pushed yet.
+Work is on the branch `sealed-and-draft` in both repos, pushed on 2026-12-29; the user opens and merges the pull requests.
 
 ### Done
 - **Merged Karabast's latest into the engine.** FFG moved its card API, so `get-cards`, and with it a fresh deploy, no longer

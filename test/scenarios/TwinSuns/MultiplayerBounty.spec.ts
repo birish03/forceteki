@@ -147,5 +147,68 @@ describe('Twin Suns Bounty', function () {
                     .toEqual([handSizes[0] - 1, handSizes[1] + 1, handSizes[2]]);
             });
         });
+
+        describe('when units defeat it', function () {
+            it('is collected by the controller of the unit that dealt the damage, not by the player of the event (Caught in the Crossfire)', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { hand: ['caught-in-the-crossfire'], hasInitiative: true },
+                    player2: { groundArena: ['atst'] },
+                    player3: { groundArena: ['guavian-antagonizer'] },
+                });
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.caughtInTheCrossfire);
+                context.player1.clickCard(context.atst);
+                context.player1.clickCard(context.guavianAntagonizer);
+                context.player1.clickPrompt('Done');
+
+                expect(context.guavianAntagonizer).toBeInZone('discard', context.player3);
+                expect(context.player2).toHavePassAbilityPrompt('Collect Bounty: Draw a card');
+                context.player2.clickPrompt('Trigger');
+                expect(context.player2).toBeActivePlayer();
+            });
+
+            it('is collected by the controller of the unit whose ability another player used (C-3PO, Die Jedi Dogs)', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { hasInitiative: true },
+                    player2: { groundArena: [{ card: 'c3po#die-jedi-dogs', upgrades: ['grievouss-wheel-bike'] }] },
+                    player3: { groundArena: ['guavian-antagonizer'] },
+                });
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.c3po);
+                context.player1.clickCard(context.guavianAntagonizer);
+
+                expect(context.guavianAntagonizer).toBeInZone('discard', context.player3);
+                expect(context.player2).toHavePassAbilityPrompt('Collect Bounty: Draw a card');
+                context.player2.clickPrompt('Trigger');
+                expect(context.player2).toBeActivePlayer();
+            });
+
+            it('is collected by one of two opponents whose units defeated the attacker together, whom its controller chooses (Darth Maul, Revenge At Last)', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { groundArena: [{ card: 'darth-maul#revenge-at-last', upgrades: ['death-mark'] }], hasInitiative: true },
+                    player2: { groundArena: ['atst'] },
+                    player3: { groundArena: ['wampa'] },
+                    player4: { groundArena: ['battlefield-marine'] },
+                });
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.darthMaul);
+                context.player1.clickCard(context.atst);
+                context.player1.clickCard(context.wampa);
+                context.player1.clickPrompt('Done');
+
+                expect(context.darthMaul).toBeInZone('discard', context.player1);
+                expect(context.player1).toHaveExactPromptButtons(['player2', 'player3']);
+                context.player1.clickPrompt('player3');
+                expect(context.player3).toHavePassAbilityPrompt('Collect Bounty: Draw 2 cards');
+                context.player3.clickPrompt('Trigger');
+                expect(context.player2).toBeActivePlayer();
+            });
+        });
     });
 });

@@ -18,6 +18,18 @@ export interface IRandomSelectionSystemProperties<TContext extends AbilityContex
      * @type {number}
      */
     count?: number;
+
+    /**
+     * To select a given number from each of several pools (e.g. 2 resources of one player and 1 of another), instead of
+     * {@link count} from all of the targets.
+     */
+    pools?: { targets: Card[]; count: number }[];
+
+    /**
+     * For resources: first shuffles which of their controllers' resources are exhausted, as those players may do until one
+     * is chosen (CR 1.7.4)
+     */
+    rearrangeResources?: boolean;
     innerSystem: GameSystem<TContext>;
 }
 
@@ -35,21 +47,40 @@ export class RandomSelectionSystem<TContext extends AbilityContext = AbilityCont
     public override generatePropertiesFromContext(context: TContext, additionalProperties: Partial<IRandomSelectionSystemProperties<TContext>>): IRandomSelectionSystemProperties<TContext> {
         const properties = super.generatePropertiesFromContext(context, additionalProperties);
         properties.count = properties.count ?? 1;
-
-        if (!context.targets.randomTarget) {
-            const targets = Helpers.asArray(properties.target);
-            const selectedTargets = Helpers.getRandomArrayElements(targets, properties.count, context.game.randomGenerator);
-
-            context.targets.randomTarget = selectedTargets.length === 1 ? selectedTargets[0] : selectedTargets;
+        if (properties.pools) {
+            properties.target = properties.pools.flatMap((pool) => pool.targets);
         }
 
-        properties.innerSystem.setDefaultTargetFn(() => context.targets.randomTarget);
+        // until the selection is made, any of the targets may turn out to be selected
+        const candidates = properties.target;
+        properties.innerSystem.setDefaultTargetFn(() => context.targets.randomTarget ?? candidates);
 
         return properties;
     }
 
+    /**
+     * Makes the random selection, the first time it is needed for the effect. Looking at whether the effect is legal makes
+     * none, so how often that is checked doesn't matter to the result.
+     */
+    private selectRandomTargets(properties: IRandomSelectionSystemProperties<TContext>, context: TContext): void {
+        if (context.targets.randomTarget) {
+            return;
+        }
+
+        if (properties.rearrangeResources) {
+            const controllers = new Set(Helpers.asArray(properties.target).map((target) => (target.isCard() ? target.controller : target)));
+            controllers.forEach((controller) => controller.resourceZone.rearrangeResourceExhaustState(context));
+        }
+
+        const pools = properties.pools ?? [{ targets: Helpers.asArray(properties.target), count: properties.count }];
+        const selectedTargets = pools.flatMap(({ targets, count }) => Helpers.getRandomArrayElements([...targets], count, context.game.randomGenerator));
+
+        context.targets.randomTarget = selectedTargets.length === 1 ? selectedTargets[0] : selectedTargets;
+    }
+
     public override getEffectMessage(context: TContext, additionalProperties: Partial<IRandomSelectionSystemProperties<TContext>> = {}): [string, any[]] {
         const properties = this.generatePropertiesFromContext(context, additionalProperties);
+        this.selectRandomTargets(properties, context);
         const options = properties.target;
         const targets = Helpers.asArray(context.targets.randomTarget);
 
@@ -78,6 +109,7 @@ export class RandomSelectionSystem<TContext extends AbilityContext = AbilityCont
 
     public override queueGenerateEventGameSteps(events: GameEvent[], context: TContext, additionalProperties: Partial<IRandomSelectionSystemProperties<TContext>> = {}): void {
         const properties = this.generatePropertiesFromContext(context, additionalProperties);
+        this.selectRandomTargets(properties, context);
 
         for (const player of context.game.getPlayers()) {
             context.game.snapshotManager.setRequiresConfirmationToRollbackCurrentSnapshot(player.id);

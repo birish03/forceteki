@@ -13,16 +13,18 @@ export default class LethalCrackdown extends EventCard {
 
     public override setupCardAbilities(registrar: IEventAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.setEventAbility({
-            title: 'Defeat a non-leader unit. If you do, deal damage to your base equal to that unit\'s power',
+            title: 'Defeat a non-leader unit. Deal damage to your base equal to that unit\'s power',
             targetResolver: {
                 cardTypeFilter: WildcardCardType.NonLeaderUnit,
                 immediateEffect: AbilityHelper.immediateEffects.defeat()
             },
-            ifYouDo: (ifYouDoContext) => ({
+            // the damage is dealt even if the unit couldn't be defeated (Lurking TIE Phantom)
+            then: (thenContext) => ({
                 title: 'Deal damage to your base equal to that unit\'s power',
+                thenCondition: () => thenContext.target != null,
                 immediateEffect: AbilityHelper.immediateEffects.damage({
-                    target: ifYouDoContext.player.base,
-                    amount: ifYouDoContext.events[0].lastKnownInformation.power
+                    target: thenContext.player.base,
+                    amount: thenContext.events[0]?.lastKnownInformation?.power ?? 0
                 })
             })
         });

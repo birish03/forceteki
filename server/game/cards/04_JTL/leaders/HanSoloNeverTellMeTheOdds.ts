@@ -3,6 +3,7 @@ import type { Attack } from '../../../core/attack/Attack';
 import type { ILeaderUnitAbilityRegistrar, ILeaderUnitLeaderSideAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { LeaderUnitCard } from '../../../core/card/LeaderUnitCard';
 import { AbilityType, DeployType, WildcardCardType, WildcardZoneName } from '../../../core/Constants';
+import { readyFriendlyResources } from '../../../core/utils/PlayerChoices';
 
 export default class HanSoloNeverTellMeTheOdds extends LeaderUnitCard {
     protected override getImplementationId() {
@@ -50,12 +51,10 @@ export default class HanSoloNeverTellMeTheOdds extends LeaderUnitCard {
                 onLeaderDeployed: (event, context) => event.card === context.source && event.type === DeployType.LeaderUpgrade
             },
             zoneFilter: WildcardZoneName.AnyArena,
-            immediateEffect: AbilityHelper.immediateEffects.readyResources((context) => ({
-                amount: context.player.getFriendlyInPlayCards({
-                    type: [WildcardCardType.Unit, WildcardCardType.Upgrade],
-                    condition: (card) => card.hasCost() && this.isOdd(card.cost)
-                }).length
-            }))
+            immediateEffect: readyFriendlyResources(AbilityHelper, (context) => context.player.getFriendlyInPlayCards({
+                type: [WildcardCardType.Unit, WildcardCardType.Upgrade],
+                condition: (card) => card.hasCost() && this.isOdd(card.cost)
+            }).length)
         });
     }
 

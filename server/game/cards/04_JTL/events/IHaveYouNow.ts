@@ -16,7 +16,7 @@ export default class IHaveYouNow extends EventCard {
         registrar.setEventAbility({
             title: `Attack with a ${TextHelper.Trait.Vehicle} unit. Prevent all damage that would be dealt to it during this attack`,
             initiateAttack: {
-                attackerCondition: (card, context) => card.controller === context.source.controller && card.hasSomeTrait(Trait.Vehicle),
+                attackerCondition: (card, context) => card.controller === context.player && card.hasSomeTrait(Trait.Vehicle),
                 attackerLastingEffects: [{ effect: AbilityHelper.ongoingEffects.modifyDamage({
                     title: 'Prevent all damage that would be dealt to it during this attack',
                     modificationType: DamageModificationType.PreventAll

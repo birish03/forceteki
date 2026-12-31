@@ -177,5 +177,64 @@ describe('Quinlan Vos, Sticking the Landing', function () {
             expect(context.echoBaseDefender.damage).toBe(1);
             expect(context.quinlanVos.exhausted).toBeTrue();
         });
+
+        it('Quinlan Vos\'s leader undeployed ability should use the cost of the unit that a Clone copied, also when the Clone has been defeated since', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['clone'],
+                    leader: 'quinlan-vos#sticking-the-landing',
+                    base: { card: 'kestro-city', upgrades: ['trap-field'] }
+                },
+                player2: {
+                    groundArena: ['battlefield-marine', 'wampa', 'consular-security-force']
+                },
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.clone);
+            context.player1.clickCard(context.battlefieldMarine);
+
+            // Trap Field defeats the Clone first
+            context.player1.clickPrompt('Defeat this upgrade to deal 3 damage to Battlefield Marine');
+            expect(context.clone).toBeInZone('discard');
+
+            context.player1.clickPrompt('Trigger');
+            // the same cost as the Battlefield Marine that the Clone was
+            expect(context.player1).toBeAbleToSelectExactly([context.battlefieldMarine]);
+            context.player1.clickCard(context.battlefieldMarine);
+            expect(context.battlefieldMarine.damage).toBe(1);
+            expect(context.player2).toBeActivePlayer();
+        });
+
+        it('Quinlan Vos\'s leader deployed ability should use the cost of the unit that a Clone copied, also when the Clone has been defeated since', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['clone'],
+                    leader: { card: 'quinlan-vos#sticking-the-landing', deployed: true },
+                    base: { card: 'kestro-city', upgrades: ['trap-field'] }
+                },
+                player2: {
+                    groundArena: ['battlefield-marine', 'wampa', 'consular-security-force']
+                },
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.clone);
+            context.player1.clickCard(context.battlefieldMarine);
+
+            // Trap Field defeats the Clone first
+            context.player1.clickPrompt('Defeat this upgrade to deal 3 damage to Battlefield Marine');
+            expect(context.clone).toBeInZone('discard');
+
+            // the Battlefield Marine that the Clone was costs 2, Clone 7
+            expect(context.player1).toBeAbleToSelectExactly([context.battlefieldMarine]);
+            context.player1.clickCard(context.battlefieldMarine);
+            expect(context.battlefieldMarine.damage).toBe(1);
+            expect(context.player2).toBeActivePlayer();
+        });
     });
 });

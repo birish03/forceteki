@@ -20,7 +20,7 @@ describe('Ziro the Hutt, Colorful Schemer', function () {
 
                 // should exhaust an enemy unit
                 expect(context.player1).toBeAbleToSelectExactly([context.battlefieldMarine, context.greenSquadronAwing]);
-                expect(context.player1).toHavePassAbilityButton();
+                expect(context.player1).toHaveChooseNothingButton();
 
                 context.player1.clickCard(context.battlefieldMarine);
                 expect(context.battlefieldMarine.exhausted).toBeTrue();

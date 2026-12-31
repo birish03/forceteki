@@ -2,6 +2,7 @@ import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
 import { WildcardCardType } from '../../../core/Constants';
+import { DamageSystem } from '../../../gameSystems/DamageSystem';
 
 export default class JustifierRelentless extends NonLeaderUnitCard {
     protected override getImplementationId () {
@@ -25,7 +26,7 @@ export default class JustifierRelentless extends NonLeaderUnitCard {
             },
             ifYouDo: {
                 title: 'Give an Advantage token to a unit',
-                ifYouDoCondition: (ifYouDoContext) => ifYouDoContext.resolvedEvents[0]?.willDefeat,
+                ifYouDoCondition: (ifYouDoContext) => DamageSystem.defeatedUnit(ifYouDoContext.resolvedEvents[0]),
                 targetResolver: {
                     cardTypeFilter: WildcardCardType.Unit,
                     immediateEffect: abilityHelper.immediateEffects.giveAdvantage()

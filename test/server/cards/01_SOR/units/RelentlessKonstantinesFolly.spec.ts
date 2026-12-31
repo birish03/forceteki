@@ -126,5 +126,55 @@ describe('Relentless, Konstantine\'s Folly', function() {
                 expect(context.player1).toBeActivePlayer();
             });
         });
+
+        it('Relentless\'s ability only counts the first event: the same event played a second time works', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    spaceArena: ['relentless#konstantines-folly'],
+                    groundArena: ['wampa']
+                },
+                player2: {
+                    hand: ['daring-raid'],
+                    hasInitiative: true
+                }
+            });
+
+            const { context } = contextRef;
+
+            context.player2.clickCard(context.daringRaid);
+            context.player2.clickPrompt('Play anyway');
+            expect(context.daringRaid).toBeInZone('discard');
+            context.player1.passAction();
+
+            context.player2.moveCard(context.daringRaid, 'hand');
+            context.player2.clickCard(context.daringRaid);
+            context.player2.clickCard(context.p1Base);
+            expect(context.p1Base.damage).toBe(2);
+        });
+
+        it('Relentless\'s ability doesn\'t blank an opponent\'s event that its own controller plays', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['tear-this-ship-apart'],
+                    spaceArena: ['relentless#konstantines-folly'],
+                    resources: 20
+                },
+                player2: {
+                    resources: ['open-fire', 'atst'],
+                    groundArena: ['wampa'],
+                    deck: ['battlefield-marine']
+                }
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.tearThisShipApart);
+            context.player1.clickCardInDisplayCardPrompt(context.openFire);
+            context.player1.clickCard(context.wampa);
+            expect(context.wampa.damage).toBe(4);
+            expect(context.player2).toBeActivePlayer();
+        });
     });
 });

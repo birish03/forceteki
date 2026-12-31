@@ -238,11 +238,21 @@ describe('Capture system', function() {
             // Ruling 2024: capturing a token unit that has a bounty does count as capturing it at the
             // moment it is set aside (rather than the token simply ceasing to exist), and the bounty is
             // collectable as part of that capture.
-            xit('counts the token as captured when set aside and lets the opponent collect its bounty', function () {
-                pending('Not yet implemented');
-                // A token unit that has a bounty (e.g. a bounty upgrade attached, or a token created with
-                // a bounty) is captured. It is treated as captured when set aside, and the opponent of
-                // the token's controller may collect its bounty.
+            it('counts the token as captured when set aside and lets the opponent collect its bounty', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { hand: ['take-captive'], groundArena: ['wampa'], deck: ['atst', 'pyke-sentinel'] },
+                    player2: { groundArena: [{ card: 'battle-droid', upgrades: ['death-mark'] }] },
+                });
+
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.takeCaptive);
+                context.player1.clickCard(context.wampa);
+                context.player1.clickCard(context.battleDroid);
+                context.player1.clickPrompt('Trigger');
+                expect(context.player1.handSize).toBe(2);
+                expect(context.player2).toBeActivePlayer();
             });
         });
     });

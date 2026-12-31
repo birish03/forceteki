@@ -1,6 +1,5 @@
 import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
-import type { Card } from '../../../core/card/Card';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
 import { RelativePlayer, WildcardCardType } from '../../../core/Constants';
 import type { StateWatcherRegistrar } from '../../../core/stateWatcher/StateWatcherRegistrar';
@@ -27,16 +26,9 @@ export default class PeliMottoYouBringTheCash extends NonLeaderUnitCard {
             targetController: RelativePlayer.Self,
             ongoingEffect: AbilityHelper.ongoingEffects.ignoreAllAspectPenalties({
                 cardTypeFilter: WildcardCardType.NonUnit,
-                match: (card) => this.isFirstNonUnitCardPlayedThisPhase(card)
+                match: (_card, adjusterSource) =>
+                    this.cardsPlayedThisPhaseWatcher.hasYetToPlay(adjusterSource.controller, (playedCardEntry) => !EnumHelpers.isUnit(playedCardEntry.playedAsType))
             })
         });
-    }
-
-    private isFirstNonUnitCardPlayedThisPhase(card: Card): boolean {
-        return !this.cardsPlayedThisPhaseWatcher.someCardPlayed((playedCardEntry) =>
-            playedCardEntry.playedBy === card.controller &&
-            !EnumHelpers.isUnit(playedCardEntry.playedAsType) &&
-            playedCardEntry.card !== card
-        );
     }
 }

@@ -21,6 +21,7 @@ export default class BarrelRoll extends EventCard {
             // TODO: Use after instead of then when it's implemented
             then: (thenContext) => ({
                 title: 'Exhaust a space unit',
+                optional: true,
                 thenCondition: () => thenContext.events.length > 0,
                 targetResolver: {
                     cardTypeFilter: WildcardCardType.Unit,

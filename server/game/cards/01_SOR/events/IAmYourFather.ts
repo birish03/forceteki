@@ -22,7 +22,7 @@ export default class IAmYourFather extends EventCard {
                 opponentsChoice: {
                     mode: TargetMode.SelectUnless,
                     dependsOn: 'targetUnit',
-                    choosingPlayer: RelativePlayer.Opponent,
+                    choosingPlayer: (context) => context.targets.targetUnit.controller,
                     activePromptTitle: (context) => `${context.targets.targetUnit.title} takes 7 [Damage] or opponent [Draws] 3 cards`,
                     unlessEffect: {
                         effect: AbilityHelper.immediateEffects.draw({ amount: 3 }),

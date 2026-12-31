@@ -17,7 +17,7 @@ export default class FrozenInCarbonite extends UpgradeCard {
         registrar.addWhenPlayedAbility({
             title: 'Exhaust attached unit',
             immediateEffect: AbilityHelper.immediateEffects.exhaust((context) => ({
-                target: context.source.parentCard
+                target: context.source.attachedUnit
             }))
         });
 

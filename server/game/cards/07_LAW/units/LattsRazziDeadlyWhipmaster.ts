@@ -34,8 +34,9 @@ export default class LattsRazziDeadlyWhipmaster extends NonLeaderUnitCard {
                 if (thenContext.source.isInPlay()) {
                     sourcePower = thenContext.source.getPower();
                 } else {
-                    const mostRecentCopy = this.cardsLeftPlayThisPhase.getCurrentValue().find((x) => x.card === thenContext.source && x.inPlayId === thenContext.source.mostRecentInPlayId);
-                    sourcePower = mostRecentCopy.lastKnownInformation.power;
+                    // the last time she left play, wherever she is now (a card in a hand or deck doesn't tell which copy it was)
+                    const timesLeftPlay = this.cardsLeftPlayThisPhase.getCurrentValue().filter((entry) => entry.card === thenContext.source);
+                    sourcePower = timesLeftPlay[timesLeftPlay.length - 1].lastKnownInformation.power;
                 }
 
                 return {

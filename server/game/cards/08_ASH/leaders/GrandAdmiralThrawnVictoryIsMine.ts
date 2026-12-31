@@ -21,7 +21,7 @@ export default class GrandAdmiralThrawnVictoryIsMine extends LeaderUnitCard {
             cost: AbilityHelper.costs.exhaustSelf(),
             initiateAttack: {
                 attackerLastingEffects: {
-                    condition: (attack, context) => context.player.getArenaUnits().length === attack.getDefendingPlayer().getArenaUnits().length,
+                    condition: (attack, context) => attack.getDefendingPlayers().some((player) => context.player.getArenaUnits().length === player.getArenaUnits().length),
                     effect: AbilityHelper.ongoingEffects.gainKeyword({
                         keyword: KeywordName.Restore,
                         amount: 2
@@ -39,9 +39,9 @@ export default class GrandAdmiralThrawnVictoryIsMine extends LeaderUnitCard {
             targetResolver: {
                 cardTypeFilter: WildcardCardType.NonLeaderUnit,
                 controller: RelativePlayer.Opponent,
-                cardCondition: (card, context) => card.controller === context.event.attack.getDefendingPlayer(),
+                cardCondition: (card, context) => context.event.attack.getDefendingPlayers().includes(card.controller),
                 immediateEffect: AbilityHelper.immediateEffects.conditional({
-                    condition: (context) => context.player.getArenaUnits().length > context.event.attack.getDefendingPlayer().getArenaUnits().length,
+                    condition: (context) => context.player.getArenaUnits().length > context.target.controller.getArenaUnits().length,
                     onTrue: AbilityHelper.immediateEffects.defeat()
                 })
             }

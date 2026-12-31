@@ -275,5 +275,34 @@ describe('Kelnacca, Solitary Master', function () {
             expect(context.player1.exhaustedResourceCount).toBe(7);
             expect(context.player2).toBeActivePlayer();
         });
+
+        it('should deal damage equal to the power the unit last had when it is the copy defeated for uniqueness', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    leader: 'the-armorer#steel-shapes-us',
+                    hand: ['kelnacca#solitary-master'],
+                    groundArena: [{ card: 'kelnacca#solitary-master', upgrades: ['academy-training'] }],
+                    resources: 8
+                },
+                player2: {
+                    groundArena: ['atst', 'battlefield-marine']
+                }
+            });
+
+            const { context } = contextRef;
+            const newCopy = context.player1.findCardByName('kelnacca#solitary-master', 'hand');
+
+            context.player1.clickCard(newCopy);
+            context.player1.clickCard(newCopy);
+            expect(newCopy).toBeInZone('discard', context.player1);
+            context.player1.chooseListOption('3');
+
+            expect(context.player1).toHavePrompt('Deal 4 damage to an enemy unit (1/1)');
+            context.player1.clickCard(context.atst);
+
+            expect(context.atst.damage).toBe(4);
+            expect(context.player2).toBeActivePlayer();
+        });
     });
 });

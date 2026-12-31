@@ -38,7 +38,8 @@ export default class SingleReactorIgnition extends EventCard {
     /** How many of `opponent`'s units this ability defeated */
     private getOpponentBaseDamage(context: AbilityContext, opponent: Player): number {
         return context.events.reduce((damage, event) => {
-            if (!event.isCancelled && event.name === EventName.OnCardDefeated && event.lastKnownInformation.controller === opponent && EnumHelpers.isUnit(event.lastKnownInformation.type)) {
+            // a unit whose defeat was prevented or replaced (L3-37 attaching to a Vehicle instead) wasn't defeated
+            if (event.isResolved && event.name === EventName.OnCardDefeated && event.lastKnownInformation.controller === opponent && EnumHelpers.isUnit(event.lastKnownInformation.type)) {
                 return damage + 1;
             }
             return damage;

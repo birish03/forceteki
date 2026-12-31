@@ -206,5 +206,40 @@ describe('Heroic Sacrifice', function() {
                 expect(context.player2).toBeActivePlayer();
             });
         });
+
+        it('Heroic Sacrifice should defeat the attacker once when some or all of its combat damage is dealt to the base because of Overwhelm', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['heroic-sacrifice', 'heroic-sacrifice'],
+                    groundArena: ['wampa', 'atst']
+                },
+                player2: {
+                    // Returns to hand when attacked
+                    groundArena: ['general-grievous#scuttling-to-safety', 'battlefield-marine']
+                }
+            });
+
+            const { context } = contextRef;
+            const [firstEvent, secondEvent] = context.player1.findCardsByName('heroic-sacrifice');
+
+            // the defender leaves play, so all of the damage is excess damage
+            context.player1.clickCard(firstEvent);
+            context.player1.clickCard(context.wampa);
+            context.player1.clickCard(context.generalGrievous);
+            expect(context.generalGrievous).toBeInZone('hand');
+            expect(context.p2Base.damage).toBe(6);
+            expect(context.wampa).toBeInZone('discard');
+
+            // some of the damage is dealt to the defender
+            context.player2.passAction();
+            context.player1.clickCard(secondEvent);
+            context.player1.clickCard(context.atst);
+            context.player1.clickCard(context.battlefieldMarine);
+            expect(context.battlefieldMarine).toBeInZone('discard');
+            expect(context.p2Base.damage).toBe(11);
+            expect(context.atst).toBeInZone('discard');
+            expect(context.player2).toBeActivePlayer();
+        });
     });
 });

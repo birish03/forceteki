@@ -349,12 +349,33 @@ describe('U-Wing Reinforcement', function() {
         // Ruling 2025-01-20 (CR 8.26.8): a card chosen to be played by U-Wing Reinforcements that
         // becomes no longer valid to play before it is played (e.g. an intervening Regional Governor
         // names it) is handled by 8.26.8 — it does not get played and is dealt with per that rule.
-        xit('does not play a chosen card that becomes invalid mid-resolution (Regional Governor names it)', function () {
-            pending('Not yet implemented');
-            // Play U-Wing Reinforcements choosing two Fleet Lieutenants. Playing the first triggers a
-            // chain (e.g. Ezra attacks, plays A New Adventure, opponent re-plays Regional Governor and
-            // names Fleet Lieutenant). The second Fleet Lieutenant is now invalid to play, so it is not
-            // played and is handled per CR 8.26.8.
+        it('does not play a chosen card that becomes invalid mid-resolution (Regional Governor names it)', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['uwing-reinforcement'],
+                    deck: ['rio-durant#becketts-right-hands', 'battlefield-marine', 'wampa', 'pyke-sentinel']
+                },
+                player2: {
+                    groundArena: ['regional-governor']
+                }
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.uwingReinforcement);
+            context.player1.clickCardInDisplayCardPrompt(context.rioDurant);
+            context.player1.clickCardInDisplayCardPrompt(context.battlefieldMarine);
+            context.player1.clickPrompt('Play cards in selection order');
+
+            // Rio Durant returns Regional Governor to its owner's hand, who plays it and names the card to be played next
+            context.player1.clickCard(context.regionalGovernor);
+            context.player2.clickPrompt('Trigger');
+            context.player2.clickPrompt('Name a card');
+            context.player2.chooseListOption('Battlefield Marine');
+
+            expect(context.battlefieldMarine).toBeInBottomOfDeck(context.player1, 1);
+            expect(context.player2).toBeActivePlayer();
         });
     });
 });

@@ -1,5 +1,32 @@
 describe('Prisoner of War', function() {
     integration(function(contextRef) {
+        it('Prisoner of War should compare the cost a captured Clone had in play', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['prisoner-of-war'],
+                    groundArena: ['wampa', 'battlefield-marine'],
+                },
+                player2: {
+                    hand: ['clone'],
+                    hasInitiative: true,
+                }
+            });
+            const { context } = contextRef;
+
+            // the Clone costs 2 while it is a Battlefield Marine
+            context.player2.clickCard(context.clone);
+            context.player2.clickCard(context.battlefieldMarine);
+
+            context.player1.clickCard(context.prisonerOfWar);
+            context.player1.clickCard(context.wampa);
+            context.player1.clickCard(context.clone);
+
+            expect(context.clone).toBeCapturedBy(context.wampa);
+            expect(context.player1.findCardsByName('battle-droid').length).toBe(2);
+            expect(context.player2).toBeActivePlayer();
+        });
+
         describe('Prisoner of War\'s event ability', function() {
             beforeEach(async function() {
                 await contextRef.setupTestAsync({

@@ -3,6 +3,7 @@ import type { AbilityContext } from '../../../core/ability/AbilityContext';
 import type { ILeaderUnitAbilityRegistrar, ILeaderUnitLeaderSideAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { LeaderUnitCard } from '../../../core/card/LeaderUnitCard';
 import { Aspect, EventName, TargetMode } from '../../../core/Constants';
+import { choicesForEachPlayer, DeckChoiceLabels, defeatFriendlyCreditTokens } from '../../../core/utils/PlayerChoices';
 import { TextHelper } from '../../../core/utils/TextHelper';
 
 export default class LandoCalrissianFullSabacc extends LeaderUnitCard {
@@ -35,10 +36,14 @@ export default class LandoCalrissianFullSabacc extends LeaderUnitCard {
                 },
                 deck: {
                     activePromptTitle: 'Choose a deck to discard from',
-                    mode: TargetMode.Player,
-                    immediateEffect: AbilityHelper.immediateEffects.discardFromDeck({
-                        amount: 1
-                    })
+                    mode: TargetMode.Select,
+                    // every deck is offered, even an empty one
+                    showUnresolvable: true,
+                    showCancel: true,
+                    choices: (context) => choicesForEachPlayer(context, DeckChoiceLabels, (player) => AbilityHelper.immediateEffects.discardFromDeck({
+                        amount: 1,
+                        target: player
+                    }))
                 }
             },
             then: (thenContext) => ({
@@ -56,12 +61,7 @@ export default class LandoCalrissianFullSabacc extends LeaderUnitCard {
             when: {
                 onLeaderDeployed: (event, context) => event.card === context.source
             },
-            immediateEffect: AbilityHelper.immediateEffects.conditional((context) => ({
-                condition: context.player.creditTokenCount > 0,
-                onTrue: AbilityHelper.immediateEffects.defeat({
-                    target: context.player.baseZone.credits[0]
-                })
-            })),
+            immediateEffect: defeatFriendlyCreditTokens(AbilityHelper, 1),
             ifYouDo: {
                 title: 'Create 3 Credit tokens',
                 immediateEffect: AbilityHelper.immediateEffects.createCreditToken({

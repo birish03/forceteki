@@ -21,6 +21,7 @@ export default class MidRimSharpshooter extends NonLeaderUnitCard {
             })),
             ifYouDo: {
                 title: 'Your opponent discards a card from their hand',
+                chooseOpponent: true,
                 immediateEffect: AbilityHelper.immediateEffects.discardCardsFromOpponentsHand({ amount: 1 })
             }
         });

@@ -1,10 +1,11 @@
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
-import { DamageModificationType, RelativePlayer, Trait, WildcardCardType, WildcardZoneName } from '../../../core/Constants';
+import { CardType, DamageModificationType, RelativePlayer, Trait, WildcardCardType, WildcardZoneName } from '../../../core/Constants';
 import type { StateWatcherRegistrar } from '../../../core/stateWatcher/StateWatcherRegistrar';
 import type { CardsPlayedThisPhaseWatcher } from '../../../stateWatchers/CardsPlayedThisPhaseWatcher';
 import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { Card } from '../../../core/card/Card';
+import type { Player } from '../../../core/Player';
 import { TextHelper } from '../../../core/utils/TextHelper';
 
 export default class MalakiliLovingRancorKeeper extends NonLeaderUnitCard {
@@ -29,9 +30,8 @@ export default class MalakiliLovingRancorKeeper extends NonLeaderUnitCard {
             targetZoneFilter: WildcardZoneName.AnyArena,
             ongoingEffect: AbilityHelper.ongoingEffects.decreaseCost({
                 cardTypeFilter: WildcardCardType.NonLeaderUnit,
-                match: (card) => this.isFirstCreaturePlayedByControllerThisPhase(card),
-                amount: 1,
-                limit: AbilityHelper.limit.perRound(1)
+                match: (card, adjusterSource) => this.isFirstCreatureUnitPlayedThisPhase(card, adjusterSource.controller),
+                amount: 1
             }),
         });
 
@@ -59,12 +59,11 @@ export default class MalakiliLovingRancorKeeper extends NonLeaderUnitCard {
         return true;
     }
 
-    private isFirstCreaturePlayedByControllerThisPhase(card: Card) {
+    private isFirstCreatureUnitPlayedThisPhase(card: Card, player: Player) {
         return card.hasSomeTrait(Trait.Creature) &&
-          !this.cardsPlayedThisPhaseWatcher.someCardPlayed((playedCardEntry) =>
-              playedCardEntry.playedBy === card.controller &&
-              playedCardEntry.card.hasSomeTrait(Trait.Creature) &&
-              playedCardEntry.card !== card
+          this.cardsPlayedThisPhaseWatcher.hasYetToPlay(player, (playedCardEntry) =>
+              playedCardEntry.playedAsType === CardType.BasicUnit &&
+              playedCardEntry.traits.has(Trait.Creature)
           );
     }
 }

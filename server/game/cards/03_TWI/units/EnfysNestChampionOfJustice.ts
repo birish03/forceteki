@@ -21,7 +21,8 @@ export default class EnfysNestChampionOfJustice extends NonLeaderUnitCard {
             optional: true,
             targetResolver: {
                 controller: RelativePlayer.Opponent,
-                cardCondition: (card, context) => card.isNonLeaderUnit() && card.getPower() < context.source.getPower(),
+                // last known: a second copy may be defeated for uniqueness before its When Played ability resolves
+                cardCondition: (card, context) => card.isNonLeaderUnit() && card.getPower() < context.thisUnit.power,
                 immediateEffect: AbilityHelper.immediateEffects.returnToHand()
             }
         });

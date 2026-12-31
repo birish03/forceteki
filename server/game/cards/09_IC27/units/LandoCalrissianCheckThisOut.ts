@@ -16,7 +16,8 @@ export default class LandoCalrissianCheckThisOut extends NonLeaderUnitCard {
             title: 'Return 3 friendly resources to their owner\'s hands. Then, you may resource up to 3 cards from your hand',
             targetResolver: {
                 mode: TargetMode.ExactlyVariable,
-                numCardsFunc: (context) => Math.min(3, context.player.resources.length),
+                // friendly resources: in 2v2 the teammate's too
+                numCardsFunc: (context) => Math.min(3, context.player.team.flatMap((player) => player.resources).length),
                 zoneFilter: ZoneName.Resource,
                 controller: RelativePlayer.Self,
                 immediateEffect: abilityHelper.immediateEffects.returnToHand()

@@ -15,6 +15,8 @@ export default class PauCity extends BaseCard {
         registrar.addConstantAbility({
             title: 'Each leader unit you control gets +0/+1',
             targetController: RelativePlayer.Self,
+            // "you control": not a teammate's leader, though it is friendly
+            matchTarget: (card, context) => card.controller === context.player,
             targetCardTypeFilter: WildcardCardType.LeaderUnit,
             ongoingEffect: AbilityHelper.ongoingEffects.modifyStats({ power: 0, hp: 1 })
         });

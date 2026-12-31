@@ -18,7 +18,7 @@ export default class VillainousAmbition extends UpgradeCard {
             targetResolver: {
                 cardTypeFilter: WildcardCardType.Unit,
                 immediateEffect: AbilityHelper.immediateEffects.conditional({
-                    condition: (context) => context.source.parentUnit?.hasSomeAspect(Aspect.Villainy),
+                    condition: (context) => context.source.attachedUnit?.hasSomeAspect(Aspect.Villainy),
                     onTrue: AbilityHelper.immediateEffects.damage({ amount: 2 })
                 })
             }

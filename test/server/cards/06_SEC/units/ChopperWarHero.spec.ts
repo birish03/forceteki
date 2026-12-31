@@ -43,11 +43,27 @@ describe('Chopper, War Hero', function() {
         // NOTE: this may require an engine change — the current implementation prompts the players
         // sequentially (starting with the active player), which could leak information. Documents the
         // intended simultaneous-choice behavior.
-        xit('has both players choose their discard simultaneously (no information leak between players)', function () {
-            pending('Not yet implemented');
-            // Chopper deals combat damage to a base, making each player discard a card. Each player
-            // selects their discard without seeing the other player's choice first, and both cards are
-            // discarded simultaneously.
+        it('has both players choose their discard simultaneously (no information leak between players)', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { groundArena: ['chopper#war-hero'], hand: ['wampa', 'atst'] },
+                player2: { hand: ['battlefield-marine', 'pyke-sentinel'] },
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.chopper);
+            context.player1.clickCard(context.p2Base);
+
+            context.player1.clickCard(context.wampa);
+            // nothing is discarded until the other player has chosen too
+            expect(context.wampa).toBeInZone('hand', context.player1);
+            expect(context.player2).toBeAbleToSelectExactly([context.battlefieldMarine, context.pykeSentinel]);
+            context.player2.clickCard(context.battlefieldMarine);
+
+            expect(context.wampa).toBeInZone('discard', context.player1);
+            expect(context.battlefieldMarine).toBeInZone('discard', context.player2);
+            expect(context.player2).toBeActivePlayer();
         });
     });
 });

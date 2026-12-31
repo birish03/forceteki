@@ -1,7 +1,7 @@
 import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
-import { KeywordName, Trait } from '../../../core/Constants';
+import { EventName, KeywordName, Trait } from '../../../core/Constants';
 import { TextHelper } from '../../../core/utils/TextHelper';
 
 export default class ChopperMetalMenace extends NonLeaderUnitCard {
@@ -18,12 +18,13 @@ export default class ChopperMetalMenace extends NonLeaderUnitCard {
             immediateEffect: AbilityHelper.immediateEffects.sequential([
                 AbilityHelper.immediateEffects.discardFromDeck((context) => ({
                     amount: 1,
-                    target: context.source.activeAttack.getDefendingPlayer(),
+                    target: context.event.attack.getDefendingPlayers(),
                 })),
-                AbilityHelper.immediateEffects.conditional((context) => ({
-                    // There will be one event for the discard system overall plus one per card, so we need to ensure at least two exist
-                    condition: context.events.length < 2 ? false : context.events[0].card.isEvent(),
-                    onTrue: AbilityHelper.immediateEffects.exhaustResources({ amount: 1, target: context.source.activeAttack.getDefendingPlayer() }),
+                AbilityHelper.immediateEffects.exhaustResources((context) => ({
+                    amount: 1,
+                    target: context.events
+                        .filter((event) => event.name === EventName.OnCardDiscarded && event.card.isEvent())
+                        .map((event) => event.card.owner)
                 }))
             ])
         });

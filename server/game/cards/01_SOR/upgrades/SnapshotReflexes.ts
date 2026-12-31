@@ -15,7 +15,7 @@ export default class SnapshotReflexes extends UpgradeCard {
             title: 'Attack with attached unit',
             optional: true,
             immediateEffect: AbilityHelper.immediateEffects.attack((context) => ({
-                target: context.source.parentCard
+                target: context.source.attachedUnit
             }))
         });
     }

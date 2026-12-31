@@ -33,8 +33,8 @@ export default class BosskHuntByInstinct extends NonLeaderUnitCard {
         return AbilityHelper.immediateEffects.conditional({
             condition: (context) => context.event.attack.targetIsUnit(),
             onTrue: AbilityHelper.immediateEffects.simultaneous([
-                AbilityHelper.immediateEffects.exhaust((context) => ({ target: context.event.attack.getSingleTarget() })),
-                AbilityHelper.immediateEffects.damage((context) => ({ amount: 1, target: context.event.attack.getSingleTarget() }))
+                AbilityHelper.immediateEffects.exhaust((context) => ({ target: context.event.attack.getAllTargets() })),
+                AbilityHelper.immediateEffects.damage((context) => ({ amount: 1, target: context.event.attack.getAllTargets() }))
             ]),
         });
     }

@@ -51,6 +51,36 @@ describe('Wartime Profiteering', function () {
                 context.player1.clickPrompt('Play anyway');
                 expect(context.player2).toBeActivePlayer();
             });
+
+            it('should not count upgrades that were defeated this phase', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        hand: ['wartime-profiteering', 'confiscate'],
+                        groundArena: ['wampa'],
+                        deck: ['atst', 'yoda#old-master', 'bendu#the-one-in-the-middle']
+                    },
+                    player2: {
+                        groundArena: [{ card: 'battlefield-marine', upgrades: ['academy-training', 'shield'] }, 'specforce-soldier'],
+                    }
+                });
+
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.confiscate);
+                context.player1.clickCard(context.academyTraining);
+                context.player2.passAction();
+
+                context.player1.clickCard(context.wampa);
+                context.player1.clickCard(context.specforceSoldier);
+                context.player2.passAction();
+
+                // one unit and one upgrade were defeated
+                context.player1.clickCard(context.wartimeProfiteering);
+                expect(context.player1).toHaveExactSelectableDisplayPromptCards([context.atst]);
+                context.player1.clickCardInDisplayCardPrompt(context.atst);
+                expect(context.atst).toBeInZone('hand', context.player1);
+            });
         });
     });
 });

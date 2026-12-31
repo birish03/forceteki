@@ -28,8 +28,15 @@ export class SupportAbility extends TriggeredAbilityBase {
                     // Snapshot keywords at the time of attack so dynamically gained keywords don't continue to update
                     // after the attack is initiated.
                     const keywords = context.source.keywords.filter((instance) => instance.name !== KeywordName.Support);
+                    const attackerCondition = (card: Card) => card !== context.source;
+
+                    // a leader unit that has already left play is back on its leader side, with no unit abilities to give
+                    if (!context.source.isUnit()) {
+                        return { attackerCondition };
+                    }
+
                     return {
-                        attackerCondition: (card) => card !== context.source,
+                        attackerCondition,
                         attackerLastingEffects: {
                             effect: [
                                 context.game.abilityHelper.ongoingEffects

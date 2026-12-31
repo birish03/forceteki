@@ -166,12 +166,29 @@ describe('Overwhelm keyword', function() {
             // condition stops being true before combat damage resolution, the unit no longer has
             // Overwhelm at that point, so excess damage is NOT dealt to the base.
             // NOTE: needs a concrete conditional-Overwhelm source that can be turned off mid-attack.
-            xit('does not deal excess damage to the base if the attacker loses conditional Overwhelm before damage resolution', function () {
-                pending('Not yet implemented');
-                // An attacker has Overwhelm granted by a conditional effect (e.g. "while <condition>,
-                // this unit has Overwhelm") and attacks a defender it will over-kill. The condition
-                // becomes false before the combat damage step resolves, so the attacker no longer has
-                // Overwhelm and the excess damage does not carry over to the defending base.
+            it('does not deal excess damage to the base if the attacker loses conditional Overwhelm before damage resolution', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        // Overwhelm while another Mandalorian is in play
+                        groundArena: ['bokatan-kryze#death-watch-lieutenant', { card: 'covert-veteran', damage: 2 }]
+                    },
+                    player2: {
+                        groundArena: [{ card: 'battlefield-marine', damage: 2, upgrades: ['ddc-defender'] }]
+                    }
+                });
+
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.bokatanKryze);
+                context.player1.clickCard(context.battlefieldMarine);
+
+                // DDC Defender deals 1 damage to a unit in the same arena before Bo-Katan's Saboteur
+                context.player1.clickPrompt('Opponent');
+                context.player2.clickCard(context.covertVeteran);
+                expect(context.covertVeteran).toBeInZone('discard');
+                expect(context.battlefieldMarine).toBeInZone('discard');
+                expect(context.p2Base.damage).toBe(0);
             });
         });
 
@@ -183,15 +200,35 @@ describe('Overwhelm keyword', function() {
             // defeated defender is defeated and dealt the attacker's full damage simultaneously — so the
             // excess (attacker power minus that defender's HP) carries to the base via Overwhelm, and the
             // attacker takes combat damage from BOTH defenders.
-            xit('applies excess to the base and full return damage when Amidala defeats the other defender to prevent her own damage', function () {
-                pending('Not yet implemented');
-                // Player A: Darth Maul (Revenge At Last) with Darth Maul's Lightsaber (gains Overwhelm,
-                // attacks 2 units, power 9). Player B: Queen Amidala (Championing Her People, 5/3) and a
-                // trait-sharing Furtive Handmaiden (2/2). Maul attacks both Amidala and the Handmaiden.
-                // Player B uses Amidala's replacement to defeat the Handmaiden and prevent Amidala's
-                // damage. The Handmaiden is defeated and dealt 9 simultaneously, so 7 excess is dealt to
-                // Player B's base via Overwhelm, and Darth Maul takes 7 (2 from the Handmaiden + 5 from
-                // Amidala).
+            it('applies excess to the base and full return damage when Amidala defeats the other defender to prevent her own damage', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        hand: ['darth-mauls-lightsaber'],
+                        groundArena: ['darth-maul#revenge-at-last']
+                    },
+                    player2: {
+                        groundArena: ['queen-amidala#championing-her-people', 'furtive-handmaiden']
+                    }
+                });
+
+                const { context } = contextRef;
+
+                // 9 power, Overwhelm
+                context.player1.clickCard(context.darthMaulsLightsaber);
+                context.player1.clickCard(context.darthMaul);
+                context.player1.clickPrompt('Trigger');
+                context.player1.clickCard(context.queenAmidala);
+                context.player1.clickCard(context.furtiveHandmaiden);
+                context.player1.clickDone();
+
+                context.player2.clickPrompt('Trigger');
+                context.player2.clickCard(context.furtiveHandmaiden);
+                expect(context.furtiveHandmaiden).toBeInZone('discard');
+                expect(context.queenAmidala).toBeInZone('groundArena');
+                expect(context.queenAmidala.damage).toBe(0);
+                expect(context.p2Base.damage).toBe(7);
+                expect(context.darthMaul.damage).toBe(7);
             });
         });
     });

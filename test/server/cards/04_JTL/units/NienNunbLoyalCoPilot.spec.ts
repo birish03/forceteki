@@ -91,5 +91,20 @@ describe('Nien Nunb Loyal Co-Pilot', function () {
                 expect(context.greenSquadronAwing.getHp()).toBe(5);
             });
         });
+
+        it('a Clone of Nien Nunb should count other friendly Pilots, not itself', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['clone'] },
+                player2: { groundArena: ['nien-nunb#loyal-copilot'] }
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.clone);
+            context.player1.clickCard(context.nienNunb);
+            expect(context.clone).toBeCloneOf(context.nienNunb);
+            expect(context.clone.getPower()).toBe(1);
+            expect(context.nienNunb.getPower()).toBe(1);
+        });
     });
 });

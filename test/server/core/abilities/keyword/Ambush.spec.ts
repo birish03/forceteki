@@ -166,14 +166,98 @@ describe('Ambush keyword', function() {
             // a defender's When Defeated, entering with Ambush) is nested and resolves within that
             // attack. Because the attack is still ongoing, all "while attacking" abilities — including
             // Raid — remain active on the attacker during the nested ambush.
-            xit('resolves the nested ambush within the attack, with the attacker\'s "while attacking" abilities (Raid) still active', function () {
-                pending('Not yet implemented');
-                // Player A controls a stolen Wedge Antilles (friendly Vehicles get +1/+1 and Ambush) and
-                // Chimaera (When Defeated: create 2 TIE Fighter tokens) at near-lethal HP. Player B
-                // attacks with a Jedi Starfighter (Clone Cohort attached, Raid 2) into Chimaera and uses
-                // its On Attack to defeat Chimaera. Player A's 2 TIE tokens enter with Ambush (nested) and
-                // ambush into the attacking Jedi Starfighter, which still has its Raid bonus because
-                // Player B's attack is still ongoing.
+            it('resolves the nested ambush within the attack, with the attacker\'s "while attacking" abilities (Raid) still active', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        // Raid 2
+                        spaceArena: [{ card: 'jedi-starfighter', upgrades: ['clone-cohort'] }]
+                    },
+                    player2: {
+                        // Vehicles get +1/+1 and Ambush
+                        groundArena: ['wedge-antilles#star-of-the-rebellion'],
+                        spaceArena: [{ card: 'chimaera#reinforcing-the-center', damage: 6 }]
+                    }
+                });
+
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.jediStarfighter);
+                context.player1.clickCard(context.chimaera);
+                context.player1.clickCard(context.chimaera);
+                expect(context.chimaera).toBeInZone('discard');
+                context.player2.clickPrompt('Resolve next');
+                context.player2.clickPrompt('Trigger');
+                context.player2.clickCard(context.jediStarfighter);
+
+                // the first TIE Fighter (2/2 with Wedge) is dealt 3 damage: Raid 2 is still active
+                expect(context.jediStarfighter.damage).toBe(2);
+                expect(context.jediStarfighter.getPower()).toBe(3);
+                expect(context.player2.findCardsByName('tie-fighter', 'spaceArena').length).toBe(1);
+
+                context.player2.clickPrompt('Trigger');
+                context.player2.clickCard(context.jediStarfighter);
+                expect(context.jediStarfighter).toBeInZone('discard');
+            });
+
+            it('and a defender attacked by the nested ambush is still defending in the attack it is nested in', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        groundArena: ['wedge-antilles#star-of-the-rebellion'],
+                        spaceArena: ['quasar-tie-carrier']
+                    },
+                    player2: {
+                        // +2/+0 while defending
+                        spaceArena: ['concord-dawn-interceptors']
+                    }
+                });
+
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.quasarTieCarrier);
+                context.player1.clickCard(context.concordDawnInterceptors);
+
+                // the TIE Fighter (2/2 with Wedge) that the On Attack ability created uses Ambush
+                context.player1.clickPrompt('Trigger');
+                context.player1.clickCard(context.concordDawnInterceptors);
+                expect(context.player1.findCardsByName('tie-fighter', 'spaceArena').length).toBe(0);
+
+                expect(context.concordDawnInterceptors).toBeInZone('discard');
+                expect(context.quasarTieCarrier.damage).toBe(3);
+                expect(context.player2).toBeActivePlayer();
+            });
+
+            it('and the effects "for this attack" of the attack it is nested in are still active afterwards', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        hand: ['flash-the-vents'],
+                        spaceArena: ['jedi-starfighter']
+                    },
+                    player2: {
+                        groundArena: ['wedge-antilles#star-of-the-rebellion'],
+                        spaceArena: [{ card: 'chimaera#reinforcing-the-center', damage: 6 }]
+                    }
+                });
+
+                const { context } = contextRef;
+
+                // +2/+0 and Overwhelm for this attack
+                context.player1.clickCard(context.flashTheVents);
+                context.player1.clickCard(context.jediStarfighter);
+                context.player1.clickCard(context.chimaera);
+                context.player1.clickCard(context.chimaera);
+
+                context.player2.clickPrompt('Resolve next');
+                context.player2.clickPrompt('Trigger');
+                context.player2.clickCard(context.jediStarfighter);
+                context.player2.clickPrompt('Pass');
+
+                // the defender is gone, so all of the damage is dealt to the base, and then Flash the Vents defeats the unit
+                expect(context.p2Base.damage).toBe(3);
+                expect(context.jediStarfighter).toBeInZone('discard');
+                expect(context.player2).toBeActivePlayer();
             });
         });
     });

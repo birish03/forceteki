@@ -19,7 +19,6 @@ describe('The Ghost, Whale Watching', function () {
                 expect(context.battlefieldMarine).toBeInZone('groundArena');
                 context.player1.clickCard(context.battlefieldMarine);
                 context.player1.clickCard(context.p2Base);
-                context.player1.clickPrompt('Trigger');
 
                 // Player 1 should draw a card since he has fewer than 7 cards in hand
                 expect(context.player1.hand.length).toBe(startingHandSize + 1);
@@ -48,7 +47,6 @@ describe('The Ghost, Whale Watching', function () {
                 expect(context.outerRimGarrison).toBeInZone('groundArena');
                 context.player1.clickCard(context.outerRimGarrison);
                 context.player1.clickCard(context.bithBrute);
-                context.player1.clickPrompt('Trigger');
 
                 // Player 1 should draw a card since he has fewer than 7 cards in hand
                 expect(context.player1.hand.length).toBe(startingHandSize + 1);
@@ -78,7 +76,6 @@ describe('The Ghost, Whale Watching', function () {
                 expect(context.player1).toHavePrompt('Deal 1 damage to a base');
                 expect(context.player1).toBeAbleToSelectExactly([context.p1Base, context.p2Base]);
                 context.player1.clickCard(context.p2Base);
-                context.player1.clickPrompt('Trigger');
 
                 // Player 1 should draw a card since he has fewer than 7 cards in hand
                 expect(context.player1.hand.length).toBe(startingHandSize); // because we play and draw a card

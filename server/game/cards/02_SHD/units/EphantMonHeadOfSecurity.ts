@@ -26,7 +26,10 @@ export default class EphantMonHeadOfSecurity extends NonLeaderUnitCard {
                 enemyUnit: {
                     controller: RelativePlayer.Opponent,
                     cardTypeFilter: WildcardCardType.NonLeaderUnit,
-                    cardCondition: (card, context) => context.player.opponents.some((opponent) => this.attacksThisPhaseWatcher.someUnitAttackedControlledByPlayer({ controller: opponent, filter: (entry) => entry.attacker === card && entry.targets.includes(context.player.base) })),
+                    cardCondition: (card, context) =>
+                        this.attacksThisPhaseWatcher
+                            .getAttackersInPlay((entry) => entry.targets.includes(context.player.base))
+                            .includes(card),
                 },
                 friendlyUnit: {
                     dependsOn: 'enemyUnit',

@@ -161,7 +161,8 @@ describe('Dengar, Take Your Shot', function () {
                 expect(context.player1.credits).toBe(2);
             });
 
-            it('can be used by each player in the same round', async function () {
+            // ruling: the limit belongs to the copy of the card, not to its controller
+            it('cannot be used again in the same round by an opponent who takes control of him', async function () {
                 await contextRef.setupTestAsync({
                     phase: 'action',
                     player1: {
@@ -194,9 +195,9 @@ describe('Dengar, Take Your Shot', function () {
                 context.player2.clickCard(context.dengar);
                 context.player2.clickCard(context.deathStarStormtrooper);
 
-                // Dengar should get a Credit token since Death Star Stormtrooper was the highest cost enemy unit
+                // Death Star Stormtrooper was the highest cost enemy unit, but Dengar was already used this round
                 expect(context.deathStarStormtrooper).toBeInZone('discard');
-                expect(context.player2.credits).toBe(1);
+                expect(context.player2.credits).toBe(0);
             });
 
             it('still triggers if Dengar was defeated simultaneously with the enemy units', async function () {
@@ -425,6 +426,34 @@ describe('Dengar, Take Your Shot', function () {
                 expect(context.devastatorInescapable).toBeInZone('discard', context.player2);
                 expect(context.armyOfTheDead.damage).toBe(5);
                 expect(context.player1.credits).toBe(0);
+            });
+
+            it('compares the cost a Clone had while it was in play', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        hand: ['rivals-fall'],
+                        groundArena: ['dengar#take-your-shot']
+                    },
+                    player2: {
+                        hasInitiative: true,
+                        hand: ['clone'],
+                        groundArena: ['porg', 'wampa']
+                    }
+                });
+
+                const { context } = contextRef;
+
+                context.player2.clickCard(context.clone);
+                context.player2.clickCard(context.porg);
+                expect(context.clone).toBeCloneOf(context.porg);
+
+                // Clone costs 7 in the discard pile, but it was a 0-cost unit while Wampa (4) is in play
+                context.player1.clickCard(context.rivalsFall);
+                context.player1.clickCard(context.clone);
+                expect(context.clone).toBeInZone('discard');
+                expect(context.player1.credits).toBe(0);
+                expect(context.player2).toBeActivePlayer();
             });
         });
     });

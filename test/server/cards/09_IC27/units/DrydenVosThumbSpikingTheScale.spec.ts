@@ -47,6 +47,24 @@ describe('Dryden Vos, Thumb-Spiking the Scale', function() {
             expect(context.player2).toBeActivePlayer();
         });
 
+        it('Dryden Vos\' On Attack ability should give the Experience token to a unit whose Shield prevented the damage', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    groundArena: ['dryden-vos#thumbspiking-the-scale', { card: 'wampa', upgrades: ['shield'] }],
+                }
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.drydenVos);
+            context.player1.clickCard(context.p2Base);
+
+            context.player1.clickCard(context.wampa);
+            expect(context.wampa.damage).toBe(0);
+            expect(context.wampa).toHaveExactUpgradeNames(['experience']);
+            expect(context.player2).toBeActivePlayer();
+        });
+
         it('Dryden Vos\' On Attack ability should not give an Experience token if the unit does not survive', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',

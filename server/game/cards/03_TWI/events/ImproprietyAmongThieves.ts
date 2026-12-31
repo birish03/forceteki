@@ -1,7 +1,7 @@
 import { EventCard } from '../../../core/card/EventCard';
 import type { IEventAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import type { IAbilityHelper } from '../../../AbilityHelper';
-import { PhaseName, RelativePlayer, TargetMode, WildcardCardType, WildcardZoneName } from '../../../core/Constants';
+import { PhaseName, TargetMode, WildcardCardType, WildcardRelativePlayer, WildcardZoneName } from '../../../core/Constants';
 import type { AbilityContext } from '../../../core/ability/AbilityContext';
 import type { Card } from '../../../core/card/Card';
 import type { GameSystem } from '../../../core/gameSystem/GameSystem';
@@ -20,31 +20,36 @@ export default class ImproprietyAmongThieves extends EventCard {
         registrar.setEventAbility({
             title: 'Choose a ready non-leader unit controlled by each player.',
             targetResolvers: {
-                friendlyUnit: {
+                ownUnit: {
                     activePromptTitle: 'Choose a friendly ready non-leader unit',
-                    controller: RelativePlayer.Self,
+                    controller: (context) => context.player,
                     cardTypeFilter: WildcardCardType.NonLeaderUnit,
                     zoneFilter: WildcardZoneName.AnyArena,
                     cardCondition: (card) => this.isReadyNonLeaderUnit(card)
                 },
-                // one ready non-leader unit of each opponent (one unit in a 1v1 game), only if every opponent has one
-                enemyUnits: {
-                    dependsOn: 'friendlyUnit',
+                // one ready non-leader unit of each other player (one unit in a 1v1 game), only if every one of them has one
+                otherUnits: {
+                    dependsOn: 'ownUnit',
                     mode: TargetMode.ExactlyVariable,
-                    numCardsFunc: (context) => context.player.opponents.length,
-                    activePromptTitle: (context) => (context.player.opponents.length > 1
-                        ? 'Choose an enemy ready non-leader unit controlled by each opponent'
+                    numCardsFunc: (context) => this.otherPlayers(context).length,
+                    activePromptTitle: (context) => (this.otherPlayers(context).length > 1
+                        ? 'Choose a ready non-leader unit controlled by each other player'
                         : 'Choose an enemy ready non-leader unit'),
-                    controller: RelativePlayer.Opponent,
+                    controller: WildcardRelativePlayer.Any,
                     cardTypeFilter: WildcardCardType.NonLeaderUnit,
                     zoneFilter: WildcardZoneName.AnyArena,
-                    cardCondition: (card, context) => this.isReadyNonLeaderUnit(card) &&
-                      context.player.opponents.every((opponent) => opponent.getArenaUnits().some((unit) => this.isReadyNonLeaderUnit(unit))),
+                    cardCondition: (card, context) => card.controller !== context.player && this.isReadyNonLeaderUnit(card) &&
+                      this.otherPlayers(context).every((player) => player.getArenaUnits().some((unit) => this.isReadyNonLeaderUnit(unit))),
                     multiSelectCardCondition: (card, selectedCards) => !selectedCards.some((selected) => selected.controller === card.controller),
                     immediateEffect: AbilityHelper.immediateEffects.simultaneous((context) => this.rotateChosenUnits(context, AbilityHelper)),
                 }
             },
         });
+    }
+
+    /** Every player still in the game but the one playing this, a teammate too */
+    private otherPlayers(context: AbilityContext): Player[] {
+        return context.player.playersInTurnOrder.slice(1);
     }
 
     private isReadyNonLeaderUnit(card: Card): boolean {
@@ -57,8 +62,8 @@ export default class ImproprietyAmongThieves extends EventCard {
      * the regroup phase each owner takes back each of their chosen units.
      */
     private rotateChosenUnits(context: AbilityContext, AbilityHelper: IAbilityHelper): GameSystem[] {
-        const players = [context.player, ...context.player.opponents];
-        const chosenUnits = [context.targets.friendlyUnit, ...Helpers.asArray(context.targets.enemyUnits)];
+        const players = context.player.playersInTurnOrder;
+        const chosenUnits = [context.targets.ownUnit, ...Helpers.asArray(context.targets.otherUnits)];
         const unitOf = (player: Player) => chosenUnits.find((unit) => unit.controller === player);
 
         const takeControl = players.map((player, index) => AbilityHelper.immediateEffects.takeControlOfUnit({
@@ -71,10 +76,7 @@ export default class ImproprietyAmongThieves extends EventCard {
             when: {
                 onPhaseStarted: (context) => context.phase === PhaseName.Regroup
             },
-            immediateEffect: AbilityHelper.immediateEffects.takeControlOfUnit({
-                newController: unit.owner,
-                excludeLeaderUnit: false
-            })
+            immediateEffect: AbilityHelper.immediateEffects.ownerTakesControl()
         }));
 
         return [...takeControl, ...returnToOwners];

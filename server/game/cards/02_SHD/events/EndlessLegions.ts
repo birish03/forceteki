@@ -22,7 +22,7 @@ export default class EndlessLegions extends EventCard {
                 mode: TargetMode.Unlimited,
                 canChooseNoCards: true,
                 zoneFilter: ZoneName.Resource,
-                controller: RelativePlayer.Self,
+                controller: (context) => context.player,
                 immediateEffect: AbilityHelper.immediateEffects.reveal({
                     useDisplayPrompt: true,
                     promptedPlayer: RelativePlayer.Opponent
@@ -38,7 +38,7 @@ export default class EndlessLegions extends EventCard {
             targetResolver: {
                 activePromptTitle: 'Choose a unit to play for free',
                 zoneFilter: ZoneName.Resource,
-                controller: RelativePlayer.Self,
+                controller: (context) => context.player,
                 mustChangeGameState: GameStateChangeRequired.MustFullyResolve,
                 cardCondition: (card: Card) => revealedCardsContext.target?.includes(card) && !playedCards.includes(card),
                 immediateEffect: AbilityHelper.immediateEffects.playCardFromOutOfPlay({

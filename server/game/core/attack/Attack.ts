@@ -26,9 +26,12 @@ export class Attack {
     private attackerCombatDamageOverride?: (attack: Attack, context: AbilityContext) => number;
     private unitControllersChanged = new Set<IAttackableCard>();
     private targets: IAttackableCard[];
-    private defendingPlayer: Player;
 
-    public previousAttack: Attack;
+    /** The defending player for each target: its controller when the attack was declared, or a later one (CR 11.4.5) */
+    private readonly targetControllers: Map<IAttackableCard, Player>;
+
+    /** The attack this one is nested in, if any (e.g. a unit with Ambush that enters play during an attack) */
+    public previousAttack: Attack | null = null;
 
     public constructor(
         game: Game,
@@ -48,7 +51,7 @@ export class Attack {
         this._attacker = attacker;
         this.attackingPlayer = attacker.controller;
         this.targets = targets;
-        this.defendingPlayer = targets[0].controller;
+        this.targetControllers = new Map(targets.map((target) => [target, target.controller]));
         this.targetInPlayMap = new Map(targets.filter((target) => target.isUnit()).map((target) => [target, target.inPlayId]));
         this.attackerCombatDamageOverride = attackerCombatDamageOverride;
 
@@ -71,19 +74,21 @@ export class Attack {
      * Makes `newAttacker` the attacker for the rest of this attack. The previous attacker stops being part of
      * the attack; if it is still in play it stays where it is. Anything tied to the previous attacker's
      * declaration (such as a combat damage override from the ability that initiated the attack) is dropped.
+     * The attacking player stays the one who initiated the attack (CR 6.3.1.a), so in 2v2 the new attacker may be the
+     * teammate's.
      */
     public replaceAttacker(newAttacker: IUnitCard): void {
         Contract.assertTrue(newAttacker.isInPlay(), `Attempting to replace the attacker with ${newAttacker.internalName} but it is not in play`);
         Contract.assertFalse(newAttacker === this._attacker, `${newAttacker.internalName} is already the attacker`);
         Contract.assertFalse(this.targets.includes(newAttacker), `Attempting to replace the attacker with ${newAttacker.internalName} but it is a target of the attack`);
         Contract.assertTrue(
-            newAttacker.controller === this.attackingPlayer,
-            `Attempting to replace the attacker with ${newAttacker.internalName} but it is not controlled by the attacking player`
+            this.attackingPlayer.isFriendlyTo(newAttacker.controller),
+            `Attempting to replace the attacker with ${newAttacker.internalName} but it is not friendly to the attacking player`
         );
 
         const previousAttacker = this._attacker;
-        if (previousAttacker.isInPlay() && previousAttacker.activeAttack === this) {
-            previousAttacker.unsetActiveAttack();
+        if (previousAttacker.isInPlay()) {
+            previousAttacker.unsetActiveAttack(this);
         }
         this.unitControllersChanged.delete(previousAttacker);
 
@@ -108,48 +113,53 @@ export class Attack {
         return attackDamage;
     }
 
+    /**
+     * A unit whose control changes is no longer part of the attack (CR 8.27.3), except for a defender that goes to another
+     * enemy of the attacking player: the attack continues, with that player as the defending player (CR 11.4.5).
+     */
     public unitChangedController(unit: IAttackableCard): void {
         Contract.assertTrue(
             unit === this.attacker || this.targets.includes(unit),
             `Attempting to register attack controller change for unit ${unit.internalName} that is not part of the attack`
         );
-        this.unitControllersChanged.add(unit);
+
+        if (unit !== this.attacker && !this.unitControllersChanged.has(unit) && unit.controller.isOpponentOf(this.attackingPlayer)) {
+            this.targetControllers.set(unit, unit.controller);
+        } else {
+            this.unitControllersChanged.add(unit);
+        }
     }
 
+    /**
+     * The defending player of an attack on one unit or base. An attack on two units can have a second one, so an ability on
+     * "the defending player" that can apply to such an attack uses {@link getDefendingPlayers}.
+     */
     public getDefendingPlayer(): Player {
-        return this.defendingPlayer;
+        return this.getDefendingPlayers()[0];
     }
 
-    public getSingleTarget(): IAttackableCard {
-        Contract.assertTrue(this.targets.length === 1, `Expected one target but there are multiple (${this.targets.length})`);
-        return this.targets[0];
+    /**
+     * Every defending player: the controller of each unit or base attacked (CR 6.3.1.a). An effect on "the defending player"
+     * applies to each of them (Darth Maul, Revenge At Last, attacking units of different opponents; ruling R60).
+     */
+    public getDefendingPlayers(): Player[] {
+        return [...new Set(this.targetControllers.values())];
+    }
+
+    /** The defending player for `target`: its controller, or the last one it had in this attack if it has left play since */
+    public getDefendingPlayerOf(target: IAttackableCard): Player {
+        Contract.assertTrue(this.targetControllers.has(target), `${target.internalName} is not a target of this attack`);
+        return this.targetControllers.get(target);
     }
 
     public getAllTargets(): IAttackableCard[] {
         return this.targets;
     }
 
-    public targetIsUnit(condition: (card: IUnitCard) => boolean = () => true, allowMultipleMatches: boolean = false): boolean {
-        const matchingUnits = [];
-
-        for (const target of this.targets) {
-            if (!target.isUnit()) {
-                continue;
-            }
-            if (!target.isInPlay()) {
-                continue;
-            }
-            if (condition(target)) {
-                matchingUnits.push(target);
-            }
-        }
-
-        if (!allowMultipleMatches) {
-            Contract.assertFalse(this.targets.length > 1, 'Expected at most one target');
-        }
-        return matchingUnits.length > 0;
+    /** Whether a defending unit, or one of two (Darth Maul, Revenge At Last), is still in play and meets the condition */
+    public targetIsUnit(condition: (card: IUnitCard) => boolean = () => true): boolean {
+        return this.targets.some((target) => target.isUnit() && target.isInPlay() && condition(target));
     }
-
 
     /**
      * Get the total combat damage dealt to the attacker by the given targets (all targets by default).
@@ -229,10 +239,19 @@ export class Attack {
         );
     }
 
+    public isTarget(card: Card): boolean {
+        return this.targets.some((target) => target === card && this.isTargetStillInPlay(target));
+    }
+
+    /** Whether the card is the attacker or a target of this attack, and hasn't left play since */
     public isInvolved(card: Card): boolean {
-        return (
-            ([this.attacker as Card, this.targets as Card[]].includes(card))
-        );
+        return this.isTarget(card) ||
+          (card === this.attacker && this.attacker.isInPlay() && this.attacker.inPlayId === this.attackerInPlayId);
+    }
+
+    /** 1 for an attack that isn't nested in another one, 2 for an attack nested in that one, and so on */
+    public get nestingDepth(): number {
+        return (this.previousAttack?.nestingDepth ?? 0) + 1;
     }
 
     private getUnitPower(involvedUnit: IUnitCard): number {

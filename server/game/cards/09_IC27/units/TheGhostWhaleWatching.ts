@@ -14,7 +14,6 @@ export default class TheGhostWhaleWatching extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addTriggeredAbility({
             title: 'If you have 7 or fewer cards in your hand, draw a card',
-            optional: true,
             when: {
                 onDamageDealt: (event, context) => this.isEnemyBaseDamagedByFriendlyUnit(event, context)
             },

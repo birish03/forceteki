@@ -1,4 +1,5 @@
 import type { IAbilityHelper } from '../../../AbilityHelper';
+import type { AbilityContext } from '../../../core/ability/AbilityContext';
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
 import { WildcardCardType } from '../../../core/Constants';
@@ -15,7 +16,7 @@ export default class BladeSquadronBWing extends NonLeaderUnitCard {
         registrar.addWhenPlayedAbility({
             title: 'Give a Shield token to a unit',
             immediateEffect: AbilityHelper.immediateEffects.conditional({
-                condition: (context) => this.opponentHasAtLeastThreeExhausted(context),
+                condition: (context) => this.anotherPlayerHasAtLeastThreeExhausted(context),
                 onTrue: AbilityHelper.immediateEffects.selectCard({
                     cardTypeFilter: WildcardCardType.Unit,
                     immediateEffect: AbilityHelper.immediateEffects.giveShield()
@@ -24,10 +25,10 @@ export default class BladeSquadronBWing extends NonLeaderUnitCard {
         });
     }
 
-    private opponentHasAtLeastThreeExhausted(context) {
-        // any one other player, not summed across players
-        return context.player.opponents.some((opponent) =>
-            opponent.getArenaUnits().filter((card) => card.isUnit() && card.exhausted === true).length >= 3
+    private anotherPlayerHasAtLeastThreeExhausted(context: AbilityContext) {
+        // any one other player (in 2v2 the teammate counts too), not summed across players
+        return context.player.playersInTurnOrder.some((player) =>
+            player !== context.player && player.getArenaUnits().filter((card) => card.isUnit() && card.exhausted).length >= 3
         );
     }
 }

@@ -23,7 +23,7 @@ export default class CanyonFrontrunner extends NonLeaderUnitCard {
         registrar.addOnAttackAbility({
             title: 'Give a unit –2/–0 for this phase',
             immediateEffect: abilityHelper.immediateEffects.conditional({
-                condition: () => this.attacksThisPhaseWatcher.getCurrentValue().length === 1,
+                condition: (context) => this.attacksThisPhaseWatcher.noOtherUnitAttacked(context.event.attack),
                 onTrue: abilityHelper.immediateEffects.selectCard({
                     cardTypeFilter: WildcardCardType.Unit,
                     optional: true,

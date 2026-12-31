@@ -1,7 +1,8 @@
 import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
-import { RelativePlayer, WildcardCardType, WildcardZoneName } from '../../../core/Constants';
+import { WildcardCardType } from '../../../core/Constants';
+import { eachPlayerSelectsAUnit } from '../../../core/utils/PlayerChoices';
 
 export default class GovernorsShuttle extends NonLeaderUnitCard {
     protected override getImplementationId() {
@@ -14,22 +15,13 @@ export default class GovernorsShuttle extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, abilityHelper: IAbilityHelper) {
         registrar.addWhenPlayedAbility({
             title: 'Each player chooses a unit they control. Defeat those units.',
-            targetResolvers: {
-                opponentChoice: {
-                    choosingPlayer: RelativePlayer.Opponent,
-                    cardTypeFilter: WildcardCardType.Unit,
-                    zoneFilter: WildcardZoneName.AnyArena,
-                    controller: RelativePlayer.Opponent,
-                    immediateEffect: abilityHelper.immediateEffects.defeat()
-                },
-                selfChoice: {
-                    choosingPlayer: RelativePlayer.Self,
-                    cardTypeFilter: WildcardCardType.Unit,
-                    zoneFilter: WildcardZoneName.AnyArena,
-                    controller: RelativePlayer.Self,
-                    immediateEffect: abilityHelper.immediateEffects.defeat()
-                }
-            }
+            immediateEffect: abilityHelper.immediateEffects.simultaneous((context) => eachPlayerSelectsAUnit(context, {
+                AbilityHelper: abilityHelper,
+                activePromptTitle: 'Choose a unit you control to defeat',
+                cardTypeFilter: WildcardCardType.Unit,
+                abilityPlayerChooses: 'last',
+                effect: () => abilityHelper.immediateEffects.defeat()
+            }))
         });
     }
 }

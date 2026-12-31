@@ -22,7 +22,7 @@ export default class IG88RuthlessBountyHunter extends LeaderUnitCard {
                 immediateEffect: AbilityHelper.immediateEffects.attack({
                     attackerLastingEffects: {
                         // compared with the defending player only
-                        condition: (attack, context) => context.player.getArenaUnits().length > attack.getDefendingPlayer().getArenaUnits().length,
+                        condition: (attack, context) => attack.getDefendingPlayers().some((player) => context.player.getArenaUnits().length > player.getArenaUnits().length),
                         effect: AbilityHelper.ongoingEffects.modifyStats({ power: 1, hp: 0 })
                     }
                 })

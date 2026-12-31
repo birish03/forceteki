@@ -166,7 +166,8 @@ describe('Umbaran Mobile Cannon', function () {
             context.player2.clickCard(context.umbaranMobileCannon);
 
             expect(context.player1).toBeActivePlayer();
-            expect(context.umbaranMobileCannon.damage).toBe(0);
+            // the Shield prevented the first damage, so this is the second time
+            expect(context.umbaranMobileCannon.damage).toBe(2);
             expect(context.umbaranMobileCannon).toHaveExactUpgradeNames(['entrenched']);
 
             context.moveToNextActionPhase();
@@ -175,7 +176,7 @@ describe('Umbaran Mobile Cannon', function () {
             context.player1.clickCard(context.wampa);
 
             expect(context.player2).toBeActivePlayer();
-            expect(context.umbaranMobileCannon.damage).toBe(0);
+            expect(context.umbaranMobileCannon.damage).toBe(2);
             expect(context.umbaranMobileCannon).toHaveExactUpgradeNames(['entrenched']);
         });
 
@@ -183,18 +184,27 @@ describe('Umbaran Mobile Cannon', function () {
         // is the "first" or "next" time the Cannon would take damage. If the Cannon's first damage this
         // phase is prevented by a different effect (Vigil), the Cannon's own "first time would take damage"
         // is still considered to have occurred — so a later hit this phase is the "second time" and is NOT
-        // prevented by the Cannon's ability. (The ruling only answers the Vigil case; the Shield case in
-        // the NOTE below is by analogy.)
-        // NOTE: possible engine/ruling mismatch — the existing "(choose shield instead of prevent
-        // ability)" test above prevents the first damage with a Shield and then shows a second hit still
-        // leaving the Cannon at 0 damage, which suggests the Cannon's "first time" is NOT being consumed
-        // by the other effect. This documents the intended behavior.
-        xit('has its "first time would take damage" consumed even when another effect (Vigil) prevents that first damage', function () {
-            pending('Not yet implemented');
-            // Umbaran Mobile Cannon and Vigil (Securing The Future) are in play; Vigil reduces all damage
-            // dealt to friendly non-Vigil units by 1. The Cannon takes its first damage this phase — it
-            // must be exactly 1, so Vigil fully reduces it to 0. The Cannon's own "first time would take
-            // damage" is still consumed, so a later hit this phase is the second time and is dealt to the Cannon.
+        // prevented by the Cannon's ability. (The ruling only answers the Vigil case; the test with a
+        // Shield above is by analogy.)
+        it('has its "first time would take damage" consumed even when another effect (Vigil) prevents that first damage', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { groundArena: ['umbaran-mobile-cannon'], spaceArena: ['vigil#securing-the-future'] },
+                player2: { groundArena: ['nala-se#silent-survivor', 'battlefield-marine'], hasInitiative: true },
+            });
+
+            const { context } = contextRef;
+
+            context.player2.clickCard(context.nalaSe);
+            context.player2.clickCard(context.umbaranMobileCannon);
+            context.player1.clickPrompt('Reduce all damage dealt to friendly non-Vigil units by 1');
+            expect(context.umbaranMobileCannon.damage).toBe(0);
+
+            context.player1.passAction();
+            context.player2.clickCard(context.battlefieldMarine);
+            context.player2.clickCard(context.umbaranMobileCannon);
+            expect(context.umbaranMobileCannon.damage).toBe(2);
+            expect(context.player1).toBeActivePlayer();
         });
     });
 });

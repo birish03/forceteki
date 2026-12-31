@@ -13,12 +13,12 @@ export default class AurraSingCrackshotSniper extends NonLeaderUnitCard {
 
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addTriggeredAbility({
-            title: 'Ready when an enemy ground unit attack base',
+            title: 'Ready this unit',
             when: {
                 onAttackDeclared: (event, context) =>
                     context.player.isOpponentOf(event.attack.attacker.controller) &&
                     event.attack.attacker.zoneName === ZoneName.GroundArena &&
-                    event.attack.getAllTargets().some((target) => target.isBase()),
+                    event.attack.getAllTargets().includes(context.player.base),
             },
             immediateEffect: AbilityHelper.immediateEffects.ready(),
         });

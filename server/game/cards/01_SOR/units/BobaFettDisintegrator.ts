@@ -24,10 +24,9 @@ export default class BobaFettDisintegrator extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addOnAttackAbility({
             title: 'If this unit is attacking an exhausted unit that didn\'t enter play this round, deal 3 damage to the defender.',
-            immediateEffect: AbilityHelper.immediateEffects.conditional((attackContext) => ({
-                // check if target card was played this turn and if it is a unit and exhausted
-                condition: () => this.checkBobaCondition(attackContext.source.activeAttack?.getSingleTarget()),
-                onTrue: AbilityHelper.immediateEffects.damage({ target: attackContext.source.activeAttack?.getSingleTarget(), amount: 3 }),
+            immediateEffect: AbilityHelper.immediateEffects.damage((context) => ({
+                target: context.event.attack.getAllTargets().filter((defender) => this.checkBobaCondition(defender)),
+                amount: 3
             })),
         });
     }
@@ -39,8 +38,8 @@ export default class BobaFettDisintegrator extends NonLeaderUnitCard {
         if (!defender.exhausted) {
             return false;
         }
-        if (this.cardsEnteredPlayThisPhaseWatcher.getCardsEnteredPlay((playedCardEntry) =>
-            playedCardEntry.playedBy === defender.owner && defender === playedCardEntry.card).length > 0) {
+        // whoever put it into play: that needn't be its owner
+        if (this.cardsEnteredPlayThisPhaseWatcher.someCardEnteredPlay((entry) => entry.card === defender)) {
             return false;
         }
         return true;

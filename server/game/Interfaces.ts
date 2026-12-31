@@ -52,6 +52,12 @@ export type IDamageModificationAbilityProps<TSource extends Card = Card> = Omit<
     replaceWithEffect?: GameSystem<TriggeredAbilityContext>;
 
     /**
+     * For "the first time" or "the next time" damage would be dealt: that damage uses up the limit even if another effect prevents
+     * it before this one can (official ruling on Umbaran Mobile Cannon with Vigil)
+     */
+    usedUpByAnyDamage?: boolean;
+
+    /**
      * This can be used to override the default assumption that modification applies to context.source
      * @param card
      * @param context
@@ -114,12 +120,22 @@ export interface IOngoingEffectProps<TTarget> {
     delayedEffectType?: DelayedEffectType;
     isLastingEffect?: boolean;
     gainAbilitySource?: Card;
+
+    /** See {@link IConstantAbilityProps.conditionReadsStats} */
+    conditionReadsStats?: boolean;
+
+    /** See {@link IConstantAbilityProps.canBeMetByEachOther} */
+    canBeMetByEachOther?: boolean;
+
+    /** Whether an effect "for this attack" is for an attack that is still being declared, not for the one in progress (if any) */
+    forUpcomingAttack?: boolean;
 }
 
 export type IOngoingCardOrPlayerEffectProps<TTarget extends Card | Player> = TTarget extends Card ? IOngoingCardEffectProps : IOngoingPlayerEffectProps;
 
 export interface IOngoingPlayerEffectProps extends IOngoingEffectProps<Player> {
     targetController?: RelativePlayerFilter;
+    includeTeammate?: boolean;
 }
 
 export interface IOngoingCardEffectProps extends IOngoingEffectProps<Card> {
@@ -281,6 +297,25 @@ export interface IConstantAbilityProps<TSource extends Card = Card> {
     /** A handler to determine if a specific card is impacted by the ability effect */
     matchTarget?: (card: Card, context?: AbilityContext<TSource>) => boolean;
     targetController?: RelativePlayerFilter;
+
+    /**
+     * For an effect on a player (such as `unitsEnterPlayReady`) whose text says "friendly" and not "you": it reaches this
+     * card's controller's teammate as well (2v2 Twin Suns). An effect on cards does so anyway. Default false.
+     */
+    includeTeammate?: boolean;
+
+    /**
+     * Set when the condition reads a unit's power or HP and the effect can change that same value, such as "while this
+     * unit has 6 or more power, it gains Raid 1". All modifiers of a unit apply simultaneously, so the condition is only
+     * checked once every other effect is up to date: it must never see the power with some of them still missing.
+     */
+    conditionReadsStats?: boolean;
+
+    /**
+     * Set when copies of this ability on different units could meet each other's condition, such as "while another friendly
+     * unit has Sentinel, this unit gains Sentinel". If nothing else meets them, they aren't considered met (CR 7.3.3.a).
+     */
+    canBeMetByEachOther?: boolean;
     targetZoneFilter?: ZoneFilter;
     targetCardTypeFilter?: CardTypeFilter | CardTypeFilter[];
     cardName?: string;

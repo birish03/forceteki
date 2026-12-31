@@ -28,10 +28,7 @@ export default class LiberatedByDarkness extends EventCard {
                             when: {
                                 onPhaseStarted: (context) => context.phase === PhaseName.Regroup
                             },
-                            immediateEffect: AbilityHelper.immediateEffects.takeControlOfUnit({
-                                newController: context.target.owner,
-                                excludeLeaderUnit: false,
-                            })
+                            immediateEffect: AbilityHelper.immediateEffects.ownerTakesControl()
                         }))
                     ])
                 }

@@ -14,12 +14,10 @@ export default class WarJuggernaut extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addConstantAbility({
             title: 'This unit gets +1/+0 for each damaged unit.',
-            ongoingEffect: AbilityHelper.ongoingEffects.modifyStats((_target, context) => {
-                const playerDamagedUnits = context.player.getArenaUnits({ condition: (card) => card.isUnit() && card.damage > 0 }).length;
-                const opponentDamagedUnits = context.player.opponents.reduce((total, opponent) => total + opponent.getArenaUnits({ condition: (card) => card.isUnit() && card.damage > 0 }).length, 0);
-
-                return { power: playerDamagedUnits + opponentDamagedUnits, hp: 0 };
-            })
+            ongoingEffect: AbilityHelper.ongoingEffects.modifyStats((_target, context) => ({
+                power: context.game.getArenaUnits({ condition: (card) => card.isUnit() && card.damage > 0 }).length,
+                hp: 0
+            }))
         });
 
         registrar.addWhenPlayedAbility({

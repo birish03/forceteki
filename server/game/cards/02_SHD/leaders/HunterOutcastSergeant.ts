@@ -32,7 +32,7 @@ export default class HunterOutcastSergeant extends LeaderUnitCard {
     private hunterAbility(AbilityHelper: IAbilityHelper): ICardTargetResolver<TriggeredAbilityContext<this>> {
         return {
             zoneFilter: ZoneName.Resource,
-            controller: RelativePlayer.Self,
+            controller: (context) => context.player,
             immediateEffect: AbilityHelper.immediateEffects.sequential([
                 AbilityHelper.immediateEffects.reveal({
                     promptedPlayer: RelativePlayer.Opponent,

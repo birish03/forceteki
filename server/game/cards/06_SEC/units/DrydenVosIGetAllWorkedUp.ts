@@ -14,12 +14,12 @@ export default class DrydenVosIGetAllWorkedUp extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, abilityHelper: IAbilityHelper) {
         registrar.addOnAttackAbility({
             title: 'Double this unit\'s power for this attack. If you do, this unit does not ready during the next regroup phase.',
-            contextTitle: (context) => `Double this unit's power (+${context.source.getPower()}/+0) for this attack. If you do, this unit does not ready during the next regroup phase.`,
+            contextTitle: (context) => `Double this unit's power (+${context.thisUnit.power}/+0) for this attack. If you do, this unit does not ready during the next regroup phase.`,
             optional: true,
             immediateEffect: abilityHelper.immediateEffects.forThisAttackCardEffect((context) => ({
                 target: context.source,
                 effect: abilityHelper.ongoingEffects.modifyStats({
-                    power: context.source.getPower(),
+                    power: context.thisUnit.power,
                     hp: 0
                 }),
             })),

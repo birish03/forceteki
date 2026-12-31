@@ -2,8 +2,12 @@ import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
 import { ZoneName, RelativePlayer } from '../../../core/Constants';
+import type { ICardStateGetter } from '../../../core/lki/CardStateGetter';
+import { getPlayedCardCost } from '../../../core/utils/PlayedCardCost';
 
 export default class KraytDragon extends NonLeaderUnitCard {
+    public override readonly usesLkiRegistry = true;
+
     protected override getImplementationId() {
         return {
             id: '4935319539',
@@ -11,7 +15,7 @@ export default class KraytDragon extends NonLeaderUnitCard {
         };
     }
 
-    public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
+    public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper, cardStates: ICardStateGetter) {
         registrar.addTriggeredAbility({
             title: 'Deal damage equal to that card\'s cost to their base or a ground unit they control',
             when: {
@@ -24,7 +28,7 @@ export default class KraytDragon extends NonLeaderUnitCard {
                 cardCondition: (card, context) => card.controller === context.event.player,
                 zoneFilter: [ZoneName.GroundArena, ZoneName.Base],
                 immediateEffect: AbilityHelper.immediateEffects.damage((context) => ({
-                    amount: context.event.card.cost,
+                    amount: getPlayedCardCost(context.event.card, cardStates),
                 }))
             }
         });

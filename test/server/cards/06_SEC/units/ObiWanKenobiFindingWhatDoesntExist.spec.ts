@@ -426,5 +426,109 @@ describe('Obi-Wan Kenobi, Finding What Doesn\'t Exist', function() {
             expect(context.wampa.exhausted).toBeTrue();
             expect(context.player1.exhaustedResourceCount).toBe(0);
         });
+
+        it('should reduce the cost of a card for what the player playing it controls, not its owner', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    leader: 'jyn-erso#resisting-oppression',
+                    groundArena: ['obiwan-kenobi#finding-what-doesnt-exist']
+                },
+                player2: {
+                    hand: ['wampa'],
+                    groundArena: ['consular-security-force'],
+                    deck: ['force-choke']
+                }
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.obiwanKenobi);
+            context.player1.clickCard(context.p2Base);
+            context.player2.passAction();
+
+            // costs 2, and 1 less with a Force unit: Obi-Wan himself
+            context.player1.clickCard(context.forceChoke);
+            context.player1.clickCard(context.consularSecurityForce);
+            expect(context.consularSecurityForce.damage).toBe(5);
+            expect(context.player1.exhaustedResourceCount).toBe(1);
+        });
+
+        it('should not reduce the cost of a card for what its owner did', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    leader: 'jyn-erso#resisting-oppression',
+                    groundArena: ['obiwan-kenobi#finding-what-doesnt-exist', 'pyke-sentinel']
+                },
+                player2: {
+                    groundArena: ['atst'],
+                    deck: ['bravado']
+                }
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.obiwanKenobi);
+            context.player1.clickCard(context.p2Base);
+            context.player2.clickCard(context.atst);
+            context.player2.clickCard(context.pykeSentinel);
+            expect(context.pykeSentinel).toBeInZone('discard');
+
+            // player2 defeated an enemy unit this phase, player1 did not
+            context.player1.clickCard(context.bravado);
+            context.player1.clickCard(context.obiwanKenobi);
+            expect(context.obiwanKenobi.exhausted).toBeFalse();
+            expect(context.player1.exhaustedResourceCount).toBe(5);
+        });
+
+        it('should let the player who plays I Have You Now attack with a unit of their own', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    leader: 'jyn-erso#resisting-oppression',
+                    groundArena: ['obiwan-kenobi#finding-what-doesnt-exist', 'atst']
+                },
+                player2: {
+                    hand: ['wampa'],
+                    groundArena: ['consular-security-force'],
+                    deck: ['i-have-you-now']
+                }
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.obiwanKenobi);
+            context.player1.clickCard(context.p2Base);
+            context.player2.passAction();
+
+            context.player1.clickCard(context.iHaveYouNow);
+            context.player1.clickCard(context.atst);
+            context.player1.clickCard(context.consularSecurityForce);
+            expect(context.atst.damage).toBe(0);
+            expect(context.consularSecurityForce.damage).toBe(6);
+        });
+
+        it('should count the aspects among the units of the player who plays Attack From All Sides', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    leader: 'jyn-erso#resisting-oppression',
+                    groundArena: ['obiwan-kenobi#finding-what-doesnt-exist', 'wampa', 'pyke-sentinel']
+                },
+                player2: {
+                    hand: ['wampa'],
+                    groundArena: ['consular-security-force'],
+                    deck: ['attack-from-all-sides']
+                }
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.obiwanKenobi);
+            context.player1.clickCard(context.p2Base);
+            context.player2.passAction();
+
+            context.player1.clickCard(context.attackFromAllSides);
+            context.player1.clickCard(context.consularSecurityForce);
+            context.player1.clickPrompt('Deal 5 damage');
+            expect(context.consularSecurityForce.damage).toBe(5);
+        });
     });
 });

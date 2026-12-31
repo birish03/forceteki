@@ -340,7 +340,7 @@ export abstract class CardTargetSystem<TContext extends AbilityContext = Ability
      */
     protected leavesResourceZoneEventHandler(card: IPlayableOrDeployableCard, context: TContext): void {
         Contract.assertTrue(card.zoneName === ZoneName.Resource);
-        if (card.controller !== context.player) {
+        if (!context.player.isFriendlyTo(card.controller)) {
             return;
         }
 

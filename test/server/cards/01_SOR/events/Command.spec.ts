@@ -1,5 +1,34 @@
 describe('Command', function() {
     integration(function(contextRef) {
+        it('Command\'s damage should count as dealt by the friendly unit', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    leader: 'jango-fett#concealing-the-conspiracy',
+                    hand: ['command'],
+                    groundArena: ['battlefield-marine']
+                },
+                player2: {
+                    groundArena: ['wampa']
+                }
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.command);
+            context.player1.clickPrompt('A friendly unit deals damage equal to its power to a non-unique enemy unit.');
+            context.player1.clickCard(context.battlefieldMarine);
+            context.player1.clickCard(context.wampa);
+            context.player1.clickPrompt('Put this event into play as a resource.');
+            expect(context.wampa.damage).toBe(3);
+
+            // Jango Fett: "When a friendly unit deals damage to an enemy unit"
+            expect(context.player1).toHavePassAbilityPrompt('Exhaust leader and exhaust the damaged enemy unit');
+            context.player1.clickPrompt('Trigger');
+            expect(context.jangoFett.exhausted).toBeTrue();
+            expect(context.wampa.exhausted).toBeTrue();
+            expect(context.player2).toBeActivePlayer();
+        });
+
         describe('Command\'s ability', function() {
             beforeEach(function () {
                 return contextRef.setupTestAsync({

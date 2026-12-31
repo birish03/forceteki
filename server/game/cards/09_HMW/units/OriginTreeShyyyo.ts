@@ -30,8 +30,8 @@ export default class OriginTreeShyyyo extends NonLeaderUnitCard {
             targetZoneFilter: WildcardZoneName.AnyArena,
             ongoingEffect: AbilityHelper.ongoingEffects.decreaseCost({
                 cardTypeFilter: WildcardCardType.NonLeaderUnit,
-                match: (card) => this.getUnitsPlayedThisRoundCount(card.controller) < 3,
-                amount: (card) => 1 + this.getUnitsPlayedThisRoundCount(card.controller)
+                match: (_card, adjusterSource) => this.getUnitsPlayedThisRoundCount(adjusterSource.controller) < 3,
+                amount: (_card, player) => 1 + this.getUnitsPlayedThisRoundCount(player)
             }),
         });
     }

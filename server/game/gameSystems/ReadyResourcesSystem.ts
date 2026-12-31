@@ -4,6 +4,7 @@ import type { Player } from '../core/Player.js';
 import type { IPlayerTargetSystemProperties } from '../core/gameSystem/PlayerTargetSystem.js';
 import { PlayerTargetSystem } from '../core/gameSystem/PlayerTargetSystem.js';
 import { ChatHelpers } from '../core/chat/ChatHelpers.js';
+import { Helpers } from '../core/utils/Helpers.js';
 
 export interface IReadyResourcesSystemProperties extends IPlayerTargetSystemProperties {
     amount: number;
@@ -18,8 +19,14 @@ export class ReadyResourcesSystem<TContext extends AbilityContext = AbilityConte
     }
 
     public override getEffectMessage(context: TContext): [string, any[]] {
-        const { amount } = this.generatePropertiesFromContext(context);
-        return ['ready {0}', [ChatHelpers.pluralize(amount, 'a resource', 'resources')]];
+        const { amount, target } = this.generatePropertiesFromContext(context);
+        const targets = Helpers.asArray(target ?? []);
+
+        if (targets.every((player) => player === context.player)) {
+            return ['ready {0}', [ChatHelpers.pluralize(amount, 'a resource', 'resources')]];
+        }
+
+        return ['ready {0} of {1}\'s resources', [amount.toString(), this.getTargetMessage(targets, context)]];
     }
 
     public override canAffectInternal(player: Player, context: TContext, additionalProperties: Partial<TProperties> = {}, mustChangeGameState = GameStateChangeRequired.None): boolean {

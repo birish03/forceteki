@@ -5,8 +5,8 @@ import type { ITargetResult } from './TargetResolver';
 import { TargetResolver } from './TargetResolver';
 import * as CardSelectorFactory from '../../cardSelector/CardSelectorFactory';
 import type { Card } from '../../card/Card';
-import type { RelativePlayer, ZoneFilter, ZoneName } from '../../Constants';
-import { EffectName, GameStateChangeRequired, Stage, TargetMode } from '../../Constants';
+import type { ZoneFilter, ZoneName } from '../../Constants';
+import { EffectName, GameStateChangeRequired, RelativePlayer, Stage, TargetMode } from '../../Constants';
 import type { Player } from '../../Player';
 import { Contract } from '../../utils/Contract';
 import { Helpers } from '../../utils/Helpers.js';
@@ -66,8 +66,22 @@ export class CardTargetResolver extends TargetResolver<ICardTargetsResolver<Abil
         return CardSelectorFactory.create(Object.assign({}, properties, { cardCondition: cardCondition, targets: true }));
     }
 
+    /**
+     * "An opponent chooses a unit they control": with several opponents, only the cards of the opponent chosen to choose,
+     * not another opponent's (CR 11.4.2). Until that opponent is chosen, any opponent's card may turn out to be legal.
+     */
+    private isAnotherOpponentsCard(card: Card, context: AbilityContext, properties: ICardTargetResolver<AbilityContext>): boolean {
+        return properties.choosingPlayer === RelativePlayer.Opponent &&
+          properties.controller === RelativePlayer.Opponent &&
+          context.chosenOpponent != null &&
+          card.controller !== context.chosenOpponent;
+    }
+
     private checkCardCondition(card: Card, context: AbilityContext, properties: ICardTargetResolver<AbilityContext>) {
         try {
+            if (this.isAnotherOpponentsCard(card, context, properties)) {
+                return false;
+            }
             const contextCopy = this.getContextCopy(card, context, properties.mode);
             if (context.stage === Stage.PreTarget && this.dependentCost && !this.dependentCost.canPay(contextCopy)) {
                 return false;

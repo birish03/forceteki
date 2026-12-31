@@ -322,5 +322,32 @@ describe('Krayt Dragon', function () {
             expect(context.p2Base.damage).toBe(2);
             expect(context.player1).toBeActivePlayer();
         });
+
+        it('should use the cost of the unit that a Clone copied, also when the Clone has been defeated since', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    base: 'echo-base',
+                    hand: ['clone'],
+                    groundArena: ['battlefield-marine'],
+                },
+                player2: {
+                    base: { card: 'kestro-city', upgrades: ['trap-field'] },
+                    groundArena: ['krayt-dragon'],
+                },
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.clone);
+            context.player1.clickCard(context.battlefieldMarine);
+
+            // Trap Field defeats the Clone first
+            context.player2.clickPrompt('Defeat this upgrade to deal 3 damage to Battlefield Marine');
+            expect(context.clone).toBeInZone('discard');
+
+            context.player2.clickCard(context.p1Base);
+            expect(context.p1Base.damage).toBe(2);
+        });
     });
 });

@@ -49,7 +49,9 @@ export default class TheGreatMothersWithStrangeMagicks extends NonLeaderUnitCard
     }
 
     private getDamagedNonLeaderDefendingUnits(source: IUnitCard, context: TriggeredAbilityContext): Card[] {
-        return this.damageDealtThisPhaseWatcher.getNonLeaderUnitsDealtCombatDamageByUnitThisAttack(source, context);
+        // of two defending units (Darth Maul, Revenge At Last), the damage may have defeated one already
+        return this.damageDealtThisPhaseWatcher.getNonLeaderUnitsDealtCombatDamageByUnitThisAttack(source, context)
+            .filter((card) => card.isUnit() && card.isInPlay());
     }
 
     private formatCardTitles(cards: Card[]): string {

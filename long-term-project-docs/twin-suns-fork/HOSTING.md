@@ -347,5 +347,5 @@ run one. The model stays on the user's PC, and the droplet reaches it over Tails
   own image storage is part of Phase 7 before anything wider. A courtesy note to the Karabast maintainers would be good.
 - **Branding:** until 7a.3 lands, the site still says Karabast and links its Terms page to karabast.net. After 7a.3 only the
   "Built on Karabast (MIT)" credit remains.
-- **Undo with approval** isn't supported with several opponents yet (TSTODO). In a lobby with undo requests the request is
-  refused with a chat message.
+- **Undo** with three or four players, and in 2v2, happens at once and needs nobody's approval, whatever undo mode the lobby
+  has (`MultiplayerUndo.spec.ts`). Two-player games keep the approval.

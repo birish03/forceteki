@@ -49,5 +49,30 @@ describe('Equalize', function () {
             expect(context.lurkingTiePhantom).toBeInZone('discard');
             expect(context.player2).toBeActivePlayer();
         });
+
+        it('Equalize\'s ability should compare with the player who controlled the first unit, also if it is defeated', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['equalize'],
+                },
+                player2: {
+                    // player1 owns the unit, but player2 controls it
+                    groundArena: [{ card: 'vanguard-infantry', owner: 'player1' }, 'atst', 'wampa'],
+                }
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.equalize);
+            context.player1.clickCard(context.vanguardInfantry);
+            expect(context.vanguardInfantry).toBeInZone('discard', context.player1);
+
+            // its When Defeated ability waits until Equalize is resolved
+            expect(context.player1).toBeAbleToSelectExactly([context.atst, context.wampa]);
+            context.player1.clickCard(context.atst);
+            expect(context.atst.getPower()).toBe(4);
+            context.ignoreUnresolvedActionPhasePrompts = true;
+        });
     });
 });

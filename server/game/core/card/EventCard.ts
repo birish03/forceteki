@@ -28,7 +28,8 @@ import { registerStateBase, stateRef } from '../GameObjectUtils';
 const EventCardParent = WithCost(WithTriggeredAbilities(WithStandardAbilitySetup(PlayableOrDeployableCard)));
 
 export interface IEventCard extends IPlayableOrDeployableCard, ICardCanChangeControllers, ICardWithCostProperty, ICardWithTriggeredAbilities<EventCard> {
-    getEventAbility(): EventAbility;
+    getEventAbility(player: Player): EventAbility;
+    isBlankWhenPlayedBy(player: Player): boolean;
 }
 
 @registerStateBase()
@@ -79,9 +80,18 @@ export class EventCard extends EventCardParent implements IEventCard {
         return this.constantAbilities as ConstantAbility[];
     }
 
+    /**
+     * Whether this event has lost its abilities for `player`, who plays it. The effects that do so are about the first event a player
+     * plays each round (Relentless), and they look at the events that player controls. An event another player plays from its owner's
+     * resources (Tear This Ship Apart, an event itself) is never that player's first event.
+     */
+    public isBlankWhenPlayedBy(player: Player): boolean {
+        return this.isBlank() && player === this.controller;
+    }
+
     /** Ability of event card when played. Will be a "blank" ability with no effect if this card is disabled by an effect. */
-    public getEventAbility(): EventAbility {
-        if (this.isBlank()) {
+    public getEventAbility(player: Player): EventAbility {
+        if (this.isBlankWhenPlayedBy(player)) {
             const blankSource = this.getOngoingEffectSources(EffectName.Blank);
             return new EventAbility(this.game, this, {
                 title: 'No effect',

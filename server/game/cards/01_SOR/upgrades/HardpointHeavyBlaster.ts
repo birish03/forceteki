@@ -20,7 +20,7 @@ export default class HardpointHeavyBlaster extends UpgradeCard {
             targetResolver: {
                 controller: WildcardRelativePlayer.Any,
                 cardTypeFilter: WildcardCardType.Unit,
-                cardCondition: (card, context) => card.zoneName === context.event.attack.getSingleTarget().zoneName,
+                cardCondition: (card, context) => context.event.attack.getAllTargets().some((target) => target.zoneName === card.zoneName),
                 immediateEffect: AbilityHelper.immediateEffects.conditional({
                     condition: (context) => context.event.attack.targetIsUnit(),
                     onTrue: AbilityHelper.immediateEffects.damage({ amount: 2 }),

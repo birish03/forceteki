@@ -17,7 +17,7 @@ export default class InquisitorsLightsaber extends UpgradeCard {
 
         registrar.addGainConstantAbilityTargetingAttached({
             title: `While attacking a ${TextHelper.Trait.Force} unit, this unit gets +2/+0.`,
-            condition: (context) => context.source.isAttacking() && context.source.activeAttack?.targetIsUnit((card) => card.hasSomeTrait(Trait.Force), true),
+            condition: (context) => context.source.isAttacking() && context.source.attackAsAttacker?.targetIsUnit((card) => card.hasSomeTrait(Trait.Force)),
             ongoingEffect: AbilityHelper.ongoingEffects.modifyStats({ power: 2, hp: 0 })
         });
     }

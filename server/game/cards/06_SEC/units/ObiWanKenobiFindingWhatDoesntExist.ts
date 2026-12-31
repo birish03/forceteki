@@ -23,7 +23,7 @@ export default class ObiWanKenobiFindingWhatDoesntExist extends NonLeaderUnitCar
             },
             immediateEffect: abilityHelper.immediateEffects.discardFromDeck((context) => ({
                 amount: 1,
-                target: context.source.activeAttack.getDefendingPlayer(),
+                target: context.event.card.controller,
             })),
             ifYouDo: (ifYouDoContext) => ({
                 title: 'For this phase, you may play the discarded card, ignoring its aspect penalties',

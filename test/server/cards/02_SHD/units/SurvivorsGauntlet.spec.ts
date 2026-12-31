@@ -233,21 +233,58 @@ describe('Survivors Gauntlet', function() {
         // The core is covered above; these are the remaining scenarios from the ruling.
 
         // Scenario 2: Sidon Ithano's restriction is "enemy Vehicle unit without a Pilot on it".
-        xit('can move Sidon Ithano to another enemy Vehicle without a Pilot (eligibility per the upgrade\'s controller)', function () {
-            pending('Not yet implemented');
-            // Player A plays Sidon Ithano as an upgrade on an enemy Vehicle (Bright Hope). The opponent
-            // plays another Vehicle without a Pilot (e.g. Lurking TIE Phantom). Player A attacks with
-            // Survivors' Gauntlet and can move Sidon to that other enemy Vehicle, since "enemy" is
-            // determined by Sidon's controller (still Player A).
+        it('can move Sidon Ithano to another enemy Vehicle without a Pilot (eligibility per the upgrade\'s controller)', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['sidon-ithano#the-crimson-corsair'], spaceArena: ['survivors-gauntlet'], resources: 20 },
+                player2: { spaceArena: ['bright-hope#narrow-escape'], groundArena: ['atst', 'wampa'], hand: ['lurking-tie-phantom'] },
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.sidonIthano);
+            context.player1.clickCard(context.brightHope);
+            expect(context.brightHope).toHaveExactUpgradeNames(['sidon-ithano#the-crimson-corsair']);
+            context.player2.clickCard(context.lurkingTiePhantom);
+
+            context.player1.clickCard(context.survivorsGauntlet);
+            context.player1.clickCard(context.brightHope);
+            context.player1.clickCard(context.sidonIthano);
+            expect(context.player1).toBeAbleToSelectExactly([context.lurkingTiePhantom, context.atst]);
+            context.player1.clickCard(context.atst);
+            expect(context.atst).toHaveExactUpgradeNames(['sidon-ithano#the-crimson-corsair']);
         });
 
         // Scenarios 4/5: Iden Versio + Corvus, and then Eject.
-        xit('applies Corvus\'s "Attach to this unit" restriction to Iden, and clears it once Iden is detached via Eject', function () {
-            pending('Not yet implemented');
-            // Player A plays Iden Versio, then plays Corvus and attaches Iden to Corvus via its When
-            // Played (so Iden's attachment restriction is "Attach to Corvus"). Survivors' Gauntlet cannot
-            // move Iden off Corvus. If Iden is later detached and becomes a unit again via Eject, the
-            // previous "Attach to Corvus" restriction no longer applies to her.
+        it('applies Corvus\'s "Attach to this unit" restriction to Iden, and clears it once Iden is detached via Eject', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['corvus#inferno-squadron-raider', 'eject'],
+                    groundArena: ['iden-versio#adapt-or-die', 'atst'],
+                    spaceArena: ['survivors-gauntlet'],
+                    resources: 20
+                },
+                player2: {},
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.corvus);
+            context.player1.clickCard(context.idenVersio);
+            expect(context.corvus).toHaveExactUpgradeNames(['iden-versio#adapt-or-die', 'shield']);
+            context.player2.passAction();
+
+            // she can't be moved off Corvus, but the Shields can
+            context.player1.clickCard(context.survivorsGauntlet);
+            context.player1.clickCard(context.p2Base);
+            expect(context.player1).toBeAbleToSelectExactly(context.corvus.upgrades.filter((upgrade) => upgrade.internalName === 'shield'));
+            context.player1.clickPrompt('Pass');
+            context.player2.passAction();
+
+            context.player1.clickCard(context.eject);
+            context.player1.clickCard(context.idenVersio);
+            expect(context.idenVersio).toBeInZone('groundArena', context.player1);
         });
     });
 });

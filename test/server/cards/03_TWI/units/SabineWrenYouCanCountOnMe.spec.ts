@@ -1,6 +1,6 @@
 describe('Sabine Wren, You Can Count On Me', function () {
     integration(function (contextRef) {
-        it('Sabine Wren\'s on attack ability should discard the top card of deck to deal 2 damage to an enemy ground unit if the discarded card does not share an aspect with base and Sabine Wren should not be attacked while she\'s exhausted', async function () {
+        it('Sabine Wren\'s on attack ability should discard the top card of deck to deal 2 damage to a ground unit if the discarded card does not share an aspect with base and Sabine Wren should not be attacked while she\'s exhausted', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',
                 player1: {
@@ -23,8 +23,8 @@ describe('Sabine Wren, You Can Count On Me', function () {
             expect(context.player1).toHavePassAbilityPrompt('Discard the top card from your deck');
             context.player1.clickPrompt('Trigger');
 
-            // specforce soldier does not share an aspect with echo base, can select an enemy ground unit
-            expect(context.player1).toBeAbleToSelectExactly([context.battlefieldMarine, context.consularSecurityForce]);
+            // specforce soldier does not share an aspect with echo base, can select any ground unit
+            expect(context.player1).toBeAbleToSelectExactly([context.sabineWren, context.wampa, context.battlefieldMarine, context.consularSecurityForce]);
             context.player1.clickCard(context.battlefieldMarine);
 
             // battlefield marine should have 2 damage

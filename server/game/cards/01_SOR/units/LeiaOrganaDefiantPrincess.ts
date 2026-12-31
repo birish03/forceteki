@@ -2,6 +2,7 @@ import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
 import { TargetMode, WildcardCardType } from '../../../core/Constants';
+import { readyFriendlyResources } from '../../../core/utils/PlayerChoices';
 
 export default class LeiaOrganaDefiantPrincess extends NonLeaderUnitCard {
     protected override getImplementationId() {
@@ -14,12 +15,14 @@ export default class LeiaOrganaDefiantPrincess extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addWhenPlayedAbility({
             title: 'Ready a resource or exhaust a unit',
-            chooseOpponent: true,
             targetResolver: {
                 mode: TargetMode.Select,
                 choices: {
-                    ['Ready a friendly resource']: AbilityHelper.immediateEffects.readyResources({ amount: 1 }),
-                    ['Ready an enemy resource']: AbilityHelper.immediateEffects.readyResources((context) => ({ amount: 1, target: context.getOpponent() })),
+                    ['Ready a friendly resource']: readyFriendlyResources(AbilityHelper, 1),
+                    ['Ready an enemy resource']: AbilityHelper.immediateEffects.selectOpponent({
+                        title: 'Ready an enemy resource',
+                        immediateEffect: AbilityHelper.immediateEffects.readyResources((context) => ({ amount: 1, target: context.getOpponent() }))
+                    }),
                     ['Exhaust a unit']: AbilityHelper.immediateEffects.selectCard({
                         cardTypeFilter: WildcardCardType.Unit,
                         immediateEffect: AbilityHelper.immediateEffects.exhaust()

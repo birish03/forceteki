@@ -15,7 +15,7 @@ export default class ScionShuttleAtMorgansBidding extends NonLeaderUnitCard {
         registrar.addConstantAbility({
             title: 'While this unit is attacking, the defending unit gets -1/-1',
             targetController: RelativePlayer.Opponent,
-            matchTarget: (card, context) => card.isUnit() && card.isInPlay() && card.isDefending() && card.activeAttack.attacker === context.source,
+            matchTarget: (card, context) => card.isUnit() && card.isInPlay() && card.isDefending() && card.attackAsDefender.attacker === context.source,
             ongoingEffect: AbilityHelper.ongoingEffects.modifyStats({ power: -1, hp: -1 })
         });
     }

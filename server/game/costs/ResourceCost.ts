@@ -221,7 +221,8 @@ export abstract class ResourceCost<TCard extends Card = Card> implements ICost<A
         context: AbilityContext<TCard>,
         _costAdjustersByStage: Map<CostAdjustStage, CostAdjuster[]>
     ): ICostAdjustEvaluationIntermediateResult {
-        const costAdjusterTargets: ICostAdjusterEvaluationTarget[] = this.payingPlayer(context).getArenaUnits()
+        // each adjuster's own target filter then decides whether the teammate's units may be chosen for it
+        const costAdjusterTargets: ICostAdjusterEvaluationTarget[] = this.payingPlayer(context).getFriendlyArenaUnits()
             .map((unit) => ({ unit }));
         const costTracker = this.buildEvaluationCostTracker(context);
 

@@ -22,7 +22,7 @@ export abstract class PlayEventActionBase extends PlayCardAction {
 
         this.moveEventToDiscard(context);
 
-        const eventAbility = context.source.getEventAbility();
+        const eventAbility = context.source.getEventAbility(context.player);
         const abilityContext = this.generateEventAbilityContext(eventAbility, context.player);
         abilityContext.playType = context.playType;
         if (this.earlyTargetResults) {
@@ -67,7 +67,7 @@ export abstract class PlayEventActionBase extends PlayCardAction {
     public override promptCustomConfirmation(context: PlayCardContext, cancelHandler: () => void) {
         Contract.assertTrue(context.source.isEvent());
 
-        const eventAbility = context.source.getEventAbility();
+        const eventAbility = context.source.getEventAbility(context.player);
 
         if (eventAbility.customConfirmation) {
             const confirmationMessage = eventAbility.customConfirmation(context);
@@ -88,9 +88,10 @@ export abstract class PlayEventActionBase extends PlayCardAction {
 
     /** Override that allows doing the card selection / prompting for an event card _before_ it is moved to discard for play so we can present a cancel option */
     public override resolveEarlyTargets(context: PlayCardContext, passHandler = null, canCancel = false) {
-        Contract.assertTrue(context.source.isEvent());
+        const eventCard = context.source;
+        Contract.assertTrue(eventCard.isEvent());
 
-        const eventAbility = context.source.getEventAbility();
+        const eventAbility = eventCard.getEventAbility(context.player);
 
         // if the ability is optional, then we need to do play in the correct order (i.e. move to discard first, then select)
         if (
@@ -119,12 +120,12 @@ export abstract class PlayEventActionBase extends PlayCardAction {
             }
 
             const requirements = eventAbility.meetsRequirements(eventAbilityContext, ['player', 'zone'], true);
-            if (requirements === '' && !context.source.isBlank() && context.source.isImplemented) {
+            if (requirements === '' && !eventCard.isBlankWhenPlayedBy(context.player) && context.source.isImplemented) {
                 return;
             }
 
             let reason = '';
-            if (context.source.isBlank()) {
+            if (eventCard.isBlankWhenPlayedBy(context.player)) {
                 const blankSource = context.source.getOngoingEffectSources(EffectName.Blank);
                 reason = `due to an ongoing effect of ${blankSource[0].title}`;
             } else if (!context.source.isImplemented) {

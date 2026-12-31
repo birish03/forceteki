@@ -1,7 +1,9 @@
 import type { IEventAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { EventCard } from '../../../core/card/EventCard';
 import type { IAbilityHelper } from '../../../AbilityHelper';
-import { RelativePlayer, TargetMode, WildcardCardType } from '../../../core/Constants';
+import type { AbilityContext } from '../../../core/ability/AbilityContext';
+import { TargetMode, WildcardCardType } from '../../../core/Constants';
+import type { Player } from '../../../core/Player';
 
 export default class MysteriousDisappearance extends EventCard {
     protected override getImplementationId() {
@@ -22,14 +24,10 @@ export default class MysteriousDisappearance extends EventCard {
                     dependsOn: 'player',
                     // The chosen player picks from their own units, regardless of who played this.
                     choosingPlayer: (context) => context.targets.player,
-                    controller: (context) => (context.targets.player === context.player ? RelativePlayer.Self : RelativePlayer.Opponent),
+                    controller: (context) => context.targets.player,
                     cardTypeFilter: WildcardCardType.NonLeaderUnit,
-                    // only that player's own units (with several opponents, "an opponent's" would include them all)
-                    cardCondition: (card, context) => card.controller === context.targets.player,
-                    // Worded from the chooser's point of view, since it may be the opponent reading it.
-                    activePromptTitle: (context) => (context.targets.player === context.player
-                        ? 'Choose a non-leader unit. You may defeat it.'
-                        : 'Choose a non-leader unit. Your opponent may defeat it.'),
+                    // Worded from the chooser's point of view, since it may be another player reading it.
+                    activePromptTitle: (context) => `Choose a non-leader unit. ${this.whoMayDefeatIt(context)} may defeat it.`,
                 }
             },
             then: (thenContext) => ({
@@ -44,5 +42,14 @@ export default class MysteriousDisappearance extends EventCard {
                 }
             })
         });
+    }
+
+    /** The player of this event, as the player who chooses the unit knows them */
+    private whoMayDefeatIt(context: AbilityContext): string {
+        const chooser: Player = context.targets.player;
+        if (chooser === context.player) {
+            return 'You';
+        }
+        return chooser.isTeammateOf(context.player) ? 'Your teammate' : 'Your opponent';
     }
 }

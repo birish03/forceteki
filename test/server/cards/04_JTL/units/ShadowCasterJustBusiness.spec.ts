@@ -244,11 +244,33 @@ describe('Shadow Caster, Just Business', function() {
             // defeated unit had, and Last Known Information covers that a unit had an ability granted to
             // it (e.g. by Grim Valor). So Shadow Caster can double a "When Defeated" ability that was
             // granted to the unit by Grim Valor, not only printed ones.
-            xit('can double a "When Defeated" ability granted to the unit by Grim Valor (LKI)', function () {
-                pending('Not yet implemented');
-                // A friendly unit has Grim Valor attached (granting it a "When Defeated" ability). Shadow
-                // Caster is in play. When that unit is defeated, Shadow Caster can use the granted "When
-                // Defeated" ability again, since LKI covers that the unit had that ability.
+            it('can double a "When Defeated" ability granted to the unit by Grim Valor (LKI)', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        spaceArena: ['shadow-caster#just-business'],
+                        groundArena: [{ card: 'battlefield-marine', upgrades: ['grim-valor'] }]
+                    },
+                    player2: {
+                        hand: ['vanquish'],
+                        groundArena: ['wampa', 'atst'],
+                        hasInitiative: true
+                    }
+                });
+
+                const { context } = contextRef;
+
+                context.player2.clickCard(context.vanquish);
+                context.player2.clickCard(context.battlefieldMarine);
+
+                context.player1.clickCard(context.wampa);
+                expect(context.wampa.exhausted).toBeTrue();
+
+                expect(context.player1).toHavePassAbilityPrompt('Use Battlefield Marine\'s "When Defeated" ability again');
+                context.player1.clickPrompt('Trigger');
+                context.player1.clickCard(context.atst);
+                expect(context.atst.exhausted).toBeTrue();
+                expect(context.player1).toBeActivePlayer();
             });
         });
     });

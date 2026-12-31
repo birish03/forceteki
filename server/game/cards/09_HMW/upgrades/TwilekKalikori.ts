@@ -18,7 +18,7 @@ export default class TwilekKalikori extends UpgradeCard {
         registrar.addWhenPlayedAbility({
             title: `Search the top 8 cards of your deck for any number of ${TextHelper.Trait.Twilek} units with a combined cost 5 or less and play each of them for free`,
             immediateEffect: abilityHelper.immediateEffects.conditional({
-                condition: (context) => context.source.parentCard?.hasSomeTrait(Trait.Twilek) ?? false,
+                condition: (context) => context.source.attachedUnit?.hasSomeTrait(Trait.Twilek) ?? false,
                 onTrue: abilityHelper.immediateEffects.playMultipleCardsFromDeck({
                     activePromptTitle: `Choose any number of ${TextHelper.Trait.Twilek} units with combined cost 5 or less to play for free`,
                     searchCount: 8,

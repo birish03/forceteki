@@ -27,7 +27,7 @@ export default class SlyMooreWitnessToPower extends NonLeaderUnitCard {
                         card.isUnit() &&
                         card.isInPlay() &&
                         card.isAttacking() &&
-                        card.activeAttack?.getAllTargets().some((card) => card === matchContext.source),
+                        card.attackAsAttacker?.getAllTargets().some((card) => card === matchContext.source),
                     ongoingEffect: abilityHelper.ongoingEffects.modifyStats({ power: -2, hp: 0 })
                 })
             })),

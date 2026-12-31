@@ -76,5 +76,83 @@ describe('Twin Suns "each opponent"', function () {
                 expect(context.repair).toBeInZone('hand', context.player2);
             });
         });
+
+        describe('Ziro the Hutt ("for each opponent, you may") in a three-player game', function () {
+            const setupAsync = (player1: object) => contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hasInitiative: true, ...player1 },
+                player2: { groundArena: ['battlefield-marine'], spaceArena: ['cartel-spacer'], resources: 4 },
+                player3: { groundArena: ['wampa'], spaceArena: ['tieln-fighter'], resources: 4 },
+            });
+
+            it('exhausts a unit of each opponent when played, each one optional', async function () {
+                await setupAsync({ hand: ['ziro-the-hutt#colorful-schemer'] });
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.ziroTheHutt);
+                expect(context.player1).toHavePrompt('Exhaust a unit player2 controls');
+                expect(context.player1).toBeAbleToSelectExactly([context.battlefieldMarine, context.cartelSpacer]);
+                expect(context.player1).toHaveChooseNothingButton();
+                context.player1.clickCard(context.cartelSpacer);
+
+                expect(context.player1).toHavePrompt('Exhaust a unit player3 controls');
+                expect(context.player1).toBeAbleToSelectExactly([context.wampa, context.tielnFighter]);
+                context.player1.clickCard(context.wampa);
+
+                expect(context.cartelSpacer.exhausted).toBeTrue();
+                expect(context.wampa.exhausted).toBeTrue();
+                expect(context.battlefieldMarine.exhausted).toBeFalse();
+                expect(context.tielnFighter.exhausted).toBeFalse();
+                expect(context.player2).toBeActivePlayer();
+            });
+
+            it('can skip one opponent and still exhaust a unit of the next', async function () {
+                await setupAsync({ hand: ['ziro-the-hutt#colorful-schemer'] });
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.ziroTheHutt);
+                context.player1.clickPrompt('Choose nothing');
+                context.player1.clickCard(context.wampa);
+
+                expect(context.battlefieldMarine.exhausted).toBeFalse();
+                expect(context.wampa.exhausted).toBeTrue();
+                expect(context.player2).toBeActivePlayer();
+            });
+
+            it('exhausts a resource of each opponent on attack, each one optional', async function () {
+                await setupAsync({ groundArena: ['ziro-the-hutt#colorful-schemer'] });
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.ziroTheHutt);
+                context.player1.clickCard(context.player3.base);
+                expect(context.player1).toHavePassAbilityPrompt('Exhaust a resource player2 controls');
+                context.player1.clickPrompt('Pass');
+                expect(context.player1).toHavePassAbilityPrompt('Exhaust a resource player3 controls');
+                context.player1.clickPrompt('Trigger');
+
+                expect(context.player2.readyResourceCount).toBe(4);
+                expect(context.player3.readyResourceCount).toBe(3);
+                expect(context.player2).toBeActivePlayer();
+            });
+        });
+
+        it('Duchess\'s Investigators makes each opponent discard a random card', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['duchesss-investigators', 'waylay'], hasInitiative: true },
+                player2: { hand: ['wampa', 'repair'] },
+                player3: { hand: ['pyke-sentinel', 'vanquish'] },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.duchesssInvestigators);
+            context.player1.clickCard(context.waylay);
+            context.player2.clickDone();
+            context.player3.clickDone();
+
+            expect(context.player2.handSize).toBe(1);
+            expect(context.player3.handSize).toBe(1);
+            expect(context.player2).toBeActivePlayer();
+        });
     });
 });

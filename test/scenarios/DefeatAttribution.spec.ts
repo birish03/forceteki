@@ -549,13 +549,25 @@ describe('Defeat attribution', function () {
             // player who most recently changed the unit's remaining HP is responsible for it being
             // defeated). So defeating an upgrade that was providing HP (dropping the unit to 0 remaining
             // HP) makes the player who defeated that upgrade responsible for defeating the unit.
-            xit('the player who defeats the HP-providing upgrade is responsible for the resulting unit defeat', function () {
-                pending('Not yet implemented');
-                // A unit is only alive because of an upgrade granting it +HP (its remaining HP would be 0
-                // without the upgrade). An opponent defeats that upgrade, dropping the unit to 0 remaining
-                // HP and defeating it. That opponent is considered responsible for defeating the unit
-                // (e.g. for Bounty / "if you defeated a unit this phase" effects), because removing the
-                // upgrade counts as most recently changing the unit's remaining HP.
+            it('the player who defeats the HP-providing upgrade is responsible for the resulting unit defeat', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: { hand: ['confiscate', 'bravado'], groundArena: [{ card: 'battlefield-marine', exhausted: true }], leader: 'chewbacca#walking-carpet' },
+                    player2: { groundArena: [{ card: 'wampa', damage: 5, upgrades: ['academy-training'] }] },
+                });
+
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.confiscate);
+                context.player1.clickCard(context.academyTraining);
+                expect(context.wampa).toBeInZone('discard');
+                context.player2.passAction();
+
+                // Bravado costs 2 less if you've defeated an enemy unit this phase
+                context.player1.readyResources(20);
+                context.player1.clickCard(context.bravado);
+                context.player1.clickCard(context.battlefieldMarine);
+                expect(context.player1.exhaustedResourceCount).toBe(3);
             });
         });
 

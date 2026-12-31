@@ -1,7 +1,7 @@
 import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
-import { AbilityType, Trait, WildcardRelativePlayer } from '../../../core/Constants';
+import { AbilityType, AttachmentRestriction, Trait, WildcardRelativePlayer } from '../../../core/Constants';
 import { TextHelper } from '../../../core/utils/TextHelper';
 
 export default class PantoranStarshipThief extends NonLeaderUnitCard {
@@ -32,6 +32,7 @@ export default class PantoranStarshipThief extends NonLeaderUnitCard {
                     immediateEffect: AbilityHelper.immediateEffects.sequential([
                         AbilityHelper.immediateEffects.attachUpgrade((context) => ({
                             upgrade: context.source,
+                            attachmentRestriction: AttachmentRestriction.FighterOrTransportWithoutPilot,
                         })),
                         AbilityHelper.immediateEffects.takeControlOfUnit((context) => ({
                             newController: context.source.owner,
@@ -47,9 +48,8 @@ export default class PantoranStarshipThief extends NonLeaderUnitCard {
             when: {
                 onUpgradeUnattached: (event, context) => event.upgradeCard === context.source,
             },
-            immediateEffect: AbilityHelper.immediateEffects.takeControlOfUnit((context) => ({
-                target: context.event.parentCard,
-                newController: context.event.parentCard.owner
+            immediateEffect: AbilityHelper.immediateEffects.ownerTakesControl((context) => ({
+                target: context.event.parentCard
             }))
         });
     }

@@ -25,7 +25,7 @@ export default class BoontaEveFlagbearer extends NonLeaderUnitCard {
                 onAttackDeclared: (event, context) => context.player.isFriendlyTo(event.attack.attackingPlayer),
             },
             immediateEffect: abilityHelper.immediateEffects.conditional({
-                condition: () => this.attacksThisPhaseWatcher.getCurrentValue().length === 1,
+                condition: (context) => this.attacksThisPhaseWatcher.noOtherUnitAttacked(context.event.attack),
                 onTrue: abilityHelper.immediateEffects.heal((context) => ({ amount: 2, target: context.player.base }))
             })
         });

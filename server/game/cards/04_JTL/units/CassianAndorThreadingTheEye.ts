@@ -20,7 +20,7 @@ export default class CassianAndorThreadingTheEye extends NonLeaderUnitCard {
             },
             immediateEffect: AbilityHelper.immediateEffects.discardFromDeck((context) => ({
                 amount: 1,
-                target: context.source.activeAttack.getDefendingPlayer(),
+                target: context.event.attack.getDefendingPlayer(),
             })),
             ifYouDo: {
                 title: 'Draw a card',

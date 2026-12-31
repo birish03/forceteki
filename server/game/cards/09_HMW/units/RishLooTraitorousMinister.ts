@@ -27,10 +27,7 @@ export default class RishLooTraitorousMinister extends NonLeaderUnitCard {
                         when: {
                             onPhaseStarted: (context) => context.phase === PhaseName.Regroup
                         },
-                        immediateEffect: AbilityHelper.immediateEffects.takeControlOfUnit({
-                            newController: context.target.owner,
-                            excludeLeaderUnit: false,
-                        })
+                        immediateEffect: AbilityHelper.immediateEffects.ownerTakesControl()
                     }))
                 ])
             }

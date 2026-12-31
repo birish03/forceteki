@@ -1,17 +1,22 @@
 import type { AbilityContext } from '../core/ability/AbilityContext';
 import type { Card } from '../core/card/Card';
 import { GameEvent } from '../core/event/GameEvent.js';
-import type { CardTypeFilter } from '../core/Constants';
+import type { AttachmentRestriction, CardTypeFilter } from '../core/Constants';
 import { CardType, RelativePlayer } from '../core/Constants';
 import { AbilityRestriction, EventName, WildcardCardType } from '../core/Constants';
 import type { ICardTargetSystemProperties } from '../core/gameSystem/CardTargetSystem';
 import { CardTargetSystem } from '../core/gameSystem/CardTargetSystem';
 import { Contract } from '../core/utils/Contract';
+import { EnumHelpers } from '../core/utils/EnumHelpers';
+import type { IUnitCard } from '../core/card/propertyMixins/UnitProperties';
 import type { IInPlayCard, InPlayCard } from '../core/card/baseClasses/InPlayCard';
 
 export interface IAttachUpgradeProperties extends ICardTargetSystemProperties {
     upgrade?: IInPlayCard;
     newController?: RelativePlayer;
+
+    /** For an ability that makes a unit an upgrade: where that upgrade may be moved to later. The ability itself checks its own target. */
+    attachmentRestriction?: AttachmentRestriction;
 }
 
 export class AttachUpgradeSystem<TContext extends AbilityContext = AbilityContext> extends CardTargetSystem<TContext, IAttachUpgradeProperties> {
@@ -33,6 +38,10 @@ export class AttachUpgradeSystem<TContext extends AbilityContext = AbilityContex
 
         // attachTo manages all of the unattach and move zone logic
         upgradeCard.attachTo(parentCard, event.newController);
+
+        if (event.attachmentRestriction && EnumHelpers.isUnitUpgrade(upgradeCard.type)) {
+            (upgradeCard as Card as IUnitCard).setAttachmentRestriction(event.attachmentRestriction);
+        }
     }
 
     public override getEffectMessage(context: TContext): [string, any[]] {
@@ -64,7 +73,7 @@ export class AttachUpgradeSystem<TContext extends AbilityContext = AbilityContex
         if (card.isUnit() && !card.isInPlay()) {
             return false;
         }
-        if (!upgrade.canAttach(card, context, this.getFinalController(properties, context))) {
+        if (!properties.attachmentRestriction && !upgrade.canAttach(card, context, this.getFinalController(properties, context))) {
             return false;
         }
         if (card.hasRestriction(AbilityRestriction.EnterPlay, context)) {
@@ -90,6 +99,7 @@ export class AttachUpgradeSystem<TContext extends AbilityContext = AbilityContex
         event.parentCard = card;
         event.upgradeCard = upgrade;
         event.newController = this.getFinalController(properties, context);
+        event.attachmentRestriction = properties.attachmentRestriction;
     }
 
     protected override updateEvent(event, card: Card, context: TContext, additionalProperties: Partial<IAttachUpgradeProperties>): void {

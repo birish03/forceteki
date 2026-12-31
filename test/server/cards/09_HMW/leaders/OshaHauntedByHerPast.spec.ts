@@ -119,6 +119,33 @@ describe('Osha, Haunted By Her Past', function () {
                 expect(context.player2).toBeActivePlayer();
             });
 
+            it('is satisfied when a friendly Clone was defeated that had copied a Heroism unit', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        leader: 'osha#haunted-by-her-past',
+                        base: 'echo-base',
+                        hand: ['clone'],
+                        groundArena: ['battlefield-marine'],
+                        resources: ['first-order-stormtrooper', ...Array(14).fill('wampa')]
+                    },
+                    player2: {
+                        hand: ['vanquish']
+                    }
+                });
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.clone);
+                context.player1.clickCard(context.battlefieldMarine);
+                context.player2.clickCard(context.vanquish);
+                context.player2.clickCard(context.clone);
+
+                context.player1.clickCard(context.osha);
+                context.player1.clickPrompt('If a friendly Heroism unit was defeated this phase, play a Villainy unit from your resources, ignoring its Villainy aspect penalties');
+                context.player1.clickCard(context.firstOrderStormtrooper);
+                expect(context.firstOrderStormtrooper).toBeInZone('groundArena', context.player1);
+            });
+
             it('is not satisfied when only an enemy Heroism unit was defeated', async function () {
                 await contextRef.setupTestAsync({
                     phase: 'action',

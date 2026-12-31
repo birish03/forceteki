@@ -44,6 +44,7 @@ export default class ElzarMannHauntedByAVision extends NonLeaderUnitCard {
                     cardCondition: (card) => card.isEvent(),
                     selectedCardsImmediateEffect: AbilityHelper.immediateEffects.revealAndDraw({
                         useDisplayPrompt: true,
+                        player: ifYouDoContext.getOpponent(),
                         promptedPlayer: RelativePlayer.Opponent
                     })
                 })

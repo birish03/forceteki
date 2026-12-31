@@ -15,13 +15,10 @@ export default class ChainCodeCollector extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addOnAttackAbility({
             title: `If the defender has a ${TextHelper.Bounty}, it gets –4/–0 for this attack`,
-            immediateEffect: AbilityHelper.immediateEffects.conditional({
-                condition: (context) => context.event.attack.targetIsUnit((card) => card.hasSomeKeyword(KeywordName.Bounty)),
-                onTrue: AbilityHelper.immediateEffects.forThisAttackCardEffect((context) => ({
-                    target: context.event.attack.getSingleTarget(),
-                    effect: AbilityHelper.ongoingEffects.modifyStats({ power: -4, hp: 0 }),
-                })),
-            })
+            immediateEffect: AbilityHelper.immediateEffects.forThisAttackCardEffect((context) => ({
+                target: context.event.attack.getAllTargets().filter((target) => target.isUnit() && target.hasSomeKeyword(KeywordName.Bounty)),
+                effect: AbilityHelper.ongoingEffects.modifyStats({ power: -4, hp: 0 }),
+            }))
         });
     }
 }

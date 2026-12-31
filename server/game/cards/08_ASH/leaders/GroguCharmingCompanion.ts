@@ -56,8 +56,8 @@ export default class GroguCharmingCompanion extends LeaderUnitCard {
                 card.isUnit() &&
                 card.isInPlay() &&
                 card.isDefending() &&
-                context.player.isFriendlyCard(card.activeAttack.attacker) &&
-                card.activeAttack.attacker !== context.source,
+                context.player.isFriendlyCard(card.attackAsDefender.attacker) &&
+                card.attackAsDefender.attacker !== context.source,
             ongoingEffect: AbilityHelper.ongoingEffects.modifyStats({ power: -1, hp: 0 })
         });
     }

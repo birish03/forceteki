@@ -57,7 +57,7 @@ export default class MajorVonregRedBaron extends LeaderUnitCard {
             targetResolver: {
                 cardTypeFilter: WildcardCardType.Unit,
                 zoneFilter: WildcardZoneName.AnyArena,
-                cardCondition: (card, context) => card.zoneName === context.source.zoneName && card !== context.source,
+                cardCondition: (card, context) => card.zoneName === context.thisUnit.arena && card !== context.source,
                 immediateEffect: AbilityHelper.immediateEffects.forThisPhaseCardEffect({
                     effect: AbilityHelper.ongoingEffects.modifyStats({ power: 1, hp: 0 })
                 })

@@ -569,6 +569,34 @@ describe('Zeb Orrelios, Fists Work Every Time', function () {
                 expect(context.player1).toBeActivePlayer();
                 expect(context.p2Base.damage).toBe(1);
             });
+
+            it('should deal 1 damage to a base when an upgrade on the friendly base is defeated, not on the enemy base', async function () {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        hand: ['confiscate'],
+                        groundArena: ['zeb-orrelios#fists-work-every-time'],
+                        base: { card: 'echo-base', upgrades: ['trap-field'] }
+                    },
+                    player2: {
+                        base: { card: 'kestro-city', upgrades: ['alliance-shield-generator'] }
+                    }
+                });
+
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.confiscate);
+                context.player1.clickCard(context.allianceShieldGenerator);
+                expect(context.player2).toBeActivePlayer();
+
+                context.player2.passAction();
+                context.player1.moveCard(context.confiscate, 'hand');
+                context.player1.clickCard(context.confiscate);
+                context.player1.clickCard(context.trapField);
+                expect(context.player1).toHavePrompt('Deal 1 damage to a base');
+                context.player1.clickCard(context.p2Base);
+                expect(context.p2Base.damage).toBe(1);
+            });
         });
     });
 });

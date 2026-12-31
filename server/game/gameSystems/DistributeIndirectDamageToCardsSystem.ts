@@ -1,30 +1,27 @@
 import type { AbilityContext } from '../core/ability/AbilityContext';
 import type { Card } from '../core/card/Card';
 import type { Player } from '../core/Player';
-import { DamageType, EffectName, MetaEventName, RelativePlayer } from '../core/Constants';
+import { DamageType, EffectName, MetaEventName } from '../core/Constants';
 import type { DistributePromptType } from '../core/gameSteps/PromptInterfaces';
 import { StatefulPromptType } from '../core/gameSteps/PromptInterfaces';
 import { DamageSystem } from './DamageSystem';
 import type { IDistributeAmongTargetsSystemProperties } from './DistributeAmongTargetsSystem';
 import { DistributeAmongTargetsSystem } from './DistributeAmongTargetsSystem';
 
-interface IIndirectDamageTargetPlayerProperties {
+interface IIndirectDamageAmongTargetsProperties<TContext extends AbilityContext = AbilityContext> extends IDistributeAmongTargetsSystemProperties<TContext> {
 
-    /**
-     * The player taking the indirect damage, when it is one of several opponents (Twin Suns): it goes only on their
-     * cards, and they distribute it unless an effect lets the dealing player do so
-     */
-    targetPlayer?: Player;
+    /** The player taking the indirect damage: it goes only on their cards, and they assign it unless an effect lets the dealing player do so */
+    targetPlayer: Player;
 }
 
 export type IDistributeIndirectDamageToCardsSystemProperties<TContext extends AbilityContext = AbilityContext> =
-  Omit<IDistributeAmongTargetsSystemProperties<TContext>, 'canChooseNoTargets' | 'controller' | 'maxTargets'> & IIndirectDamageTargetPlayerProperties;
+  Omit<IIndirectDamageAmongTargetsProperties<TContext>, 'canChooseNoTargets' | 'controller' | 'player' | 'choosingPlayer' | 'maxTargets'>;
 
 /**
  * System for distributing indirect damage among target cards.
  * Will prompt the user to select where to put the damage (unless auto-selecting a single target is possible).
  */
-export class DistributeIndirectDamageToCardsSystem<TContext extends AbilityContext = AbilityContext> extends DistributeAmongTargetsSystem<TContext> {
+export class DistributeIndirectDamageToCardsSystem<TContext extends AbilityContext = AbilityContext> extends DistributeAmongTargetsSystem<TContext, IIndirectDamageAmongTargetsProperties<TContext>> {
     public override readonly eventName = MetaEventName.DistributeIndirectDamageToCards;
     public override readonly name = 'distributeIndirectDamageToCards';
 
@@ -51,30 +48,18 @@ export class DistributeIndirectDamageToCardsSystem<TContext extends AbilityConte
         return event.damageDealt;
     }
 
-    public override generatePropertiesFromContext(context: TContext, additionalProperties: Partial<IDistributeIndirectDamageToCardsSystemProperties<TContext>> = {}): IDistributeAmongTargetsSystemProperties<AbilityContext<Card>> {
-        // with several opponents, the damage goes only on the targeted player's cards (the selector is built from cardCondition)
-        const targetPlayer = (this.properties as IDistributeIndirectDamageToCardsSystemProperties<TContext>)?.targetPlayer;
-        const targetsOnePlayer = targetPlayer != null && targetPlayer !== context.player;
-        const cardCondition = additionalProperties.cardCondition ?? this.properties?.cardCondition;
+    public override generatePropertiesFromContext(context: TContext, additionalProperties: Partial<IIndirectDamageAmongTargetsProperties<TContext>> = {}) {
+        const { targetPlayer } = this.properties;
 
         const properties = super.generatePropertiesFromContext(context, {
             ...additionalProperties,
-            player: RelativePlayer.Opponent,
-            controller: this.properties.player ?? RelativePlayer.Opponent,
-            ...(targetsOnePlayer
-                ? { cardCondition: (card: Card, context: TContext) => card.controller === targetPlayer && (cardCondition?.(card, context) ?? true) }
-                : {}),
+            controller: targetPlayer,
         });
 
-        if (context.player.assignIndirectDamageDealtToOpponents()) {
-            properties.player = RelativePlayer.Self;
-        }
-        if (context.source.isUnit() && context.source.hasOngoingEffect(EffectName.AssignIndirectDamageDealtByUnit)) {
-            properties.player = RelativePlayer.Self;
-        }
-        if (targetsOnePlayer) {
-            properties.choosingPlayer = properties.player === RelativePlayer.Self ? context.player : targetPlayer;
-        }
+        // a teammate (2v2 Twin Suns) isn't an opponent, so they assign the damage dealt to them
+        const dealingPlayerAssigns = (context.player.assignIndirectDamageDealtToOpponents() && context.player.isOpponentOf(targetPlayer)) ||
+          (context.source.isUnit() && context.source.hasOngoingEffect(EffectName.AssignIndirectDamageDealtByUnit));
+        properties.choosingPlayer = dealingPlayerAssigns ? context.player : targetPlayer;
 
         return properties;
     }

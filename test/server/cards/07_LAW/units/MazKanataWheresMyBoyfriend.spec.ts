@@ -175,5 +175,29 @@ describe('Maz Kanata, Where\'s My Boyfriend', function () {
             expect(context.strafingGunship.exhausted).toBeFalse();
             expect([context.cartelSpacer, context.bountyHunterCrew, context.atst, context.maKlounkee]).toAllBeInBottomOfDeck(context.player1, 4);
         });
+
+        it('should return the unit when the regroup phase starts, so that its own ability at that moment triggers too', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    groundArena: ['maz-kanata#wheres-my-boyfriend'],
+                    deck: ['the-max-rebo-band#jatzwailers', 'wampa', 'atst', 'pyke-sentinel', 'battlefield-marine', 'yoda#old-master', 'cartel-spacer'],
+                    base: 'jabbas-palace'
+                }
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.mazKanata);
+            context.player1.clickCard(context.p2Base);
+            context.player1.clickCardInDisplayCardPrompt(context.theMaxReboBand);
+            expect(context.theMaxReboBand).toBeInZone('groundArena', context.player1);
+
+            context.player2.passAction();
+            context.player1.passAction();
+
+            expect(context.getChatLogs(2)).toContain('player1 uses The Max Rebo Band to create a Credit token');
+            expect(context.player1.credits).toBe(1);
+            expect(context.theMaxReboBand).toBeInBottomOfDeck(context.player1, 1);
+        });
     });
 });

@@ -30,7 +30,7 @@ export default class DeathStarPlans extends UpgradeCard {
                     event.attack.getAllTargets().includes(context.source.parentCard),
             },
             targetResolver: {
-                controller: RelativePlayer.Self,
+                controller: (context) => context.player,
                 cardTypeFilter: WildcardCardType.Unit,
                 immediateEffect: AbilityHelper.immediateEffects.attachUpgrade((context) => ({
                     newController: RelativePlayer.Self,
@@ -45,16 +45,9 @@ export default class DeathStarPlans extends UpgradeCard {
             ongoingEffect: AbilityHelper.ongoingEffects.decreaseCost({
                 amount: 2,
                 cardTypeFilter: WildcardCardType.NonLeaderUnit,
-                match: (card) => this.isFirstUnitPlayedThisPhase(card)
+                match: (_card, adjusterSource) =>
+                    this.cardsPlayedThisPhaseWatcher.hasYetToPlay(adjusterSource.controller, (playedCardEntry) => playedCardEntry.playedAsType === CardType.BasicUnit)
             }),
         });
-    }
-
-    private isFirstUnitPlayedThisPhase(card) {
-        return card.isUnit() &&
-          !this.cardsPlayedThisPhaseWatcher.someCardPlayed((playedCardEntry) =>
-              playedCardEntry.playedAsType === CardType.BasicUnit &&
-              playedCardEntry.playedBy === card.controller
-          );
     }
 }

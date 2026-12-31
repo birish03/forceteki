@@ -24,7 +24,7 @@ export default class ShuttleTydiriumFlyCasual extends NonLeaderUnitCard {
                 ifYouDoCondition: () => context.events[0].card?.printedCost % 2 === 1,
                 immediateEffect: AbilityHelper.immediateEffects.selectCard({
                     cardTypeFilter: WildcardCardType.Unit,
-                    cardCondition: (card) => card !== this,
+                    cardCondition: (card, selectContext) => card !== selectContext.source,
                     immediateEffect: AbilityHelper.immediateEffects.giveExperience()
                 })
             })

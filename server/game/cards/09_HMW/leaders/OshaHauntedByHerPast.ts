@@ -31,7 +31,7 @@ export default class OshaHauntedByHerPast extends LeaderUnitCard {
             cost: AbilityHelper.costs.exhaustSelf(),
             targetResolver: {
                 activePromptTitle: `Choose a ${TextHelper.Villainy} unit to play from your resources`,
-                controller: RelativePlayer.Self,
+                controller: (context) => context.player,
                 cardTypeFilter: WildcardCardType.Unit,
                 zoneFilter: ZoneName.Resource,
                 cardCondition: (card, _) => card.hasSomeAspect(Aspect.Villainy),
@@ -55,7 +55,7 @@ export default class OshaHauntedByHerPast extends LeaderUnitCard {
             title: `Play a ${TextHelper.Villainy} unit from your resources, ignoring its ${TextHelper.Villainy} aspect penalties`,
             targetResolver: {
                 activePromptTitle: `Choose a ${TextHelper.Villainy} unit to play from your resources`,
-                controller: RelativePlayer.Self,
+                controller: (context) => context.player,
                 cardTypeFilter: WildcardCardType.Unit,
                 zoneFilter: ZoneName.Resource,
                 cardCondition: (card, _) => card.hasSomeAspect(Aspect.Villainy),
@@ -74,7 +74,7 @@ export default class OshaHauntedByHerPast extends LeaderUnitCard {
     private friendlyHeroismUnitDefeatedThisPhase<TSource extends Card>(context: AbilityContext<TSource>): boolean {
         return this.cardsDefeatedThisPhaseWatcher.someUnitDefeatedThisPhase((entry) =>
             context.player.isFriendlyTo(entry.controlledBy) &&
-            entry.card.hasSomeAspect(Aspect.Heroism)
+            entry.lastKnownInformation.aspects.has(Aspect.Heroism)
         );
     }
 

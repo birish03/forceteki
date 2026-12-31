@@ -25,6 +25,7 @@ export default class RitualDragon extends NonLeaderUnitCard {
             title: `While you control a ${TextHelper.Trait.Tatooine} base, friendly units enter play ready`,
             condition: (context) => context.player.base.hasSomeTrait(Trait.Tatooine),
             targetController: RelativePlayer.Self,
+            includeTeammate: true,
             ongoingEffect: abilityHelper.ongoingEffects.unitsEnterPlayReady({
                 cardTypeFilter: WildcardCardType.Unit,
             })

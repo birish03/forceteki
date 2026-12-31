@@ -33,15 +33,16 @@ export default class RashAction extends EventCard {
                                 when: {
                                     onAttackEnd: (event, context) => event.attack.attacker === context.source
                                 },
-                                immediateEffect:
-                                    abilityHelper.immediateEffects.conditional({
-                                        condition: (context) => this.damageDealtWatcher.unitHasDealtCombatDamageToBaseThisAttack(context.source, context),
-                                        onTrue: abilityHelper.immediateEffects.discardCardsFromOwnHand((context) => ({
-                                            // the opponent whose base took the damage: the defending player
-                                            target: context.event.attack.getDefendingPlayer(),
-                                            amount: 1
-                                        }))
-                                    })
+                                immediateEffect: abilityHelper.immediateEffects.selectOpponent((context) => ({
+                                    title: 'Your opponent discards a card',
+                                    // "that opponent": one whose base took the damage, which can be either of two (Darth Maul with Overwhelm; ruling R18)
+                                    opponentCondition: (opponent) =>
+                                        this.damageDealtWatcher.getPlayersDealtCombatDamageToBaseThisAttack(context.source, context).includes(opponent),
+                                    immediateEffect: abilityHelper.immediateEffects.discardCardsFromOwnHand((context) => ({
+                                        target: context.getOpponent(),
+                                        amount: 1
+                                    }))
+                                }))
                             })
                         }
                     ]

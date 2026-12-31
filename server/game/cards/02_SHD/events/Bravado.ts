@@ -22,7 +22,7 @@ export default class Bravado extends EventCard {
     public override setupCardAbilities(registrar: IEventAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addDecreaseCostAbility({
             title: `If you've defeated an enemy unit this phase, this event costs ${TextHelper.resource(2)} less to play`,
-            condition: (context) => this.cardsDefeatedThisPhaseWatcher.playerDefeatedEnemyUnit(context.source.controller),
+            condition: (context) => this.cardsDefeatedThisPhaseWatcher.playerDefeatedEnemyUnit(context.player),
             amount: 2
         });
 

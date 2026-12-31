@@ -1,9 +1,10 @@
 import type { AbilityContext } from '../core/ability/AbilityContext';
 import type { Card } from '../core/card/Card';
-import type { CardTypeFilter, ZoneFilter, RelativePlayerFilter, TokenUpgradeName } from '../core/Constants';
+import type { CardTypeFilter, ZoneFilter, TokenUpgradeName } from '../core/Constants';
 import { CardType, RelativePlayer, TargetMode, WildcardCardType } from '../core/Constants';
 import { type ICardTargetSystemProperties, CardTargetSystem } from '../core/gameSystem/CardTargetSystem';
 import * as CardSelectorFactory from '../core/cardSelector/CardSelectorFactory';
+import type { ControllerFilter } from '../core/cardSelector/BaseCardSelector';
 import { BaseCardSelector } from '../core/cardSelector/BaseCardSelector';
 import type { GameEvent } from '../core/event/GameEvent';
 import type { DistributePromptType, IDistributeAmongTargetsPromptProperties, IDistributeAmongTargetsPromptMapResults } from '../core/gameSteps/PromptInterfaces';
@@ -31,10 +32,10 @@ export interface IDistributeAmongTargetsSystemProperties<TContext extends Abilit
     activePromptTitle?: string;
     player?: RelativePlayer;
 
-    /** The exact player who distributes, where `player` can't say which of several opponents it is (Twin Suns) */
+    /** The exact player who distributes, where `player` can't say who it is: one of several opponents, or a teammate (Twin Suns) */
     choosingPlayer?: Player;
     cardTypeFilter?: CardTypeFilter | CardTypeFilter[];
-    controller?: RelativePlayerFilter;
+    controller?: ControllerFilter;
     zoneFilter?: ZoneFilter | ZoneFilter[];
     cardCondition?: (card: Card, context: TContext) => boolean;
     selector?: BaseCardSelector<TContext>;

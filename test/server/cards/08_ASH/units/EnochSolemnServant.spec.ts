@@ -170,5 +170,32 @@ describe('Enoch, Solemn Servant', function() {
             expect(context.p2Base.damage).toBe(6);
             expect(context.player1).toBeActivePlayer();
         });
+
+        it('should count the damage that was dealt, not the damage chosen', async function() {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['wampa'],
+                    groundArena: ['enoch#solemn-servant', 'at-attin-safety-droid'],
+                    leader: 'grand-inquisitor#hunting-the-jedi'
+                },
+                player2: {
+                    hand: ['vanquish'],
+                    hasInitiative: true
+                }
+            });
+
+            const { context } = contextRef;
+
+            context.player2.clickCard(context.vanquish);
+            context.player2.clickCard(context.enoch);
+            context.player1.setDistributeDamagePromptState(new Map([
+                [context.p1Base, 6],
+            ]));
+            expect(context.p1Base.damage).toBe(4);
+
+            context.player1.clickCard(context.wampa);
+            expect(context.player1.exhaustedResourceCount).toBe(2);
+        });
     });
 });

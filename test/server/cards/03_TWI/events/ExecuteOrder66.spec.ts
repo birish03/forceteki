@@ -86,5 +86,27 @@ describe('Execute Order 66\'s ability', function () {
             expect(context.miningGuildTieFighter).toBeInZone('spaceArena');
             expect(context.player2).toBeActivePlayer();
         });
+
+        it('should create the clone trooper for the player who controlled the unit, not for its owner', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: {
+                    hand: ['execute-order-66'],
+                    groundArena: [{ card: 'aayla-secura#master-of-the-blade', owner: 'player2' }]
+                },
+                player2: {
+                    groundArena: ['atst']
+                }
+            });
+
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.executeOrder66);
+
+            expect(context.aaylaSecura).toBeInZone('discard', context.player2);
+            expect(context.player1.findCardsByName('clone-trooper').length).toBe(1);
+            expect(context.player2.findCardsByName('clone-trooper').length).toBe(0);
+            expect(context.player2).toBeActivePlayer();
+        });
     });
 });

@@ -62,9 +62,7 @@ describe('Luke Skywalker, Faithful Friend', function() {
             // Ruling 2025-04-30: "heroic unit played this round" is read holistically — the card must
             // have been played as a unit. A pilot played as an upgrade that later becomes a unit (e.g.
             // its vehicle is defeated) does not qualify for the Shield.
-            // NOTE: currently fails — the engine still treats the pilot-moved Luke as a "unit played
-            // this phase" and allows selecting him. Left as xit pending implementation of the ruling.
-            xit('should not be able to give a shield to a pilot played as an upgrade this phase that became a unit', async function () {
+            it('should not be able to give a shield to a pilot played as an upgrade this phase that became a unit', async function () {
                 await contextRef.setupTestAsync({
                     phase: 'action',
                     player1: {
@@ -103,6 +101,8 @@ describe('Luke Skywalker, Faithful Friend', function() {
                 context.player1.clickCard(lukeLeader);
                 context.player1.clickPrompt('Give a shield to a heroism unit you played this phase');
                 expect(context.player1).toBeAbleToSelectExactly([context.battlefieldMarine]);
+                context.player1.clickCard(context.battlefieldMarine);
+                expect(context.battlefieldMarine).toHaveExactUpgradeNames(['shield']);
             });
         });
 

@@ -1,5 +1,5 @@
 import type { AbilityContext } from '../ability/AbilityContext';
-import { DamageType, EventName } from '../Constants';
+import { DamageType, EventName, MetaEventName } from '../Constants';
 import { RelativeDamageTiming, type Attack } from './Attack';
 import { BaseStepWithPipeline } from '../gameSteps/BaseStepWithPipeline';
 import { SimpleStep } from '../gameSteps/SimpleStep';
@@ -45,9 +45,9 @@ export class AttackFlow extends BaseStepWithPipeline {
     }
 
     private setCurrentAttack() {
+        this.attack.previousAttack = this.game.currentAttack ?? null;
         this.attack.attacker.setActiveAttack(this.attack);
         this.attack.getAllTargets().forEach((target) => target.setActiveAttack(this.attack));
-        this.attack.previousAttack = this.game.currentAttack;
         this.game.currentAttack = this.attack;
         this.game.resolveGameState(true);
     }
@@ -116,7 +116,8 @@ export class AttackFlow extends BaseStepWithPipeline {
         addAttackLastKnownInformationToEvent(attackCompleteEvent, this.attack);
 
         const inPlayTargets = [];
-        let directOverwhelmDamage = 0;
+        // what Overwhelm deals for each target that left play, to the base of the player who controlled it
+        const directOverwhelmDamage = new Map<Player, number>();
 
         // Handle any targets that left play
         for (const target of legalTargets) {
@@ -125,31 +126,29 @@ export class AttackFlow extends BaseStepWithPipeline {
                 inPlayTargets.push(target);
             } else if (this.attack.hasOverwhelm()) {
                 // This target is no longer in play
-                directOverwhelmDamage += this.attack.getAttackerCombatDamage(this.context);
+                const defendingPlayer = this.attack.getDefendingPlayerOf(target);
+                directOverwhelmDamage.set(defendingPlayer, (directOverwhelmDamage.get(defendingPlayer) ?? 0) + this.attack.getAttackerCombatDamage(this.context));
             }
         }
 
-        // TSTODO: This will need to be updated to account for attacking units owned by different opponents
-        const targetControllerBase = this.attack.getDefendingPlayer().base;
-
-        const directOverwhelmDamageEvent = directOverwhelmDamage > 0
-            ? new DamageSystem({
+        const directOverwhelmDamageEvents = [...directOverwhelmDamage]
+            .filter(([_, amount]) => amount > 0)
+            .map(([defendingPlayer, amount]) => new DamageSystem({
                 type: DamageType.Overwhelm,
-                amount: directOverwhelmDamage,
+                amount,
                 sourceAttack: this.attack,
-                target: targetControllerBase
-            }).generateEvent(this.context)
-            : null;
+                target: defendingPlayer.base
+            }).generateEvent(this.context));
 
         if (inPlayTargets.length > 0) {
             const relativeDamageTimings = this.resolveRelativeDamageTimings(inPlayTargets);
 
             this.context.game.queueSimpleStep(() => {
                 this.logCombatDamageOrder(inPlayTargets, relativeDamageTimings);
-                this.queueCombatDamageWindows(inPlayTargets, relativeDamageTimings, directOverwhelmDamageEvent, attackCompleteEvent);
+                this.queueCombatDamageWindows(inPlayTargets, relativeDamageTimings, directOverwhelmDamageEvents, attackCompleteEvent);
             }, 'queue combat damage windows');
-        } else if (directOverwhelmDamageEvent !== null) {
-            this.context.game.openEventWindow([directOverwhelmDamageEvent, attackCompleteEvent]);
+        } else if (directOverwhelmDamageEvents.length > 0) {
+            this.context.game.openEventWindow([...directOverwhelmDamageEvents, attackCompleteEvent]);
         } else {
             // Every legal target has left play (e.g. defeated by a debuff from "While this unit
             // is attacking..." abilities) and the attacker has no Overwhelm to redirect damage
@@ -237,7 +236,7 @@ export class AttackFlow extends BaseStepWithPipeline {
     private queueCombatDamageWindows(
         inPlayTargets: IAttackableCard[],
         relativeDamageTimings: Map<IAttackableCard, IResolvedRelativeDamageTiming>,
-        directOverwhelmDamageEvent: GameEvent | null,
+        directOverwhelmDamageEvents: GameEvent[],
         attackCompleteEvent: GameEvent
     ): void {
         const defendersWithTiming = (timing: RelativeDamageTiming) =>
@@ -259,15 +258,19 @@ export class AttackFlow extends BaseStepWithPipeline {
         }
 
         damageWindows.push(() => {
-            const events = this.attack.isAttackerLegal()
-                ? [
-                    ...(directOverwhelmDamageEvent === null ? [] : [directOverwhelmDamageEvent]),
-                    ...inPlayTargets
-                        .filter((target) => this.attack.isTargetStillInPlay(target))
-                        .map((target) => this.createAttackerDamageEvent(target))
-                        .filter((event) => event !== null)
-                ]
-                : [];
+            const events: GameEvent[] = [];
+
+            if (this.attack.isAttackerLegal()) {
+                const defenders = inPlayTargets.filter((target) => this.attack.isTargetStillInPlay(target));
+                events.push(
+                    ...directOverwhelmDamageEvents,
+                    ...defenders.map((target) => this.createAttackerDamageEvent(target)).filter((event) => event !== null)
+                );
+
+                if (defenders.length > 1 && this.attack.hasOverwhelm()) {
+                    events.push(this.createOverwhelmEventForReplacedDefenders(defenders));
+                }
+            }
 
             return [...events, ...this.createDefenderDamageEvents(defendersWithAttacker)];
         });
@@ -289,6 +292,28 @@ export class AttackFlow extends BaseStepWithPipeline {
 
     private createAttackerDamageEvent(target: IAttackableCard): GameEvent | null {
         return createAttackerCombatDamageEvent(this.attack, target, this.context);
+    }
+
+    /**
+     * A replacement effect may defeat one of two defenders before the damage is dealt (Queen Amidala, preventing the damage
+     * to her). That defender is defeated and dealt its damage simultaneously, so the excess damage still goes to the base.
+     * The event for the damage to that defender is cancelled, so this event takes care of it.
+     */
+    private createOverwhelmEventForReplacedDefenders(defenders: IAttackableCard[]): GameEvent {
+        const combatDamage = this.attack.getAttackerCombatDamage(this.context) ?? 0;
+        const excessDamage = new Map(defenders.map((defender) => [defender, combatDamage - defender.remainingHp]));
+
+        const event = new GameEvent(MetaEventName.NoAction, this.context, {});
+        event.setContingentEventsGenerator(() => defenders
+            .filter((defender) => !this.attack.isTargetStillInPlay(defender) && excessDamage.get(defender) > 0)
+            .map((defender) => new DamageSystem({
+                type: DamageType.Overwhelm,
+                amount: excessDamage.get(defender),
+                sourceAttack: this.attack,
+                target: this.attack.getDefendingPlayerOf(defender).base
+            }).generateEvent(this.context)));
+
+        return event;
     }
 
     /**
@@ -318,7 +343,7 @@ export class AttackFlow extends BaseStepWithPipeline {
     }
 
     private cleanUpAttack() {
-        this.game.ongoingEffectEngine.unregisterOnAttackEffects();
+        this.game.ongoingEffectEngine.unregisterOnAttackEffects(this.attack.nestingDepth);
 
         this.game.currentAttack = this.attack.previousAttack;
         this.checkUnsetActiveAttack(this.attack.attacker);
@@ -328,7 +353,7 @@ export class AttackFlow extends BaseStepWithPipeline {
     private checkUnsetActiveAttack(card: IAttackableCard) {
         // isUnit() check needed for pilots that may have become attached during the attack
         if ((EnumHelpers.isArena(card.zoneName) && card.isUnit()) || card.isBase()) {
-            card.unsetActiveAttack();
+            card.unsetActiveAttack(this.attack);
         }
     }
 }

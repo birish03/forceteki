@@ -15,7 +15,7 @@ export default class TheChaosOfWar extends EventCard {
             title: 'Deal damage to each player’s base equal to the number of cards in that player’s hand.',
             // every player, each by their own hand size
             immediateEffect: AbilityHelper.immediateEffects.simultaneous((context) =>
-                [...context.player.opponents, context.player].map((player) => AbilityHelper.immediateEffects.damage({
+                context.player.playersInTurnOrder.map((player) => AbilityHelper.immediateEffects.damage({
                     amount: player.hand.length,
                     target: player.base,
                 }))

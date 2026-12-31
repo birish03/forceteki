@@ -20,7 +20,7 @@ export default class TwinLaserTurret extends UpgradeCard {
                 mode: TargetMode.UpTo,
                 numCards: 2,
                 cardTypeFilter: WildcardCardType.Unit,
-                cardCondition: (card, context) => card.zoneName === context.source.zoneName,
+                cardCondition: (card, context) => card.zoneName === context.thisUnit.arena,
                 immediateEffect: AbilityHelper.immediateEffects.damage({ amount: 1 })
             }
         });

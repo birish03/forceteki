@@ -15,6 +15,7 @@ export default class CovetousRivals extends NonLeaderUnitCard {
     public override setupCardAbilities(registrar: INonLeaderUnitAbilityRegistrar, AbilityHelper: IAbilityHelper) {
         registrar.addTriggeredAbility({
             title: `Deal 2 damage to a unit with a ${TextHelper.Bounty}`,
+            optional: true,
             when: {
                 onAttack: true,
                 whenPlayed: true,

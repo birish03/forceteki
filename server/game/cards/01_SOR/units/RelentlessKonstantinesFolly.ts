@@ -36,10 +36,6 @@ export default class RelentlessKonstantinesFolly extends NonLeaderUnitCard {
     private isFirstEventPlayedByThisOpponentThisPhase(card: Card, context: AbilityContext<INonLeaderUnitCard>) {
         return context.source.controller.isOpponentOf(card.controller) &&
           card.type === CardType.Event &&
-          !this.cardsPlayedThisPhaseWatcher.someCardPlayed((playedCardEntry) =>
-              playedCardEntry.playedBy === card.controller &&
-              playedCardEntry.card.type === CardType.Event &&
-              playedCardEntry.card !== card
-          );
+          this.cardsPlayedThisPhaseWatcher.hasYetToPlay(card.controller, (entry) => entry.playedAsType === CardType.Event);
     }
 }

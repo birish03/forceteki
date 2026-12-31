@@ -17,7 +17,7 @@ export default class VambraceGrappleshot extends UpgradeCard {
         registrar.addGainOnAttackAbilityTargetingAttached({
             title: 'Exhaust the defender on attack',
             immediateEffect: AbilityHelper.immediateEffects.exhaust((context) => {
-                return { target: context.source.activeAttack?.getAllTargets() };
+                return { target: context.event.attack.getAllTargets() };
             })
         });
     }

@@ -1,7 +1,7 @@
 import type { IAbilityHelper } from '../../../AbilityHelper';
 import type { INonLeaderUnitAbilityRegistrar } from '../../../core/card/AbilityRegistrationInterfaces';
 import { NonLeaderUnitCard } from '../../../core/card/NonLeaderUnitCard';
-import { RelativePlayer, ZoneName } from '../../../core/Constants';
+import { ZoneName } from '../../../core/Constants';
 
 export default class FrontierTrader extends NonLeaderUnitCard {
     protected override getImplementationId() {
@@ -17,7 +17,7 @@ export default class FrontierTrader extends NonLeaderUnitCard {
             optional: true,
             targetResolver: {
                 zoneFilter: ZoneName.Resource,
-                controller: RelativePlayer.Self,
+                controller: (context) => context.player,
                 immediateEffect: AbilityHelper.immediateEffects.returnToHand()
             },
             ifYouDo: (context) => ({

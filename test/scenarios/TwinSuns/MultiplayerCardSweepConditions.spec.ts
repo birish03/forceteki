@@ -168,5 +168,110 @@ describe('Twin Suns card sweep: conditions and each opponent', function () {
             context.player1.clickCard(context.specialForcesTieFighter);
             expect(context.specialForcesTieFighter.exhausted).toBeFalse();
         });
+
+        it('Ki-Adi-Mundi triggers on each opponent\'s second card each phase, not only the first opponent\'s', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { groundArena: ['kiadimundi#composed-and-confident', 'wampa', 'atst'], hasInitiative: true },
+                player2: { hand: ['battlefield-marine', 'pyke-sentinel', 'frontier-atrt'], resources: 30 },
+                player3: { hand: ['cartel-spacer', 'alliance-xwing'], resources: 30 },
+            });
+            const { context } = contextRef;
+
+            context.player1.claimInitiative();
+            context.player2.clickCard(context.battlefieldMarine);
+            context.player3.clickCard(context.cartelSpacer);
+
+            context.player2.clickCard(context.pykeSentinel);
+            expect(context.player1).toHavePassAbilityPrompt('Draw 2 cards');
+            context.player1.clickPrompt('Trigger');
+            expect(context.player1.handSize).toBe(2);
+
+            context.player3.clickCard(context.allianceXwing);
+            expect(context.player1).toHavePassAbilityPrompt('Draw 2 cards');
+            context.player1.clickPrompt('Trigger');
+            expect(context.player1.handSize).toBe(4);
+
+            // player2's third card
+            context.player2.clickCard(context.frontierAtrt);
+            expect(context.player1.handSize).toBe(4);
+            expect(context.player3).toBeActivePlayer();
+        });
+
+        it('Bo-Katan Kryze (Fighting for Mandalore) doesn\'t count the base of an eliminated player', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { groundArena: ['bokatan-kryze#fighting-for-mandalore', 'wampa'], hasInitiative: true },
+                player2: { base: { card: 'echo-base', damage: 27 } },
+                player3: { hand: ['vanquish'], base: { card: 'jabbas-palace', damage: 15 } },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.wampa);
+            context.player1.clickCard(context.p2Base);
+            expect(context.getChatLogs(5).join('\n')).toContain('player2 has been eliminated');
+
+            context.player3.clickCard(context.vanquish);
+            context.player3.clickCard(context.bokatanKryze);
+
+            // only player3's base has 15 or more damage now
+            expect(context.player1.handSize).toBe(1);
+        });
+
+        it('Cassian Andor (Dedicated to the Rebellion) needs 3 damage to one enemy base, not 3 across enemy bases', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { leader: 'cassian-andor#dedicated-to-the-rebellion', hand: ['daring-raid', 'daring-raid', 'daring-raid'], hasInitiative: true },
+                player2: {},
+                player3: {},
+            });
+            const { context } = contextRef;
+            const [firstRaid, secondRaid, thirdRaid] = context.player1.findCardsByName('daring-raid');
+
+            context.player1.clickCard(firstRaid);
+            context.player1.clickCard(context.p2Base);
+            context.player2.claimInitiative();
+            context.player3.clickPrompt('Claim Blast');
+            context.player1.clickCard(secondRaid);
+            context.player1.clickCard(context.p3Base);
+
+            // 2 damage to each of two enemy bases
+            context.player1.clickCard(context.cassianAndor);
+            context.player1.clickPrompt('(No effect) If you\'ve dealt 3 or more damage to an enemy base this phase, draw a card.');
+            context.player1.clickPrompt('Use it anyway');
+            expect(context.player1.handSize).toBe(1);
+
+            // 4 damage to player2's base
+            context.readyCard(context.cassianAndor);
+            context.player1.clickCard(thirdRaid);
+            context.player1.clickCard(context.p2Base);
+            expect(context.player1.handSize).toBe(0);
+            context.player1.clickCard(context.cassianAndor);
+            context.player1.clickPrompt('If you\'ve dealt 3 or more damage to an enemy base this phase, draw a card.');
+            expect(context.player1.handSize).toBe(1);
+        });
+
+        it('Elzar Mann shows the event an opponent found to everyone else', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['elzar-mann#haunted-by-a-vision'], groundArena: ['wampa'], hasInitiative: true },
+                player2: { deck: ['takedown', 'atst'] },
+                player3: { deck: ['vanquish', 'pyke-sentinel'] },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.elzarMann);
+            context.player1.clickPrompt('player3');
+            context.player1.setDistributeTokenUpgradePromptState(new Map([[context.wampa, 1]]));
+
+            context.player3.clickCardInDisplayCardPrompt(context.vanquish);
+            expect(context.player1).toHaveExactViewableDisplayPromptCards([context.vanquish]);
+            context.player1.clickDone();
+            expect(context.player2).toHaveExactViewableDisplayPromptCards([context.vanquish]);
+            context.player2.clickDone();
+
+            expect(context.vanquish).toBeInZone('hand', context.player3);
+            expect(context.player2).toBeActivePlayer();
+        });
     });
 });
