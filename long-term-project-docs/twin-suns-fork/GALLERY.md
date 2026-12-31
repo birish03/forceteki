@@ -9,6 +9,22 @@ Phases 1–4 are engine and server work: they have no new visuals, and their pro
 
 ---
 
+## 2026-12-31 — The deck builder
+
+Folder: [`screenshots/2026-12-31-deck-builder/`](screenshots/2026-12-31-deck-builder/)
+
+`/DeckBuilder`, opened with **Build a deck** on the home page. Taken with stand-in card data (SWU-DB; the official card
+API was unreachable), with a 34-card deck.
+
+| | |
+|---|---|
+| ![The table](screenshots/2026-12-31-deck-builder/00-table.jpg) | **1. The table and the search.** Pulled cards on the left, tidied into piles by cost; one is highlighted as a reminder (yellow). Leaders, base, count and cost curve above, the Cut tray below. |
+| ![Card menu](screenshots/2026-12-31-deck-builder/01-menu.jpg) | **2. Right-click (or hold) a card:** its arts, highlight, cut. |
+| ![Binder](screenshots/2026-12-31-deck-builder/02-binder.jpg) | **3. The binder,** a page halfway through its turn, with the table minimized to a rail. |
+| ![List](screenshots/2026-12-31-deck-builder/03-list.jpg) | **4. Search as a list,** with the card shown beside it on hover. |
+
+---
+
 ## 2026-12-14 — Move now, while a bot thinks
 
 Folder: [`screenshots/2026-12-14-move-now/`](screenshots/2026-12-14-move-now/)

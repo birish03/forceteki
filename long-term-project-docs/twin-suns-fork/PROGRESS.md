@@ -16,6 +16,39 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-31 — Session 28: the deck builder
+
+The user asked for a Twin Suns deck builder that works like building from binders: pull every card that looks good, see
+them all, then prune. Their choices: piles go anywhere on a free table, pruned cards go to a Cut pile, every card is
+available. Desktop first, with touch for the inside screen of a foldable phone.
+
+### Done
+- **Client, `/DeckBuilder`** ("Build a deck" on the home page): a table of pulled cards on the left; search (grid or list)
+  and a binder by set on the right. Drag and drop, named piles, Tidy, highlights, card arts, Cut tray, undo, several
+  decks, import, copy, and Play, which fills in the lobby form. See "Deck builder" in the client's `CLAUDE.md`.
+- **Engine, `GET /api/deck-builder/cards`** (public): every card once, with its printings, arts and deckbuilding rules, from
+  `DeckBuilderCardList.ts`. The deck size and copy rules come from `DeckValidator`, so the page has no copy of them.
+- `selfhost/Caddyfile` compresses that answer (1.26 MB, about 200 KB compressed). Not tried with Caddy itself.
+- **Deploy the engine and the client together:** the page needs the new route.
+
+### Checked
+- The page driven in Chromium against the real engine and client, with a mouse at 1440 wide and emulated touch at 860x720
+  and 390x844, up to a Twin Suns lobby accepting an 80-card deck built on it. **Not tried on a real phone or in Safari.**
+- Client: lint, build and all 209 tests (20 new).
+- Engine: lint, `validate-cards`, `validate-specs` and the 1,805 non-game specs (0 failures).
+- **Not proven here: the game specs and `capture-states -- --check`.** The stand-in data lacks what many of them need (leaders'
+  upgrade HP, token stats), so 1,412 of 10,171 game specs and the captures fail. The commit before this work fails all of
+  the same ones on the same data. CI, with the official data, has to confirm both.
+- **All on stand-in card data** made from SWU-DB: `admin.starwarsunlimited.com` answered 502 from this container. Its
+  misspelled card names had to be corrected before games would start.
+
+### Next
+1. **The user:** try it on the droplet and on the foldable, and say what feels wrong.
+2. Decks are kept in the browser that built them. If moving one between desktop and phone matters: keep them on the
+   server. Copy decklist and Import carry only the list, not the piles, highlights or cuts.
+3. The arts chosen show only in the builder. Games could use them (lobby form to engine to board).
+4. The next step from session 27, Track L's Diplomat on the droplet, is unchanged.
+
 ## 2026-12-15 — Session 27: the first play test with notes, a fix from it, and the push
 
 The user played a game on the play test with the Note box, and the work of December 13–15 went to GitHub for the droplet.
