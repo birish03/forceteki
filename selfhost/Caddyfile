@@ -26,5 +26,8 @@
 }
 
 {$API_HOST} {
+	# The deck builder's card list is over 1 MB of text, and much smaller compressed
+	encode /api/deck-builder/* zstd gzip
+
 	reverse_proxy engine:9500
 }

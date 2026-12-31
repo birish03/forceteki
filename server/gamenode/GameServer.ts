@@ -61,6 +61,8 @@ import { CosmeticAlreadyExistsError, CosmeticsService } from '../utils/cosmetics
 import { RegisteredCosmeticType } from '../utils/cosmetics/CosmeticsInterfaces';
 import type { ICosmeticEntity } from '../utils/cosmetics/CosmeticsInterfaces';
 import { CardArtCatalogue } from '../utils/cardArt/CardArtCatalogue';
+import type { IDeckBuilderCardList } from '../utils/deck/DeckBuilderCardList';
+import { buildDeckBuilderCardListAsync } from '../utils/deck/DeckBuilderCardList';
 import type { IActiveModActionCacheEntry,
     IModerationAction,
     IReportingDisabledState,
@@ -442,6 +444,9 @@ export class GameServer {
 
     /** The alternate card arts this server has images of, read once at startup (none unless the config names a catalogue) */
     public readonly cardArtCatalogue: CardArtCatalogue;
+
+    /** The deck builder's card list, made the first time someone opens the deck builder and kept */
+    private deckBuilderCardList?: Promise<IDeckBuilderCardList>;
     public readonly swuStatsHandler: SwuStatsHandler;
     public readonly swuBaseHandler: SwuBaseHandler;
     public readonly swuDbDeckFetcher: SwuDbDeckFetcher;
@@ -2038,6 +2043,21 @@ export class GameServer {
                 return res.json(this.cardDataGetter.getLeaderCards());
             } catch (err) {
                 logger.error('GameServer (all-leaders) Server error: ', err);
+                next(err);
+            }
+        });
+
+        // every card a Twin Suns deck may use, for the client's deck builder
+        app.get('/api/deck-builder/cards', async (_, res, next) => {
+            try {
+                this.deckBuilderCardList ??= buildDeckBuilderCardListAsync(this.cardDataGetter, this.deckValidator, this.cardArtCatalogue);
+                const cardList = await this.deckBuilderCardList;
+                // the list only changes with a deploy: a browser asks each time, and is told when its copy is still current
+                return res.set('Cache-Control', 'no-cache').json(cardList);
+            } catch (err) {
+                // the next request tries again
+                this.deckBuilderCardList = undefined;
+                logger.error('GameServer (deck-builder/cards) Server error: ', err);
                 next(err);
             }
         });
