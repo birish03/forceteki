@@ -42,7 +42,6 @@ import { QueueHandler } from './QueueHandler';
 import { isLobbyFormatKey, isQueueFormatKey } from './MatchConfigurations';
 import { getMatchmakingSearchContext } from './MatchmakingRules';
 import type { IMatchmakingSearchContext } from './MatchmakingRules';
-import { Helpers } from '../game/core/utils/Helpers';
 import { authMiddleware, getSessionToken } from '../middleware/AuthMiddleWare';
 import { NotStoredAdminError, ServerRoleUsersCache } from '../utils/ServerRoleUsersCache';
 import { ServerSettingsCache } from '../utils/ServerSettingsCache';
@@ -107,6 +106,11 @@ import type { IHttpClient } from '../utils/IHttpClient';
 import type { ILlmClient } from '../utils/llm/LlmClient';
 import { LLM_HEALTH_CHECK_INTERVAL_MS, LlmClient } from '../utils/llm/LlmClient';
 import { MoveNotes } from '../game/bots/MoveNotes';
+import { BotStrategyName } from '../game/bots/strategies/BotStrategyName';
+import { isLimitedSet, LimitedCardCatalogue, limitedSets } from '../limited/LimitedCards';
+import { LimitedEvents } from '../limited/LimitedEvents';
+import type { ILimitedGameState, ILimitedPlayer, LimitedTable } from '../limited/LimitedTable';
+import { isLimitedDeckChoice, isLimitedOptions, LimitedKind, LimitedRefusal } from '../limited/LimitedTable';
 import { RealHttpClient } from '../utils/RealHttpClient';
 import { buildGameNodeConfigFromEnvironment } from './GameNodeConfig';
 
@@ -286,6 +290,39 @@ function describeWait(waitMs: number): string {
     return parts.join(' and ');
 }
 
+/** What a connecting socket's handshake asks for in its `lobby` field: the lobby whose link it came by, if any. */
+interface IRequestedLobby {
+    lobbyId: string | null;
+}
+
+/**
+ * Reads the `lobby` field of a socket's handshake, which the client sends as `JSON.stringify({ lobbyId })`, the id being
+ * a lobby's or null. Null for anything else, a missing field included.
+ */
+function parseRequestedLobby(value: string | string[] | undefined): IRequestedLobby | null {
+    if (typeof value !== 'string') {
+        return null;
+    }
+
+    let parsed: unknown;
+    try {
+        parsed = JSON.parse(value);
+    } catch {
+        return null;
+    }
+
+    if (parsed == null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return null;
+    }
+
+    const lobbyId: unknown = (parsed as { lobbyId?: unknown }).lobbyId;
+    if (lobbyId == null) {
+        return { lobbyId: null };
+    }
+
+    return typeof lobbyId === 'string' ? { lobbyId } : null;
+}
+
 export class GameServer {
     private static readonly DOCKER_CARD_DATA_PATH = '/app/data';
 
@@ -297,6 +334,9 @@ export class GameServer {
 
     /** How long a game can go without any player activity before its lobby is removed. */
     private static readonly StaleGameInactivityMs = 2 * 60 * 60 * 1000;
+
+    /** How long a player in the queue, or matched into a quick lobby whose game has not started, may lose their connection before being let go. */
+    private static readonly MatchmakingDisconnectGraceSeconds = 3;
 
     public static async createAsync(): Promise<GameServer> {
         let cardDataGetter: CardDataGetter;
@@ -373,7 +413,7 @@ export class GameServer {
         const testDirPath = path.resolve(__dirname, '../../test');
         const gameStateBuilderPath = path.resolve(__dirname, '../../test/helpers/GameStateBuilder.js');
 
-        Contract.assertTrue(fs.existsSync(testDirPath), `Test data directory not found at ${testDirPath}, please run 'npm run get-cards'`);
+        Contract.assertTrue(fs.existsSync(testDirPath), `Test data directory not found at ${testDirPath}, please build it with 'npm run build-dev'`);
         Contract.assertTrue(fs.existsSync(gameStateBuilderPath), `Test tools file not found at ${gameStateBuilderPath}`);
 
         // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -409,6 +449,9 @@ export class GameServer {
 
     /** Track B, B6: where the players' notes on moves go, on a server that keeps them ({@link IGameNodeConfig.moveNotesFolder}) */
     public readonly moveNotes: MoveNotes | null;
+
+    /** Everyone's Sealed pools and drafts, on a server with bots */
+    private readonly limitedEvents: LimitedEvents;
     private readonly queue: QueueHandler;
     private lastCpuUsage: NodeJS.CpuUsage;
     private lastCpuUsageTime: bigint;
@@ -512,13 +555,16 @@ export class GameServer {
         this.cardDataGetter = cardDataGetter;
         this.testGameBuilder = testGameBuilder;
         this.deckValidator = deckValidator;
+        this.cardArtCatalogue = CardArtCatalogue.loadFile(config.cardArtCataloguePath);
+        this.limitedEvents = new LimitedEvents(new LimitedCardCatalogue(cardDataGetter, deckValidator), this.cardArtCatalogue, this.scheduler, {
+            gameOf: (userId) => this.limitedGameOf(userId),
+        });
         this.swuDbDeckFetcher = new SwuDbDeckFetcher();
         this.meleeDeckFetcher = new MeleeDeckFetcher(cardDataGetter);
         this.serverRoleUsersCache = serverRoleUsersCache;
         this.serverSettingsCache = serverSettingsCache;
         this.featureFlagsCache = featureFlagsCache;
         this.cosmeticsService = cosmeticsService;
-        this.cardArtCatalogue = CardArtCatalogue.loadFile(config.cardArtCataloguePath);
         this.modActionService = modActionCache;
         this.userFactory = userFactory ?? new UserFactory();
         this.userFactory.allowAnonymousNicknames = config.allowAnonymousNicknames;
@@ -1773,6 +1819,8 @@ export class GameServer {
             }
         });
 
+        this.setupLimitedRoutes(app);
+
         app.get('/api/ongoing-games', (_, res, next) => {
             try {
                 return res.json(this.getOngoingGamesData());
@@ -1933,8 +1981,18 @@ export class GameServer {
                     return res.status(404).json({ success: false, message: 'Lobby not found' });
                 }
 
+                // a private lobby is joined by its link, so to this route it is not there
+                if (lobby.isPrivate) {
+                    logger.warn(`GameServer (join-lobby): User ${user.getId()} asked to join private lobby ${lobby.id} through join-lobby`, { userId: user.getId(), lobbyId: lobby.id });
+                    return res.status(404).json({ success: false, message: 'Lobby not found' });
+                }
+
                 if (lobby.isFilled()) {
                     return res.status(400).json({ success: false, message: 'Lobby is full' });
+                }
+
+                if (!lobby.isOpenToJoinRequests) {
+                    return res.status(400).json({ success: false, message: 'Lobby is not open to join' });
                 }
 
                 // with nicknames, two players in one lobby can't share a name: the game tells players (and winners) apart by name
@@ -2725,6 +2783,202 @@ export class GameServer {
         };
     }
 
+    /**
+     * Sealed and Draft (`server/limited/`): tables of up to eight people, with bots in the other seats. Each person sits at
+     * one table at a time, found by who they are, so these are all POST: an anonymous player's identity is in the body, with
+     * the card art they chose.
+     * Every route answers with the table as that person sees it. Only on a server with bots.
+     */
+    private setupLimitedRoutes(app: express.Application) {
+        type LimitedHandler = (req: express.Request, res: express.Response, table: LimitedTable) => Promise<unknown> | unknown;
+        const sendEvent = (req: express.Request, res: express.Response) => res.json({ success: true, event: this.limitedEvents.getState(req.user.getId()) });
+        const anyRoute = (path: string, handler: (req: express.Request, res: express.Response) => Promise<unknown> | unknown) =>
+            app.post(`/api/limited/${path}`, this.buildAuthMiddleware(), async (req, res, next) => {
+                try {
+                    if (!req.user.hasClientProvidedId() || this.isAnonymousUserClaimingAuthenticatedId(req.user)) {
+                        throw new LimitedRefusal('Sealed and Draft need to know who you are');
+                    }
+                    if (!this.config.botsEnabled) {
+                        throw new LimitedRefusal('Sealed and Draft are not available on this server', 403);
+                    }
+                    this.limitedEvents.setCardArt(req.user.getId(), req.user.getCosmeticsSelection()?.cardArt);
+                    return await handler(req, res);
+                } catch (err) {
+                    if (err instanceof LimitedRefusal) {
+                        return res.status(err.status).json({ success: false, message: err.message });
+                    }
+                    logger.error(`GameServer (/api/limited/${path}) Server error:`, err);
+                    next(err);
+                }
+            });
+        // for the table the person is at, which has to be the one their client shows
+        const route = (path: string, handler: LimitedHandler) =>
+            anyRoute(path, (req, res) => handler(req, res, this.limitedEvents.get(req.user.getId(), req.body.eventId)));
+        // the same for one that only changes the table
+        const change = (path: string, handler: (table: LimitedTable, userId: string, body: any) => void) => route(path, (req, res, table) => {
+            handler(table, req.user.getId(), req.body);
+            return sendEvent(req, res);
+        });
+        const personOf = (req: express.Request) => ({ id: req.user.getId(), name: req.user.getUsername(), cardArt: req.user.getCosmeticsSelection()?.cardArt });
+        const requireOptions = (options: unknown) => {
+            if (!isLimitedOptions(options)) {
+                throw new LimitedRefusal('Not a kind of table');
+            }
+            return options;
+        };
+
+        // the person's table, if they are at one, and the sets there are. Clients ask again every second or two, with the
+        // version they have
+        anyRoute('state', (req, res) => {
+            const event = this.limitedEvents.getState(req.user.getId());
+            return event && event.version === req.body.version
+                ? res.json({ success: true, isUnchanged: true })
+                : res.json({ success: true, sets: limitedSets, event });
+        });
+
+        // a table with bots in every other seat, or `withFriends`, one that waits for `begin`. `options` can be left out
+        anyRoute('start', async (req, res) => {
+            const { kind, set, withFriends, options } = req.body;
+            if (!EnumHelpers.isEnumValue(kind, LimitedKind) || !isLimitedSet(set)) {
+                throw new LimitedRefusal('Not a kind of event and a set sold in boosters');
+            }
+            if (options !== undefined) {
+                requireOptions(options);
+            }
+            const table = await this.limitedEvents.openTableAsync(personOf(req), kind, set);
+            if (options !== undefined) {
+                table.setOptions(req.user.getId(), options);
+            }
+            if (withFriends !== true) {
+                table.start(req.user.getId());
+            }
+            return sendEvent(req, res);
+        });
+
+        anyRoute('join', (req, res) => {
+            this.limitedEvents.join(personOf(req), req.body.tableId);
+            return sendEvent(req, res);
+        });
+
+        route('leave', (req, res) => {
+            this.limitedEvents.leave(req.user.getId());
+            return sendEvent(req, res);
+        });
+
+        change('options', (table, userId, { options }) => table.setOptions(userId, requireOptions(options)));
+
+        change('begin', (table, userId) => table.start(userId));
+
+        change('pick', (table, userId, { pickNumber, cardId }) => {
+            if (typeof pickNumber !== 'number' || typeof cardId !== 'string') {
+                throw new LimitedRefusal('Not a pick');
+            }
+            table.pick(userId, pickNumber, cardId);
+        });
+
+        change('let-bot-pick', (table, userId, { seat, on }) => table.letBotPick(userId, seat, on === true));
+
+        route('suggest-deck', (req, res, table) => res.json({ success: true, deck: table.suggestDeck(req.user.getId()) }));
+
+        // the player's deck, once it is legal and their own. A refusal by the deck validator is answered here
+        const withDeck = (handler: (req: express.Request, res: express.Response, table: LimitedTable, player: ILimitedPlayer) => unknown): LimitedHandler => async (req, res, table) => {
+            if (!this.areGamesEnabled()) {
+                return this.sendGamesDisabledResponse(res);
+            }
+            if (!isLimitedDeckChoice(req.body.deck)) {
+                throw new LimitedRefusal('Not a Sealed or Draft deck');
+            }
+            const { decklist, copyArts } = table.buildDecklist(req.user.getId(), req.body.deck);
+            // the deck was built here, so it has to be complete, unlike one a player means to finish in the lobby
+            return await this.processDeckValidation(decklist, false, { format: SwuGameFormat.Limited, cardPool: GameServer.LimitedCardPool }, res, async () => {
+                await handler(req, res, table, { user: req.user, decklist, copyArts });
+            });
+        };
+
+        // a game with the bot in `opponentSeat`; without one, a lobby for a friend from another table to join by its link
+        route('play', withDeck((req, res, table, player) => {
+            const { opponentSeat, strategy } = req.body;
+            const userId = req.user.getId();
+            const bot = opponentSeat != null ? table.getBot(userId, opponentSeat) : null;
+            if (bot && ![BotStrategyName.Random, BotStrategyName.RulesOfThumb, BotStrategyName.Hard].includes(strategy)) {
+                throw new LimitedRefusal('Not a kind of bot to play');
+            }
+            this.requireNoOtherGame(player);
+
+            const lobby = this.createLimitedLobby(player);
+            if (bot) {
+                const lobbyBotId = lobby.addLimitedBot(strategy, bot);
+                this.setLimitedMatch(lobby, table, new Map([[userId, userId], [lobbyBotId, bot.id]]));
+            }
+            table.endChallengeFrom(userId);
+            return sendEvent(req, res);
+        }));
+
+        // asks the person in `seat` for a game, or accepts theirs, which makes the game. `isUpdate` only gives a challenge
+        // that still stands the deck as it is now
+        route('challenge', withDeck((req, res, table, player) => {
+            const userId = req.user.getId();
+            if (req.body.isUpdate === true) {
+                table.updateChallenge(userId, player);
+                return sendEvent(req, res);
+            }
+            const challenger = table.challenge(userId, req.body.seat, player);
+            if (challenger) {
+                const challengerId = challenger.user.getId();
+                // checked before anyone is taken out of a lobby
+                if (this.limitedGameOf(challengerId)) {
+                    throw new LimitedRefusal(`${challenger.user.getUsername()} is in another game just now.`, 409);
+                }
+                this.requireNoOtherGame(player);
+                this.requireNoOtherGame(challenger);
+
+                const lobby = this.createLimitedLobby(player);
+                lobby.createLobbyUser(challenger.user, challenger.decklist);
+                lobby.setCopyArts(challengerId, challenger.copyArts);
+                this.setUserLobbyMapping(challenger.user, lobby.id, UserRole.Player);
+                lobby.startConnectWindow(challengerId);
+                this.setLimitedMatch(lobby, table, new Map([userId, challengerId].map((id) => [id, id])));
+                table.endChallengeFrom(userId);
+                table.endChallengeFrom(challengerId);
+            }
+            return sendEvent(req, res);
+        }));
+
+        change('end-challenge', (table, userId, { seat }) => table.endChallenge(userId, seat));
+
+        change('call-match', (table, userId, { seat }) => table.callMatch(userId, seat));
+    }
+
+    /** Every set is legal in the Unlimited pool, so older sets play too */
+    private static readonly LimitedCardPool = CardPool.Unlimited;
+
+    /** The game a person at a Sealed or Draft table is in, or null */
+    private limitedGameOf(userId: string): ILimitedGameState | null {
+        return this.lobbies.get(this.userLobbyMap.get(userId)?.lobbyId)?.limitedGameOf(userId) ?? null;
+    }
+
+    private requireNoOtherGame({ user }: ILimitedPlayer): void {
+        if (!this.canUserJoinNewLobby(user)) {
+            throw new LimitedRefusal('User is already in a lobby', 403);
+        }
+    }
+
+    private createLimitedLobby({ user, decklist, copyArts }: ILimitedPlayer): Lobby {
+        this.dailyActiveUserIds.add(user.getId());
+        const lobby = this.createLobby(decklist.metadata.name, user, decklist as any, SwuGameFormat.Limited, GamesToWinMode.BestOfOne, true, GameServer.LimitedCardPool);
+        lobby.setCopyArts(user.getId(), copyArts);
+        return lobby;
+    }
+
+    /** Has the lobby's game start by itself, and its results noted at the table. @param seatIds by the players' ids in the lobby */
+    private setLimitedMatch(lobby: Lobby, table: LimitedTable, seatIds: ReadonlyMap<string, string>): void {
+        const players = [...seatIds.values()];
+        lobby.setLimitedMatch({
+            startGame: (gameId) => table.startGame(gameId, players),
+            recordResult: (gameId, winnerIds) => table.recordResult(gameId, players, winnerIds?.map((id) => seatIds.get(id)) ?? null),
+        });
+    }
+
     // dev only endpoints
     private setupDevAppRoutes(app: express.Application) {
         app.get('/api/test-game-setups', (_, res, next) => {
@@ -3207,9 +3461,7 @@ export class GameServer {
         return new Map(
             Array.from(this.lobbies.entries()).filter(([, lobby]) =>
                 !lobby.isFilled() &&
-                !lobby.isPrivate &&
-                lobby.matchmakingType !== MatchmakingType.Quick &&
-                !lobby.hasOngoingGame() &&
+                lobby.isOpenToJoinRequests &&
                 lobby.hasConnectedPlayer()
             )
         );
@@ -3230,7 +3482,7 @@ export class GameServer {
         gamesToWinMode: GamesToWinMode,
         isPrivate: boolean,
         cardPool: CardPool = CardPool.Current
-    ) {
+    ): Lobby {
         if (!user) {
             throw new Error('User must be provided to create a lobby');
         }
@@ -3253,6 +3505,19 @@ export class GameServer {
         lobby.createLobbyUser(user, deck);
         lobby.setLobbyOwner(user.getId());
         this.setUserLobbyMapping(user, lobby.id, UserRole.Player);
+        lobby.startOwnerConnectWindow();
+        return lobby;
+    }
+
+    /**
+     * Lets go of `userId`, who was given a seat in `lobby` but never connected to it ({@link Lobby.startConnectWindow}),
+     * and of the lobby if nobody else is in it.
+     */
+    public removeUserWhoNeverConnected(lobby: Lobby, userId: string): void {
+        if (this.userLobbyMap.get(userId)?.lobbyId === lobby.id) {
+            this.userLobbyMap.delete(userId);
+        }
+        this.removeUserMaybeCleanupLobby(lobby, userId);
     }
 
     private async startTestGame(filename: string, requestingUser: User) {
@@ -3279,7 +3544,8 @@ export class GameServer {
      * Builds a lobby whose game is set up from `setupData` (a board in the `setupTestAsync` schema), with `player1` and
      * `player2` seated in it, ready for their sockets to connect. `start-test-game` uses it with a file and the
      * development accounts; the server test harness, with a board written in a spec. A test game runs free undo and has no
-     * action timers unless `options` say otherwise.
+     * action timers unless `options` say otherwise; a setup with `enableConfirmationToUndo` and no `options.undoMode` runs
+     * request mode.
      */
     protected async startScriptedGameAsync(setupData: any, player1: User, player2: User, options: IScriptedGameOptions = {}): Promise<Lobby> {
         // A setup may pin a format and card pool so format-dependent behavior (e.g. "name a card" options) can be
@@ -3374,6 +3640,20 @@ export class GameServer {
     }
 
     /**
+     * As {@link registerDisconnect}, for a player matched into a quick lobby whose game has not started: the shorter
+     * grace window of matchmaking, after which they are held out of it for a while ({@link removePlayerWhoLeftMatch}).
+     */
+    private registerMatchmakingDisconnect(socket: Socket, userId: string) {
+        if (socket.eventContainsListener('disconnect')) {
+            socket.removeEventsListeners(['disconnect']);
+        }
+
+        socket.registerEvent('disconnect', () => {
+            this.onSocketDisconnected(socket.socket, userId, GameServer.MatchmakingDisconnectGraceSeconds, true);
+        });
+    }
+
+    /**
      * Runs the socket.io authentication middleware: authenticates the socket and signals the result
      * via the middleware `next` callback. A thin wrapper around {@link authenticateSocketAsync},
      * kept as its own method so it is directly testable without going through socket.io's
@@ -3440,16 +3720,29 @@ export class GameServer {
             });
         } catch (err) {
             logger.error('GameServer: Error in socket connection:', err);
+
+            // a socket the server failed to route is closed rather than left open with nothing to do
+            if (socket.connected) {
+                socket.emit('connection_error', 'Connection error, please try again');
+                socket.disconnect();
+            }
         }
     }
 
     public async onConnectionAsync(ioSocket: IRawGameSocket): Promise<void> {
         const user = ioSocket.data.user as User;
-        const requestedLobby = JSON.parse(Helpers.getSingleOrThrow(ioSocket.handshake.query.lobby));
         const isSpectator = ioSocket.handshake.query.spectator === 'true';
 
         if (!ioSocket.data.user) {
             logger.warn('GameServer: socket connected with no user, disconnecting');
+            ioSocket.disconnect();
+            return Promise.resolve();
+        }
+
+        const requestedLobby = parseRequestedLobby(ioSocket.handshake.query.lobby);
+        if (!requestedLobby) {
+            logger.warn(`GameServer: socket for user ${user.getId()} connected without a readable lobby field, disconnecting`, { userId: user.getId() });
+            ioSocket.emit('connection_error', 'Connection error, please try again');
             ioSocket.disconnect();
             return Promise.resolve();
         }
@@ -3532,7 +3825,18 @@ export class GameServer {
                 logger.warn(`GameServer: Lobby is full for user ${user.getId()}, disconnecting`);
                 ioSocket.emit('connection_error', 'Lobby is full');
                 this.userLobbyMap.delete(user.getId());
-                return;
+                ioSocket.disconnect();
+                return Promise.resolve();
+            }
+
+            // a user mapped here who is not in the lobby yet came through `join-lobby`, which only seats a player in a
+            // public lobby that has not had a game; the lobby may have changed since that call
+            if (!lobby.hasPlayer(user.getId()) && !lobby.isOpenToJoinRequests) {
+                logger.warn(`GameServer: Lobby ${lobby.id} no longer takes a player through join-lobby, disconnecting user ${user.getId()}`, { userId: user.getId(), lobbyId: lobby.id });
+                ioSocket.emit('connection_error', 'Lobby is not open to join');
+                this.userLobbyMap.delete(user.getId());
+                ioSocket.disconnect();
+                return Promise.resolve();
             }
 
             // we get the user from the lobby since this way we can be sure it's the correct one.
@@ -3562,7 +3866,13 @@ export class GameServer {
                 }
             }
 
-            this.registerDisconnect(socket, user.getId());
+            // a matched player keeps matchmaking's handling of a dropped connection until their game starts, whether or
+            // not they reconnected in between
+            if (lobby.matchmakingType === MatchmakingType.Quick && !lobby.hasOngoingGame()) {
+                this.registerMatchmakingDisconnect(socket, user.getId());
+            } else {
+                this.registerDisconnect(socket, user.getId());
+            }
             return Promise.resolve();
         }
 
@@ -3906,7 +4216,23 @@ export class GameServer {
         socket: Socket,
         player: QueuedPlayer
     ) {
-        this.onSocketDisconnected(socket.socket, player.user.getId(), 3, true);
+        this.onSocketDisconnected(socket.socket, player.user.getId(), GameServer.MatchmakingDisconnectGraceSeconds, true);
+    }
+
+    /**
+     * Removes `userId` from `lobby`, a quick lobby whose game has not started, which they left: by losing their
+     * connection for longer than {@link MatchmakingDisconnectGraceSeconds}, or by not being back when its countdown
+     * ended. They are held out of new games for a while, and the lobby is told, so that whoever is left goes back in the
+     * queue ({@link Lobby.handleMatchmakingDisconnect}) once every such player has been removed.
+     */
+    public removePlayerWhoLeftMatch(lobby: Lobby, userId: string): void {
+        logger.info(
+            `GameServer: User ${userId} left matchmaking during countdown for lobby ${lobby.id}, setting 20s restriction for joining new game`,
+            { userId, lobbyId: lobby.id }
+        );
+        this.userLobbyMap.delete(userId);
+        this.playerMatchmakingDisconnectedTime.set(userId, this.scheduler.currentDate());
+        lobby.removeUser(userId);
     }
 
     public handleIntentionalDisconnect(id: string, wasManualDisconnect: boolean, lobby?: Lobby) {
@@ -3952,18 +4278,11 @@ export class GameServer {
                 if (lobby?.isDisconnected(id, socket.id)) {
                     logger.info(`GameServer: User ${id} on socket id ${socket.id} is disconnected from lobby ${lobby.id} for more than ${timeoutSeconds}s, removing from lobby`, { userId: id, lobbyId: lobby.id });
 
-                    this.userLobbyMap.delete(id);
-
                     if (isMatchmaking) {
-                        logger.info(
-                            `GameServer: User ${id} disconnected from matchmaking during countdown for lobby ${lobby.id}, setting 20s restriction for joining new game`,
-                            { userId: id, lobbyId: lobby.id }
-                        );
-                        this.playerMatchmakingDisconnectedTime.set(id, this.scheduler.currentDate());
-
-                        lobby.removeUser(id);
+                        this.removePlayerWhoLeftMatch(lobby, id);
                         lobby.handleMatchmakingDisconnect();
                     } else {
+                        this.userLobbyMap.delete(id);
                         this.removeUserMaybeCleanupLobby(lobby, id);
                     }
                 }

@@ -3,7 +3,8 @@
 //
 //   node scripts/bot-selfplay.js [--games 20] [--players 4] [--teams] [--seed base] [--max-answers 4000]
 //                                [--json out.json] [--game-timeout 120] [--parallel 1] [--strategies random]
-//                                [--no-rotate] [--fixed-order] [--replay <seed>] [--decks random|bot|lists|fitted]
+//                                [--no-rotate] [--fixed-order] [--replay <seed>]
+//                                [--decks random|bot|lists|fitted|sealed|draft] [--set hmw]
 //                                [--variants variants.json] [--logs <dir>] [--round-ends]
 //
 // --teams plays 2v2 Twin Suns (4 players): bot1 and bot3 against bot2 and bot4.
@@ -12,6 +13,9 @@
 // judge how well the bots play; the default, random, brings the most different cards into play, to find crashes.
 // --decks lists gives each seat one of the precons and the group's own decks (PlayerDecks.ts), and --decks fitted a deck
 // built around random leaders: decks the bots were not tuned for (B6).
+//
+// --decks sealed and --decks draft play Limited, 1v1 (--players 2 is the default then): each game's bots open Sealed
+// pools, or draft at a table of eight, from the boosters of --set, and build their own decks.
 //
 // Each game's seed is `<seed>-<n>`; the same seed and strategies replay the same game exactly (decks, shuffles and the
 // bots' choices). Each game runs in its own process, so a game caught in an endless loop is stopped after
@@ -63,7 +67,10 @@ const option = (name, fallback) => {
 };
 
 const games = Number(option('games', 20));
-const playerCount = Number(option('players', 4));
+const limitedDecks = ['sealed', 'draft'];
+const isLimited = limitedDecks.includes(option('decks', 'random'));
+const limitedSet = option('set', 'hmw');
+const playerCount = Number(option('players', isLimited ? 2 : 4));
 const baseSeed = option('seed', `run${Date.now()}`);
 const maxAnswers = Number(option('max-answers', 4000));
 const jsonOut = option('json', null);
@@ -87,6 +94,9 @@ const { BotStrategyName } = require(path.join(buildRoot, 'game/bots/strategies/B
 const { LocalFolderCardDataGetter } = require(path.join(buildRoot, 'utils/cardData/LocalFolderCardDataGetter'));
 const { DeckValidator } = require(path.join(buildRoot, 'utils/deck/DeckValidator'));
 const { LlmClient, buildLlmClientConfigFromEnvironment } = require(path.join(buildRoot, 'utils/llm/LlmClient'));
+const { LimitedCardCatalogue, isLimitedSet } = require(path.join(buildRoot, 'limited/LimitedCards'));
+const { buildLimitedBotDecksAsync } = require(path.join(buildRoot, 'limited/LimitedSelfPlay'));
+const { SwuGameFormat } = require(path.join(buildRoot, 'game/core/Constants'));
 const { RealHttpClient } = require(path.join(buildRoot, 'utils/RealHttpClient'));
 const { RealScheduler } = require(path.join(buildRoot, 'utils/RealScheduler'));
 const { allBotPersonas, getBotPersona, isBotPersonaName } = require(path.join(buildRoot, 'game/bots/llm/Personas'));
@@ -215,7 +225,7 @@ function seatingOrders(lineup) {
 function playInOwnProcessAsync(seed, lineup) {
     return new Promise((resolve) => {
         const child = spawn(process.execPath, [
-            __filename, '--play-one', seed, '--players', String(playerCount), '--max-answers', String(maxAnswers), '--strategies', lineup.join(','), '--decks', decks,
+            __filename, '--play-one', seed, '--players', String(playerCount), '--max-answers', String(maxAnswers), '--strategies', lineup.join(','), '--decks', decks, '--set', limitedSet,
             ...(teams ? ['--teams'] : []),
             ...(variantsFile ? ['--variants', variantsFile] : []),
             ...(logDir ? ['--logs', logDir] : []),
@@ -390,8 +400,11 @@ function summariseDecisionTimes(results) {
 
 (async () => {
     const lineup = parseLineup();
-    if (!Object.values(SelfPlayDecks).includes(decks)) {
-        throw new Error(`--decks is one of ${Object.values(SelfPlayDecks).join(', ')}, not '${decks}'`);
+    if (!isLimited && !Object.values(SelfPlayDecks).includes(decks)) {
+        throw new Error(`--decks is one of ${[...Object.values(SelfPlayDecks), ...limitedDecks].join(', ')}, not '${decks}'`);
+    }
+    if (isLimited && (playerCount !== 2 || !isLimitedSet(limitedSet))) {
+        throw new Error('--decks sealed and draft are for 2 players and a set sold in boosters');
     }
 
     if (playOneSeed) {
@@ -399,7 +412,10 @@ function summariseDecisionTimes(results) {
         const deckValidator = await DeckValidator.createAsync(cardDataGetter);
         const stanceSources = lineup.map((name) => (strategyOf(name) === BotStrategyName.Diplomat ? createStanceSource(name, playOneSeed) : null));
         const result = await runSelfPlayGameAsync({
-            cardDataGetter, deckValidator, seed: playOneSeed, playerCount, teams, maxAnswers, decks,
+            cardDataGetter, deckValidator, seed: playOneSeed, playerCount, teams, maxAnswers,
+            ...(isLimited
+                ? { format: SwuGameFormat.Limited, decklists: await buildLimitedBotDecksAsync(new LimitedCardCatalogue(cardDataGetter, deckValidator), decks, limitedSet, playOneSeed) }
+                : { decks }),
             strategies: lineup.map((name, seat) => createStrategy(name, stanceSources[seat])),
             keepGameLog: !!logDir,
             recordRoundEnds,

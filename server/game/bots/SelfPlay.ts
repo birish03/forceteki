@@ -57,6 +57,9 @@ export interface ISelfPlayOptions {
     /** Default {@link SelfPlayDecks.Random} */
     decks?: SelfPlayDecks;
 
+    /** Each seat's deck, in seat order, instead of {@link decks}: Sealed and Draft decks, say (`LimitedSelfPlay.ts`) */
+    decklists?: readonly ISwuDbFormatDecklist[];
+
     /** Return the game's log as text in {@link ISelfPlayResult.gameLog}, to read what the bots did. Default false. */
     keepGameLog?: boolean;
 
@@ -265,7 +268,11 @@ export async function runSelfPlayGameAsync(options: ISelfPlayOptions): Promise<I
     });
     const strategyNames = strategies.map((strategy) => strategy.name);
     const decklists: ISwuDbFormatDecklist[] = [];
-    for (const playerId of playerIds) {
+    for (const [index, playerId] of playerIds.entries()) {
+        if (options.decklists) {
+            decklists.push(options.decklists[index]);
+            continue;
+        }
         const deckOptions = { format, cardPool, randomness: new Randomness(`${options.seed}:${playerId}:deck`) };
         decklists.push(chooseSelfPlayDecklist(options, deckOptions, playerId, decklists));
     }

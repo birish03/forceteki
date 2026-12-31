@@ -78,5 +78,91 @@ describe('Twin Suns choosing a player', function () {
                 expect(context.player2).toBeActivePlayer();
             });
         });
+
+        // the player is chosen as part of an effect here, rather than as the ability's target
+        describe('chosen by part of an ability, in a three-player game', function () {
+            const setupAsync = (player1: object) => contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hasInitiative: true, resources: 5, ...player1 },
+                player2: { spaceArena: ['cartel-spacer'], resources: 4 },
+                player3: { spaceArena: ['tieln-fighter'], groundArena: ['wampa'], resources: 4 },
+            });
+
+            it('Regulations Bureaucrat exhausts a resource of any player', async function () {
+                await setupAsync({ groundArena: ['regulations-bureaucrat'] });
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.regulationsBureaucrat);
+                context.player1.clickPrompt('Exhaust a resource');
+                expect(context.player1).toHaveExactPromptButtons(['You', 'Opponent: player2', 'Opponent: player3']);
+                context.player1.clickPrompt('Opponent: player3');
+
+                expect(context.player3.readyResourceCount).toBe(3);
+                expect(context.player2.readyResourceCount).toBe(4);
+                expect(context.player2).toBeActivePlayer();
+            });
+
+            it('Sabine\'s Masterpiece exhausts a resource of any player', async function () {
+                await setupAsync({ spaceArena: ['sabines-masterpiece#crazy-colorful'], groundArena: ['greedo#slow-on-the-draw'] });
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.sabinesMasterpiece);
+                context.player1.clickCard(context.player2.base);
+                context.player1.clickPrompt('Exhaust a resource');
+                context.player1.clickPrompt('Opponent: player3');
+
+                expect(context.player3.readyResourceCount).toBe(3);
+                expect(context.player2.readyResourceCount).toBe(4);
+            });
+
+            it('R2-D2 readies a resource of any player', async function () {
+                await setupAsync({ groundArena: ['r2d2#the-first-protagonist'] });
+                const { context } = contextRef;
+                context.player3.setExactReadyResources(1);
+
+                context.player1.clickCard(context.r2d2);
+                context.player1.clickCard(context.player2.base);
+                context.player1.clickPrompt('Ready a resource');
+                context.player1.clickPrompt('Opponent: player3');
+
+                expect(context.player3.readyResourceCount).toBe(2);
+            });
+
+            it('Allegiant General Pryde deals 2 indirect damage to any player', async function () {
+                await setupAsync({ groundArena: ['allegiant-general-pryde#ruthless-and-loyal'] });
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.allegiantGeneralPryde);
+                context.player1.clickCard(context.player2.base);
+                context.player1.clickPrompt('Deal indirect damage to opponent: player3');
+                context.player3.setDistributeIndirectDamagePromptState(new Map([[context.wampa, 2]]));
+
+                expect(context.wampa.damage).toBe(2);
+            });
+
+            it('Boba Fett, Collecting the Bounty readies up to 2 resources of any player', async function () {
+                await setupAsync({
+                    leader: { card: 'boba-fett#collecting-the-bounty', deployed: true },
+                    groundArena: ['atst'],
+                });
+                const { context } = contextRef;
+                context.player3.setExactReadyResources(1);
+
+                // an enemy unit leaves play, then Boba Fett completes an attack
+                context.player1.clickCard(context.atst);
+                context.player1.clickCard(context.wampa);
+                context.player2.clickCard(context.cartelSpacer);
+                context.player2.clickCard(context.player1.base);
+                context.player3.clickCard(context.tielnFighter);
+                context.player3.clickCard(context.player1.base);
+                context.player1.clickCard(context.bobaFett);
+                context.player1.clickCard(context.player2.base);
+                expect(context.player1).toHavePrompt('Choose a player to ready resources');
+                context.player1.clickPrompt('Opponent: player3');
+                context.player1.chooseListOption('2');
+
+                expect(context.player3.readyResourceCount).toBe(3);
+            });
+        });
     });
 });

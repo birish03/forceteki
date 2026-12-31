@@ -40,6 +40,16 @@ export class SelectPlayerSystem<TContext extends AbilityContext = AbilityContext
         return properties.immediateEffect.canAffect(target, context, additionalProperties, mustChangeGameState);
     }
 
+    // Every player is on offer, so the effect is legal if it can affect any of them, not just the inherited default
+    // target (the opponent)
+    public override hasLegalTarget(context: TContext, additionalProperties: Partial<ISelectPlayerProperties<TContext>> = {}, mustChangeGameState?: GameStateChangeRequired): boolean {
+        return this.selectablePlayers(context).some((player) => this.canAffect(player, context, additionalProperties, mustChangeGameState));
+    }
+
+    private selectablePlayers(context: TContext): Player[] {
+        return context.player ? [context.player, ...context.player.opponents] : [];
+    }
+
     public override queueGenerateEventGameSteps(events: GameEvent[], context: TContext, additionalProperties: Partial<ISelectPlayerProperties<TContext>> = {}): void {
         const properties = this.generatePropertiesFromContext(context, additionalProperties);
 

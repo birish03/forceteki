@@ -1,42 +1,17 @@
 import { DataSet, pattern } from 'obscenity';
 
 /**
- * Creates a pattern that automatically handles i/l visual confusables.
- * Replaces 'l' characters with '[i][l]' to match either,
- * since capital 'I' and lowercase 'l' look identical in many fonts.
+ * A pattern in which `i` and `l` are the same letter, as a capital `I` and a lowercase `l` look alike in many fonts. It is
+ * for text that has been through `sameLetterForLookalikesTransformer`, which writes both as `i` too.
  *
- * Characters already inside bracket groups (e.g., [abc]) are left unchanged.
+ * (Brackets are no way to write "one of these": in a pattern, `[l]` is an `l` that may be missing.)
  */
-function normalizedPattern(strings: TemplateStringsArray, ...values: unknown[]): ReturnType<typeof pattern> {
-    // Process the template string to replace i/l with [il]
-    const processedStrings = strings.map((str) => {
-        let result = '';
-        let insideBracket = false;
-
-        // eslint-disable-next-line @typescript-eslint/prefer-for-of
-        for (let i = 0; i < str.length; i++) {
-            const char = str[i];
-
-            if (char === '[') {
-                insideBracket = true;
-                result += char;
-            } else if (char === ']') {
-                insideBracket = false;
-                result += char;
-            } else if (!insideBracket && (char === 'l')) {
-                result += '[i][l]';
-            } else {
-                result += char;
-            }
-        }
-
-        return result;
-    });
-
-    // Create a new TemplateStringsArray-like object
+export function normalizedPattern(strings: TemplateStringsArray, ...values: unknown[]): ReturnType<typeof pattern> {
+    const normalize = (text: string) => text.replace(/l/g, 'i');
+    const processedStrings = strings.map(normalize);
     const processedTemplateStrings = Object.assign([...processedStrings], { raw: processedStrings });
 
-    return pattern(processedTemplateStrings as TemplateStringsArray, ...values);
+    return pattern(processedTemplateStrings as TemplateStringsArray, ...values.map((value) => normalize(String(value))));
 }
 
 /**

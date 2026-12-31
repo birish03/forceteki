@@ -4,9 +4,13 @@ import * as CardHelpers from '../../game/core/card/CardHelpers';
 import { Contract } from '../../game/core/utils/Contract';
 import type { ISwuDbFormatCardEntry, IDecklistInternal, IInternalCardEntry, ILeaderBaseInternal, IDeckListForLoading, ISwuDbFormatDecklist } from './DeckInterfaces';
 import { DecklistSection, DeckSource } from './DeckInterfaces';
+import type { ICardArt } from '../cardArt/CardArtCatalogue';
 import type { CardDataGetter } from '../cardData/CardDataGetter';
 import { cards } from '../../game/cards/Index';
 import { DeckLinkResolver } from './DeckLinkResolver';
+
+/** The art each copy of a card shows (null for the standard art), by the engine's card id */
+export type CopyArts = ReadonlyMap<string, readonly (ICardArt | null)[]>;
 
 export class Deck {
     private static buildDecklistEntry(cardId: string, count: number, cardDataGetter: CardDataGetter): IInternalCardEntry {
@@ -28,6 +32,12 @@ export class Deck {
     public readonly deckLink?: string;
     public readonly name?: string;
     public readonly originalDeckList: ISwuDbFormatDecklist;
+
+    /**
+     * The arts of a Sealed or Draft deck's cards, which show what their owner opened. Null for any other deck, whose cards
+     * show what the player chose. The server alone sets this, and never from a decklist: clients load images by it.
+     */
+    public copyArts: CopyArts | null = null;
 
     private readonly cardDataGetter: CardDataGetter;
 

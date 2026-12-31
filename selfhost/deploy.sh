@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds and (re)starts the self-hosted server. Run from anywhere; see HOSTING.md.
 #   1. pulls both repos (the branch in .env)
-#   2. downloads current card data, which the engine image is built with
+#   2. generates the card data from the engine's card-data folder
 #   3. converts the card backs and backgrounds in cosmetics/ into what the server serves (cosmetics/README.md)
 #   4. downloads any alternate card art the server lacks, and writes the catalogue of arts the engine picks from
 #   5. builds the images and restarts the stack
@@ -64,22 +64,13 @@ if [ "${SKIP_PULL:-}" != "true" ]; then
     exec env SKIP_PULL=true bash "$here/deploy.sh" "$@"
 fi
 
-# The card data comes from the official card site through the engine's own script, run in a Node container so the
-# server needs no Node install. The site sometimes fails for a moment, so it is tried a few times.
-echo "== Downloading card data"
+# The card data is generated from the engine's own card-data folder, with nothing downloaded from the card site. The engine
+# image generates its own while it builds; this copy is for the alternate card art below. It runs in a Node container so
+# the server needs no Node install.
+echo "== Generating card data"
 node_version="$(sed -n 's/^nodejs[[:space:]]*//p' "$engine/.tool-versions" | tr -d '[:space:]')"
-for attempt in 1 2 3; do
-    if docker run --rm -v "$engine":/app -w /app "node:${node_version}-slim" \
-        sh -c "npm ci --ignore-scripts --no-audit --no-fund >/dev/null && npm run get-cards"; then
-        break
-    fi
-    if [ "$attempt" = 3 ]; then
-        echo "Could not download the card data." >&2
-        exit 1
-    fi
-    echo "Card download failed, retrying in 20 seconds"
-    sleep 20
-done
+docker run --rm -v "$engine":/app -w /app "node:${node_version}-slim" \
+    sh -c "npm ci --ignore-scripts --no-audit --no-fund >/dev/null && npm run generate-cards"
 
 # The card backs and backgrounds: WebP images for Caddy and a catalogue the database step loads. Also in a Node container.
 echo "== Preparing card backs and backgrounds"

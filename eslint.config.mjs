@@ -31,7 +31,8 @@ const LKI_SWEPT_SETS = [];
 
 export default tseslint.config(
     {
-        ignores: ["build/**", "legacy_jigoku/**", "node_modules/**"],
+        // card-data/official is written by `npm run fetch-cards`, never by hand (its files are checksummed)
+        ignores: ["build/**", "legacy_jigoku/**", "node_modules/**", "card-data/official/**"],
     },
     {
         files: ["**/*.js", "**/*.ts"],
@@ -303,6 +304,16 @@ export default tseslint.config(
             'forceteki/no-lki-engine-access': 'error',
         }
     },
+    {
+        // `player.opponent` throws in a game with several opponents (Twin Suns), and code written for 1v1 upstream uses it.
+        files: ["server/game/cards/**/*.ts", "server/game/gameSystems/**/*.ts"],
+        rules: {
+            "no-restricted-syntax": ["error", {
+                selector: "MemberExpression[property.name='opponent']",
+                message: "A player can have several opponents. Use `opponents` (or `getEnemyArenaUnits()` and the like) for all of them, or `context.getOpponent()` with `chooseOpponent: true` for the one an ability chooses."
+            }],
+        }
+    },
     // A selector's candidate, and a card card code takes from a zone, is read with getCurrentProperties (D-38). Only
     // in the sets the LKI codemod has swept (see LKI_SWEPT_SETS); flat config refuses a block with no files.
     ...(LKI_SWEPT_SETS.length === 0 ? [] : [{
@@ -343,6 +354,14 @@ export default tseslint.config(
                     message: "server/scripts/cardImages is a developer tool whose packages aren't in the production image.",
                 }],
             }],
+        }
+    },
+    {
+        // The card data patches are tables keyed by card internal name, most of which need quotes ('han-solo#…').
+        // Quote every key of a table when any key needs it, so a one-word name ('wanted') reads like the rest.
+        files: ["card-data/patches/**/*.ts"],
+        rules: {
+            "@stylistic/quote-props": ["error", "consistent-as-needed"],
         }
     }
 );

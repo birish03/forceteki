@@ -1,3 +1,4 @@
+import { UndoOutcome } from '../../../server/game/core/snapshot/SnapshotInterfaces';
 import { GameChat } from '../../../server/game/core/chat/GameChat';
 import { AlertType, SnapshotType } from '../../../server/game/core/Constants';
 import { participantStatesNow, settledParticipantStates } from '../../helpers/ParticipantStates';
@@ -319,7 +320,7 @@ describe('Game simulation', function () {
                     return undone;
                 }, seed);
 
-                expect(result.value).toBeFalse();
+                expect(result.value).toBe(UndoOutcome.Refused);
                 expect(result.restored).toBeTrue();
                 expect(undoState()).toEqual(undoBefore);
                 expect(snapshot.getCurrentSnapshotId()).toBe(snapshotIdBefore);

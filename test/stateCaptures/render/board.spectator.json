@@ -193,8 +193,8 @@
             "controllerId": "player-1",
             "ownerId": "player-1",
             "aspects": [
-              "heroism",
-              "command"
+              "command",
+              "heroism"
             ],
             "zone": "groundArena",
             "name": "Leia Organa",
@@ -265,8 +265,8 @@
           "controllerId": "player-1",
           "ownerId": "player-1",
           "aspects": [
-            "heroism",
-            "command"
+            "command",
+            "heroism"
           ],
           "zone": "groundArena",
           "name": "Leia Organa",
@@ -328,8 +328,8 @@
       "promptState": {},
       "isActionPhaseActivePlayer": true,
       "aspects": [
-        "heroism",
         "command",
+        "heroism",
         "command"
       ],
       "forceToken": {
@@ -510,8 +510,8 @@
             "controllerId": "player-2",
             "ownerId": "player-2",
             "aspects": [
-              "heroism",
-              "command"
+              "command",
+              "heroism"
             ],
             "zone": "groundArena",
             "name": "Leia Organa",
@@ -574,8 +574,8 @@
           "controllerId": "player-2",
           "ownerId": "player-2",
           "aspects": [
-            "heroism",
-            "command"
+            "command",
+            "heroism"
           ],
           "zone": "groundArena",
           "name": "Leia Organa",
@@ -633,8 +633,8 @@
       "promptState": {},
       "isActionPhaseActivePlayer": false,
       "aspects": [
-        "heroism",
         "command",
+        "heroism",
         "command"
       ],
       "forceToken": {
