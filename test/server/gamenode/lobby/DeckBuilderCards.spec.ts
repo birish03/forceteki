@@ -36,7 +36,7 @@ describe('Deck builder card list', function () {
             expect(luke).toEqual(jasmine.objectContaining({
                 id: lukeSkywalkerId,
                 type: 'leader',
-                aspects: ['vigilance', 'heroism'],
+                aspects: jasmine.arrayWithExactContents(['vigilance', 'heroism']),
                 cost: 6,
                 power: 4,
                 hp: 7,

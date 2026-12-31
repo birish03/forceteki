@@ -36,13 +36,13 @@ available. Desktop first, with touch for the inside screen of a foldable phone.
   and 390x844, up to a Twin Suns lobby accepting an 80-card deck built on it. **Not tried on a real phone or in Safari.**
 - Client: lint, build and all 209 tests (20 new).
 - Engine: lint, `validate-cards`, `validate-specs` and the 1,805 non-game specs (0 failures).
-- **Not proven here: the game specs and `capture-states -- --check`.** The stand-in data lacks what many of them need (leaders'
-  upgrade HP, token stats), so 1,412 of 10,171 game specs and the captures fail. The commit before this work fails all of
-  the same ones on the same data. CI, with the official data, has to confirm both.
-- **All on stand-in card data** made from SWU-DB: `admin.starwarsunlimited.com` answered 502 from this container. Its
-  misspelled card names had to be corrected before games would start.
+- **The page was tried on stand-in card data** made from SWU-DB: FFG's card API has moved, and this branch started from
+  `main`, which still has the old address. `sealed-and-draft` has the fix, with the card data in the repo.
+- **On top of `sealed-and-draft`, with the official data** (a trial merge, not pushed): 10,208 game specs, 2,124 server
+  specs, the 17 captures and the client's 257 tests, 0 failures. Only this log and the gallery conflict.
 
 ### Next
+0. **Merge `sealed-and-draft` first:** a deploy from `main` can't download card data any more.
 1. **The user:** try it on the droplet and on the foldable, and say what feels wrong.
 2. Decks are kept in the browser that built them. If moving one between desktop and phone matters: keep them on the
    server. Copy decklist and Import carry only the list, not the piles, highlights or cuts.
