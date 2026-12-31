@@ -1,6 +1,7 @@
 import type { RegExpMatcherOptions } from 'obscenity';
-import { collapseDuplicatesTransformer, resolveConfusablesTransformer, resolveLeetSpeakTransformer, toAsciiLowerCaseTransformer, RegExpMatcher, DataSet, pattern } from 'obscenity';
-import { basicProfanityList } from './termLists/BasicProfanityList';
+import { collapseDuplicatesTransformer, remapCharactersTransformer, resolveConfusablesTransformer, resolveLeetSpeakTransformer, toAsciiLowerCaseTransformer, RegExpMatcher, DataSet, pattern } from 'obscenity';
+import { basicProfanityList, normalizedPattern } from './termLists/BasicProfanityList';
+import { ordinaryWords } from './termLists/OrdinaryWords';
 
 /**
  * Creates a collapseDuplicatesTransformer with standard thresholds for profanity matching.
@@ -20,6 +21,9 @@ function createCollapseDuplicatesTransformer() {
     });
 }
 
+/** Writes `l` as `i`, as `normalizedPattern` does. After the duplicates are collapsed, which allows two of `l` only */
+const sameLetterForLookalikesTransformer = remapCharactersTransformer({ i: 'l' });
+
 /**
  * A set of transformers to be used when matching blacklisted patterns with the
  * [[englishDataset | english word dataset]].
@@ -31,6 +35,7 @@ const englishRecommendedBlacklistMatcherTransformers = [
     // See #23 and #46.
     // skipNonAlphabeticTransformer(),
     createCollapseDuplicatesTransformer(),
+    sameLetterForLookalikesTransformer,
 ];
 
 /**
@@ -41,6 +46,7 @@ const englishRecommendedBlacklistMatcherTransformersNoLeet = [
     resolveConfusablesTransformer(),
     toAsciiLowerCaseTransformer(),
     createCollapseDuplicatesTransformer(),
+    sameLetterForLookalikesTransformer,
 ];
 
 const hateGroupNamesTransformers = [
@@ -88,11 +94,15 @@ function buildProfanityList() {
     const additionalTermsDataset = new DataSet<{ originalWord: string }>();
 
     for (const term of additionalTerms) {
-        additionalTermsDataset.addPhrase((phrase) => phrase.setMetadata({ originalWord: term }).addPattern(pattern`${term}`));
+        additionalTermsDataset.addPhrase((phrase) => phrase.setMetadata({ originalWord: term }).addPattern(normalizedPattern`${term}`));
     }
 
-    return additionalTermsDataset.addAll(basicProfanityList).build();
+    const { blacklistedTerms, whitelistedTerms } = additionalTermsDataset.addAll(basicProfanityList).build();
+    return { blacklistedTerms, whitelistedTerms: [...whitelistedTerms, ...ordinaryWords] };
 }
+
+/** A name this short is an abbreviation or a common word, and counts only as a word of its own: `AC` is in `JACK` */
+const longestWholeWordOnly = 4;
 
 function buildHateGroupsList() {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -101,7 +111,8 @@ function buildHateGroupsList() {
     const hateGroupNamesDataset = new DataSet<{ originalWord: string }>();
 
     for (const term of hateGroupNames) {
-        hateGroupNamesDataset.addPhrase((phrase) => phrase.setMetadata({ originalWord: term }).addPattern(pattern`${term}`));
+        const termPattern = term.length <= longestWholeWordOnly ? pattern`|${term}|` : pattern`${term}`;
+        hateGroupNamesDataset.addPhrase((phrase) => phrase.setMetadata({ originalWord: term }).addPattern(termPattern));
     }
 
     return hateGroupNamesDataset.build();

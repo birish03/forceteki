@@ -213,8 +213,8 @@
           "controllerId": "player-1",
           "ownerId": "player-1",
           "aspects": [
-            "villainy",
-            "command"
+            "command",
+            "villainy"
           ],
           "zone": "base",
           "name": "Grand Moff Tarkin",
@@ -269,8 +269,8 @@
       "aspects": [
         "aggression",
         "villainy",
-        "villainy",
         "command",
+        "villainy",
         "aggression"
       ],
       "forceToken": {
@@ -310,8 +310,8 @@
             "controllerId": "player-2",
             "ownerId": "player-2",
             "aspects": [
-              "vigilance",
-              "heroism"
+              "heroism",
+              "vigilance"
             ],
             "zone": "outsideTheGame",
             "name": "Consular Security Force",
@@ -691,8 +691,8 @@
             "controllerId": "player-2",
             "ownerId": "player-2",
             "aspects": [
-              "vigilance",
-              "heroism"
+              "heroism",
+              "vigilance"
             ],
             "zone": "outsideTheGame",
             "name": "Luke Skywalker",
@@ -728,8 +728,8 @@
           "controllerId": "player-2",
           "ownerId": "player-2",
           "aspects": [
-            "vigilance",
-            "heroism"
+            "heroism",
+            "vigilance"
           ],
           "zone": "outsideTheGame",
           "name": "Luke Skywalker",
@@ -783,8 +783,8 @@
       "promptState": {},
       "isActionPhaseActivePlayer": false,
       "aspects": [
-        "vigilance",
         "heroism",
+        "vigilance",
         "cunning"
       ],
       "forceToken": {
@@ -1143,8 +1143,8 @@
             "controllerId": "player-4",
             "ownerId": "player-4",
             "aspects": [
-              "villainy",
-              "aggression"
+              "aggression",
+              "villainy"
             ],
             "zone": "groundArena",
             "name": "Death Star Stormtrooper",

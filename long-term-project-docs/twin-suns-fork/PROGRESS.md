@@ -10,13 +10,13 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 ## Session start checklist
 - Use Node 26 (`.tool-versions`). If the environment setup script didn't install it: download `node-v26.12.1-linux-x64.tar.xz` from nodejs.org into `~/.local` and add it to `PATH`.
 - `npm install`
-- `npm run check-card-data`. If it fails, run `npm run get-cards`; this needs host `admin.starwarsunlimited.com`, which the `swu-twin-suns` cloud environment allows.
+- The card data is in the repo (`card-data/`) since 2026-12-29, and every build generates `test/json/` from it: nothing to download.
 - Merge upstream `main` at the start of each phase (`git fetch upstream main && git merge upstream/main`).
 - **Screenshots:** when a session changes anything visible, save curated JPEGs to `screenshots/<date>-<phase>-<topic>/` and add a captioned section to `GALLERY.md`, newest first. Scratchpad files are lost when the container is reclaimed.
 
 ---
 
-## 2026-12-31 — Session 28: the deck builder
+## 2026-12-31 — Session 31: the deck builder
 
 The user asked for a Twin Suns deck builder that works like building from binders: pull every card that looks good, see
 them all, then prune. Their choices: piles go anywhere on a free table, pruned cards go to a Cut pile, every card is
@@ -28,26 +28,159 @@ available. Desktop first, with touch for the inside screen of a foldable phone.
   decks, import, copy, and Play, which fills in the lobby form. See "Deck builder" in the client's `CLAUDE.md`.
 - **Engine, `GET /api/deck-builder/cards`** (public): every card once, with its printings, arts and deckbuilding rules, from
   `DeckBuilderCardList.ts`. The deck size and copy rules come from `DeckValidator`, so the page has no copy of them.
-- `selfhost/Caddyfile` compresses that answer (1.26 MB, about 200 KB compressed). Not tried with Caddy itself.
+- `selfhost/Caddyfile` compresses that answer (1.26 MB, about 200 KB compressed; tried with Caddy 2.6).
 - **Deploy the engine and the client together:** the page needs the new route.
 
 ### Checked
 - The page driven in Chromium against the real engine and client, with a mouse at 1440 wide and emulated touch at 860x720
   and 390x844, up to a Twin Suns lobby accepting an 80-card deck built on it. **Not tried on a real phone or in Safari.**
-- Client: lint, build and all 209 tests (20 new).
-- Engine: lint, `validate-cards`, `validate-specs` and the 1,805 non-game specs (0 failures).
-- **The page was tried on stand-in card data** made from SWU-DB: FFG's card API has moved, and this branch started from
-  `main`, which still has the old address. `sealed-and-draft` has the fix, with the card data in the repo.
-- **On top of `sealed-and-draft`, with the official data** (a trial merge, not pushed): 10,208 game specs, 2,124 server
-  specs, the 17 captures and the client's 257 tests, 0 failures. Only this log and the gallery conflict.
+- On top of `main` with Sealed and Draft, and its official card data: 12,332 engine specs, 10,007 with undo, the captures, lint
+  and the validations, and the client's 257 tests (20 new), lint and production build. No failures.
+- Against that build: pulling, dragging and the binder again, then an 80-card deck from the builder into a started game with
+  two bots. The touch runs above were on stand-in card data made from SWU-DB.
 
 ### Next
-0. **Merge `sealed-and-draft` first:** a deploy from `main` can't download card data any more.
 1. **The user:** try it on the droplet and on the foldable, and say what feels wrong.
 2. Decks are kept in the browser that built them. If moving one between desktop and phone matters: keep them on the
    server. Copy decklist and Import carry only the list, not the piles, highlights or cuts.
 3. The arts chosen show only in the builder. Games could use them (lobby form to engine to board).
-4. The next step from session 27, Track L's Diplomat on the droplet, is unchanged.
+4. The card audit's fixes (branch `card-audit`), once this deploy is confirmed, as a deploy of their own.
+
+## 2026-12-30 — Session 30: Table size, Swiss and bracket, and special pulls
+
+The user asked for three more things for Sealed and Draft: to choose the number of players and play without bots, Swiss or
+bracket pairings, and the card art setting there too, with Showcase and Prestige cards turning up far more often by default.
+The user then asked for the name filter to stop refusing ordinary names, and for all of it to go to `sealed-and-draft`.
+
+### Done
+- **The host chooses the table:** 2 to 8 players, whether bots take the empty seats, and how the players are matched up.
+  Everyone sees the choices while they wait, and the host can change them until the start.
+- **Free play, Swiss or bracket,** in Sealed and in Draft:
+  - Free play is as before: anyone plays anyone.
+  - Swiss is always three rounds of one game, 3 points for a win and 1 for a draw. Level on points, whoever met the
+    stronger opponents is ahead. With an odd number, one player a round has no opponent, which counts as a win once the
+    round is over.
+  - A bracket is one game a match. The bots are the best seeds, so they get the byes and friends meet as late as possible.
+- **The Play tab shows the player's match first,** then the rounds with the standings or the bracket. Other games are still
+  there, for fun, and don't count.
+- **Nobody can hold up a tournament.** After three minutes away, a player's match can be decided without them. Bots' matches
+  against each other are decided by a coin, once the people have played.
+- **Special pulls:** one leader in four is a Showcase, and one pack in three has a Prestige card where the foil would be.
+  They are marked, light up when opened, and look the same in the deck and in the game.
+- **The card art setting counts here too.** Its new **Default** shows cards as they were pulled. **Best available** and
+  **Random** choose the art of every card, and **Standard** keeps only the pulls special.
+
+- **The name filter no longer refuses ordinary names** (Anna, Hannah, Diana, Anakin; JACK and GRACE in capitals) or words
+  (banana, Canada). Karabast's list wrote "an i or an l" as `[i][l]`, which in the `obscenity` library means that both may
+  be missing, so every entry with an l also matched without it. Now i and l are read as one letter. It refuses what it did
+  before, but for four odd spellings out of 2,548 tried, and 47 more. Worth sending to Karabast too.
+
+### How it is built
+- `server/limited/LimitedTournament.ts` knows rounds, pairings and results, and nothing about cards. `LimitedTable` tells it
+  which games start and end.
+- `Boosters.ts` rolls the pulls. `Deck.copyArts` carries each copy's art into the game, and only the server sets it.
+- A server without the art catalogue (`CARD_ART_CATALOGUE`) has no special pulls. That includes this PC, so
+  `tools/limited-friends.js` shows stand-ins for the pictures. It also plays `swiss` and `bracket` now.
+
+### Left out for now
+Best of three, a choice of how many Swiss rounds, and a match for third place.
+
+### Checked
+- 10,208 game specs, 10,007 with undo and 2,120 server specs, with no failures; the captures, types and lint.
+- The client's 237 tests, and its production build.
+- In the browser, against that build: three friends without bots through the first Swiss round; two friends through a whole
+  draft (45 picks each) and the final of a bracket; session 29's two runs again; and the new pages at phone size.
+- Not checked: the real alternate arts on these pages, which only the droplet has.
+
+### Next
+1. **The user:** deploy `sealed-and-draft`, and try it with a friend. Look at the real Showcase and Prestige arts.
+2. The card audit's fixes (branch `card-audit`), as a deploy of their own.
+
+## 2026-12-30 — Session 29: Sealed and Draft with friends, and packs that tear open
+
+The user played Sealed and Draft on the droplet ("it all works pretty well so far") and asked for four things: go back to
+the deck after a game, some simple pack opening animations, full multiplayer, and whether the outlined card was the foil
+(it was). The work is on the branch `draft-with-friends` in both repos, on top of `sealed-and-draft`. Not pushed yet.
+
+### Done
+- **Everything happens at the table.** A game starts straight from the deck, without the lobby page. After it, **Back to my
+  deck** goes back to the same cards and deck, to change it and play again. So do leaving and conceding. A rematch with the
+  same decks is one button. The page shows the player's wins and losses, in all and against each opponent.
+- **Up to eight people at a table, and bots in the other seats.** The host picks **With friends** and sends the invite
+  link. In a draft, everyone picks at the same time and the pack waits for the slowest. Sealed can also be joined later, in
+  a bot's place; a draft cannot once it has started.
+- **Friends play each other by asking.** The other accepts, and the game starts for both.
+- **Nobody can hold up the table.** Whoever's browser has been gone for 20 seconds shows as away, and anyone can let a bot
+  pick for them until they are back. Whoever leaves for good is replaced by a bot with their cards. If the host is away,
+  the first person who is there becomes the host.
+- **Packs tear open.** The cards are dealt face down and turned over, the rare last and with a glow. In a draft, a round's
+  first pack tears open, and later ones slide in from the side they are passed from. A device set to reduce motion shows
+  the cards at once.
+- **The foil** has a moving shine and says "Foil", instead of an outline.
+
+### How it is built
+- `server/limited/LimitedTable.ts` is one table, and `LimitedEvents.ts` keeps them all, in memory as before: a restart of
+  the server ends them. The table's id is also its invite code.
+- The page asks for the table again every 1 to 10 seconds, depending on what others could change, and says which version it
+  shows, so that most answers are empty.
+- A game from a table is an ordinary private lobby marked `isLimitedMatch`: it starts by itself once both have come, and
+  tells the table who won.
+- `tools/limited-friends.js sealed|draft` plays both with two or three browsers.
+
+### Left out for now
+Best of three and games of 3 or 4 with these decks, chat at the table, and a timer on picks.
+
+### Checked
+- 10,208 game specs, 10,007 with undo and 2,066 server specs. Three failed in the full run and pass since: two wanted the new
+  addresses in the list of routes, and one Diplomat spec, which passes on its own, ran while the PC was also building the client.
+- The client's 229 tests, and its production build.
+- In the browser, against that build: two people through a whole Sealed, each other's game and one with a bot; three through
+  the start of a draft with one going away and one leaving; and the pages at phone size.
+
+### Next
+1. **The user:** try it with a friend, then say when to push and deploy.
+2. The card audit's fixes (branch `card-audit`), as a deploy of their own.
+
+## 2026-12-29 — Session 28: Sealed and Draft against bots
+
+The Diplomats are on hold (the user: setting up Tailscale is the obstacle), and the user asked for Sealed and Draft instead.
+Work is on the branch `sealed-and-draft` in both repos. Not pushed yet.
+
+### Done
+- **Merged Karabast's latest into the engine.** FFG moved its card API, so `get-cards`, and with it a fresh deploy, no longer
+  worked. Karabast now keeps the card data in the repo; `selfhost/deploy.sh` generates it from there. The client took only
+  the two changes the server's new messages need (Plot reveals, the undo menu), not Karabast's sign-in rework.
+- **Sealed:** six packs of any of the nine main sets, a deck builder (or a suggested deck), then a game against any of
+  seven bots, each with a deck from six packs of its own.
+- **Draft:** the user and seven bots. Leaders first, then three packs passed left, right, left. Each bot then plays the
+  deck it drafted.
+- **How a bot drafts (the user's design):** it takes a leader, then about half its cards in that leader's aspects and the
+  rest in one other colour, which its base has. The second colour is random, but likelier to be one it is being passed
+  good cards in, so the bots spread out.
+- **A friend** can play too: "Play a friend" opens a lobby, and they paste the deck they built from their own packs.
+- **Bots may sit in private Limited lobbies** (1v1), not only Twin Suns ones.
+
+### How it is built
+- `server/limited/`: `SetRarities.ts` (each card's rarity, read from swu-db.com; the engine's card data has none),
+  `Boosters.ts`, `CardRating.ts` (stats for cost, the bots' card profiles, rarity), `LimitedDeckBuilder.ts`, `DraftBot.ts`,
+  `LimitedDraft.ts` (any seat may be a person's, for live drafts later) and `LimitedEvents.ts` (one event a player, in
+  memory for a day: a restart of the server ends them).
+- **The odds in a pack are approximate,** and the page says so: 9 commons with every colour, 3 uncommons, a foil, and a
+  rare, or a legendary 1 time in 8. A new set needs its rarities in `SetRarities.ts` and its name in `LimitedCards.ts`.
+- Packs exist for one event only: nothing is collected (`BRAINSTORM.md`, C).
+- `node scripts/bot-selfplay.js --decks draft --set hmw --strategies hard,rules` plays drafted decks, 1v1.
+
+### Checked
+- In self-play with drafted Homeworlds decks, Hard beat Normal in 49 of 80 games (61% ± 11). Normal beat Easy in all 80
+  of its Sealed and Draft games. No crashes in 168 games.
+- Over eight tables a set, a bot's deck of 30 has 14 to 17 cards in its leader's aspects and 1 or 2 outside its own.
+- 10,200 game specs, 9,999 with undo and 2,051 server specs, 0 failures; the client's 218 tests. A Sealed game was started
+  against a Hard bot, and a whole draft made, in the browser.
+
+### Next
+1. **The user:** play a Sealed and a Draft on the play test, and say how the bots pick and play.
+2. Push, merge and deploy, when the user says so.
+3. **Live drafts** with friends in some of the seats.
 
 ## 2026-12-15 — Session 27: the first play test with notes, a fix from it, and the push
 

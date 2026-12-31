@@ -26,7 +26,7 @@ export class LoseGameSystem<TContext extends AbilityContext = AbilityContext> ex
             player.game.eliminatePlayerLeavingGame(player);
             return;
         }
-        player.game.endGame(player.opponent, event.endGameReason);
+        player.game.endGame(player.getSingleOpponent(), event.endGameReason);
     }
 
     public override defaultTargets(context: TContext): Player[] {

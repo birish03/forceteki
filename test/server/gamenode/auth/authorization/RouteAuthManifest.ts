@@ -117,6 +117,21 @@ export const routeAuthManifest: readonly IRouteAuthRow[] = [
     { method: 'post', path: '/api/lobby/:lobbyId/change-deck', access: 'anonymous-ok', unauthenticated: served(403, { errorCode: 'NotLobbyMember' }) },
     { method: 'post', path: '/api/lobby/:lobbyId/change-bot-deck', access: 'anonymous-ok', unauthenticated: served(403, { errorCode: 'NotLobbyMember' }) },
 
+    // Sealed and Draft: an event is found by its player's id, which a throwaway identity does not keep
+    { method: 'post', path: '/api/limited/state', access: 'anonymous-ok', unauthenticated: served(400) },
+    { method: 'post', path: '/api/limited/start', access: 'anonymous-ok', unauthenticated: served(400) },
+    { method: 'post', path: '/api/limited/join', access: 'anonymous-ok', unauthenticated: served(400) },
+    { method: 'post', path: '/api/limited/options', access: 'anonymous-ok', unauthenticated: served(400) },
+    { method: 'post', path: '/api/limited/begin', access: 'anonymous-ok', unauthenticated: served(400) },
+    { method: 'post', path: '/api/limited/leave', access: 'anonymous-ok', unauthenticated: served(400) },
+    { method: 'post', path: '/api/limited/pick', access: 'anonymous-ok', unauthenticated: served(400) },
+    { method: 'post', path: '/api/limited/let-bot-pick', access: 'anonymous-ok', unauthenticated: served(400) },
+    { method: 'post', path: '/api/limited/suggest-deck', access: 'anonymous-ok', unauthenticated: served(400) },
+    { method: 'post', path: '/api/limited/play', access: 'anonymous-ok', unauthenticated: served(400) },
+    { method: 'post', path: '/api/limited/challenge', access: 'anonymous-ok', unauthenticated: served(400) },
+    { method: 'post', path: '/api/limited/end-challenge', access: 'anonymous-ok', unauthenticated: served(400) },
+    { method: 'post', path: '/api/limited/call-match', access: 'anonymous-ok', unauthenticated: served(400) },
+
     { method: 'get', path: '/api/ongoing-games', access: 'public', unauthenticated: served(200) },
 
     // an empty body is not a lobby to create, join or queue for, so these answer with their own validation

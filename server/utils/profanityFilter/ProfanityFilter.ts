@@ -22,7 +22,9 @@ export function userOrLobbyNameContainsProfanity(text: string): boolean {
  */
 function separateWordsWithWhitespace(text: string): string {
     const splitOnNonAlphabetic = text.replace(/[._]+/g, ' ');
-    const splitOnWordBoundaries = splitOnNonAlphabetic.replace(/([a-z])([A-Z])/g, '$1 $2');
+    // a capital `I` at the end of a word in lower case is no word of its own: it stands for the `l` it looks like
+    const withoutLookalikes = splitOnNonAlphabetic.replace(/([a-z])I(?![a-zA-Z])/g, '$1l');
+    const splitOnWordBoundaries = withoutLookalikes.replace(/([a-z])([A-Z])/g, '$1 $2');
 
     return splitOnWordBoundaries;
 }

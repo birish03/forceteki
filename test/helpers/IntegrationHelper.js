@@ -15,7 +15,7 @@ const { cards } = require('../../server/game/cards/Index.js');
 const CardHelpers = require('../../server/game/core/card/CardHelpers.js');
 const { SnapshotType, PhaseName, SwuGameFormat } = require('../../server/game/core/Constants.js');
 const { UndoMode } = require('../../server/game/core/snapshot/SnapshotManager.js');
-const { QuickUndoAvailableState } = require('../../server/game/core/snapshot/SnapshotInterfaces.js');
+const { QuickUndoAvailableState, UndoOutcome } = require('../../server/game/core/snapshot/SnapshotInterfaces.js');
 
 // enabled via the `ENABLE_UNDO_ALL_TESTS` env var (see the `test-undo` npm scripts) to run the
 // whole suite in undo mode (each test runs, rolls back, then runs again)
@@ -80,7 +80,7 @@ global.integration = function (definitions, enableUndo = false) {
                 gameRouter,
                 testPlayerInfo(1),
                 testPlayerInfo(2),
-                enableUndo ? UndoMode.Full : UndoMode.Disabled,
+                enableUndo ? UndoMode.Free : UndoMode.Disabled,
                 undefined,
                 Array.from({ length: extraPlayerCount }, (_, index) => testPlayerInfo(index + 3)),
                 format,
@@ -105,8 +105,10 @@ global.integration = function (definitions, enableUndo = false) {
                         playerId = settings.playerId ?? '111';
                     }
 
-                    const result = newContext.game.rollbackToSnapshot(playerId, settings);
+                    const outcome = newContext.game.rollbackToSnapshot(playerId, settings);
 
+                    // true if the game rolled back or asked the opponent, as the specs read it
+                    const result = outcome === UndoOutcome.RolledBack || outcome === UndoOutcome.Requested;
                     if (result) {
                         newContext.game.continue();
                     }

@@ -573,7 +573,9 @@ export class InPlayCard extends InPlayCardParent implements IInPlayCard {
             numCards: numUniqueDuplicatesInPlay,
             zoneFilter: WildcardZoneName.AnyArena,
             controller: RelativePlayer.Self,
+            // each player may control one copy, so a teammate's copy is no choice (2v2)
             cardCondition: (card: InPlayCard) =>
+                card.controller === this.controller &&
                 card.unique && card.title === this.title && card.subtitle === this.subtitle && !card.pendingDefeat,
         });
 

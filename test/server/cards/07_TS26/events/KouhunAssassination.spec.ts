@@ -85,6 +85,69 @@ describe('Kouhun Assassination', function() {
             expect(context.snowtrooperLieutenant.getHp()).toBe(2);
         });
 
+        describe('Kouhun Assassination\'s ability in a Twin Suns game', function() {
+            beforeEach(function () {
+                return contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        hand: ['kouhun-assassination'],
+                        groundArena: ['wampa'],
+                        hasInitiative: true,
+                    },
+                    player2: {
+                        hand: ['battlefield-marine', 'vanquish'],
+                        groundArena: ['atst'],
+                    },
+                    player3: {
+                        hand: ['millennium-falcon#piece-of-junk'],
+                        groundArena: ['consular-security-force'],
+                    },
+                });
+            });
+
+            it('lets only the chosen opponent decide, and only about a card from their own hand', function () {
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.kouhunAssassination);
+                expect(context.player1).toHaveExactPromptButtons(['player2', 'player3']);
+                context.player1.clickPrompt('player3');
+
+                expect(context.player2).not.toHavePrompt('Choose a card to discard from your hand');
+                expect(context.player3).toHavePrompt('Choose a card to discard from your hand');
+                expect(context.player3).toBeAbleToSelectExactly([context.millenniumFalcon]);
+                expect(context.player3).toHaveChooseNothingButton();
+
+                context.player3.clickCard(context.millenniumFalcon);
+                expect(context.millenniumFalcon).toBeInZone('discard', context.player3);
+
+                // AT-ST is a Vehicle
+                expect(context.player1).toBeAbleToSelectExactly([context.wampa, context.consularSecurityForce]);
+                context.player1.clickCard(context.consularSecurityForce);
+                expect(context.consularSecurityForce).toBeInZone('discard', context.player3);
+
+                expect(context.battlefieldMarine).toBeInZone('hand', context.player2);
+                expect(context.vanquish).toBeInZone('hand', context.player2);
+                expect(context.player2).toBeActivePlayer();
+            });
+
+            it('gives no -8/-8 when the chosen opponent chooses not to discard', function () {
+                const { context } = contextRef;
+
+                context.player1.clickCard(context.kouhunAssassination);
+                context.player1.clickPrompt('player2');
+
+                expect(context.player2).toBeAbleToSelectExactly([context.battlefieldMarine, context.vanquish]);
+                context.player2.clickPrompt('Choose nothing');
+
+                expect(context.battlefieldMarine).toBeInZone('hand', context.player2);
+                expect(context.vanquish).toBeInZone('hand', context.player2);
+                expect(context.millenniumFalcon).toBeInZone('hand', context.player3);
+                expect(context.atst.getPower()).toBe(6);
+                expect(context.consularSecurityForce.getHp()).toBe(7);
+                expect(context.player2).toBeActivePlayer();
+            });
+        });
+
         it('should not work when there are only Vehicle units in play', async function () {
             await contextRef.setupTestAsync({
                 phase: 'action',

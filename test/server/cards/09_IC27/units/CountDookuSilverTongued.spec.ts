@@ -373,6 +373,57 @@ describe('Count Dooku, Silver-Tongued', function() {
                 expect(context.awing.exhausted).toBeFalse();
                 expect(context.player1).toBeActivePlayer();
             });
+
+            it('should limit each opponent, and not Count Dooku\'s controller, in a Twin Suns game', async function() {
+                await contextRef.setupTestAsync({
+                    phase: 'action',
+                    player1: {
+                        groundArena: [{ card: 'wampa', exhausted: true }, { card: 'pyke-sentinel', exhausted: true }],
+                        spaceArena: [{ card: 'tieln-fighter', exhausted: true }, { card: 'tie-advanced', exhausted: true }],
+                        hasInitiative: true,
+                    },
+                    player2: {
+                        groundArena: [{ card: 'battlefield-marine', exhausted: true }, { card: 'atst', exhausted: true }],
+                        spaceArena: [{ card: 'cartel-spacer', exhausted: true }, { card: 'awing', exhausted: true }],
+                    },
+                    player3: {
+                        groundArena: ['count-dooku#silvertongued', { card: 'consular-security-force', exhausted: true }, { card: 'snowspeeder', exhausted: true }],
+                    },
+                });
+                const { context } = contextRef;
+
+                context.moveToRegroupPhase();
+                for (const player of context.allPlayersInInitiativeOrder()) {
+                    player.clickPrompt('Skip Resourcing');
+                }
+
+                // each opponent of Count Dooku's controller is limited, one after another in player order
+                expect(context.player1).toHavePrompt('Choose a ground unit and a space unit to ready');
+                expect(context.player1).toBeAbleToSelectExactly([context.wampa, context.pykeSentinel, context.tielnFighter, context.tieAdvanced]);
+                context.player1.clickCard(context.wampa);
+                context.player1.clickCard(context.tieAdvanced);
+                context.player1.clickDone();
+
+                expect(context.player2).toHavePrompt('Choose a ground unit and a space unit to ready');
+                expect(context.player2).toBeAbleToSelectExactly([context.battlefieldMarine, context.atst, context.cartelSpacer, context.awing]);
+                context.player2.clickCard(context.atst);
+                context.player2.clickCard(context.cartelSpacer);
+                context.player2.clickDone();
+
+                expect(context.wampa.exhausted).toBeFalse();
+                expect(context.tieAdvanced.exhausted).toBeFalse();
+                expect(context.pykeSentinel.exhausted).toBeTrue();
+                expect(context.tielnFighter.exhausted).toBeTrue();
+                expect(context.atst.exhausted).toBeFalse();
+                expect(context.cartelSpacer.exhausted).toBeFalse();
+                expect(context.battlefieldMarine.exhausted).toBeTrue();
+                expect(context.awing.exhausted).toBeTrue();
+
+                // Count Dooku's controller readies everything
+                expect(context.consularSecurityForce.exhausted).toBeFalse();
+                expect(context.snowspeeder.exhausted).toBeFalse();
+                expect(context.player1).toBeActivePlayer();
+            });
         });
     });
 });

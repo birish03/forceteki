@@ -167,6 +167,12 @@ export class CardArtCatalogue {
         }
     }
 
+    /** The card's art of the family given, or undefined if it has none */
+    public artOf(cardId: string, family: CardArtFamily): ICardArt | undefined {
+        const art = this.artsByCardId.get(cardId)?.find((candidate) => candidate.family === family);
+        return art && this.cardArtFor(art);
+    }
+
     private cardArtFor(art: ICatalogueArt): ICardArt {
         return { root: this.imageRoot, id: art.id };
     }

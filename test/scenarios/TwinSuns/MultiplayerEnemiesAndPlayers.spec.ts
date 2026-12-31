@@ -240,5 +240,46 @@ describe('Twin Suns enemies and players', function () {
             expect(context.superlaserTechnician).toBeInZone('discard', context.player3);
             expect(context.resupply).toBeInZone('hand', context.player2);
         });
+
+        it('Anakin Skywalker, I\'m Taking Him Now deals 2 damage to every opponent\'s units', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { hand: ['anakin-skywalker#im-taking-him-now'], groundArena: ['wampa'], hasInitiative: true },
+                player2: { groundArena: ['atst'] },
+                player3: { groundArena: ['consular-security-force'] },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.anakinSkywalker);
+            context.player1.clickPrompt('Deal 2 damage to each enemy unit');
+
+            expect(context.atst.damage).toBe(2);
+            expect(context.consularSecurityForce.damage).toBe(2);
+            expect(context.wampa.damage).toBe(0);
+        });
+
+        it('General Hux, Malicious Compliance can\'t attack bases while any opponent controls a ground unit', async function () {
+            await contextRef.setupTestAsync({
+                phase: 'action',
+                player1: { groundArena: ['general-hux#malicious-compliance', 'atst'], hasInitiative: true },
+                player2: { spaceArena: ['cartel-spacer'] },
+                player3: { groundArena: ['battlefield-marine'] },
+            });
+            const { context } = contextRef;
+
+            context.player1.clickCard(context.generalHux);
+            expect(context.player1).toBeAbleToSelectExactly([context.battlefieldMarine]);
+            context.player1.clickPrompt('Cancel');
+
+            // with no ground unit left on any opponent's side, he can
+            context.player1.clickCard(context.atst);
+            context.player1.clickCard(context.battlefieldMarine);
+            context.player2.clickCard(context.cartelSpacer);
+            context.player2.clickCard(context.player1.base);
+            context.player3.claimInitiative();
+            context.player1.clickCard(context.generalHux);
+            expect(context.player1).toBeAbleToSelectExactly([context.player2.base, context.player3.base]);
+            context.player1.clickCard(context.player2.base);
+        });
     });
 });

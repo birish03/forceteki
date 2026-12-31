@@ -13,8 +13,8 @@ Phases 1–4 are engine and server work: they have no new visuals, and their pro
 
 Folder: [`screenshots/2026-12-31-deck-builder/`](screenshots/2026-12-31-deck-builder/)
 
-`/DeckBuilder`, opened with **Build a deck** on the home page. Taken with stand-in card data (SWU-DB; the official card
-API was unreachable), with a 34-card deck.
+`/DeckBuilder`, opened with **Build a deck** on the home page. Taken with stand-in card data
+(from SWU-DB), with a 34-card deck.
 
 | | |
 |---|---|
@@ -22,6 +22,58 @@ API was unreachable), with a 34-card deck.
 | ![Card menu](screenshots/2026-12-31-deck-builder/01-menu.jpg) | **2. Right-click (or hold) a card:** its arts, highlight, cut. |
 | ![Binder](screenshots/2026-12-31-deck-builder/02-binder.jpg) | **3. The binder,** a page halfway through its turn, with the table minimized to a rail. |
 | ![List](screenshots/2026-12-31-deck-builder/03-list.jpg) | **4. Search as a list,** with the card shown beside it on hover. |
+
+---
+
+## 2026-12-30 — Table size, Swiss and bracket, and special pulls
+
+Folder: [`screenshots/2026-12-30-tournaments-and-pulls/`](screenshots/2026-12-30-tournaments-and-pulls/)
+
+On the branch `draft-with-friends` in both repos. Source: `tools/limited-friends.js`, run with `swiss`, `bracket` and
+`sealed`. The gold and purple cards are stand-ins: the real alternate arts are only on the deployed server.
+
+| | |
+|---|---|
+| ![The start page](screenshots/2026-12-30-tournaments-and-pulls/00-start.jpg) | **1. Before anything:** the set, how many play, and how they are matched up. |
+| ![A table](screenshots/2026-12-30-tournaments-and-pulls/01-table.jpg) | **2. Three friends without bots.** The host can change the table until the start. |
+| ![A Showcase leader](screenshots/2026-12-30-tournaments-and-pulls/02-pull.jpg) | **3. A pack with a Showcase leader.** |
+| ![Swiss](screenshots/2026-12-30-tournaments-and-pulls/03-swiss.jpg) | **4. Swiss, round 2:** the match to play, the rounds and the standings. |
+| ![Bracket](screenshots/2026-12-30-tournaments-and-pulls/04-bracket.jpg) | **5. The bracket is won.** |
+
+---
+
+## 2026-12-30 — Sealed and Draft with friends, and packs that tear open
+
+Folder: [`screenshots/2026-12-30-sealed-and-draft-with-friends/`](screenshots/2026-12-30-sealed-and-draft-with-friends/)
+
+On the branch `draft-with-friends` in both repos. Source: `tools/limited-friends.js`, run with `sealed` and with `draft`.
+
+| | |
+|---|---|
+| ![Waiting for friends](screenshots/2026-12-30-sealed-and-draft-with-friends/00-waiting.jpg) | **1. A table before it starts.** Friends come by the invite link, and bots take the seats that are left. |
+| ![A pack](screenshots/2026-12-30-sealed-and-draft-with-friends/01-pack.jpg) | **2. A pack to tear open.** Each set's packs have a colour of their own. |
+| ![Cards being dealt](screenshots/2026-12-30-sealed-and-draft-with-friends/02-dealing.jpg) | **3. The cards are dealt face down** and turned over, the rare last. |
+| ![An open pack](screenshots/2026-12-30-sealed-and-draft-with-friends/03-opened.jpg) | **4. The pack.** The rare glows, and the foil shines and says so. |
+| ![A friend asks for a game](screenshots/2026-12-30-sealed-and-draft-with-friends/04-asked.jpg) | **5. A friend asks for a game,** while the deck can still be changed. |
+| ![After the game](screenshots/2026-12-30-sealed-and-draft-with-friends/05-back.jpg) | **6. Back at the deck after the game,** with the record so far. |
+| ![A friend is away](screenshots/2026-12-30-sealed-and-draft-with-friends/06-draft-away.jpg) | **7. A draft that waits for someone who has gone:** a bot can pick for them until they are back. |
+
+---
+
+## 2026-12-29 — Sealed and Draft against bots
+
+Folder: [`screenshots/2026-12-29-sealed-and-draft/`](screenshots/2026-12-29-sealed-and-draft/)
+
+Reached from **Open packs** on the home page. Taken in the in-app browser at 1024×768, and the last at phone size.
+
+| | |
+|---|---|
+| ![Open a pack](screenshots/2026-12-29-sealed-and-draft/00-open-a-pack.jpg) | **1. Opening a Sealed pack.** The leader and base on top, then the rare first. The outlined card is the foil. |
+| ![Build a deck](screenshots/2026-12-29-sealed-and-draft/01-build-a-deck.jpg) | **2. Building the deck,** here the one suggested. Pointing at a card enlarges it. |
+| ![Draft a card](screenshots/2026-12-29-sealed-and-draft/02-draft-a-card.jpg) | **3. Drafting:** choose a card, take it, and pass the rest on. |
+| ![Play the table](screenshots/2026-12-29-sealed-and-draft/03-play-the-table.jpg) | **4. Playing the table.** Each bot plays the deck it drafted; its three leaders are above its name. A red number is what a card costs extra. |
+| ![The bot plays](screenshots/2026-12-29-sealed-and-draft/04-the-bot-plays.jpg) | **5. The game,** against a Hard bot with its own Sealed deck. |
+| ![On a phone](screenshots/2026-12-29-sealed-and-draft/05-on-a-phone.jpg) | **6. The deck builder on a phone.** The button in a card's corner enlarges it. |
 
 ---
 
