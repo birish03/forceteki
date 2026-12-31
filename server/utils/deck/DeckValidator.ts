@@ -2,7 +2,7 @@ import type { CardDataGetter } from '../cardData/CardDataGetter';
 import { cards, overrideNotImplementedCards } from '../../game/cards/Index';
 import { Card } from '../../game/core/card/Card';
 import { Aspect, CardType, CardPool, SwuGameFormat, WildcardCardType } from '../../game/core/Constants';
-import type { IDecklistInternal, ISwuDbFormatCardEntry, IDeckValidationProperties, IDeckbuildingCandidates, IDeckbuildingCardInfo } from './DeckInterfaces';
+import type { IDecklistInternal, ISwuDbFormatCardEntry, IDeckValidationProperties, IDeckbuildingCandidates, IDeckbuildingCardInfo, IDeckbuildingRules } from './DeckInterfaces';
 import { DecklistLocation, DeckValidationFailureReason, IllegalInFormatReason, type IDeckValidationFailures, type ISwuDbFormatDecklist } from './DeckInterfaces';
 import type { ICardDataJson, ISetCode } from '../cardData/CardDataInterfaces';
 import { Contract } from '../../game/core/utils/Contract';
@@ -310,6 +310,25 @@ export class DeckValidator {
         }
 
         return { type: cardData.type, aspects: [...cardData.aspects], cost: cardData.cost, implemented: cardData.implemented };
+    }
+
+    /**
+     * What a format lets a deck do with a card, by the engine's card id, or `undefined` for a card no deck in it may hold:
+     * a token, a card of no legal set, or a suspended one. Every set the format can use counts, previews included.
+     */
+    public getDeckbuildingRules(cardId: string, format: SwuGameFormat): IDeckbuildingRules | undefined {
+        const cardData = this.cardData.get(cardId);
+        const legalSets = DeckValidator.getLegalSets(format, CardPool.Unlimited, this.getSetCatalog());
+        if (!cardData || this.getCardLocation(cardData) == null ||
+          !cardData.sets.some((set) => legalSets.has(set)) || this.isSuspended(cardId, format, legalSets)) {
+            return undefined;
+        }
+
+        return {
+            maxCopies: cardData.maxCopiesOfCardOverride ?? formatRules.get(format)?.maxCardCopies,
+            deckSizeModifier: cardData.minDeckSizeModifier ?? 0,
+            implemented: cardData.implemented,
+        };
     }
 
     /** The SWUDB set code of a card's own printing, e.g. `SOR_010`. */

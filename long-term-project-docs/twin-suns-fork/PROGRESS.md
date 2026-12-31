@@ -16,6 +16,36 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-31 — Session 31: the deck builder
+
+The user asked for a Twin Suns deck builder that works like building from binders: pull every card that looks good, see
+them all, then prune. Their choices: piles go anywhere on a free table, pruned cards go to a Cut pile, every card is
+available. Desktop first, with touch for the inside screen of a foldable phone.
+
+### Done
+- **Client, `/DeckBuilder`** ("Build a deck" on the home page): a table of pulled cards on the left; search (grid or list)
+  and a binder by set on the right. Drag and drop, named piles, Tidy, highlights, card arts, Cut tray, undo, several
+  decks, import, copy, and Play, which fills in the lobby form. See "Deck builder" in the client's `CLAUDE.md`.
+- **Engine, `GET /api/deck-builder/cards`** (public): every card once, with its printings, arts and deckbuilding rules, from
+  `DeckBuilderCardList.ts`. The deck size and copy rules come from `DeckValidator`, so the page has no copy of them.
+- `selfhost/Caddyfile` compresses that answer (1.26 MB, about 200 KB compressed; tried with Caddy 2.6).
+- **Deploy the engine and the client together:** the page needs the new route.
+
+### Checked
+- The page driven in Chromium against the real engine and client, with a mouse at 1440 wide and emulated touch at 860x720
+  and 390x844, up to a Twin Suns lobby accepting an 80-card deck built on it. **Not tried on a real phone or in Safari.**
+- On top of `main` with Sealed and Draft, and its official card data: 12,332 engine specs, 10,007 with undo, the captures, lint
+  and the validations, and the client's 257 tests (20 new), lint and production build. No failures.
+- Against that build: pulling, dragging and the binder again, then an 80-card deck from the builder into a started game with
+  two bots. The touch runs above were on stand-in card data made from SWU-DB.
+
+### Next
+1. **The user:** try it on the droplet and on the foldable, and say what feels wrong.
+2. Decks are kept in the browser that built them. If moving one between desktop and phone matters: keep them on the
+   server. Copy decklist and Import carry only the list, not the piles, highlights or cuts.
+3. The arts chosen show only in the builder. Games could use them (lobby form to engine to board).
+4. The card audit's fixes (branch `card-audit`), once this deploy is confirmed, as a deploy of their own.
+
 ## 2026-12-30 — Session 30: Table size, Swiss and bracket, and special pulls
 
 The user asked for three more things for Sealed and Draft: to choose the number of players and play without bots, Swiss or

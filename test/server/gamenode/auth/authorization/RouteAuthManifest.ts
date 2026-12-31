@@ -143,6 +143,7 @@ export const routeAuthManifest: readonly IRouteAuthRow[] = [
 
     { method: 'get', path: '/api/health', access: 'public', unauthenticated: served(200) },
     { method: 'get', path: '/api/all-leaders', access: 'public', unauthenticated: served(200) },
+    { method: 'get', path: '/api/deck-builder/cards', access: 'public', unauthenticated: served(200) },
 
     { method: 'get', path: '/api/cosmetics', access: 'anonymous-ok', unauthenticated: served(200) },
     { method: 'post', path: '/api/cosmetics', access: 'moderator', unauthenticated: refused },

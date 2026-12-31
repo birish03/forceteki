@@ -129,6 +129,16 @@ export class CardArtCatalogue {
         return this.artsByCardId.size;
     }
 
+    /** Where the arts' images are: `<root>/<format>/<art id>.webp` */
+    public get root(): string {
+        return this.imageRoot;
+    }
+
+    /** Every alternate art of a card, by the engine's card id; none for a card that has only its standard art */
+    public artsOf(cardId: string): readonly ICatalogueArt[] {
+        return this.artsByCardId.get(cardId) ?? [];
+    }
+
     /**
      * The art a copy of a card shows for a player's choice, or undefined for its standard art.
      * @param cardId the engine's card id (`card.id`)

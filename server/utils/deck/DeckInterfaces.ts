@@ -124,6 +124,17 @@ export interface IDeckbuildingCardInfo {
     implemented: boolean;
 }
 
+/** What a format lets a deck do with a card (see `DeckValidator.getDeckbuildingRules`). */
+export interface IDeckbuildingRules {
+
+    /** How many copies a deck may hold; `undefined` for no limit. */
+    maxCopies?: number;
+
+    /** What the card, as the deck's base, adds to the smallest deck allowed; negative for a smaller deck. */
+    deckSizeModifier: number;
+    implemented: boolean;
+}
+
 export enum DecklistLocation {
     Leader = 'leader',
     Base = 'base',
