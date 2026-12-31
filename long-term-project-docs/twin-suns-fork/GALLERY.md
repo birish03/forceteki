@@ -9,6 +9,21 @@ Phases 1–4 are engine and server work: they have no new visuals, and their pro
 
 ---
 
+## 2026-12-31 — A new home page, profiles, and the drawer
+
+Folder: [`screenshots/2026-12-31-home-and-profiles/`](screenshots/2026-12-31-home-and-profiles/)
+
+On the branch `deck-builder-fixes` in both repos, with made-up decks. **Create Game With Test Deck** is only in development.
+
+| | |
+|---|---|
+| ![Home](screenshots/2026-12-31-home-and-profiles/00-home.jpg) | **1. The home page:** ways to play, the player's decks, and what's new. |
+| ![The lock](screenshots/2026-12-31-home-and-profiles/01-lock.jpg) | **2. Making a profile:** a name, and three cards in order instead of a password. |
+| ![On a phone](screenshots/2026-12-31-home-and-profiles/02-phone.jpg) | **3. The home page on a phone.** |
+| ![The drawer](screenshots/2026-12-31-home-and-profiles/03-drawer.jpg) | **4. The drawer,** open beside the cut cards. The cloud by the deck's name says whether it is saved to a profile. |
+
+---
+
 ## 2026-12-31 — The deck builder
 
 Folder: [`screenshots/2026-12-31-deck-builder/`](screenshots/2026-12-31-deck-builder/)

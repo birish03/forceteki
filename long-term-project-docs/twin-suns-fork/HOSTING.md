@@ -134,13 +134,15 @@ forceteki/selfhost/deploy.sh
    few minutes; later deploys fetch only new printings. It keeps about 1 GB in `selfhost/card-art-build/`: the
    converted images and the downloaded originals, and `catalogue.json`, the list of arts the engine picks from. A failure
    here only warns: the server keeps the art it has;
-5. builds the engine image, then the client image, one at a time so they don't compete for memory. Neither build
+5. packs the players' profiles and decks (`selfhost/profiles/`) into `selfhost/profile-backups/`, if there are any (see
+   "Profiles and decks");
+6. builds the engine image, then the client image, one at a time so they don't compete for memory. Neither build
    type-checks: the engine uses `npm run build-transpile`, which emits exactly the JavaScript a full `tsc` does (checked
    file by file) in seconds and with little memory, and the client skips Next's type check. The code is type-checked in
    CI and on development machines instead. A full `tsc` needs about 2.5 GB on its own, which is what failed on the
    droplet. The client build still needs about 2 GB, so keep the swap file; `deploy.sh` warns when memory plus swap is
    under 3 GB;
-6. starts Caddy, the client, the engine and DynamoDB Local.
+7. starts Caddy, the client, the engine and DynamoDB Local.
 
 On first start the engine's table is created, and Caddy obtains the HTTPS certificates. DNS must already point at the droplet.
 On every start the database step loads the list of card backs and backgrounds, and Caddy serves their images from the play
@@ -170,7 +172,8 @@ docker compose --project-directory forceteki/selfhost logs -f engine
 - the development-only routes (test decks) being absent.
 
 **Deploy between sessions, not during one.** Lobbies and games live in the engine's memory, so a restart ends any game in
-progress. Nicknames and decks are in each player's browser, so a restart doesn't lose them. The database holds only server
+progress. Nicknames are in each player's browser, and decks there and in the profiles (below), so a restart doesn't lose
+them. The database holds only server
 settings and the list of card backs and backgrounds: production mode reads them at startup, and that is why DynamoDB Local
 stays in the stack even without accounts. Each player's chosen card back and background are kept in their browser too.
 
@@ -179,7 +182,8 @@ stays in the stack even without accounts. Each player's chosen card back and bac
 1. The host opens `https://play.<domain>` and types a nickname the first time.
 2. The host creates a lobby:
    - **Create lobby**: Twin Suns and private are the defaults;
-   - pastes their **swudb deck link** (a Twin Suns deck: two leaders, Twin Suns deck rules);
+   - chooses a deck they built in the deck builder, or pastes their **swudb deck link** (a Twin Suns deck: two leaders, Twin
+     Suns deck rules);
    - copies the lobby's invite link into the group chat.
 3. Each friend opens the link, types a nickname the first time, pastes their swudb link, and presses Ready.
 4. The host starts once 3 or 4 players are in.
@@ -212,10 +216,55 @@ A deploy restarts the server, and that ends every table. Don't deploy in the mid
 - **New card backs or backgrounds:** add the images to `selfhost/cosmetics/` on GitHub, then `./deploy.sh`. These are the
   shared ones everyone at the table sees. A player can also upload their own in Preferences → Cosmetics; it stays in their
   browser, only they see it, and nothing is stored on the server.
-- **Backups:** nothing on the server needs backing up. Players' nicknames, decks and cosmetics choices live in their own browsers, and the code is
-  on GitHub. Rebuilding the droplet from scratch is just the deploy steps again.
+- **Backups:** the players' profiles and decks are the only thing on the server worth keeping (see "Profiles and decks").
+  Nicknames and cosmetics choices live in the players' own browsers, and the code is on GitHub. Rebuilding the droplet from
+  scratch is the deploy steps again, and then putting the profiles back.
 - **Security:** keep the droplet patched (enable unattended-upgrades), SSH keys only, and only 80/443/22 open. Don't advertise
   the URL; it is meant for friends.
+
+## Profiles and decks
+
+A player can make a profile (their name at the top right of the home page) to have their deck builder decks on any device.
+It opens with three cards picked in order from twelve, once per device. It is a light lock for deck lists among friends,
+not an account: after six wrong tries it stays shut for 15 minutes, and everyone with a profile can see and copy the
+others' decks. Who sits where in a game doesn't depend on it.
+
+The server keeps them as plain files in `selfhost/profiles/`. A deck is also kept in the browsers it was opened in.
+
+On the droplet:
+
+```bash
+forceteki/selfhost/profiles.sh list
+```
+
+```bash
+forceteki/selfhost/profiles.sh reset "Luke"
+```
+
+```bash
+forceteki/selfhost/profiles.sh delete "Luke"
+```
+
+`reset` is for a friend who forgot their cards: whoever opens that profile next picks new ones, so tell them to do it
+soon. `delete` removes the profile and its decks from the server for good.
+
+**Backups:** each deploy first saves a copy as `selfhost/profile-backups/profiles-<date>-<time>.tgz`. Nothing removes old
+ones; they are small. They are on the same droplet, so copy one to the PC now and then (in PowerShell, with the droplet's
+address):
+
+```powershell
+scp -r root@<droplet>:forceteki/selfhost/profile-backups .
+```
+
+To put a backup back, on the droplet, with nobody building a deck. The current folder is set aside, not deleted:
+
+```bash
+cd ~/forceteki/selfhost && docker compose stop engine && mv profiles profiles-before
+```
+
+```bash
+tar -xzf profile-backups/profiles-<date>-<time>.tgz && docker compose start engine
+```
 
 ## The Diplomats: the model on the PC, over Tailscale (Track L, L5)
 

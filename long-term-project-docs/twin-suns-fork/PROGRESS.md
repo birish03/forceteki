@@ -16,6 +16,40 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-31 — Session 32: decks on any device, a drawer, and a new home page
+
+The user built a full deck and sent two bugs (cards drawn over the menus, and a card popup that was cut off). They asked for
+decks on any device with a light lock, a drawer beside the cut cards, dragging to look around the table, the decks in the
+lobby's list, and a simpler, wider home page with news.
+
+### Done (branch `deck-builder-fixes` in both repos)
+- **Deck builder:** menus and dialogs are above the cards, and the card popup fits and scrolls to all of its arts. Dragging
+  the mat (or the wheel button, over cards too) moves the table, and Shift selects. The **drawer** keeps cards beside the
+  deck, saved with it, but neither counted nor played.
+- **Profiles** (`server/profiles/`, `/api/profiles`): a name and three cards in order, kept as files in `selfhost/profiles/`.
+  `PROFILES_DIR` turns them on, on a self-hosted server only. `selfhost/profiles.sh` lists, resets and deletes them, and
+  `deploy.sh` backs them up first. See `HOSTING.md`, "Profiles and decks".
+- **Decks on any device** (client, `deckSync.ts`): each browser keeps its own copies, so building goes on without the server,
+  and uploads changes a moment later. A deck changed on two devices is kept twice, never overwritten. Friends' decks can be
+  copied.
+- **The lobby's saved decks** list the finished ones, on the home page and in the lobby, and Play chooses one.
+- **Home page:** Play, Your decks and What's new side by side, and one column on a phone. Add to the news in the client's
+  `_constants/whatsNew.ts`.
+- **Deploy the engine and the client together:** the page needs the new routes.
+
+### Checked
+- Engine: the whole suite, types, lint and the validations. Client: 271 tests, types, lint and the production build.
+- In Edge against the local engine and client: one profile on a "PC" and a "phone" (wrong cards, opening, a change on both
+  at once, deleting, closing), a friend copying a deck, that 80-card deck into a Twin Suns lobby, the home page at seven
+  sizes, the table and the drawer with mouse and touch, and Sealed with a friend.
+- **Not tried:** the Docker side (the profiles folder, its backup and `profiles.sh`), as this PC has no Docker; a real phone.
+
+### Next
+1. **The user:** deploy, make a profile, and open it on the foldable.
+2. After that deploy: check that `selfhost/profiles/` has the profile in it, and that `./profiles.sh list` shows it.
+3. The card audit's fixes (branch `card-audit`), as a deploy of their own.
+4. The arts chosen in the deck builder still show only there.
+
 ## 2026-12-31 — Session 31: the deck builder
 
 The user asked for a Twin Suns deck builder that works like building from binders: pull every card that looks good, see
