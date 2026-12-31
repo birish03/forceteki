@@ -113,6 +113,10 @@ import { isLimitedSet, LimitedCardCatalogue, limitedSets } from '../limited/Limi
 import { LimitedEvents } from '../limited/LimitedEvents';
 import type { ILimitedGameState, ILimitedPlayer, LimitedTable } from '../limited/LimitedTable';
 import { isLimitedDeckChoice, isLimitedOptions, LimitedKind, LimitedRefusal } from '../limited/LimitedTable';
+import { lockCards } from '../profiles/LockCards';
+import { ProfileRefusal, Profiles } from '../profiles/Profiles';
+import type { IProfileRecord } from '../profiles/ProfileStore';
+import { ProfileStore } from '../profiles/ProfileStore';
 import { RealHttpClient } from '../utils/RealHttpClient';
 import { buildGameNodeConfigFromEnvironment } from './GameNodeConfig';
 
@@ -452,6 +456,9 @@ export class GameServer {
     /** Track B, B6: where the players' notes on moves go, on a server that keeps them ({@link IGameNodeConfig.moveNotesFolder}) */
     public readonly moveNotes: MoveNotes | null;
 
+    /** Players' profiles and decks, on a self-hosted server that keeps them ({@link IGameNodeConfig.profilesFolder}) */
+    private readonly profiles: Profiles | null;
+
     /** Everyone's Sealed pools and drafts, on a server with bots */
     private readonly limitedEvents: LimitedEvents;
     private readonly queue: QueueHandler;
@@ -553,6 +560,8 @@ export class GameServer {
         this.httpClient = httpClient;
         this.llmClient = config.llmBots ? new LlmClient(config.llmBots, httpClient, this.scheduler) : null;
         this.moveNotes = config.moveNotesFolder ? new MoveNotes(config.moveNotesFolder, () => new Date(this.scheduler.now())) : null;
+        const profileStore = config.profilesFolder ? new ProfileStore(config.profilesFolder) : null;
+        this.profiles = profileStore?.canWrite() ? new Profiles(profileStore, this.scheduler) : null;
         this.queue = new QueueHandler(this.scheduler, config);
         this.spectatorJoins = new SlidingWindowRateLimiter(spectatorJoinLimit.windowMs, this.scheduler);
         this.spectatingHours = new SlidingWindowRateLimiter(spectatingHoursLimit.windowMs, this.scheduler, { periodMs: spectatingHoursLimit.hourMs });
@@ -1825,6 +1834,7 @@ export class GameServer {
         });
 
         this.setupLimitedRoutes(app);
+        this.setupProfileRoutes(app);
 
         app.get('/api/ongoing-games', (_, res, next) => {
             try {
@@ -2801,6 +2811,58 @@ export class GameServer {
             hasSeen,
             moderationType: ModerationType.Mute,
         };
+    }
+
+    /**
+     * Profiles and the decks in them (`server/profiles/`), on a self-hosted server. A browser that has opened a profile shows
+     * it with a token, in a header of its own: this has nothing to do with who the player is in a lobby or a game.
+     */
+    private setupProfileRoutes(app: express.Application) {
+        const tokenOf = (req: express.Request) => req.get('X-Profile-Token');
+        const route = (method: 'get' | 'post' | 'put' | 'delete', path: string, handler: (req: express.Request, res: express.Response) => Promise<unknown>) =>
+            app[method](path, async (req, res, next) => {
+                try {
+                    return await handler(req, res);
+                } catch (err) {
+                    if (err instanceof ProfileRefusal) {
+                        return res.status(err.status).json({ success: false, message: err.message });
+                    }
+                    logger.error(`GameServer (${path}) Server error:`, err);
+                    next(err);
+                }
+            });
+        const requireProfiles = () => {
+            if (!this.profiles) {
+                throw new ProfileRefusal('This server has no profiles', 404);
+            }
+            return this.profiles;
+        };
+        // for a browser that has opened a profile
+        const ownRoute = (method: 'get' | 'post' | 'put' | 'delete', path: string, handler: (req: express.Request, profiles: Profiles, own: IProfileRecord) => Promise<unknown>) =>
+            route(method, path, async (req, res) => {
+                if (!this.profiles) {
+                    throw new ProfileRefusal('This server has no profiles', 401);
+                }
+                const own = await this.profiles.authenticateAsync(tokenOf(req));
+                return res.json(Object.assign({ success: true }, await handler(req, this.profiles, own)));
+            });
+
+        route('get', '/api/profiles', async (_, res) => res.json({
+            success: true,
+            isAvailable: this.profiles !== null,
+            profiles: await this.profiles?.listAsync() ?? [],
+            lockCards,
+        }));
+        route('post', '/api/profiles', async (req, res) => res.json({ success: true, profile: await requireProfiles().createAsync(req.body.name, req.body.picks) }));
+        route('post', '/api/profiles/:profileId/open', async (req, res) => res.json({ success: true, profile: await requireProfiles().openAsync(req.params.profileId, req.body.picks) }));
+
+        ownRoute('post', '/api/profiles/own/close', async (req, profiles) => await profiles.closeAsync(tokenOf(req)));
+        ownRoute('put', '/api/profiles/own/lock', async (req, profiles, own) => await profiles.changeLockAsync(own.id, req.body.picks));
+
+        ownRoute('get', '/api/profiles/decks', async (_, profiles, own) => ({ ownId: own.id, profiles: await profiles.listDecksAsync() }));
+        ownRoute('get', '/api/profiles/:profileId/decks/:deckId', async (req, profiles) => await profiles.getDeckAsync(req.params.profileId, req.params.deckId));
+        ownRoute('put', '/api/profiles/own/decks/:deckId', async (req, profiles, own) => ({ version: await profiles.saveDeckAsync(own.id, req.params.deckId, req.body.deck, req.body.baseVersion) }));
+        ownRoute('delete', '/api/profiles/own/decks/:deckId', async (req, profiles, own) => await profiles.deleteDeckAsync(own.id, req.params.deckId, req.body.baseVersion));
     }
 
     /**

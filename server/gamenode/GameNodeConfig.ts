@@ -93,6 +93,12 @@ export interface IGameNodeConfig {
      * and the players have no note box.
      */
     moveNotesFolder: string | null;
+
+    /**
+     * Where players' profiles and their Twin Suns decks are kept (a self-hosted server). Null, and there are no profiles:
+     * decks stay in each player's browser.
+     */
+    profilesFolder: string | null;
 }
 
 /**
@@ -109,6 +115,7 @@ export interface IGameNodeConfig {
  * `BOTS_ENABLED=true` lets the host of a private Twin Suns lobby add bots (Track B, `long-term-project-docs/twin-suns-fork/TRACK-B-BOTS.md`).
  * `LLM_BOT_ENDPOINT`, `LLM_BOT_MODEL` and the rest name the model its LLM bots ask ({@link buildLlmClientConfigFromEnvironment}).
  * `BOT_NOTES_DIR` is a folder for players' notes on moves in games against bots (Track B, B6: the play test on the user's PC).
+ * `PROFILES_DIR` is the folder a self-hosted server keeps players' profiles and decks in ({@link IGameNodeConfig.profilesFolder}).
  * `CARD_ART_CATALOGUE` is the path of the alternate card art catalogue (roadmap Phase 6b.2), for a server that has the arts.
  */
 export function buildGameNodeConfigFromEnvironment(env: NodeJS.ProcessEnv = process.env): IGameNodeConfig {
@@ -131,5 +138,6 @@ export function buildGameNodeConfigFromEnvironment(env: NodeJS.ProcessEnv = proc
         cardArtCataloguePath: env.CARD_ART_CATALOGUE || undefined,
         llmBots: buildLlmClientConfigFromEnvironment(env),
         moveNotesFolder: env.BOT_NOTES_DIR || null,
+        profilesFolder: (isSelfHosted && env.PROFILES_DIR) || null,
     };
 }

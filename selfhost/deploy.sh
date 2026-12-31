@@ -4,7 +4,8 @@
 #   2. generates the card data from the engine's card-data folder
 #   3. converts the card backs and backgrounds in cosmetics/ into what the server serves (cosmetics/README.md)
 #   4. downloads any alternate card art the server lacks, and writes the catalogue of arts the engine picks from
-#   5. builds the images and restarts the stack
+#   5. backs up the players' profiles and decks (profiles/) into profile-backups/
+#   6. builds the images and restarts the stack
 # Restarting ends any game in progress, so deploy between sessions.
 set -euo pipefail
 
@@ -99,6 +100,15 @@ else
     CARD_ART_VERSION=none
 fi
 export CARD_ART_VERSION
+
+# The players' profiles and decks are the only thing on this server that isn't also somewhere else, so each deploy keeps a
+# copy of them as they were. The engine runs as the image's `node` user, who has to be able to write there.
+echo "== Backing up profiles and decks"
+mkdir -p "$here/profiles" "$here/profile-backups"
+docker run --rm -v "$here/profiles":/profiles "node:${node_version}-slim" chown -R node:node /profiles
+if [ -n "$(ls -A "$here/profiles")" ]; then
+    tar -czf "$here/profile-backups/profiles-$(date +%Y%m%d-%H%M%S).tgz" -C "$here" profiles
+fi
 
 # One image at a time: both builds at once can run a small droplet out of memory
 echo "== Building images"

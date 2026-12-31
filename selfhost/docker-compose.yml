@@ -92,8 +92,11 @@ services:
             CARD_ART_CATALOGUE: /card-art/catalogue.json
             # set by deploy.sh from that catalogue: a new one restarts the engine, which reads it at startup
             CARD_ART_VERSION: ${CARD_ART_VERSION:-none}
+            # players' profiles and their Twin Suns decks (server/profiles/), which deploy.sh backs up before each update
+            PROFILES_DIR: /profiles
         volumes:
             - ./card-art-build:/card-art:ro
+            - ./profiles:/profiles
         depends_on:
             dynamodb-init:
                 condition: service_completed_successfully

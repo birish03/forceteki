@@ -10,6 +10,8 @@ import type { RouteMethod } from '../../../../helpers/server/RouteRecorder';
  * - `session-token`: no middleware; the handler reads the session token itself, to make or find the account
  *   that identity has. Refuses a request with no session, and serves one that has a session whether or not
  *   its account exists yet.
+ * - `profile-token`: no middleware; the handler reads an `X-Profile-Token` header, which a browser has once it has opened
+ *   a profile (a self-hosted server's, `server/profiles/`). Refuses anyone without one.
  * - `moderator` / `admin`: `authMiddleware` refuses a caller who lacks the role. An admin passes every
  *   role check; a moderator does not pass an admin one.
  * - `shared-secret`: the handler compares a key the FE server puts in the body with `INTRASERVICE_SECRET`.
@@ -18,7 +20,7 @@ import type { RouteMethod } from '../../../../helpers/server/RouteRecorder';
  * - `api-key`: no middleware; the handler compares an `Authorization: api-key <key>` header with
  *   `PROFILE_CAPTURE_SECRET`.
  */
-export type RouteAccess = 'public' | 'anonymous-ok' | 'signed-in' | 'session-token' | 'moderator' | 'admin' | 'shared-secret' | 'api-key';
+export type RouteAccess = 'public' | 'anonymous-ok' | 'signed-in' | 'session-token' | 'profile-token' | 'moderator' | 'admin' | 'shared-secret' | 'api-key';
 
 export interface IRouteAuthRow {
     method: RouteMethod;
@@ -132,6 +134,17 @@ export const routeAuthManifest: readonly IRouteAuthRow[] = [
     { method: 'post', path: '/api/limited/end-challenge', access: 'anonymous-ok', unauthenticated: served(400) },
     { method: 'post', path: '/api/limited/call-match', access: 'anonymous-ok', unauthenticated: served(400) },
 
+    // profiles, which this server, like production, keeps none of
+    { method: 'get', path: '/api/profiles', access: 'public', unauthenticated: served(200, { success: true, isAvailable: false }) },
+    { method: 'post', path: '/api/profiles', access: 'public', unauthenticated: served(404, { success: false }) },
+    { method: 'post', path: '/api/profiles/:profileId/open', access: 'public', unauthenticated: served(404, { success: false }) },
+    { method: 'post', path: '/api/profiles/own/close', access: 'profile-token', unauthenticated: refusedWith(401, 'the client closes the profile on a 401') },
+    { method: 'put', path: '/api/profiles/own/lock', access: 'profile-token', unauthenticated: refusedWith(401, 'the client closes the profile on a 401') },
+    { method: 'get', path: '/api/profiles/decks', access: 'profile-token', unauthenticated: refusedWith(401, 'the client closes the profile on a 401') },
+    { method: 'get', path: '/api/profiles/:profileId/decks/:deckId', access: 'profile-token', unauthenticated: refusedWith(401, 'the client closes the profile on a 401') },
+    { method: 'put', path: '/api/profiles/own/decks/:deckId', access: 'profile-token', unauthenticated: refusedWith(401, 'the client closes the profile on a 401') },
+    { method: 'delete', path: '/api/profiles/own/decks/:deckId', access: 'profile-token', unauthenticated: refusedWith(401, 'the client closes the profile on a 401') },
+
     { method: 'get', path: '/api/ongoing-games', access: 'public', unauthenticated: served(200) },
 
     // an empty body is not a lobby to create, join or queue for, so these answer with their own validation
@@ -186,7 +199,8 @@ export function concretePath(row: IRouteAuthRow, params: { userId?: string } = {
         .replace(':userId', params.userId ?? 'someone')
         .replace(':deckId', 'deck-1')
         .replace(':lobbyId', 'lobby-1')
-        .replace(':cosmeticId', 'cosmetic-1');
+        .replace(':cosmeticId', 'cosmetic-1')
+        .replace(':profileId', 'profile-1');
 }
 
 /** A route as it is reported in a failure message, e.g. `GET /api/health`. */

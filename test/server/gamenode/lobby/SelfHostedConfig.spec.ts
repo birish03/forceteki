@@ -46,6 +46,12 @@ describe('Self-hosted game node configuration', function () {
         expect(buildGameNodeConfigFromEnvironment({ ...production, SELF_HOSTED: 'true', BOTS_ENABLED: 'true' }).botsEnabled).toBeTrue();
     });
 
+    it('keeps profiles only on a self-hosted server that has a folder for them', function () {
+        expect(buildGameNodeConfigFromEnvironment({ ...production, PROFILES_DIR: '/profiles' }).profilesFolder).toBeNull();
+        expect(buildGameNodeConfigFromEnvironment({ ...production, SELF_HOSTED: 'true' }).profilesFolder).toBeNull();
+        expect(buildGameNodeConfigFromEnvironment({ ...production, SELF_HOSTED: 'true', PROFILES_DIR: '/profiles' }).profilesFolder).toBe('/profiles');
+    });
+
     it('has a model for its LLM bots only when it is given both an endpoint and a model', function () {
         const llm = { LLM_BOT_ENDPOINT: 'http://localhost:11434/v1', LLM_BOT_MODEL: 'some-model' };
 

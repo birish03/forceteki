@@ -77,6 +77,7 @@ export function buildTestConfig(overrides: TestConfigOverrides = {}): IGameNodeC
         cardArtCataloguePath: undefined,
         llmBots: null,
         moveNotesFolder: null,
+        profilesFolder: null,
         ...overrides,
     };
 }
