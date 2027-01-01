@@ -1,4 +1,5 @@
-import { SwuSetId } from '../utils/deck/SwuSetData';
+import type { ISetCode } from '../utils/cardData/CardDataInterfaces';
+import { findSwuSet, SwuSetId } from '../utils/deck/SwuSetData';
 
 /** A card's rarity, as its set prints it */
 export enum Rarity {
@@ -12,9 +13,10 @@ export enum Rarity {
 }
 
 /**
- * The rarity of every card in the sets sold in boosters: one letter ({@link Rarity}) a card, in card number order from 1.
- * The engine's own card data has no rarities. Read from swu-db.com on 2026-12-29 (its card list agrees with ours card for
- * card). To add a set, append its letters here and its booster to `Boosters.ts`.
+ * The rarity of every card in each set that is out: one letter ({@link Rarity}) a card, in card number order from 1. The
+ * engine's own card data has no rarities. Read from swu-db.com on 2026-12-29, and the three sets not sold in boosters
+ * (IBH, TS26 and IC27) on 2026-12-31; its card list agrees with ours card for card. To add a set, append its letters here
+ * and, if it is sold in boosters, its booster to `Boosters.ts`.
  */
 export const setRarities: Readonly<Partial<Record<SwuSetId, string>>> = {
     [SwuSetId.SOR]:
@@ -53,4 +55,15 @@ export const setRarities: Readonly<Partial<Record<SwuSetId, string>>> = {
         'RRCSCRRCSCRCRCCRRCCCCCCCCCCCCCCCCCLRRURURLLLURULRRLURRLLURCSSRCURRLUCUUCURCURLUCURUCCCCUCCCCCLUUCURC' +
         'CCCRUCURULCUSRUCRCRCSURLUUSRCRCCCRUCCRCCUCCCLCRUUCCRCRCUCULURUCRCUCRLUSURRUCCCCUCRCCRCCLUCCUCCCRRUCR' +
         'CUULUSCRCUURCRLUUCRCUCRCRCCCCCCUULCCCRCCUCUCCCCRCCUCUUSCCCCRUCUCRCCCCUCC',
+    [SwuSetId.IBH]: 'S'.repeat(104),
+    [SwuSetId.TS26]:
+        'RRRRRRRRRRRRRRURURRURRRUURURRURRRRRRURRRUCCUCRCURRUUCCRCURRCUURRUCCCRRCURURCCUUUCUCU',
+    [SwuSetId.IC27]:
+        'SCCCCCCSSSSSRRCUSCLSLURRSRUSRURUCULCRRLURLRURUCCUCCCUCUURUCRCRRURRLLURRUCCURLLUSLSRRURUCUCCCCUUCCUUC' +
+        'RRRRSLRULLUCRURRUCRLURLRURUCCCUCCUUCCRUUCRURRRLLRURCUULCRRLRSURSLURUCCCUCCUCUCRCCSCCUSRSCCCCCU',
 };
+
+/** The rarity of a printing, or `undefined` in a set whose rarities aren't known yet, such as a preview */
+export function rarityOf({ set, number }: ISetCode): Rarity | undefined {
+    return setRarities[findSwuSet(set)?.id]?.[number - 1] as Rarity | undefined;
+}

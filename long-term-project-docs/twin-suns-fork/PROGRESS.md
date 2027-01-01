@@ -16,6 +16,31 @@ Plan: `ROADMAP.md`. Rules and status: `RULES.md`.
 
 ---
 
+## 2026-12-31 — Session 34: SWUDB's search syntax in the deck builder
+
+The user asked for https://swudb.com/syntax in the deck builder's card search.
+
+### Done (branch `card-search` in both repos)
+- **The search box reads SWUDB's syntax** (client, `cardQuery.ts`): aspects, cost, power, HP, keywords, traits, types, sets,
+  rarity, formats and the rest, with `or` and parentheses. Plain words still look at the whole card. A question mark beside
+  the box has examples to click, and a word that can't be used is left out with a notice.
+- **`GET /api/deck-builder/cards` has more on each card:** the rarity of each printing, the formats it is legal in, what a
+  Pilot adds as an upgrade, and the other side of a leader that flips. `SetRarities.ts` now also has IBH, TS26 and IC27.
+- **Left out,** as the card data has none of it: artists, languages, foils, stamps, Trilogy and owned cards.
+- **Deploy the engine and the client together:** the search needs the new fields.
+
+### Checked
+- More than a hundred searches against SWUDB's own counts. Where they differ, the card was looked up. The reasons: tokens,
+  promos and newer previews, which the deck builder doesn't have; cards that only give a keyword to others, which SWUDB lists
+  as having it (Teeka, Miraj Scintel, Diplomatic Envoy); `hp<power`, where SWUDB also compares a Pilot's HP as an upgrade with
+  its power as a unit; and slips in SWUDB's data (Summa-verminoth has no Sentinel there).
+- The whole engine suite, types and lint; the client's 286 tests, types, lint and production build. In Edge at PC and phone
+  size, with the engine's real card list: every example in the help. **Not tried:** `v:` with real arts, as only the droplet
+  has them.
+
+### Next
+1. A new set needs its rarities in `SetRarities.ts` once they are known. Until then `rarity:` doesn't find its cards.
+
 ## 2026-12-31 — Session 33: the card fixes join `main`
 
 The user had `deck-builder-fixes` pushed to `main` in both repos, then played a game with Cad Bane (He Who Needs No

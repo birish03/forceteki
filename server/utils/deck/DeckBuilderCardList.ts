@@ -1,10 +1,21 @@
-import { SwuGameFormat } from '../../game/core/Constants';
+import { CardPool, SwuGameFormat } from '../../game/core/Constants';
 import { Contract } from '../../game/core/utils/Contract';
+import type { Rarity } from '../../limited/SetRarities';
+import { rarityOf } from '../../limited/SetRarities';
 import type { CardArtCatalogue, ICatalogueArt } from '../cardArt/CardArtCatalogue';
 import type { CardDataGetter } from '../cardData/CardDataGetter';
 import type { ICardDataJson, ISetCode } from '../cardData/CardDataInterfaces';
 import type { DeckValidator } from './DeckValidator';
 import { findSwuSet, formatRules, isReleased, nonRotatingSets, rotationBlocks } from './SwuSetData';
+
+/** The formats a card can be searched by. Each is a {@link SwuGameFormat} whose pool is the sets that are out. */
+const searchableFormats = [SwuGameFormat.Premier, SwuGameFormat.Eternal, SwuGameFormat.TwinSuns];
+
+export interface IDeckBuilderPrinting extends ISetCode {
+
+    /** Missing in a set whose rarities aren't known yet */
+    rarity?: Rarity;
+}
 
 /** A card as the client's deck builder shows, searches and checks it */
 export interface IDeckBuilderCard {
@@ -23,7 +34,15 @@ export interface IDeckBuilderCard {
     cost?: number;
     power?: number;
     hp?: number;
+
+    /** What the card adds as an upgrade: for an upgrade the same as its power and HP, for a Pilot its other numbers */
+    upgradePower?: number;
+    upgradeHp?: number;
     unique: boolean;
+
+    /** The other side of a leader that flips, where it differs from the front */
+    backSideTitle?: string;
+    backSideAspects?: string[];
 
     /** Everything printed on the card's sides, for searching and for reading a card whose image is missing */
     text: string;
@@ -32,7 +51,10 @@ export interface IDeckBuilderCard {
     setId: ISetCode;
 
     /** Every numbered place the card has in the sets the server knows, for flipping through a set */
-    setCodes: ISetCode[];
+    setCodes: IDeckBuilderPrinting[];
+
+    /** The formats that allow the card today, of Premier, Eternal and Twin Suns */
+    legalIn: SwuGameFormat[];
 
     /** The alternate arts this server has images of */
     arts: readonly ICatalogueArt[];
@@ -80,6 +102,7 @@ export async function buildDeckBuilderCardListAsync(
         }
         cards.push({
             ...describeCard(await cardDataGetter.getCardAsync(cardId)),
+            legalIn: searchableFormats.filter((searched) => deckValidator.getDeckbuildingRules(cardId, searched, CardPool.Current)),
             arts: cardArtCatalogue.artsOf(cardId),
             ...(cardRules.maxCopies !== rules.maxCardCopies ? { maxCopies: cardRules.maxCopies } : {}),
             ...(cardRules.deckSizeModifier ? { deckSizeModifier: cardRules.deckSizeModifier } : {}),
@@ -95,10 +118,13 @@ export async function buildDeckBuilderCardListAsync(
     return { minDeckSize: rules.minDeckSize, maxCardCopies: rules.maxCardCopies, artRoot: cardArtCatalogue.root, sets, cards };
 }
 
-function describeCard(card: ICardDataJson): Omit<IDeckBuilderCard, 'arts'> {
+function describeCard(card: ICardDataJson): Omit<IDeckBuilderCard, 'arts' | 'legalIn'> {
     const printings = new Map([...(card.setCodes ?? []), card.setId]
         .filter((setCode) => findSwuSet(setCode.set))
-        .map((setCode) => [`${setCode.set}_${setCode.number}`, { set: setCode.set, number: setCode.number }]));
+        .map((setCode) => {
+            const rarity = rarityOf(setCode);
+            return [`${setCode.set}_${setCode.number}`, { set: setCode.set, number: setCode.number, ...(rarity ? { rarity } : {}) }];
+        }));
 
     return {
         id: card.id,
@@ -113,7 +139,11 @@ function describeCard(card: ICardDataJson): Omit<IDeckBuilderCard, 'arts'> {
         ...(card.cost != null ? { cost: card.cost } : {}),
         ...(card.power != null ? { power: card.power } : {}),
         ...(card.hp != null ? { hp: card.hp } : {}),
+        ...(card.upgradePower != null ? { upgradePower: card.upgradePower } : {}),
+        ...(card.upgradeHp != null ? { upgradeHp: card.upgradeHp } : {}),
         unique: !!card.unique,
+        ...(card.backSideTitle ? { backSideTitle: card.backSideTitle } : {}),
+        ...(card.backSideAspects ? { backSideAspects: card.backSideAspects } : {}),
         text: [card.text, card.pilotText, card.epicAction, card.deployBox].filter(Boolean).join('\n'),
         setId: { set: card.setId.set, number: card.setId.number },
         setCodes: [...printings.values()],

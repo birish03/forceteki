@@ -1,6 +1,8 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { SwuGameFormat } from '../../../../server/game/core/Constants';
+import { Rarity } from '../../../../server/limited/SetRarities';
 import type { IDeckBuilderCard, IDeckBuilderCardList } from '../../../../server/utils/deck/DeckBuilderCardList';
 import { serverIntegration } from '../../../helpers/server/ServerIntegrationHelper';
 
@@ -40,12 +42,33 @@ describe('Deck builder card list', function () {
                 cost: 6,
                 power: 4,
                 hp: 7,
-                setCodes: [{ set: 'SOR', number: 5 }],
+                setCodes: [{ set: 'SOR', number: 5, rarity: Rarity.Special }],
                 arts: [{ id: '1001', family: 'showcase', variantType: 'Showcase' }],
             }));
             expect(luke.text).toContain('Give a Shield token');
             expect(luke.text).toContain('Epic Action');
             expect(cardNamed(list, 'Darth Vader', 'Dark Lord of the Sith').arts).toEqual([]);
+        });
+
+        it('has what a search can ask for besides: rarity, formats, a Pilot\'s bonuses and a leader\'s other side', async function () {
+            const list = await getListAsync();
+
+            expect(cardNamed(list, 'Vanquish').setCodes).toContain({ set: 'SOR', number: 78, rarity: Rarity.Common });
+            const released = list.sets.filter((set) => set.released).map((set) => set.code);
+            const printings = list.cards.flatMap((card) => card.setCodes);
+            expect(printings.filter((printing) => !printing.rarity && released.includes(printing.set))).toEqual([]);
+
+            expect(cardNamed(list, 'Luke Skywalker', 'Faithful Friend').legalIn).toEqual([SwuGameFormat.Eternal, SwuGameFormat.TwinSuns]);
+            expect(cardNamed(list, 'Aggressive Negotiations').legalIn).not.toContain(SwuGameFormat.Premier);
+            expect(cardNamed(list, 'Interceptor Ace').legalIn).toEqual([SwuGameFormat.Premier, SwuGameFormat.Eternal, SwuGameFormat.TwinSuns]);
+
+            expect(cardNamed(list, 'Academy Graduate')).toEqual(jasmine.objectContaining({ power: 1, hp: 2, upgradePower: 1, upgradeHp: 2 }));
+            expect(cardNamed(list, 'Battlefield Marine').upgradePower).toBeUndefined();
+
+            const palpatine = list.cards.find((card) => card.backSideTitle === 'Darth Sidious');
+            expect(palpatine.title).toBe('Chancellor Palpatine');
+            expect(palpatine.aspects).toEqual(jasmine.arrayWithExactContents(['cunning', 'heroism']));
+            expect(palpatine.backSideAspects).toEqual(jasmine.arrayWithExactContents(['cunning', 'villainy']));
         });
 
         it('has only cards a deck can hold, each once, in sets it lists', async function () {

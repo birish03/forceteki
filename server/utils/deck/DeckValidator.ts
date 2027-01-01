@@ -314,11 +314,12 @@ export class DeckValidator {
 
     /**
      * What a format lets a deck do with a card, by the engine's card id, or `undefined` for a card no deck in it may hold:
-     * a token, a card of no legal set, or a suspended one. Every set the format can use counts, previews included.
+     * a token, a card of no legal set, or a suspended one. Unless told a card pool, every set the format can use counts,
+     * previews included.
      */
-    public getDeckbuildingRules(cardId: string, format: SwuGameFormat): IDeckbuildingRules | undefined {
+    public getDeckbuildingRules(cardId: string, format: SwuGameFormat, cardPool = CardPool.Unlimited): IDeckbuildingRules | undefined {
         const cardData = this.cardData.get(cardId);
-        const legalSets = DeckValidator.getLegalSets(format, CardPool.Unlimited, this.getSetCatalog());
+        const legalSets = DeckValidator.getLegalSets(format, cardPool, this.getSetCatalog());
         if (!cardData || this.getCardLocation(cardData) == null ||
           !cardData.sets.some((set) => legalSets.has(set)) || this.isSuspended(cardId, format, legalSets)) {
             return undefined;
